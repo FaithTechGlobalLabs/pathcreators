@@ -37,14 +37,14 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [ ] **E03.S1.T1** **Pathfinder branding guides discovery (agent task):** an agent fetches pathfinder.faithtech.com (and faithtech.com) and collects the branding guidelines · 1d · deps: —
+- [~] **E03.S1.T1** **Pathfinder branding guides discovery (agent task):** an agent fetches pathfinder.faithtech.com (and faithtech.com) and collects the branding guidelines · 1d · deps: —
   - **Use a real browser** (e.g. Claude in Chrome / Playwright): the site is client-rendered, and a plain HTTP fetch returns only the title "FaithTech Create Pathfinder".
   - Collect: logo files and variants, colour palette (CSS variables / computed styles), typography (families, weights, scale), spacing, radius, shadows, iconography, imagery style, tone of voice with copy samples, screenshots of key screens and components.
   - Also check for a published FaithTech brand/press kit and the CSS/JS bundles for theme variables.
   - Public pages only: no logins, no form submissions.
   - Output: `docs/brand/pathfinder-brand-guide.md` (each finding with source URL + confidence), `docs/brand/tokens.json`, `docs/brand/assets/`, `docs/brand/screenshots/`.
 - [ ] **E03.S1.T2** Review with FaithTech: official logo files and usage rights, confirm or correct the tokens, agree the lockup ("PathCreators · FaithTech") · 0.5d · deps: E03.S1.T1
-- [ ] **E03.S1.T3** Voice & copy guide for new builders (plain language, purpose framing, error-message patterns) for web and CLI · 1d · deps: E03.S1.T1
+- [~] **E03.S1.T3** Voice & copy guide for new builders (plain language, purpose framing, error-message patterns) for web and CLI · 1d · deps: E03.S1.T1
 
 ### E03.S2 — A participant sees a branded, accessible PathCreators shell
 

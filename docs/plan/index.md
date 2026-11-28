@@ -70,23 +70,23 @@ _Last regenerated: 2026-11-28 · effort-weighted (ideal days) · █ done · ▒
 
 ### Overall
 
-`░░░░░░░░░░░░░░░░░░░░` **0%** · 0/55 stories done · 1/163 tasks done, 0 in progress · 0.5/224 ideal days
+`▒░░░░░░░░░░░░░░░░░░░` **2%** · 0/55 stories done · 1/163 tasks done, 9 in progress · 0.5/224 ideal days
 
 ### Milestones
 
 | Milestone | By end of | Progress | % | Stories done |
 | --- | --- | --- | ---: | ---: |
-| **M0** | S1 | `░░░░░░░░░░░░░░░░░░░░` | 1% | 0/12 |
-| **M1** | S4 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/31 |
-| **M2** | S5 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/40 |
-| **M3** | S6 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/52 |
-| **M4** | S7 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/55 |
+| **M0** | S1 | `▒▒▒░░░░░░░░░░░░░░░░░` | 8% | 0/12 |
+| **M1** | S4 | `▒░░░░░░░░░░░░░░░░░░░` | 3% | 0/31 |
+| **M2** | S5 | `▒░░░░░░░░░░░░░░░░░░░` | 3% | 0/40 |
+| **M3** | S6 | `▒░░░░░░░░░░░░░░░░░░░` | 2% | 0/52 |
+| **M4** | S7 | `▒░░░░░░░░░░░░░░░░░░░` | 2% | 0/55 |
 
 ### Sprints
 
 | Sprint | Goal | Progress | % | Stories | Effort (d) | Status |
 | --- | --- | --- | ---: | ---: | ---: | --- |
-| [S0](./sprints.md#s0--skeleton-running-brand-captured-vendor-questions-out) | Skeleton running, brand captured, vendor questions out | `░░░░░░░░░░░░░░░░░░░░` | 2% | 0/6 | 32.5 | 🔄 In progress |
+| [S0](./sprints.md#s0--skeleton-running-brand-captured-vendor-questions-out) | Skeleton running, brand captured, vendor questions out | `▒▒▒▒▒▒░░░░░░░░░░░░░░` | 15% | 0/6 | 32.5 | 🔄 In progress |
 | [S1](./sprints.md#s1--proven-foundations-sign-in-events-and-teams) | Proven foundations; sign in, events and teams · **M0** | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/6 | 27 | ⏳ Not started |
 | [S2](./sprints.md#s2--teams-arrive-prepared-a-builder-talks-to-claude) | Teams arrive prepared; a builder talks to Claude | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/6 | 26.5 | ⏳ Not started |
 | [S3](./sprints.md#s3--fair-share-event-windows-and-creator-environments-appear-automatically) | Fair share, event windows and Creator; environments appear automatically | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/5 | 32 | ⏳ Not started |
@@ -99,9 +99,9 @@ _Last regenerated: 2026-11-28 · effort-weighted (ideal days) · █ done · ▒
 
 | Epic | Progress | % | Stories | Effort (d) | Status |
 | --- | --- | --- | ---: | ---: | --- |
-| [E01 — A running PathCreators skeleton](./epics/E01-walking-skeleton.md) | `█░░░░░░░░░░░░░░░░░░░` | 3% | 0/2 | 19.5 | 🔄 In progress |
-| [E02 — Proven foundations (validation)](./epics/E02-proven-foundations.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/5 | 15.5 | ⏳ Not started |
-| [E03 — Looks and sounds like Pathfinder](./epics/E03-pathfinder-look-and-feel.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/2 | 8 | ⏳ Not started |
+| [E01 — A running PathCreators skeleton](./epics/E01-walking-skeleton.md) | `█▒▒░░░░░░░░░░░░░░░░░` | 9% | 0/2 | 19.5 | 🔄 In progress |
+| [E02 — Proven foundations (validation)](./epics/E02-proven-foundations.md) | `▒▒▒▒▒░░░░░░░░░░░░░░░` | 13% | 0/5 | 15.5 | 🔄 In progress |
+| [E03 — Looks and sounds like Pathfinder](./epics/E03-pathfinder-look-and-feel.md) | `▒▒▒▒▒░░░░░░░░░░░░░░░` | 12% | 0/2 | 8 | 🔄 In progress |
 | [E04 — Sign in, set up events, form teams](./epics/E04-events-and-teams.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/3 | 16.5 | ⏳ Not started |
 | [E05 — Teams arrive prepared](./epics/E05-teams-arrive-prepared.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/4 | 10 | ⏳ Not started |
 | [E06 — Builders build with Claude on their own devices](./epics/E06-build-with-claude.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/7 | 48 | ⏳ Not started |
@@ -121,12 +121,12 @@ _Last regenerated: 2026-11-28 · effort-weighted (ideal days) · █ done · ▒
 
 | Story | Sprint | Progress | % | Tasks | Status |
 | --- | --- | --- | ---: | ---: | --- |
-| [E01.S1 — A developer runs PathCreators locally with one command](./epics/E01-walking-skeleton.md) | S0 | `█░░░░░░░░░░░░░░░░░░░` | 6% | 1/9 | 🔄 In progress |
+| [E01.S1 — A developer runs PathCreators locally with one command](./epics/E01-walking-skeleton.md) | S0 | `█▒▒▒▒▒▒▒░░░░░░░░░░░░` | 22% | 1/9 | 🔄 In progress |
 | [E01.S2 — Every merged change is checked and live on staging](./epics/E01-walking-skeleton.md) | S0 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/8 | ⏳ Not started |
-| [E02.S1 — We know builders can use Claude through our gateway](./epics/E02-proven-foundations.md) | S0 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/4 | ⏳ Not started |
-| [E02.S2 — We know Mobbin can be shared from one organisation account](./epics/E02-proven-foundations.md) | S0 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/2 | ⏳ Not started |
-| [E02.S4 — We know how users sign in, brainstorm, and trust the installer](./epics/E02-proven-foundations.md) | S0 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/3 | ⏳ Not started |
-| [E03.S1 — We know Pathfinder's brand](./epics/E03-pathfinder-look-and-feel.md) | S0 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/3 | ⏳ Not started |
+| [E02.S1 — We know builders can use Claude through our gateway](./epics/E02-proven-foundations.md) | S0 | `▒▒▒░░░░░░░░░░░░░░░░░` | 8% | 0/4 | 🔄 In progress |
+| [E02.S2 — We know Mobbin can be shared from one organisation account](./epics/E02-proven-foundations.md) | S0 | `▒▒▒▒▒▒▒▒▒▒▒▒▒░░░░░░░` | 33% | 0/2 | 🔄 In progress |
+| [E02.S4 — We know how users sign in, brainstorm, and trust the installer](./epics/E02-proven-foundations.md) | S0 | `▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒░░░░` | 40% | 0/3 | 🔄 In progress |
+| [E03.S1 — We know Pathfinder's brand](./epics/E03-pathfinder-look-and-feel.md) | S0 | `▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒░░░░` | 40% | 0/3 | 🔄 In progress |
 | [E02.S3 — We know a team can get a repo and a live app](./epics/E02-proven-foundations.md) | S1 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/2 | ⏳ Not started |
 | [E02.S5 — Go / no-go on the architecture (M0)](./epics/E02-proven-foundations.md) | S1 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/1 | ⏳ Not started |
 | [E03.S2 — A participant sees a branded, accessible PathCreators shell](./epics/E03-pathfinder-look-and-feel.md) | S1 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/3 | ⏳ Not started |
@@ -181,7 +181,15 @@ _Last regenerated: 2026-11-28 · effort-weighted (ideal days) · █ done · ▒
 
 ### In progress now
 
-_Nothing in progress._
+- **E01.S1.T2** Secrets convention: `.gitignore` check, `config/secrets.manifest.yaml`, `just check-secrets`, gitleaks pre-commit hook _(story E01.S1)_
+- **E01.S1.T6** Creator CLI scaffold: Go module, cobra, `creator version`, GoReleaser config, cross-compile for macOS/Windows/Linux _(story E01.S1)_
+- **E01.S1.T8** Engineering conventions: branching, commit style, PR template, review rules, ADR template, parallel-work protocol (dependencies.md) _(story E01.S1)_
+- **E02.S1.T1** Anthropic: confirm terms for a multi-user gateway, set up the Console org + PathCreators workspace + spend limit, ask about non-profit/event credits → ADR-001 _(story E02.S1)_
+- **E02.S2.T1** Mobbin: written confirmation of org-account distribution, API/MCP availability, limits, caching → ADR-003 _(story E02.S2)_
+- **E02.S4.T1** Pathfinder auth discovery with the Pathfinder team: OIDC/OAuth, user identifiers, navigation linking → ADR-006 _(story E02.S4)_
+- **E02.S4.T2** Miro: board-per-team via API from a template, editing without accounts, plan/cost → ADR-007 _(story E02.S4)_
+- **E03.S1.T1** Pathfinder branding guides discovery (agent task): an agent fetches pathfinder.faithtech.com (and faithtech.com) and collects the branding guidelines _(story E03.S1)_
+- **E03.S1.T3** Voice & copy guide for new builders (plain language, purpose framing, error-message patterns) for web and CLI _(story E03.S1)_
 
 <!-- progress:end -->
 

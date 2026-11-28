@@ -32,7 +32,7 @@
           "deps": [
             "E01.S1.T1"
           ],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E01.S1.T3",
@@ -68,7 +68,7 @@
           "deps": [
             "E01.S1.T1"
           ],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E01.S1.T7",
@@ -87,7 +87,7 @@
           "deps": [
             "E01.S1.T1"
           ],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E01.S1.T9",
@@ -205,14 +205,14 @@
         "E01.S1.T1"
       ],
       "zones": [],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E02.S1.T1",
           "title": "Anthropic: confirm terms for a multi-user gateway, set up the Console org + PathCreators workspace + spend limit, ask about non-profit/event credits → ADR-001",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E02.S1.T2",
@@ -256,14 +256,14 @@
         "E01.S1.T1"
       ],
       "zones": [],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E02.S2.T1",
           "title": "Mobbin: written confirmation of org-account distribution, API/MCP availability, limits, caching → ADR-003",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E02.S2.T2",
@@ -289,21 +289,21 @@
         "E01.S1.T1"
       ],
       "zones": [],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E02.S4.T1",
           "title": "Pathfinder auth discovery with the Pathfinder team: OIDC/OAuth, user identifiers, navigation linking → ADR-006",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E02.S4.T2",
           "title": "Miro: board-per-team via API from a template, editing without accounts, plan/cost → ADR-007",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E02.S4.T3",
@@ -329,14 +329,14 @@
       "zones": [
         "docs-brand"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E03.S1.T1",
           "title": "Pathfinder branding guides discovery (agent task): an agent fetches pathfinder.faithtech.com (and faithtech.com) and collects the branding guidelines",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E03.S1.T2",
@@ -354,7 +354,7 @@
           "deps": [
             "E03.S1.T1"
           ],
-          "status": "todo"
+          "status": "doing"
         }
       ]
     },
