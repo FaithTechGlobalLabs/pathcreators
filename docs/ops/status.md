@@ -26,7 +26,16 @@ See [`../plan/index.md`](../plan/index.md) for the live numbers.
 | E02.S4 Sign-in, Miro, signing | `bd10c8b` | ADR-006 rewritten for own sign-in. Pathfinder internals trimmed. ADR-007 uses our own Miro app. Notarisation steps fixed. |
 | E02.S2 Mobbin | `d8f5307` | ADR-003 accepted. Dependencies locked. Distinct rate-limit and auth errors. Real leak test. Lazy client. |
 
-**In the merge queue:** E01.S1 local skeleton (fixing review findings) and E02.S1 Claude gateway spikes (fixing review findings).
+| E01.S1 Local skeleton | `1e8ff81` | macOS-safe start/stop, port-override safety, nav registry, fail-loud discovery, auto-installed gitleaks hook, per-project compose volumes |
+| E02.S1 Claude gateway spikes | `40a8f1b` | gzip passthrough, truncated-stream errors, reproducible mid-stream evidence, header/query pass-through, real auth-stripping test, ADRs aligned with ADR-010 |
+| E03.S2 Branded shell | `d7c4f05` | offline `just test`, colour guard across features, fresh screenshots, gallery out of prod nav, FormField/Progress a11y, e2e on prod build |
+
+**Running:**
+
+| Story | State |
+| --- | --- |
+| E01.S2 CI + local staging (k3d `pc-e01s2`) | Fixing review findings: DNS blocker, client-IP trust, Envoy Gateway migration (ADR-012), control-plane firewall, DB isolation, promotion by digest |
+| E04.S1 Own sign-in ⭐ | Fixing review findings: proxy IP, Redis fail-closed, targeted lockout, login-CSRF notice, SMTP/env defaults, per-event manager nav |
 
 ## Decisions taken by the orchestrator
 
@@ -40,10 +49,9 @@ See [`../plan/index.md`](../plan/index.md) for the live numbers.
 
 ## Next dispatch
 
-Once E01.S1 merges:
-- **E03.S2** (critical path)
-- **E01.S2**: CI, Terraform written and validated without `apply`, Helm on k3d as staging
-- every other story that `dag.py ready` releases
+- After E04.S1: **E04.S2** ⭐ (events, audit).
+- After E01.S2: **E02.S3** (GitHub App + cluster spike against a fake GitHub and k3d) and **E14.S3** (observability).
+- After E02.S3: **E02.S5**, the M0 go/no-go, decided by the orchestrator (ADR-011).
 
 ## Housekeeping
 
