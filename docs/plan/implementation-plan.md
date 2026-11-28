@@ -70,7 +70,7 @@ Each choice can be revisited through an ADR (`docs/adr/`). Alternatives are list
 | GitHub integration | **GitHub App** (FaithTech org) via **githubkit**, webhooks with signature checks | Fine-grained permissions, invite webhooks (A-4) | PyGithub + PAT (rejected: personal tokens) |
 | Kubernetes integration | Official **kubernetes** Python client (orchestrator), **Helm** charts (platform + team namespace template) | Standard | Pulumi |
 | Infrastructure | **DigitalOcean**: DOKS, Managed Postgres (×2: platform and team DBs), Managed Redis, Container Registry, DNS. Defined with **Terraform**. | Earlier hosting decision. IaC for repeatability. | AWS |
-| Cluster add-ons | **ingress-nginx**, **cert-manager** (wildcard TLS via DNS-01), **metrics-server** | Common, well documented | Traefik |
+| Cluster add-ons | **Envoy Gateway** (Gateway API, ADR-012), **cert-manager** (wildcard TLS via DNS-01), **metrics-server** | Gateway API is the maintained successor; ingress-nginx was retired in 2026-03 | ingress-nginx (retired), Traefik, NGINX Gateway Fabric |
 | Team CI/CD | **GitHub Actions** in the team template repo, deploying with a namespace-scoped identity | Lives next to the team's code (GIT-07) | Argo CD (later) |
 | Platform CI/CD | **GitHub Actions** for the PathCreators repo: lint, test, build images, deploy staging/prod | Same tooling as the teams | — |
 | Email | Transactional provider behind an SMTP interface (provider TBD; reuse Pathfinder's if it has one). **Mailpit** locally. | Swappable | — |

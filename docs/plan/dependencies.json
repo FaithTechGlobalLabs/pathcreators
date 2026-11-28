@@ -146,7 +146,7 @@
         },
         {
           "id": "E01.S2.T4",
-          "title": "Cluster add-ons: ingress-nginx, cert-manager with wildcard DNS-01, metrics-server",
+          "title": "Cluster add-ons: Envoy Gateway (Gateway API, ADR-012), cert-manager with wildcard DNS-01, metrics-server",
           "estimate_days": 2.0,
           "deps": [
             "E01.S2.T3"

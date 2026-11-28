@@ -71,7 +71,7 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 - [~] **E01.S2.T1** PathCreators CI (GitHub Actions): lint, type-check, tests, gitleaks, pip-audit / pnpm audit / govulncheck · 1.5d · deps: —
 - [~] **E01.S2.T2** Environment definitions (local / staging / production), config matrix and domains (D-13 default) · 0.5d · deps: —
 - [ ] **E01.S2.T3** Terraform: DO project, VPC, DOKS with system + teams node pools, container registry, managed Postgres ×2 (platform, team DBs), managed Redis, DNS · 3d · deps: E01.S2.T2
-- [ ] **E01.S2.T4** Cluster add-ons: ingress-nginx, cert-manager with wildcard DNS-01, metrics-server · 2d · deps: E01.S2.T3
+- [ ] **E01.S2.T4** Cluster add-ons: Envoy Gateway (Gateway API, ADR-012), cert-manager with wildcard DNS-01, metrics-server · 2d · deps: E01.S2.T3
 - [ ] **E01.S2.T5** PathCreators Helm chart: web, api, worker, gateway; secrets mounted as files with the same names as `.secrets/` · 2d · deps: E01.S2.T4
 - [ ] **E01.S2.T6** CD: build/push images, deploy staging on `main`, production on tag, migrations as a pre-deploy job · 1.5d · deps: E01.S2.T1, E01.S2.T5
 - [ ] **E01.S2.T7** OpenAPI → TypeScript client generation wired into the frontend build and CI contract check · 0.5d · deps: E01.S2.T1
