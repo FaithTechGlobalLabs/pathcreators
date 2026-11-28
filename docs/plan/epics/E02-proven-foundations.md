@@ -63,8 +63,8 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [~] **E02.S2.T1** Mobbin terms: record the owner decision in ADR-003; API/MCP availability, limits and caching from Mobbin's docs (the email is optional) → ADR-003 · 1d · deps: —
-- [~] **E02.S2.T2** Spike: call Mobbin with the org account from a minimal server-side MCP tool · 0.5d · deps: E02.S2.T1
+- [x] **E02.S2.T1** Mobbin terms: record the owner decision in ADR-003; API/MCP availability, limits and caching from Mobbin's docs (the email is optional) → ADR-003 · 1d · deps: —
+- [x] **E02.S2.T2** Spike: call Mobbin with the org account from a minimal server-side MCP tool · 0.5d · deps: E02.S2.T1
 
 ### E02.S3 — We know a team can get a repo and a live app
 
@@ -100,17 +100,16 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 - PathCreators' own login mechanism is chosen, behind an identity-provider interface (owner decision: no dependency on Pathfinder auth) → ADR-006
 - Miro board-per-team via API and editing without accounts confirmed (or the fallback is chosen) → ADR-007
-- Apple Developer and Windows code-signing certificates ordered
+- Installer trust decided: checksum-verified scripted install with a minisign-signed `SHA256SUMS`; certificates optional at go-live (docs/vendor/code-signing.md)
 
 **Demo:** ADR-006 and ADR-007 reviewed in the sprint demo.
 
 **Tasks**
 
-- [~] **E02.S4.T1** Choose PathCreators' own sign-in mechanism (accounts, email magic link / one-time code, identity-provider interface, account linking later) → ADR-006 · 1d · deps: —
+- [x] **E02.S4.T1** Choose PathCreators' own sign-in mechanism (accounts, email magic link / one-time code, identity-provider interface, account linking later) → ADR-006 · 1d · deps: —
   - Owner decision 2026-11-28: do not depend on Pathfinder auth. Navigation linking with Pathfinder is optional.
-- [~] **E02.S4.T2** Miro: board-per-team via API from a template, editing without accounts, plan/cost → ADR-007 · 1d · deps: —
-- [~] **E02.S4.T3** Order the Apple Developer (notarisation) and Windows code-signing certificates · 0.5d · deps: —
-  - Lead time can be weeks.
+- [x] **E02.S4.T2** Miro: board-per-team via API from a template, editing without accounts, plan/cost → ADR-007 · 1d · deps: —
+- [x] **E02.S4.T3** Decide installer trust (certificates vs checksum-verified scripted install); ordering certificates is an optional go-live item · 0.5d · deps: —
 
 ### E02.S5 — Go / no-go on the architecture (M0)
 

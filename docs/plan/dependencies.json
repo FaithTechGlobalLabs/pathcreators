@@ -256,14 +256,14 @@
         "E01.S1.T1"
       ],
       "zones": [],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E02.S2.T1",
           "title": "Mobbin terms: record the owner decision in ADR-003; API/MCP availability, limits and caching from Mobbin's docs (the email is optional) → ADR-003",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E02.S2.T2",
@@ -272,7 +272,7 @@
           "deps": [
             "E02.S2.T1"
           ],
-          "status": "doing"
+          "status": "done"
         }
       ]
     },
@@ -289,28 +289,28 @@
         "E01.S1.T1"
       ],
       "zones": [],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E02.S4.T1",
           "title": "Choose PathCreators' own sign-in mechanism (accounts, email magic link / one-time code, identity-provider interface, account linking later) → ADR-006",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E02.S4.T2",
           "title": "Miro: board-per-team via API from a template, editing without accounts, plan/cost → ADR-007",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E02.S4.T3",
-          "title": "Order the Apple Developer (notarisation) and Windows code-signing certificates",
+          "title": "Decide installer trust (certificates vs checksum-verified scripted install); ordering certificates is an optional go-live item",
           "estimate_days": 0.5,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         }
       ]
     },

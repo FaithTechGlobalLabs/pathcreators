@@ -1,0 +1,41 @@
+# Go-live checklist
+
+**Owner:** orchestrator · **Last updated:** 2026-11-28
+
+Under [ADR-011](../adr/ADR-011-autonomous-local-first-delivery.md), every story is built and verified against local stand-ins. This page lists everything a person with the owner's accounts must do to go live.
+
+Each row says:
+- what to provide
+- where to put it (secret file names under `.secrets/` locally, or the same names as Kubernetes secret files in a cluster)
+- the command that switches PathCreators from the stand-in to the real thing
+
+**Rules:**
+- Secret values are never written here, in a chat or in git. Only the file **names** appear here.
+- Every item here needs the owner's accounts or money, or contacts a vendor or a person, so agents never do them.
+
+## 1. Accounts and infrastructure
+
+| # | Item | Stand-in used for "done-locally" | To go live |
+| --- | --- | --- | --- |
+| G-1 | Repo remote (H1) | Local bare repo `/home/bisharah/ITC/faithtech/pc-remote.git` | Create the GitHub repo. Then run `git remote set-url origin <url> && git push -u origin main`. |
+
+## 2. Vendors and upstreams
+
+| # | Item | Stand-in | To go live |
+| --- | --- | --- | --- |
+| G-20 | Mobbin Team/Enterprise plan and workspace API key (H9, costs money) | Fake Mobbin backend (`MOBBIN_MODE=fake`, E02.S2) | Put the key in `.secrets/mobbin_api_key` and set `MOBBIN_MODE=real`. Check it with `spikes/E02.S2` `client_demo.py`. |
+| G-21 | Miro app and template board (ADR-007) | Fake Miro API (E08) | The FaithTech Miro admin installs the PathCreators Miro app and creates the template board. Put the token in `.secrets/miro_access_token`. Run the one-hour pilot check in ADR-007. If anonymous editing fails, switch the event to `miro_mode: frame_per_team`. |
+| G-22 | Code-signing certificates (optional) | Checksum-verified scripted install with minisign-signed `SHA256SUMS` (ADR in `docs/vendor/code-signing.md`) | Only if the pilot shows managed devices or browser downloads causing warnings: order the certificates per `docs/vendor/code-signing.md` and add the signing secrets. The release pipeline then signs automatically. |
+
+## 3. People and approvals
+
+| # | Item | Stand-in | To go live |
+| --- | --- | --- | --- |
+| G-40 | FaithTech brand approval (E03.S1.T2, H7) | A plain "PathCreators" text wordmark. Draft lockups are not shipped. | Send `docs/brand/review-request.md` to FaithTech. Once a lockup is approved, replace the wordmark in the app shell (E03.S2) with it. |
+
+## 4. Optional vendor emails
+
+These are optional (ADR-010):
+- Anthropic: `docs/ops/human-inputs.md` §3.1
+- Mobbin: §3.2
+- Pathfinder navigation link: §3.3
