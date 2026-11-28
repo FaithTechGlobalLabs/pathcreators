@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# creator-spike: the E02.S1 stand-in for Creator (C-13, CRT-01/02). It never modifies
+# Claude Code. It shows a branded banner, runs a pre-flight against the gateway, then
+# launches the official `claude` with FaithTech config through supported extension
+# points only: --plugin-dir (skill, command, output style, SessionStart hook) and
+# --settings (apiKeyHelper, statusLine, outputStyle, announcements, spinner tips).
+# In the spike, Claude Code runs through scripts/claude_safe.sh: a sealed HOME and
+# config dir with no Anthropic login, i.e. "a laptop with no Anthropic login".
+set -euo pipefail
+exec 3>&1 1>&2   # banner/pre-flight on stderr; Claude Code gets the real stdout back below
+HERE="$(cd "$(dirname "$0")" && pwd)"
+source "$HERE/../scripts/env.sh"
+export PC_GATEWAY_URL="${PC_GATEWAY_URL:-http://127.0.0.1:$PORT_GATEWAY}"
+export PC_TOKEN_HELPER="$PC_RUN/device/token_helper.sh"
+BOX="${CREATOR_BOX:-creator}"
+
+bold=$'\e[1m'; gold=$'\e[38;5;178m'; dim=$'\e[2m'; red=$'\e[31m'; off=$'\e[0m'
+cat <<BANNER
+${gold}${bold}  ╔═══════════════════════════════════════╗
+  ║   FaithTech  ·  P A T H C R E A T O R S ║
+  ╚═══════════════════════════════════════╝${off}
+${dim}  Creator (spike) · runs Claude Code${off}
+BANNER
+
+# --- pre-flight (CRT-02): token, gateway, event window, quota ---------------
+fail() { echo "${red}✗ $1${off}"; echo "  Next step: $2"; exit 1; }
+[ -x "$PC_TOKEN_HELPER" ] && "$PC_TOKEN_HELPER" >/dev/null 2>&1 || fail "Not signed in." "run \`creator login\`."
+curl -s -m 3 "$PC_GATEWAY_URL/healthz" >/dev/null || fail "Can't reach PathCreators ($PC_GATEWAY_URL)." "check your internet connection, then run \`creator doctor\`."
+# The token goes to curl on stdin as a header (-H @-), never on its command line (visible in ps).
+status=$({ printf 'x-api-key: '; "$PC_TOKEN_HELPER"; } | curl -s -m 3 -H @- "$PC_GATEWAY_URL/pc/status")
+state=$(printf '%s' "$status" | python3 -c 'import json,sys; print(json.load(sys.stdin)["state"])')
+if [ "$state" != "ok" ]; then
+  msg=$(printf '%s' "$status" | python3 -c 'import json,sys; print(json.load(sys.stdin)["message"])')
+  fail "$msg" "see the event page for what happens next."
+fi
+printf '%s' "$status" | python3 -c '
+import json, sys
+d = json.load(sys.stdin); s = d["window_seconds_left"]
+print("  ✓ %s · %s" % (d["team"], d["event"]))
+print("  ✓ AI budget used: %.0f%%   ✓ Time left: %dh %dm" % (d["budget_used_pct"], s // 3600, s % 3600 // 60))'
+
+# --- session settings (passed with --settings; the user's own files are untouched) --
+SETTINGS="$PC_RUN/creator-settings.json"
+cat >"$SETTINGS" <<JSON
+{
+  "apiKeyHelper": "$PC_TOKEN_HELPER",
+  "statusLine": { "type": "command", "command": "$HERE/statusline.sh", "padding": 0, "refreshInterval": 30 },
+  "outputStyle": "faithtech:FaithTech",
+  "companyAnnouncements": ["Welcome to PathCreators! Ask: who is this for, and why does it matter?"],
+  "spinnerTipsOverride": { "tips": [{ "id": "ft-status", "text": "Type /faithtech:status to see your AI budget and time left." }] },
+  "env": { "PC_GATEWAY_URL": "$PC_GATEWAY_URL", "PC_TOKEN_HELPER": "$PC_TOKEN_HELPER" }
+}
+JSON
+
+PC_EXTRA_ENV="PC_GATEWAY_URL=$PC_GATEWAY_URL PC_TOKEN_HELPER=$PC_TOKEN_HELPER PC_STATUS_CACHE=$PC_RUN/statusline-cache.json" \
+  exec "$HERE/../scripts/claude_safe.sh" "$BOX" --plugin-dir "$HERE/faithtech-plugin" --settings "$SETTINGS" "$@" 1>&3 3>&-

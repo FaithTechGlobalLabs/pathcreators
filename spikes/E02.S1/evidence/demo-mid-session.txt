@@ -1,0 +1,42 @@
+run dir ready: /tmp/claude-1000/pc-E02.S1/run
+stack up: gateway http://127.0.0.1:58610 (config mock-pool.yaml); logs in /tmp/claude-1000/pc-E02.S1/run/logs
+
+== 1. Write a file through the gateway (2-key pool: primary + fallback, both up)
+  ╔═══════════════════════════════════════╗
+  ║   FaithTech  ·  P A T H C R E A T O R S ║
+  ╚═══════════════════════════════════════╝
+  Creator (spike) · runs Claude Code
+  ✓ Team Lumen · PathCreators Demo Hack
+  ✓ AI budget used: 0%   ✓ Time left: 7h 59m
+  Claude Code: Done. I wrote /tmp/claude-1000/pc-E02.S1/run/work/demo/before.txt.
+
+== 2. Multi-step session; the primary is SIGKILLed while streaming its 2nd tool-step response
+  ╔═══════════════════════════════════════╗
+  ║   FaithTech  ·  P A T H C R E A T O R S ║
+  ╚═══════════════════════════════════════╝
+  Creator (spike) · runs Claude Code
+  ✓ Team Lumen · PathCreators Demo Hack
+  ✓ AI budget used: 0%   ✓ Time left: 7h 59m
+upstream 'primary' (pid 2200245) switched off
+  [kill_mid_stream] SIGKILLed 'primary' 2.2 s into its response to tool step 'Bash' (request #2 with a tool call)
+  Claude Code: Long session finished: 6 steps.
+
+== Files on disk
+before.txt
+long-done.txt
+long.log
+
+== Which upstream served each model request (gateway usage log, metadata only)
+  primary   ok                                            attempts=['primary:http 200']
+  fallback  ok                                            attempts=['fallback:http 200']
+  primary   ok                                            attempts=['primary:http 200']
+  fallback  ok                                            attempts=['fallback:http 200']
+  primary   upstream_dropped_mid_stream:RemoteProtocolError attempts=['primary:http 200']
+  fallback  ok                                            attempts=['fallback:http 200']
+  fallback  ok                                            attempts=['fallback:http 200']
+  fallback  ok                                            attempts=['fallback:http 200']
+  fallback  ok                                            attempts=['fallback:http 200']
+  fallback  ok                                            attempts=['fallback:http 200']
+  fallback  ok                                            attempts=['fallback:http 200']
+
+== Egress trap (anything Claude Code tried to reach that is not our gateway): 0 requests

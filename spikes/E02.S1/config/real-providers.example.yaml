@@ -1,0 +1,35 @@
+# Real-provider pool for the scripted build task (scripts/run_build_task.sh).
+# BLOCKED until credentials exist. Each credential_ref is a FILE NAME in .secrets/
+# (implementation-plan §6); the gateway fails clearly if the file is missing.
+secrets_dir: ${PC_SECRETS_DIR:-}           # empty = <repo>/.secrets
+state_file: ${PC_RUN}/state.json
+usage_log: ${PC_RUN}/logs/usage-real.jsonl
+policy:
+  tiers:
+    - [${PC_PROVIDER}]                      # run one provider at a time
+  allowed_models: ["claude-*"]
+  default_model: claude-sonnet-4-5
+upstreams:
+  - id: anthropic-key-1
+    type: anthropic
+    base_url: https://api.anthropic.com
+    credential_ref: anthropic_api_key          # file name in .secrets/, not a value
+  - id: anthropic-key-2
+    type: anthropic
+    base_url: https://api.anthropic.com
+    credential_ref: anthropic_api_key_pool_b   # file name in .secrets/, not a value
+  - id: vertex-claude
+    type: vertex
+    base_url: https://us-east5-aiplatform.googleapis.com
+    credential_ref: vertex_access_token     # short-lived; mint with `gcloud auth print-access-token`
+    region: us-east5
+    project: ${PC_VERTEX_PROJECT:-}
+    model_map: {"*": "claude-sonnet-4-5@20250929"}
+  - id: bedrock-claude
+    type: bedrock                           # adapter not built in the spike; see ADR-008
+    credential_ref: aws_bedrock_api_key
+  - id: openai-compatible
+    type: openai_translate
+    base_url: ${PC_OAI_BASE_URL:-https://api.openai.com/v1}
+    credential_ref: openai_compatible_api_key
+    model_map: {"*": "${PC_OAI_MODEL:-gpt-4.1}"}

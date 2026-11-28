@@ -1,0 +1,24 @@
+v-401-403  ok               exit=0          0.9s requests=  1  Mock upstream reply. You said: <system-reminder> Attribution for git commits and pull requests you create from 
+v-401-403  bad_token        exit=1        253.8s requests= 23  Failed to authenticate. API Error: 401 PathCreators: your builder token is not valid or has expired. Run `creator login` to sign in again.
+v-401-403  quota_exhausted  exit=1        254.0s requests= 20  Failed to authenticate. API Error: 403 PathCreators: your team has used 100% of its AI budget for Demo Hack. Ask an organiser at the help de
+v-401-403  team_suspended   exit=1        244.0s requests= 20  Failed to authenticate. API Error: 403 PathCreators: your team's AI access is paused by the event team. Please talk to an organiser at the h
+v-401-403  event_closed     exit=1        259.4s requests= 20  Failed to authenticate. API Error: 403 PathCreators: event closed. The build window for Demo Hack has ended, so AI access is off. Your code 
+v-401-403  helper_fails     exit=1          2.4s requests=  0  Your apiKeyHelper script is failing · This usually means you need to re-authenticate with your provider · Run /status to see the script's er
+v-429      ok               exit=0          1.0s requests=  1  Mock upstream reply. You said: <system-reminder> Attribution for git commits and pull requests you create from 
+v-429      bad_token        exit=1          0.4s requests=  1  API Error: Request rejected (429) · PathCreators: your builder token is not valid or has expired. Run `creator login` to sign in again.
+v-429      quota_exhausted  exit=1          0.4s requests=  1  API Error: Request rejected (429) · PathCreators: your team has used 100% of its AI budget for Demo Hack. Ask an organiser at the help desk 
+v-429      team_suspended   exit=1          0.4s requests=  1  API Error: Request rejected (429) · PathCreators: your team's AI access is paused by the event team. Please talk to an organiser at the help
+v-429      event_closed     exit=1          0.4s requests=  1  API Error: Request rejected (429) · PathCreators: event closed. The build window for Demo Hack has ended, so AI access is off. Your code is 
+v-429      helper_fails     exit=1          0.4s requests=  0  API Error: Request rejected (429) · PathCreators: this device is not signed in (no builder token). Run `creator login`, then try again.
+v-400      ok               exit=0          0.9s requests=  1  Mock upstream reply. You said: <system-reminder> Attribution for git commits and pull requests you create from 
+v-400      bad_token        exit=1          0.5s requests=  6  API Error: 400 PathCreators: your builder token is not valid or has expired. Run `creator login` to sign in again.
+v-400      quota_exhausted  exit=1          0.4s requests=  6  API Error: 400 PathCreators: your team has used 100% of its AI budget for Demo Hack. Ask an organiser at the help desk if you need more.
+v-400      team_suspended   exit=1          0.4s requests=  6  API Error: 400 PathCreators: your team's AI access is paused by the event team. Please talk to an organiser at the help desk.
+v-400      event_closed     exit=1          0.4s requests=  6  API Error: 400 PathCreators: event closed. The build window for Demo Hack has ended, so AI access is off. Your code is safe in your team rep
+v-400      helper_fails     exit=1          0.4s requests=  0  API Error: 400 PathCreators: this device is not signed in (no builder token). Run `creator login`, then try again.
+v-chosen   ok               exit=0          1.0s requests=  1  Mock upstream reply. You said: <system-reminder> Attribution for git commits and pull requests you create from 
+v-chosen   bad_token        exit=1        244.0s requests= 21  Failed to authenticate. API Error: 401 PathCreators: your builder token is not valid or has expired. Run `creator login` to sign in again.
+v-chosen   quota_exhausted  exit=1          0.4s requests=  1  API Error: Request rejected (429) · PathCreators: your team has used 100% of its AI budget for Demo Hack. Ask an organiser at the help desk 
+v-chosen   team_suspended   exit=1          0.4s requests=  1  API Error: Request rejected (429) · PathCreators: your team's AI access is paused by the event team. Please talk to an organiser at the help
+v-chosen   event_closed     exit=1          0.4s requests=  1  API Error: Request rejected (429) · PathCreators: event closed. The build window for Demo Hack has ended, so AI access is off. Your code is 
+v-chosen   helper_fails     exit=1          2.5s requests=  0  Your apiKeyHelper script is failing · This usually means you need to re-authenticate with your provider · Run /status to see the script's er

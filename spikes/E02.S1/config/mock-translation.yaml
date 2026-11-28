@@ -1,0 +1,27 @@
+# Spike gateway config for the translation row: the only tier is the mock OpenAI-compatible
+# "non-Claude" provider, reached through the gateway's Anthropic<->OpenAI translation.
+# The two Anthropic mocks are defined but in no tier. Secrets are file names in secrets_dir.
+secrets_dir: ${PC_RUN}/secrets
+state_file: ${PC_RUN}/state.json
+usage_log: ${PC_RUN}/logs/usage.jsonl
+policy:
+  tiers:
+    - [oss-mock]         # translation only
+  allowed_models: ["claude-*"]
+  default_model: claude-sonnet-4-5
+  cooldown_seconds: 20
+upstreams:
+  - id: primary
+    type: anthropic
+    base_url: http://127.0.0.1:${PORT_PRIMARY:-58611}
+    credential_ref: mock_key_primary
+  - id: fallback
+    type: anthropic
+    base_url: http://127.0.0.1:${PORT_FALLBACK:-58612}
+    credential_ref: mock_key_fallback
+  - id: oss-mock
+    type: openai_translate
+    base_url: http://127.0.0.1:${PORT_OPENAI:-58613}/v1
+    credential_ref: mock_key_openai
+    model_map: {"*": "mock-oss-coder"}
+    capabilities: {tool_use: true, streaming: true, context: 128000, max_output_tokens: 16384}

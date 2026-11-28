@@ -1,0 +1,29 @@
+[project]
+name = "pc-e02s1-spikes"
+version = "0.0.0"
+description = "E02.S1 spikes: AI gateway, provider pool, translation, Creator branding (throwaway)"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn>=0.30",
+  "httpx>=0.27",
+  "pyyaml>=6",
+]
+
+[dependency-groups]
+dev = [
+    "pyte>=0.8.2",
+    "pytest>=8",
+    "pytest-asyncio>=0.24",
+    "respx>=0.21",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = ["ignore::DeprecationWarning:starlette.*", "ignore:Using `httpx`"]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.uv]
+package = false

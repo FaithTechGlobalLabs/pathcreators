@@ -1,0 +1,8 @@
+{
+  "name": "faithtech",
+  "displayName": "FaithTech PathCreators",
+  "version": "0.0.1-spike",
+  "description": "FaithTech PathCreators configuration for Claude Code: guide skill, commands, voice and welcome. Spike for E02.S1 / ADR-009.",
+  "author": { "name": "FaithTech" },
+  "license": "UNLICENSED"
+}

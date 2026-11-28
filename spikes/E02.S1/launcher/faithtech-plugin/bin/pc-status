@@ -1,0 +1,4 @@
+#!/bin/sh
+# Prints the team's PathCreators status (team, AI budget used, time left) from the gateway.
+# The token reaches curl on stdin (-H @-), never on its command line (visible in ps).
+{ printf 'x-api-key: '; "$PC_TOKEN_HELPER"; } | curl -s -m 3 -H @- "${PC_GATEWAY_URL:-http://127.0.0.1:58610}/pc/status" || echo '{"state":"unavailable"}'

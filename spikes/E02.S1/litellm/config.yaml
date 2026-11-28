@@ -1,0 +1,26 @@
+# LiteLLM proxy against the SAME mocks, for the ADR-002 comparison.
+# Keys come from env vars set by run_litellm.sh from the throwaway run secrets.
+model_list:
+  - model_name: claude-pc                 # Claude Code: ANTHROPIC_MODEL=claude-pc
+    litellm_params:
+      model: anthropic/claude-opus-5-5
+      api_base: http://127.0.0.1:58611
+      api_key: os.environ/MOCK_KEY_PRIMARY
+  - model_name: claude-pc-fallback
+    litellm_params:
+      model: anthropic/claude-opus-5-5
+      api_base: http://127.0.0.1:58612
+      api_key: os.environ/MOCK_KEY_FALLBACK
+  - model_name: oss-pc                    # non-Claude via LiteLLM's own translation
+    litellm_params:
+      model: hosted_vllm/mock-oss-coder   # openai/ routes /v1/messages to the Responses API (404 on chat-only providers)
+      api_base: http://127.0.0.1:58613/v1
+      api_key: os.environ/MOCK_KEY_OPENAI
+router_settings:
+  fallbacks: [{"claude-pc": ["claude-pc-fallback"]}]
+  num_retries: 0
+litellm_settings:
+  drop_params: true
+  telemetry: false
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY

@@ -1,0 +1,35 @@
+run dir ready: /tmp/claude-1000/pc-E02.S1/run
+stack up: gateway http://127.0.0.1:58610 (config mock-pool.yaml); logs in /tmp/claude-1000/pc-E02.S1/run/logs
+
+== 1. Write a file through the gateway (2-key pool: primary + fallback, both up)
+  ╔═══════════════════════════════════════╗
+  ║   FaithTech  ·  P A T H C R E A T O R S ║
+  ╚═══════════════════════════════════════╝
+  Creator (spike) · runs Claude Code
+  ✓ Team Lumen · PathCreators Demo Hack
+  ✓ AI budget used: 0%   ✓ Time left: 7h 59m
+  Claude Code: Done. I wrote /tmp/claude-1000/pc-E02.S1/run/work/demo/before.txt.
+
+== 2. Switch the primary upstream off
+upstream 'primary' (pid 2201895) switched off
+
+== 3. Write again (primary down)
+  ╔═══════════════════════════════════════╗
+  ║   FaithTech  ·  P A T H C R E A T O R S ║
+  ╚═══════════════════════════════════════╝
+  Creator (spike) · runs Claude Code
+  ✓ Team Lumen · PathCreators Demo Hack
+  ✓ AI budget used: 0%   ✓ Time left: 7h 59m
+  Claude Code: Done. I wrote /tmp/claude-1000/pc-E02.S1/run/work/demo/after.txt.
+
+== Files on disk
+after.txt
+before.txt
+
+== Which upstream served each model request (gateway usage log, metadata only)
+  primary   ok                                            attempts=['primary:http 200']
+  fallback  ok                                            attempts=['fallback:http 200']
+  fallback  ok                                            attempts=['primary:transport: ConnectError', 'fallback:http 200']
+  fallback  ok                                            attempts=['fallback:http 200']
+
+== Egress trap (anything Claude Code tried to reach that is not our gateway): 0 requests
