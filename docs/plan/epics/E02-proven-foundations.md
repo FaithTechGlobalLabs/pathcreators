@@ -39,11 +39,11 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [~] **E02.S1.T1** Upstream terms: decided by the owner (ADR-010). Set up the Anthropic Console org + PathCreators workspace + spend limit (human, H5); optionally ask Anthropic about non-profit/event credits → ADR-001 · 1d · deps: —
+- [x] **E02.S1.T1** Upstream terms: decided by the owner (ADR-010). Set up the Anthropic Console org + PathCreators workspace + spend limit (human, H5); optionally ask Anthropic about non-profit/event credits → ADR-001 · 1d · deps: —
   - The Anthropic email is optional and does not block anything.
-- [~] **E02.S1.T2** Spike gateway + Claude Code: streaming, tool use, long sessions, error display; compare with LiteLLM → ADR-002 · 2d · deps: E02.S1.T1
-- [~] **E02.S1.T3** Provider pool spike: Anthropic API key pool, cloud-provider Claude, one non-Claude provider via translation; scripted Claude Code build task per provider; failover → ADR-008 · 2d · deps: E02.S1.T2
-- [~] **E02.S1.T4** Creator branding spike: a wrapper launches Claude Code with a plugin (skill, command, status line, output style, session hook); terms/attribution check → ADR-009 · 1.5d · deps: E02.S1.T2
+- [x] **E02.S1.T2** Spike gateway + Claude Code: streaming, tool use, long sessions, error display; compare with LiteLLM → ADR-002 · 2d · deps: E02.S1.T1
+- [x] **E02.S1.T3** Provider pool spike: Anthropic API key pool, cloud-provider Claude, one non-Claude provider via translation; scripted Claude Code build task per provider; failover → ADR-008 · 2d · deps: E02.S1.T2
+- [x] **E02.S1.T4** Creator branding spike: a wrapper launches Claude Code with a plugin (skill, command, status line, output style, session hook); terms/attribution check → ADR-009 · 1.5d · deps: E02.S1.T2
 
 ### E02.S2 — We know Mobbin can be shared from one organisation account
 

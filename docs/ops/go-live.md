@@ -23,6 +23,8 @@ Each row says:
 
 | # | Item | Stand-in | To go live |
 | --- | --- | --- | --- |
+| G-23 | Anthropic Console org, a PathCreators workspace with a spend limit, and API keys (H5; spend needs owner approval) | Mock Anthropic upstreams (E02.S1 spike, then the E06 gateway) | Create the workspace and keys. Register each key as an upstream (type `anthropic_api`) in the admin UI (E12.S4), or locally in `.secrets/anthropic_api_key`. Run the GW-15 capability test against it before the first event. |
+| G-24 | Cloud-provider Claude and other LLM server providers (optional tiers) | Mock OpenAI-compatible upstream through translation (E02.S1) | Add the credentials as upstreams (types `cloud_claude` and `other_provider`). Each provider stays disabled for an event until its GW-15 capability test passes. |
 | G-20 | Mobbin Team/Enterprise plan and workspace API key (H9, costs money) | Fake Mobbin backend (`MOBBIN_MODE=fake`, E02.S2) | Put the key in `.secrets/mobbin_api_key` and set `MOBBIN_MODE=real`. Check it with `spikes/E02.S2` `client_demo.py`. |
 | G-21 | Miro app and template board (ADR-007) | Fake Miro API (E08) | The FaithTech Miro admin installs the PathCreators Miro app and creates the template board. Put the token in `.secrets/miro_access_token`. Run the one-hour pilot check in ADR-007. If anonymous editing fails, switch the event to `miro_mode: frame_per_team`. |
 | G-22 | Code-signing certificates (optional) | Checksum-verified scripted install with minisign-signed `SHA256SUMS` (ADR in `docs/vendor/code-signing.md`) | Only if the pilot shows managed devices or browser downloads causing warnings: order the certificates per `docs/vendor/code-signing.md` and add the signing secrets. The release pipeline then signs automatically. |

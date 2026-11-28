@@ -70,23 +70,23 @@ _Last regenerated: 2026-11-28 · effort-weighted (ideal days) · █ done · ▒
 
 ### Overall
 
-`█▒░░░░░░░░░░░░░░░░░░` **9%** · 4/55 stories done · 17/163 tasks done, 7 in progress · 14.5/224.5 ideal days
+`██░░░░░░░░░░░░░░░░░░` **10%** · 5/55 stories done · 21/163 tasks done, 3 in progress · 21/224.5 ideal days
 
 ### Milestones
 
 | Milestone | By end of | Progress | % | Stories done |
 | --- | --- | --- | ---: | ---: |
-| **M0** | S1 | `█████▒▒▒░░░░░░░░░░░░` | 32% | 4/12 |
-| **M1** | S4 | `██▒░░░░░░░░░░░░░░░░░` | 12% | 4/31 |
-| **M2** | S5 | `██▒░░░░░░░░░░░░░░░░░` | 10% | 4/40 |
-| **M3** | S6 | `█▒░░░░░░░░░░░░░░░░░░` | 9% | 4/52 |
-| **M4** | S7 | `█▒░░░░░░░░░░░░░░░░░░` | 9% | 4/55 |
+| **M0** | S1 | `███████▒░░░░░░░░░░░░` | 38% | 5/12 |
+| **M1** | S4 | `███░░░░░░░░░░░░░░░░░` | 14% | 5/31 |
+| **M2** | S5 | `██▒░░░░░░░░░░░░░░░░░` | 12% | 5/40 |
+| **M3** | S6 | `██░░░░░░░░░░░░░░░░░░` | 10% | 5/52 |
+| **M4** | S7 | `██░░░░░░░░░░░░░░░░░░` | 10% | 5/55 |
 
 ### Sprints
 
 | Sprint | Goal | Progress | % | Stories | Effort (d) | Status |
 | --- | --- | --- | ---: | ---: | ---: | --- |
-| [S0](./sprints.md#s0--skeleton-running-brand-captured-vendor-questions-out) | Skeleton running, brand captured, vendor questions out | `█████████▒▒▒▒▒░░░░░░` | 58% | 4/6 | 32.5 | 🔄 In progress |
+| [S0](./sprints.md#s0--skeleton-running-brand-captured-vendor-questions-out) | Skeleton running, brand captured, vendor questions out | `█████████████▒░░░░░░` | 68% | 5/6 | 32.5 | 🔄 In progress |
 | [S1](./sprints.md#s1--proven-foundations-sign-in-events-and-teams) | Proven foundations; sign in, events and teams · **M0** | `▒░░░░░░░░░░░░░░░░░░░` | 2% | 0/6 | 27.5 | 🔄 In progress |
 | [S2](./sprints.md#s2--teams-arrive-prepared-a-builder-talks-to-claude) | Teams arrive prepared; a builder talks to Claude | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/6 | 26.5 | ⏳ Not started |
 | [S3](./sprints.md#s3--fair-share-event-windows-and-creator-environments-appear-automatically) | Fair share, event windows and Creator; environments appear automatically | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/5 | 32 | ⏳ Not started |
@@ -100,7 +100,7 @@ _Last regenerated: 2026-11-28 · effort-weighted (ideal days) · █ done · ▒
 | Epic | Progress | % | Stories | Effort (d) | Status |
 | --- | --- | --- | ---: | ---: | --- |
 | [E01 — A running PathCreators skeleton](./epics/E01-walking-skeleton.md) | `████████▒▒░░░░░░░░░░` | 46% | 1/2 | 19.5 | 🔄 In progress |
-| [E02 — Proven foundations (validation)](./epics/E02-proven-foundations.md) | `█████▒▒▒▒▒▒▒▒▒░░░░░░` | 47% | 2/5 | 15.5 | 🔄 In progress |
+| [E02 — Proven foundations (validation)](./epics/E02-proven-foundations.md) | `██████████████░░░░░░` | 68% | 3/5 | 15.5 | 🔄 In progress |
 | [E03 — Looks and sounds like Pathfinder](./epics/E03-pathfinder-look-and-feel.md) | `██████▒▒▒░░░░░░░░░░░` | 38% | 1/2 | 8 | 🔄 In progress |
 | [E04 — Sign in, set up events, form teams](./epics/E04-events-and-teams.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/3 | 17 | ⏳ Not started |
 | [E05 — Teams arrive prepared](./epics/E05-teams-arrive-prepared.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/4 | 10 | ⏳ Not started |
@@ -123,7 +123,7 @@ _Last regenerated: 2026-11-28 · effort-weighted (ideal days) · █ done · ▒
 | --- | --- | --- | ---: | ---: | --- |
 | [E01.S1 — A developer runs PathCreators locally with one command](./epics/E01-walking-skeleton.md) | S0 | `████████████████████` | 100% | 9/9 | ✅ Done |
 | [E01.S2 — Every merged change is checked and live on staging](./epics/E01-walking-skeleton.md) | S0 | `▒▒▒░░░░░░░░░░░░░░░░░` | 9% | 0/8 | 🔄 In progress |
-| [E02.S1 — We know builders can use Claude through our gateway](./epics/E02-proven-foundations.md) | S0 | `▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒` | 50% | 0/4 | 🔄 In progress |
+| [E02.S1 — We know builders can use Claude through our gateway](./epics/E02-proven-foundations.md) | S0 | `████████████████████` | 100% | 4/4 | ✅ Done |
 | [E02.S2 — We know Mobbin can be shared from one organisation account](./epics/E02-proven-foundations.md) | S0 | `████████████████████` | 100% | 2/2 | ✅ Done |
 | [E02.S4 — We know how users sign in, brainstorm, and trust the installer](./epics/E02-proven-foundations.md) | S0 | `████████████████████` | 100% | 3/3 | ✅ Done |
 | [E03.S1 — We know Pathfinder's brand](./epics/E03-pathfinder-look-and-feel.md) | S0 | `████████████████████` | 100% | 3/3 | ✅ Done |
@@ -183,10 +183,6 @@ _Last regenerated: 2026-11-28 · effort-weighted (ideal days) · █ done · ▒
 
 - **E01.S2.T1** PathCreators CI (GitHub Actions): lint, type-check, tests, gitleaks, pip-audit / pnpm audit / govulncheck _(story E01.S2)_
 - **E01.S2.T2** Environment definitions (local / staging / production), config matrix and domains (D-13 default) _(story E01.S2)_
-- **E02.S1.T1** Upstream terms: decided by the owner (ADR-010). Set up the Anthropic Console org + PathCreators workspace + spend limit (human, H5); optionally ask Anthropic about non-profit/event credits → ADR-001 _(story E02.S1)_
-- **E02.S1.T2** Spike gateway + Claude Code: streaming, tool use, long sessions, error display; compare with LiteLLM → ADR-002 _(story E02.S1)_
-- **E02.S1.T3** Provider pool spike: Anthropic API key pool, cloud-provider Claude, one non-Claude provider via translation; scripted Claude Code build task per provider; failover → ADR-008 _(story E02.S1)_
-- **E02.S1.T4** Creator branding spike: a wrapper launches Claude Code with a plugin (skill, command, status line, output style, session hook); terms/attribution check → ADR-009 _(story E02.S1)_
 - **E03.S2.T1** Tokens → Tailwind theme + CSS variables (light/dark), fonts, favicon _(story E03.S2)_
 
 <!-- progress:end -->
