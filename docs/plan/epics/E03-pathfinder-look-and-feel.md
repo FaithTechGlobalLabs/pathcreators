@@ -65,6 +65,6 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [~] **E03.S2.T1** Tokens → Tailwind theme + CSS variables (light/dark), fonts, favicon · 1d · deps: —
-- [ ] **E03.S2.T2** Themed component library (shadcn/ui) with a component gallery page · 3d · deps: E03.S2.T1
-- [ ] **E03.S2.T3** App shell: header with Pathfinder link + lockup, responsive layout, skip links, focus styles; axe check in CI · 1.5d · deps: E03.S2.T2
+- [x] **E03.S2.T1** Tokens → Tailwind theme + CSS variables (light/dark), fonts, favicon · 1d · deps: —
+- [x] **E03.S2.T2** Themed component library (shadcn/ui) with a component gallery page · 3d · deps: E03.S2.T1
+- [x] **E03.S2.T3** App shell: header with Pathfinder link + lockup, responsive layout, skip links, focus styles; axe check in CI · 1.5d · deps: E03.S2.T2

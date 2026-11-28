@@ -409,14 +409,14 @@
         "fe-shell",
         "fe-components"
       ],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E03.S2.T1",
           "title": "Tokens → Tailwind theme + CSS variables (light/dark), fonts, favicon",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E03.S2.T2",
@@ -425,7 +425,7 @@
           "deps": [
             "E03.S2.T1"
           ],
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "E03.S2.T3",
@@ -434,7 +434,7 @@
           "deps": [
             "E03.S2.T2"
           ],
-          "status": "todo"
+          "status": "done"
         }
       ]
     },
