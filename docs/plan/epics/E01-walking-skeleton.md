@@ -38,7 +38,7 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [~] **E01.S1.T1** Initialise the git repo and monorepo layout (backend/, frontend/, cli/, infra/, skill/, templates/, config/, docs/adr/) with a root README · 0.5d · deps: —
+- [x] **E01.S1.T1** Initialise the git repo and monorepo layout (backend/, frontend/, cli/, infra/, skill/, templates/, config/, docs/adr/) with a root README · 0.5d · deps: —
 - [ ] **E01.S1.T2** Secrets convention: `.gitignore` check, `config/secrets.manifest.yaml`, `just check-secrets`, gitleaks pre-commit hook · 1d · deps: E01.S1.T1
   - Layout and rules: implementation-plan §6. The root `.gitignore` already exists.
 - [ ] **E01.S1.T3** Backend scaffold: uv, FastAPI app factory, pydantic-settings with `secrets_dir=.secrets`, `/healthz`, structlog + request IDs, ruff/mypy/pytest · 1d · deps: E01.S1.T2

@@ -16,14 +16,14 @@
         "fe-shell",
         "cli-core"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E01.S1.T1",
           "title": "Initialise the git repo and monorepo layout (backend/, frontend/, cli/, infra/, skill/, templates/, config/, docs/adr/) with a root README",
           "estimate_days": 0.5,
           "deps": [],
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "E01.S1.T2",

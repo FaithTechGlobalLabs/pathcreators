@@ -70,13 +70,13 @@ _Last regenerated: 2026-11-28 · effort-weighted (ideal days) · █ done · ▒
 
 ### Overall
 
-`░░░░░░░░░░░░░░░░░░░░` **0%** · 0/55 stories done · 0/163 tasks done, 0 in progress · 0/224 ideal days
+`░░░░░░░░░░░░░░░░░░░░` **0%** · 0/55 stories done · 1/163 tasks done, 0 in progress · 0.5/224 ideal days
 
 ### Milestones
 
 | Milestone | By end of | Progress | % | Stories done |
 | --- | --- | --- | ---: | ---: |
-| **M0** | S1 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/12 |
+| **M0** | S1 | `░░░░░░░░░░░░░░░░░░░░` | 1% | 0/12 |
 | **M1** | S4 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/31 |
 | **M2** | S5 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/40 |
 | **M3** | S6 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/52 |
@@ -86,7 +86,7 @@ _Last regenerated: 2026-11-28 · effort-weighted (ideal days) · █ done · ▒
 
 | Sprint | Goal | Progress | % | Stories | Effort (d) | Status |
 | --- | --- | --- | ---: | ---: | ---: | --- |
-| [S0](./sprints.md#s0--skeleton-running-brand-captured-vendor-questions-out) | Skeleton running, brand captured, vendor questions out | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/6 | 32.5 | ⏳ Not started |
+| [S0](./sprints.md#s0--skeleton-running-brand-captured-vendor-questions-out) | Skeleton running, brand captured, vendor questions out | `░░░░░░░░░░░░░░░░░░░░` | 2% | 0/6 | 32.5 | 🔄 In progress |
 | [S1](./sprints.md#s1--proven-foundations-sign-in-events-and-teams) | Proven foundations; sign in, events and teams · **M0** | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/6 | 27 | ⏳ Not started |
 | [S2](./sprints.md#s2--teams-arrive-prepared-a-builder-talks-to-claude) | Teams arrive prepared; a builder talks to Claude | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/6 | 26.5 | ⏳ Not started |
 | [S3](./sprints.md#s3--fair-share-event-windows-and-creator-environments-appear-automatically) | Fair share, event windows and Creator; environments appear automatically | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/5 | 32 | ⏳ Not started |
@@ -99,7 +99,7 @@ _Last regenerated: 2026-11-28 · effort-weighted (ideal days) · █ done · ▒
 
 | Epic | Progress | % | Stories | Effort (d) | Status |
 | --- | --- | --- | ---: | ---: | --- |
-| [E01 — A running PathCreators skeleton](./epics/E01-walking-skeleton.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/2 | 19.5 | ⏳ Not started |
+| [E01 — A running PathCreators skeleton](./epics/E01-walking-skeleton.md) | `█░░░░░░░░░░░░░░░░░░░` | 3% | 0/2 | 19.5 | 🔄 In progress |
 | [E02 — Proven foundations (validation)](./epics/E02-proven-foundations.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/5 | 15.5 | ⏳ Not started |
 | [E03 — Looks and sounds like Pathfinder](./epics/E03-pathfinder-look-and-feel.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/2 | 8 | ⏳ Not started |
 | [E04 — Sign in, set up events, form teams](./epics/E04-events-and-teams.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/3 | 16.5 | ⏳ Not started |
@@ -121,7 +121,7 @@ _Last regenerated: 2026-11-28 · effort-weighted (ideal days) · █ done · ▒
 
 | Story | Sprint | Progress | % | Tasks | Status |
 | --- | --- | --- | ---: | ---: | --- |
-| [E01.S1 — A developer runs PathCreators locally with one command](./epics/E01-walking-skeleton.md) | S0 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/9 | ⏳ Not started |
+| [E01.S1 — A developer runs PathCreators locally with one command](./epics/E01-walking-skeleton.md) | S0 | `█░░░░░░░░░░░░░░░░░░░` | 6% | 1/9 | 🔄 In progress |
 | [E01.S2 — Every merged change is checked and live on staging](./epics/E01-walking-skeleton.md) | S0 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/8 | ⏳ Not started |
 | [E02.S1 — We know builders can use Claude through our gateway](./epics/E02-proven-foundations.md) | S0 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/4 | ⏳ Not started |
 | [E02.S2 — We know Mobbin can be shared from one organisation account](./epics/E02-proven-foundations.md) | S0 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/2 | ⏳ Not started |
