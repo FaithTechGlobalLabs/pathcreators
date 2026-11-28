@@ -2,7 +2,7 @@
 
 A **zone** is a shared part of the codebase that more than one story writes. Two stories that declare the same **exclusive** zone must never run at the same time. The orchestrator enforces this with [`tools/dag.py`](./tools/dag.py) (see [`dependencies.md`](./dependencies.md)).
 
-Code a story creates inside **its own** feature folder doesn't need a zone. For example `backend/src/pathcreators/<feature>/`, `frontend/src/features/<feature>/`, a new `cli/internal/steps/<step>.go`, a new team-page section file or a new email template are all private. The extension points from **E01.S1.T9** exist so that most work is private.
+Code a story creates inside **its own** feature folder doesn't need a zone. For example `backend/src/pathcreators/<feature>/`, `frontend/src/features/<feature>/`, a new `cli/internal/setup/steps/<step>.go` or `cli/internal/doctor/checks/<check>.go`, a new team-page section file or a new email template are all private. The extension points from **E01.S1.T9** exist so that most work is private.
 
 `tools/dag.py` parses the table below (columns: zone, type, paths, rule). Add new zones here before using them in an epic file.
 

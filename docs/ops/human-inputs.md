@@ -1,14 +1,16 @@
-# Human inputs needed (H1–H8) and vendor email drafts
+# Human inputs needed (H1–H9) and vendor email drafts
 
-**Owner:** executor/orchestrator agent · **Last updated:** 2026-11-28 · **Status:** waiting on a human for every item below
+**Owner:** executor/orchestrator agent · **Last updated:** 2026-11-28 (owner decisions applied) · **Status:** H8 answered (the orchestrator reviews). The Anthropic, Mobbin and Pathfinder items are optional. The rest waits on a human.
 
 This page is the single ask to a human. Nothing here has been sent: agents never contact vendors or external parties. A human answers sections 1 and 2, sends the drafts in section 3 from a FaithTech address, and records replies as described in section 4.
 
 The build is not blocked on day one. Everything that doesn't need these inputs is already running (see [`status.md`](./status.md)).
 
+> **Owner decisions, 2026-11-28 ([ADR-010](../adr/ADR-010-internal-use-upstreams-and-accounts.md)):** PathCreators is internal (the owner's own people, not distributed). Upstreams are an Anthropic API key pool plus other LLM server providers; **Claude subscription seats are removed for good**. The **shared Mobbin account** is approved. PathCreators has **its own sign-in** (ADR-006) and does not depend on Pathfinder auth. **The orchestrator reviews and merges stories (H8).** The Anthropic (§3.1), Mobbin (§3.2) and Pathfinder (§3.3) emails are now **optional** and block nothing.
+
 ---
 
-## 1. Inputs H1–H8
+## 1. Inputs H1–H9
 
 Answer inline (edit this file or reply to the orchestrator). Secret values go **only** into `./.secrets/<name>` on the build machine, never in this file, a chat message or a commit.
 
@@ -18,22 +20,23 @@ Answer inline (edit this file or reply to the orchestrator). Secret values go **
 | **H2** | A **sandbox GitHub org** for spikes and staging, and permission to create a GitHub App in it | E02.S3, E07.S2 | Those stories wait | |
 | **H3** | DigitalOcean account/team, a separate staging project, and an API token in `.secrets/digitalocean_token`. Confirm the staging spend ceiling you're comfortable with (estimate comes from E01.S2/E02.S3). | E01.S2, E02.S3 | Infra stories wait. The local stack still works. | |
 | **H4** | DNS control for `pathcreators.faithtech.com` (D-13 default), or a staging domain we may use | E01.S2 (TLS) | Staging can't get a public URL and TLS | |
-| **H5** | Anthropic Console org access for FaithTech, a **PathCreators workspace with a spend limit**, and one API key for the spike in `.secrets/anthropic_api_key` | E02.S1 spike (end-to-end run against the real API) | The spike runs against a mock upstream only. Real streaming/tool-use/failover is unproven. **Note:** a key is enough for FaithTech staff to run the spike, but **not** for serving event participants until Anthropic answers §3.1. | |
-| **H6** | Who sends the vendor emails in section 3 (Anthropic **first**, Mobbin, Pathfinder team, Miro), and who orders the code-signing certificates | E02.S1.T1, E02.S2.T1, E02.S4 | Drafts below wait to be sent. **Risk:** vendor answers gate E06/E10, and certificates take weeks. | |
+| **H5** | Anthropic Console org access for FaithTech, a **PathCreators workspace with a spend limit**, and one API key in `.secrets/anthropic_api_key`. Optionally, credentials for one cloud-Claude or other LLM server provider for the provider-pool run. | E02.S1.T3 real-provider run, then E06 | The spike runs against mock upstreams only. Real streaming/tool-use/failover is unproven. (Terms are settled by the owner: ADR-010.) | |
+| **H6** | Who sends the Miro email (§3.4) and decides on code signing (§3.5). The Anthropic, Mobbin and Pathfinder emails are optional. | E02.S4.T2, E02.S4.T3 | Drafts below wait to be sent. Miro gates E08; certificates take weeks if they're wanted at all (§3.5, decision 0). | |
 | **H7** | A FaithTech contact for brand assets (official logo files, usage rights, lockup approval) and for approving the FaithTech skill content | E03.S1.T2, E09.S2 | We build on the brand discovered from the public site. Approval waits. | |
-| **H8** | **Who reviews merges.** Name the human reviewer(s). Every story stops at "awaiting human review" until one of them approves. | Every story | **Nothing merges.** Story branches pile up in the queue, and dependent stories can't start. This is the hard gate on throughput. | |
+| **H8** | Who reviews merges | Every story | — | **Answered 2026-11-28: the orchestrator.** Each story gets an independent review by a fresh subagent (diff + acceptance criteria + zones, not the builder's report), the real findings are fixed, then it merges. No human gate on merges. |
+| **H9** | A Mobbin **Team or Enterprise** plan and a workspace API key in `.secrets/mobbin_api_key` (costs money: owner's call) | E02.S2.T2 live call, E10.S1 | The design gateway is built and tested against a fake Mobbin backend. | |
 
-### How to review a story (H8), while there is no remote
+### Looking at a merged story (optional)
 
-Each finished story sits on its own branch in this repo (`story/<id>-<slug>`), with CI already run locally by the orchestrator. To review:
+Stories now merge without a human gate. To look at what landed, while there is no remote:
 
 ```sh
 cd /home/bisharah/ITC/faithtech/pathfinder-hackathon-management
-git log --oneline main..story/<id>-<slug>     # commits
-git diff main...story/<id>-<slug>             # the change
+git log --oneline --grep '^feat('      # one squash commit per story
+git show <commit>                      # the change
 ```
 
-Then tell the orchestrator "approve `<id>`" (or what to change). It squash-merges as `feat(<id>): <title>`, ticks the plan and re-dispatches. Stories waiting for review are listed in [`status.md`](./status.md).
+Each story's review findings and how they were handled are summarised in [`status.md`](./status.md).
 
 ---
 
@@ -43,8 +46,8 @@ Per implementation-plan §12, open decisions use their default until someone say
 
 | Decision | Default in use |
 | --- | --- |
-| D-01 upstream mix | Tier 1 Anthropic API key pool, tier 2 cloud Claude, others off. **Subscription seats stay off** until Anthropic confirms in writing. |
-| D-02 Mobbin | Builders via MCP only |
+| D-01 upstream mix | **Decided by the owner (ADR-010):** tier 1 Anthropic API key pool; tier 2 cloud Claude and other LLM server providers (each enabled per event after the GW-15 capability test). Subscription seats removed. |
+| D-02 Mobbin | Shared org account (owner decision, ADR-010); builders via MCP only |
 | D-03 Miro | Board per team |
 | D-04 scale | Medium: 50 teams × 6 |
 | D-13 domain | `pathcreators.faithtech.com` |
@@ -56,7 +59,9 @@ Per implementation-plan §12, open decisions use their default until someone say
 
 Send from a FaithTech address. Replace `[brackets]`. Each draft lists what we need back, so the reply can go straight into the ADR.
 
-### 3.1 Anthropic: an agreement for FaithTech-funded Claude Code at events (E02.S1.T1 → ADR-001) — **send first**
+### 3.1 Anthropic: an agreement for FaithTech-funded Claude Code at events (E02.S1.T1 → ADR-001) — **optional**
+
+> **Optional since 2026-11-28.** The owner decided PathCreators is internal and accepted the terms risk (ADR-010). Send this only if you want Anthropic's written view or non-profit credits. Nothing waits on it. If you do send it, drop every mention of subscription seats and describe the users as the owner's own people.
 
 > **Read first (from E02.S1, quote verified by the orchestrator on 2026-11-28):** Anthropic's Claude Code *Legal and compliance* page (https://code.claude.com/docs/en/legal-and-compliance), under "Can customers offer Claude Code in their products?", says: *"Unless we've mutually agreed otherwise … Customers may not pay for, resell, or intermediate Claude usage on their end users' behalf. Each end user must authenticate with their own Anthropic API key, Claude subscription plan credentials, or 3P inference provider credential (Amazon Bedrock, Google Cloud's Agent Platform, Microsoft Foundry). That usage is billed directly to the end user."* There is a carve-out for keys used by "the customer's own authorized users", billed to the key owner and "not resold or intermediated".
 >
@@ -95,7 +100,9 @@ Send from a FaithTech address. Replace `[brackets]`. Each draft lists what we ne
 
 **If Anthropic says no:** the fallback is that each builder signs in to Claude Code with their own account or key (which breaks success metric M-3 and much of E06's gateway, quota and metering scope), or FaithTech negotiates later. That would be an M0 re-plan, not something the orchestrator can decide.
 
-### 3.2 Mobbin: one organisation account distributed through a gateway (E02.S2.T1 → ADR-003)
+### 3.2 Mobbin: one organisation account distributed through a gateway (E02.S2.T1 → ADR-003) — **optional**
+
+> **Optional since 2026-11-28.** The owner approved the shared account for internal use (ADR-010, recorded in ADR-003). Send this only for limits/caching detail or a discount. Nothing waits on it.
 
 > **Read first (from E02.S2 research, verified 2026-11-28):** Mobbin's public Terms (https://mobbin.com/terms) currently **forbid** what C-10 assumes. Cl. 4.1: "any form of account sharing (i.e. one account used by multiple users) is strictly prohibited." Cl. 3.5 limits the API/MCP to "personal or internal business use" and bans reselling or sublicensing access. Cl. 3.2 bans caching. So this email asks for a **written exception or a dedicated licence**, not a confirmation. Also from public docs: the REST API (`POST /v1/screens/search`, workspace API key, 60 requests/min per workspace) needs a Team or Enterprise plan. Mobbin's own MCP uses per-user OAuth, so it can't sit behind one FaithTech identity. No non-profit pricing is listed. Details: `docs/adr/ADR-003-mobbin-distribution.md` (story branch `story/E02.S2-mobbin-spike`).
 
@@ -127,7 +134,9 @@ Send from a FaithTech address. Replace `[brackets]`. Each draft lists what we ne
 
 **What we need back:** a written licence or exception covering Q1 (with plan and seats), API key and rate-limit details, result-sharing and caching rules, pricing. → ADR-003. **If refused:** fallback from requirements §14 (drop the design-gateway MCP; teams use Mobbin directly, or negotiate later). That would remove C-10 / DES-* scope from E10.
 
-### 3.3 Pathfinder team: sign-in for PathCreators (E02.S4.T1 → ADR-006)
+### 3.3 Pathfinder team: sign-in for PathCreators (E02.S4.T1 → ADR-006) — **no longer needed for sign-in**
+
+> **Superseded 2026-11-28.** PathCreators has its own accounts and sign-in (ADR-006, owner decision). The only thing still worth asking the Pathfinder team is a navigation link to PathCreators, which is optional. The draft below is kept for the record.
 
 > **Read first (from E02.S4 passive discovery, 2026-11-28):** Pathfinder signs in with **Supabase Auth (email + password)**, the site is built with Lovable, and `https://pathfinder.faithtech.com/.well-known/openid-configuration` returns 404. So **there is no OIDC provider today**. Supabase stores the session per browser, so a Pathfinder login won't carry over to a PathCreators sub-domain on its own. Pathfinder already has a "Team Miro Board" feature (edge function `create-miro-board`), see §3.4. Details: `docs/adr/ADR-006-pathfinder-auth.md` (branch `story/E02.S4-auth-miro-signing`). **Plan impact:** E04.S1 (critical path) builds sign-in behind an identity-provider interface. If there's no committed answer by the S0 demo, it ships the magic-link fallback first.
 
@@ -158,7 +167,7 @@ Send from a FaithTech address. Replace `[brackets]`. Each draft lists what we ne
 
 ### 3.4 Miro: a board per team, editable without accounts (E02.S4.T2 → ADR-007)
 
-> **Read first (from E02.S4):** Pathfinder already creates a Miro board per team: its public bundle calls an edge function `create-miro-board` and shows a "Team Miro Board" panel. So a FaithTech Miro app and template probably already exist, and **reusing it is the cheapest option**. Ask the Pathfinder team (they may answer with §3.3) and FaithTech's Miro admin. Miro's Free plan allows only 3 editable boards. Miro lists a 30% non-profit discount. Details: `docs/adr/ADR-007-miro-boards.md`. A one-hour check on a test team settles the rest: copy a board, set it to "anyone with the link can edit", edit it in a private window, embed it.
+> **Read first (from E02.S4):** Pathfinder already creates a Miro board per team: its public bundle calls an edge function `create-miro-board` and shows a "Team Miro Board" panel. So a FaithTech Miro app and template probably already exist, and **reusing it is the cheapest option**. **Update 2026-11-28:** to stay independent of Pathfinder (as with sign-in), PathCreators plans its **own** Miro app and template (ADR-007); drop Q3 below unless the admin wants to share Pathfinder's template board. Miro's Free plan allows only 3 editable boards. Miro lists a 30% non-profit discount. Details: `docs/adr/ADR-007-miro-boards.md`. A one-hour check on a test team settles the rest: copy a board, set it to "anyone with the link can edit", edit it in a private window, embed it.
 
 **To:** FaithTech's Miro workspace admin, cc the Pathfinder lead (for Q3)
 **Subject:** A Miro board per build-night team — can PathCreators reuse Pathfinder's setup?
@@ -204,8 +213,9 @@ Send from a FaithTech address. Replace `[brackets]`. Each draft lists what we ne
 > Thanks,
 > [name]
 
-**Decisions the human must make first** (from `docs/vendor/code-signing.md` §0, branch `story/E02.S4-auth-miro-signing`):
+**Decisions the human must make first** (from `docs/vendor/code-signing.md`):
 
+0. **Are certificates still wanted?** PathCreators is now internal (ADR-010). Gatekeeper and SmartScreen act on downloads marked as coming from the internet; a checksum-verified scripted install may avoid most warnings for the owner's own people. Decide this before anyone starts D-U-N-S or identity validation. The guide lists the trade-offs.
 1. Which **legal entity** signs? It must be a registered entity, not a brand name.
 2. Who is the **Apple Account Holder**? They need legal authority to bind FaithTech, and a role mailbox on the FaithTech domain.
 3. Apply for Apple's **non-profit fee waiver**, or pay US$99/year?
@@ -225,6 +235,7 @@ The brand discovery agent is preparing a ready-to-send review pack at `docs/bran
 - Put each vendor reply (or a summary with the date and sender) in the matching ADR under `docs/adr/`, and change its status from *Proposed* to *Accepted* (or record the fallback).
 - Tell the orchestrator when a secret has been placed in `./.secrets/`, by **file name only**.
 - The questions in section 3 are refined as the research stories report back. Changelog:
+  - 2026-11-28 (owner decisions): H8 answered (the orchestrator reviews); H9 (Mobbin plan + key) added; §3.1–§3.3 optional or superseded (ADR-010, ADR-006); §3.4 plans PathCreators' own Miro app; §3.5 adds decision 0 (are certificates still needed for an internal tool?).
   - 2026-11-28: §3.2 Mobbin rewritten after E02.S2 found that Mobbin's Terms forbid account sharing; it now asks for a licence/exception.
   - 2026-11-28: §3.3 Pathfinder rewritten after E02.S4 found Supabase email/password auth and no OIDC; §3.4 Miro now asks to reuse Pathfinder's existing `create-miro-board`; §3.5 lists the certificate decisions.
   - 2026-11-28: §3.1 Anthropic rewritten as a request for an agreement, after E02.S1 found that Claude Code's terms forbid paying for or intermediating end users' usage unless Anthropic agrees otherwise.
