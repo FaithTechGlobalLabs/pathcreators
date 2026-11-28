@@ -10,7 +10,8 @@
 > 3. PathCreators has **its own accounts and sign-in** (ADR-006). It does not depend on Pathfinder auth.
 > 4. **The orchestrator is the reviewer (H8).** Each story gets an independent review from a fresh subagent before the merge (§6.3), then the loop continues without stopping.
 > 5. The Anthropic, Mobbin and Pathfinder vendor emails are optional and block nothing.
-> 6. Still stop and ask for: spending money, cloud resources, DNS, publishing or anything outward-facing, contacting vendors, and the M0 go/no-go (E02.S5).
+> 6. ~~Still stop and ask for … the M0 go/no-go~~ **Superseded the same day by full autonomy ([ADR-011](../adr/ADR-011-autonomous-local-first-delivery.md)):** the orchestrator decides everything, including M0, and never waits for a human. Missing inputs get local stand-ins: a local bare remote (`/home/bisharah/ITC/faithtech/pc-remote.git`), k3d as staging, fakes for GitHub, vendors and LLM upstreams, and a simulated pilot event. A task is `[x]` only when its acceptance criteria are verified locally. Going live is written down in `docs/ops/go-live.md`. **Hard limits:** never spend money, create paid cloud resources, contact vendors or people, or publish anything.
+> 7. When everything is merged and `dag.py check`, `update_progress.py --check` and a full-history gitleaks scan are green: write `docs/ops/FINAL.md`, put `BUILD COMPLETE` on the first line of `docs/ops/status.md`, and commit.
 
 Read this page end to end before doing anything. It tells you:
 - what to build and in what order
@@ -200,7 +201,7 @@ how to run the demo, test results, anything you could not do and why.
 | --- | --- |
 | Vendor or terms questions (Miro, certificates; Anthropic and Mobbin are settled by the owner in ADR-010) | Draft the message, then hand it to the human to send. **Never contact vendors yourself.** Record answers in ADRs. |
 | An open decision **D-xx** blocks a story | Use the **default** in implementation-plan §12 and say so in the story's PR. Escalate only if the default is clearly wrong. |
-| **M0 go/no-go** (end of S1, story E02.S5) | Present the ADR-001…009 outcomes and stop for a human decision before E06+ starts in earnest |
+| **M0 go/no-go** (end of S1, story E02.S5) | **Decide it yourself** on the evidence (ADR-011) and record it in an ADR and `status.md`. |
 | Anything that spends money (DO resources beyond staging sizing, API credits, certificates, domains) | Ask first |
 | Anything outward-facing (publishing, emailing participants, DNS for production, making repos public) | Ask first |
 | An agent needs an undeclared zone, or the plan needs to change | Edit the epic/zones file yourself (you own the plan), run `dag.py check`, and note the change in the next status report |
