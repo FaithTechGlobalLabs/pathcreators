@@ -1,0 +1,53 @@
+# PathCreators delivery status
+
+**Updated:** 2026-11-28 (session 1, Sprint 0 day 1) · **Machine:** bosh (Linux) · **Remote:** none (H1 missing; the orchestrator is the local merge queue)
+
+## Progress (from [`../plan/index.md`](../plan/index.md))
+
+- **Overall:** 2% · 0/55 stories · 1/163 tasks done, 9 in progress
+- **Sprint S0:** 15% · 0/6 stories
+- **M0 (end of S1):** 8% · 0/12 stories
+
+## Stories merged
+
+None yet. Bootstrap task **E01.S1.T1** is done on `main` (git repo, monorepo folders, root README; gitleaks clean).
+
+## Stories running
+
+| Story | Branch / worktree | Zones held | Notes |
+| --- | --- | --- | --- |
+| ⭐ E01.S1 Local skeleton + extension points | `story/E01.S1-local-skeleton` · `../pc-worktrees/E01.S1` | root, be-core, fe-shell, cli-core | Critical path. T2–T9. |
+| ⭐ E03.S1 Pathfinder brand discovery | `story/E03.S1-brand-discovery` · `../pc-worktrees/E03.S1` | docs-brand | Critical path. Headless Playwright. T1 + T3; T2 needs FaithTech (H7). |
+| E02.S1 Claude gateway, provider pool, Creator branding spikes | `story/E02.S1-claude-gateway-spikes` · `../pc-worktrees/E02.S1` | — | Mock upstream only (no H5). ADR-001/002/008/009 as Proposed. |
+| E02.S2 Mobbin licence + spike | `story/E02.S2-mobbin-spike` · `../pc-worktrees/E02.S2` | — | Public research, ADR-003 Proposed, MCP spike with fake client. |
+| E02.S4 Pathfinder auth, Miro, code signing | `story/E02.S4-auth-miro-signing` · `../pc-worktrees/E02.S4` | — | Passive discovery + docs research; ADR-006/007 Proposed; cert ordering guide. |
+
+## Awaiting human review (H8)
+
+None yet.
+
+## Blocked, and what unblocks it
+
+| Item | Blocked on | Unblocks with |
+| --- | --- | --- |
+| **Every merge** | **H8**: no human reviewer named | Name a reviewer ([human-inputs §1](./human-inputs.md#1-inputs-h1h8)) |
+| E02.S1.T1, E02.S2.T1, E02.S4.T1–T3 (vendor answers, cert order) | H6: nobody to send the drafts | Send the drafts in [human-inputs §3](./human-inputs.md#3-drafts-to-send) |
+| E02.S1 real-API run (T2/T3 end to end) | H5: Anthropic Console + key | Key in `.secrets/anthropic_api_key` |
+| E02.S2.T2 real Mobbin call | Mobbin answer + credential | Mobbin reply, then `.secrets/mobbin_api_key` |
+| E01.S2 CI + staging, E02.S3 | H1, H2, H3, H4 (and E01.S1 merged) | Repo/remote, sandbox GitHub org, DO token, domain |
+| E03.S1.T2 brand approval | H7 | A FaithTech brand contact |
+
+## Decisions taken on defaults
+
+- All §12 defaults in force (D-01 API key pool first, subscription seats off; D-02 builders via MCP only; D-03 board per team; D-04 medium; D-13 `pathcreators.faithtech.com`; D-15 "Creator").
+- **E02.S1 T2–T4 started before T1 (Anthropic's written answer)**, against a mock upstream only, per handover §10 risk 2 ("build behind interfaces with the defaults"). No real LLM API is called and no one's Claude login is used. ADRs stay *Proposed* until Anthropic answers.
+- Local ports for the pc- stack: Postgres 58432, Redis 58379, Mailpit 58025/58026, API 58000, web 58173 (all 127.0.0.1); spikes use 58600–58799.
+- Pre-flight: go 1.27.4, just 1.59.0, k3d 5.9.0, terraform 1.17.2 installed into `~/.local` (checksums verified). Python 3.12 is the system 3.12.3.
+
+## Critical-path delta
+
+On plan (day 1). E01.S1 (8d) and E03.S1 (2.5d) are both staffed. **Risk:** without an H8 reviewer, E01.S1 can't merge, and E03.S2 → E04.S1 → … stall behind it.
+
+## Next dispatch
+
+When E01.S1 merges: **E03.S2** ⭐ (needs E03.S1 too) and **E01.S2** (needs H1/H3/H4 for its infra half). After E01.S2: E02.S3, E14.S3.
