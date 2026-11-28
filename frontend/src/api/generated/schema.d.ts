@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The audit log, newest first (admins) */
+        get: operations["read_audit_log_api_audit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/me": {
         parameters: {
             query?: never;
@@ -124,6 +141,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The events you manage, soonest first */
+        get: operations["read_events_api_events_get"];
+        put?: never;
+        /** Create an event */
+        post: operations["create_api_events_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a new event starts with */
+        get: operations["read_defaults_api_events_defaults_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/{event_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One event, with its capacity estimate */
+        get: operations["read_event_api_events__event_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change an event */
+        patch: operations["change_event_api_events__event_id__patch"];
+        trace?: never;
+    };
+    "/api/events/{event_id}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The event's audit log, newest first */
+        get: operations["read_event_audit_api_events__event_id__audit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -179,6 +266,115 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AuditActorOut */
+        AuditActorOut: {
+            /**
+             * Name
+             * @description The user's display name, or which part of the system acted
+             */
+            name: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "user" | "system";
+            /** User Id */
+            user_id: string | null;
+        };
+        /** AuditEntryOut */
+        AuditEntryOut: {
+            /**
+             * Action
+             * @example event.created
+             */
+            action: string;
+            actor: components["schemas"]["AuditActorOut"];
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Details */
+            details: {
+                [key: string]: unknown;
+            };
+            /** Event Id */
+            event_id: string | null;
+            /** Seq */
+            seq: number;
+            /** Target Id */
+            target_id: string | null;
+            /** Target Type */
+            target_type: string;
+            /** Team Id */
+            team_id: string | null;
+        };
+        /** AuditPageOut */
+        AuditPageOut: {
+            /** Entries */
+            entries: components["schemas"]["AuditEntryOut"][];
+            /**
+             * Next Before
+             * @description Pass as `before` to get the next (older) page; null when there is none
+             */
+            next_before: number | null;
+        };
+        /** CapacityCheckOut */
+        CapacityCheckOut: {
+            /**
+             * Available
+             * @description Upstream capacity; null when it isn't set
+             */
+            available: number | null;
+            /**
+             * Expected
+             * @description Expected load if every team is full and uses its quota, at peak, including overlapping events
+             */
+            expected: number;
+            /**
+             * Label
+             * @description What is compared, in plain words
+             */
+            label: string;
+            measure: components["schemas"]["Measure"];
+            /**
+             * Percent
+             * @description Expected load as a % of capacity; null when capacity is unset or 0
+             */
+            percent: number | null;
+            service: components["schemas"]["Service"];
+            status: components["schemas"]["CheckStatus"];
+        };
+        /**
+         * CapacityOut
+         * @description EVT-02: expected load against upstream capacity. A warning never blocks saving.
+         */
+        CapacityOut: {
+            /** Checks */
+            checks: components["schemas"]["CapacityCheckOut"][];
+            /**
+             * Overlapping Events
+             * @description Other events whose AI access overlaps; their load is included
+             */
+            overlapping_events: number;
+            /**
+             * Peak Factor
+             * @description How much busier the busiest hour is assumed to be
+             */
+            peak_factor: number;
+            /**
+             * Source
+             * @description Where the capacity numbers come from
+             */
+            source: string;
+            /** @description `warning`: some load is over capacity (or capacity is 0); `unknown`: some capacity isn't set */
+            status: components["schemas"]["EstimateStatus"];
+        };
+        /**
+         * CheckStatus
+         * @enum {string}
+         */
+        CheckStatus: "ok" | "over" | "no_capacity" | "unknown";
         /** CodeIn */
         CodeIn: {
             /** Code */
@@ -199,6 +395,162 @@ export interface components {
          * @enum {string}
          */
         DatabaseState: "connected" | "unavailable" | "not_configured";
+        /**
+         * EstimateStatus
+         * @enum {string}
+         */
+        EstimateStatus: "ok" | "warning" | "unknown";
+        /**
+         * EventDefaultsOut
+         * @description What a new event starts with.
+         */
+        EventDefaultsOut: {
+            /**
+             * Timezone
+             * @description IANA zone new events start with
+             */
+            timezone: string;
+        };
+        /**
+         * EventIn
+         * @description A new event. Times need a time zone (ISO 8601 with an offset, e.g. ``…T18:00:00Z``).
+         */
+        EventIn: {
+            /**
+             * Build Starts At
+             * Format: date-time
+             */
+            build_starts_at: string;
+            default_quotas: components["schemas"]["QuotasIn"];
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Max Team Size */
+            max_team_size: number;
+            /** Max Teams */
+            max_teams: number;
+            /** Name */
+            name: string;
+            /**
+             * Spend Cap Usd
+             * @description Hard spend cap per team, whole US dollars
+             */
+            spend_cap_usd: number;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Timezone
+             * @description IANA zone the event happens in; defaults to the platform's default zone
+             * @example Asia/Beirut
+             */
+            timezone?: string | null;
+            /**
+             * Window Closes At
+             * Format: date-time
+             * @description When AI and design access closes
+             */
+            window_closes_at: string;
+            /**
+             * Window Opens At
+             * Format: date-time
+             * @description When AI and design access opens
+             */
+            window_opens_at: string;
+        };
+        /** EventOut */
+        EventOut: {
+            /**
+             * Build Starts At
+             * Format: date-time
+             */
+            build_starts_at: string;
+            capacity: components["schemas"]["CapacityOut"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            default_quotas: components["schemas"]["QuotasOut"];
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Locked Fields
+             * @description Fields that can't change any more because AI access has opened
+             */
+            locked_fields: string[];
+            /** Max Team Size */
+            max_team_size: number;
+            /** Max Teams */
+            max_teams: number;
+            /** Name */
+            name: string;
+            /** Spend Cap Usd */
+            spend_cap_usd: number;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            status: components["schemas"]["EventStatus"];
+            /** Timezone */
+            timezone: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Window Closes At
+             * Format: date-time
+             */
+            window_closes_at: string;
+            /**
+             * Window Opens At
+             * Format: date-time
+             */
+            window_opens_at: string;
+        };
+        /**
+         * EventPatch
+         * @description Only the fields to change. Once AI access opens, only the name, team limits and spend
+         *     cap can change (409 ``event_locked`` otherwise).
+         */
+        EventPatch: {
+            /** Build Starts At */
+            build_starts_at?: string | null;
+            default_quotas?: components["schemas"]["QuotasPatch"] | null;
+            /** Ends At */
+            ends_at?: string | null;
+            /** Max Team Size */
+            max_team_size?: number | null;
+            /** Max Teams */
+            max_teams?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Spend Cap Usd */
+            spend_cap_usd?: number | null;
+            /** Starts At */
+            starts_at?: string | null;
+            /** Timezone */
+            timezone?: string | null;
+            /** Window Closes At */
+            window_closes_at?: string | null;
+            /** Window Opens At */
+            window_opens_at?: string | null;
+        };
         /** EventRoleOut */
         EventRoleOut: {
             /**
@@ -209,6 +561,11 @@ export interface components {
             /** Role */
             role: string;
         };
+        /**
+         * EventStatus
+         * @enum {string}
+         */
+        EventStatus: "upcoming" | "open" | "ended";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -240,11 +597,57 @@ export interface components {
              */
             email_hint: string;
         };
+        /**
+         * Measure
+         * @enum {string}
+         */
+        Measure: "tokens_per_hour" | "requests_per_hour" | "concurrent_builders";
         /** ProfileIn */
         ProfileIn: {
             /** Display Name */
             display_name: string;
         };
+        /** QuotasIn */
+        QuotasIn: {
+            /**
+             * Ai Requests
+             * @description AI requests per team for the whole event
+             */
+            ai_requests: number;
+            /**
+             * Ai Tokens
+             * @description AI tokens per team for the whole event
+             */
+            ai_tokens: number;
+            /**
+             * Design Requests
+             * @description Design gateway (Mobbin) calls per team
+             */
+            design_requests: number;
+        };
+        /** QuotasOut */
+        QuotasOut: {
+            /** Ai Requests */
+            ai_requests: number;
+            /** Ai Tokens */
+            ai_tokens: number;
+            /** Design Requests */
+            design_requests: number;
+        };
+        /** QuotasPatch */
+        QuotasPatch: {
+            /** Ai Requests */
+            ai_requests?: number | null;
+            /** Ai Tokens */
+            ai_tokens?: number | null;
+            /** Design Requests */
+            design_requests?: number | null;
+        };
+        /**
+         * Service
+         * @enum {string}
+         */
+        Service: "ai" | "design";
         /** SessionOut */
         SessionOut: {
             /** Authenticated */
@@ -347,6 +750,44 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    read_audit_log_api_audit_get: {
+        parameters: {
+            query?: {
+                event_id?: string | null;
+                team_id?: string | null;
+                action?: string | null;
+                target_type?: string | null;
+                target_id?: string | null;
+                before?: number | null;
+                /** @description Entries per page */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditPageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_me_api_auth_me_get: {
         parameters: {
             query?: never;
@@ -568,6 +1009,180 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+        };
+    };
+    read_events_api_events_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventOut"][];
+                };
+            };
+        };
+    };
+    create_api_events_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_defaults_api_events_defaults_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventDefaultsOut"];
+                };
+            };
+        };
+    };
+    read_event_api_events__event_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_event_api_events__event_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_event_audit_api_events__event_id__audit_get: {
+        parameters: {
+            query?: {
+                team_id?: string | null;
+                before?: number | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditPageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

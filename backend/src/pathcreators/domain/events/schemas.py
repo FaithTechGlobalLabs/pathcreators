@@ -1,0 +1,231 @@
+"""Request and response bodies for /api/events."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Any
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+
+from pathcreators.domain.events.capacity import (
+    CapacityCheck,
+    CapacityEstimate,
+    CheckStatus,
+    EstimateStatus,
+    Measure,
+    Service,
+)
+from pathcreators.domain.events.models import NAME_MAX_LENGTH, TIMEZONE_MAX_LENGTH, Event
+from pathcreators.domain.events.service import EventStatus, locked_fields, status_of
+from pathcreators.domain.events.settings import EventSettings
+from pathcreators.domain.events.validation import EventDraft, api_field
+from pathcreators.settings import get_settings
+
+
+class QuotasIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ai_tokens: int = Field(description="AI tokens per team for the whole event")
+    ai_requests: int = Field(description="AI requests per team for the whole event")
+    design_requests: int = Field(description="Design gateway (Mobbin) calls per team")
+
+
+class QuotasPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ai_tokens: int | None = None
+    ai_requests: int | None = None
+    design_requests: int | None = None
+
+
+class EventIn(BaseModel):
+    """A new event. Times need a time zone (ISO 8601 with an offset, e.g. ``…T18:00:00Z``)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # Lengths are checked again, with friendlier words, by the validation rules.
+    name: str = Field(max_length=NAME_MAX_LENGTH * 2)
+    timezone: str | None = Field(
+        default=None,
+        max_length=TIMEZONE_MAX_LENGTH,
+        description="IANA zone the event happens in; defaults to the platform's default zone",
+        examples=["Asia/Beirut"],
+    )
+    starts_at: AwareDatetime
+    ends_at: AwareDatetime
+    build_starts_at: AwareDatetime
+    window_opens_at: AwareDatetime = Field(description="When AI and design access opens")
+    window_closes_at: AwareDatetime = Field(description="When AI and design access closes")
+    max_teams: int
+    max_team_size: int
+    default_quotas: QuotasIn
+    spend_cap_usd: int = Field(description="Hard spend cap per team, whole US dollars")
+
+    def draft(self) -> EventDraft:
+        return EventDraft(
+            name=self.name,
+            timezone=self.timezone or get_settings(EventSettings).events_default_timezone,
+            starts_at=self.starts_at,
+            ends_at=self.ends_at,
+            build_starts_at=self.build_starts_at,
+            window_opens_at=self.window_opens_at,
+            window_closes_at=self.window_closes_at,
+            max_teams=self.max_teams,
+            max_team_size=self.max_team_size,
+            quota_ai_tokens=self.default_quotas.ai_tokens,
+            quota_ai_requests=self.default_quotas.ai_requests,
+            quota_design_requests=self.default_quotas.design_requests,
+            spend_cap_usd=self.spend_cap_usd,
+        )
+
+
+class EventPatch(BaseModel):
+    """Only the fields to change. Once AI access opens, only the name, team limits and spend
+    cap can change (409 ``event_locked`` otherwise)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = Field(default=None, max_length=NAME_MAX_LENGTH * 2)
+    timezone: str | None = Field(default=None, max_length=TIMEZONE_MAX_LENGTH)
+    starts_at: AwareDatetime | None = None
+    ends_at: AwareDatetime | None = None
+    build_starts_at: AwareDatetime | None = None
+    window_opens_at: AwareDatetime | None = None
+    window_closes_at: AwareDatetime | None = None
+    max_teams: int | None = None
+    max_team_size: int | None = None
+    default_quotas: QuotasPatch | None = None
+    spend_cap_usd: int | None = None
+
+    def changes(self) -> dict[str, Any]:
+        """Draft field names to new values, for fields that were sent (null means unchanged)."""
+        out: dict[str, Any] = {
+            name: getattr(self, name)
+            for name in self.model_fields_set
+            if name != "default_quotas" and getattr(self, name) is not None
+        }
+        if self.default_quotas is not None:
+            for key, value in self.default_quotas.model_dump(exclude_none=True).items():
+                out[f"quota_{key}"] = value
+        return out
+
+
+class QuotasOut(BaseModel):
+    ai_tokens: int
+    ai_requests: int
+    design_requests: int
+
+
+CHECK_LABELS: dict[tuple[Service, Measure], str] = {
+    (Service.AI, Measure.TOKENS_PER_HOUR): "AI tokens per hour",
+    (Service.AI, Measure.REQUESTS_PER_HOUR): "AI requests per hour",
+    (Service.AI, Measure.CONCURRENT_BUILDERS): "Builders using AI at the same time",
+    (Service.DESIGN, Measure.REQUESTS_PER_HOUR): "Design searches per hour (Mobbin)",
+}
+
+
+class CapacityCheckOut(BaseModel):
+    service: Service
+    measure: Measure
+    label: str = Field(description="What is compared, in plain words")
+    expected: int = Field(
+        description="Expected load if every team is full and uses its quota, at peak, "
+        "including overlapping events"
+    )
+    available: int | None = Field(description="Upstream capacity; null when it isn't set")
+    percent: int | None = Field(
+        description="Expected load as a % of capacity; null when capacity is unset or 0"
+    )
+    status: CheckStatus
+
+    @classmethod
+    def of(cls, check: CapacityCheck) -> CapacityCheckOut:
+        return cls(
+            service=check.service,
+            measure=check.measure,
+            label=CHECK_LABELS[(check.service, check.measure)],
+            expected=check.expected,
+            available=check.available,
+            percent=check.percent,
+            status=check.status,
+        )
+
+
+class CapacityOut(BaseModel):
+    """EVT-02: expected load against upstream capacity. A warning never blocks saving."""
+
+    status: EstimateStatus = Field(
+        description="`warning`: some load is over capacity (or capacity is 0); "
+        "`unknown`: some capacity isn't set"
+    )
+    source: str = Field(description="Where the capacity numbers come from")
+    peak_factor: float = Field(description="How much busier the busiest hour is assumed to be")
+    overlapping_events: int = Field(
+        description="Other events whose AI access overlaps; their load is included"
+    )
+    checks: list[CapacityCheckOut]
+
+    @classmethod
+    def of(cls, estimate: CapacityEstimate) -> CapacityOut:
+        return cls(
+            status=estimate.status,
+            source=estimate.source,
+            peak_factor=estimate.peak_factor,
+            overlapping_events=estimate.overlapping_events,
+            checks=[CapacityCheckOut.of(c) for c in estimate.checks],
+        )
+
+
+class EventOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    timezone: str
+    starts_at: datetime
+    ends_at: datetime
+    build_starts_at: datetime
+    window_opens_at: datetime
+    window_closes_at: datetime
+    max_teams: int
+    max_team_size: int
+    default_quotas: QuotasOut
+    spend_cap_usd: int
+    status: EventStatus
+    locked_fields: list[str] = Field(
+        description="Fields that can't change any more because AI access has opened"
+    )
+    capacity: CapacityOut
+    created_at: datetime
+    updated_at: datetime
+
+    @classmethod
+    def of(cls, event: Event, *, now: datetime, capacity: CapacityEstimate) -> EventOut:
+        return cls(
+            id=event.id,
+            name=event.name,
+            timezone=event.timezone,
+            starts_at=event.starts_at,
+            ends_at=event.ends_at,
+            build_starts_at=event.build_starts_at,
+            window_opens_at=event.window_opens_at,
+            window_closes_at=event.window_closes_at,
+            max_teams=event.max_teams,
+            max_team_size=event.max_team_size,
+            default_quotas=QuotasOut(
+                ai_tokens=event.quota_ai_tokens,
+                ai_requests=event.quota_ai_requests,
+                design_requests=event.quota_design_requests,
+            ),
+            spend_cap_usd=event.spend_cap_usd,
+            status=status_of(event, now),
+            locked_fields=[api_field(f) for f in locked_fields(event, now)],
+            capacity=CapacityOut.of(capacity),
+            created_at=event.created_at,
+            updated_at=event.updated_at,
+        )
+
+
+class EventDefaultsOut(BaseModel):
+    """What a new event starts with."""
+
+    timezone: str = Field(description="IANA zone new events start with")

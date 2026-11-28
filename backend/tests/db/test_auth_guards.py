@@ -27,6 +27,7 @@ from pathcreators.security.auth.roles import (
 )
 from pathcreators.settings import Environment
 from tests.db._auth_support import AuthHarness, auth_harness
+from tests.db._events_support import insert_event
 
 EVENT_A = uuid.uuid4()
 EVENT_B = uuid.uuid4()
@@ -107,6 +108,8 @@ async def _grant(auth: AuthHarness, email: str, role: Role, event: uuid.UUID | N
     async with database.session() as db:
         user = await find_user_by_email(db, email)
         assert user is not None
+        if event is not None:
+            await insert_event(db, event)  # role_grants.event_id references events (E04.S2)
         await grant_role(db, user.id, role, event_id=event)
         await db.commit()
 

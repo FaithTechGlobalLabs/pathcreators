@@ -101,8 +101,10 @@ def test_cd_builds_on_main_and_promotes_the_staged_digests_to_production() -> No
 
 def test_cd_syncs_exactly_the_app_secrets_in_the_manifest() -> None:
     manifest = load_yaml(REPO_ROOT / "config" / "secrets.manifest.yaml")["secrets"]
+    # Terraform writes the database and Redis URLs (Secret pathcreators-infra), not CD.
     wanted = {e["name"] for e in manifest if "staging" in e["environments"]} - {
         "database_url",
+        "database_migrations_url",
         "redis_url",
     }
     step = next(

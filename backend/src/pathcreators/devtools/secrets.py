@@ -8,9 +8,16 @@ manifest, and exits non-zero when a required secret is missing or empty.
 
 ``init`` writes dev-only values for manifest entries marked ``local: generate`` that do not
 exist yet. It never overwrites a password or key and never prints a value. The one thing it
-rewrites is a *generated* local ``database_url`` / ``redis_url`` whose port no longer matches
-``PC_POSTGRES_PORT`` / ``PC_REDIS_PORT`` (or whose password no longer matches
-``postgres_password``), so moving the stack to another port just works.
+rewrites is a *generated* local URL (``database_migrations_url``, ``database_url``,
+``redis_url``) whose port no longer matches ``PC_POSTGRES_PORT`` / ``PC_REDIS_PORT`` (or, for
+the owner URL, whose password no longer matches ``postgres_password``), so moving the stack to
+another port just works.
+
+Locally there are two database users: ``pathcreators`` owns the schema (compose creates it
+with ``postgres_password``; migrations use ``database_migrations_url``), and
+``pathcreators_app`` is the app's least-privilege role (``database_url``, with its own random
+password; the first migration creates it). A ``database_url`` from before the split, which
+pointed at the owner, is rewritten to the app role.
 
 Both are wrapped by ``just check-secrets`` and ``just init-secrets``.
 """
@@ -224,6 +231,11 @@ DEFAULT_REDIS_PORT = "58379"
 _LOCAL_DATABASE_URL = re.compile(
     r"^postgresql\+asyncpg://pathcreators:(?P<password>[^@/\s]+)@127\.0\.0\.1:(?P<port>\d+)/pathcreators$"
 )
+"""The schema owner's local URL (``database_migrations_url``; ``database_url`` before the split)."""
+_LOCAL_APP_DATABASE_URL = re.compile(
+    r"^postgresql\+asyncpg://pathcreators_app:(?P<password>[^@/\s]+)@127\.0\.0\.1:(?P<port>\d+)/pathcreators$"
+)
+LOCAL_APP_ROLE = "pathcreators_app"
 _LOCAL_REDIS_URL = re.compile(r"^redis://127\.0\.0\.1:(?P<port>\d+)/0$")
 
 
@@ -235,25 +247,31 @@ def _redis_port() -> str:
     return os.environ.get("PC_REDIS_PORT") or DEFAULT_REDIS_PORT
 
 
-def _local_database_url(password: str, port: str) -> str:
-    return f"postgresql+asyncpg://pathcreators:{password}@127.0.0.1:{port}/pathcreators"
+def _local_database_url(password: str, port: str, user: str = "pathcreators") -> str:
+    return f"postgresql+asyncpg://{user}:{password}@127.0.0.1:{port}/pathcreators"
 
 
 def _local_redis_url(port: str) -> str:
     return f"redis://127.0.0.1:{port}/0"
 
 
-def _database_url(existing: dict[str, str]) -> str:
+def _database_migrations_url(existing: dict[str, str]) -> str:
     return _local_database_url(existing["postgres_password"], _postgres_port())
+
+
+def _database_url(_existing: dict[str, str]) -> str:
+    """The app's own role, with its own password (token_urlsafe: no URL-special characters)."""
+    return _local_database_url(secrets.token_urlsafe(24), _postgres_port(), LOCAL_APP_ROLE)
 
 
 def _redis_url(_existing: dict[str, str]) -> str:
     return _local_redis_url(_redis_port())
 
 
-# Order matters: database_url is built from postgres_password.
+# Order matters: database_migrations_url is built from postgres_password.
 GENERATORS: dict[str, Callable[[dict[str, str]], str]] = {
     "postgres_password": _token(24),
+    "database_migrations_url": _database_migrations_url,
     "database_url": _database_url,
     "redis_url": _redis_url,
     "session_secret": _token(48),
@@ -301,22 +319,27 @@ def _write_secret(path: Path, value: str) -> None:
 
 
 def _recover_postgres_password(secrets_dir: Path, result: InitResult) -> None:
-    """If postgres_password is gone but database_url survives, take the password back from it.
+    """If postgres_password is gone but the owner URL survives, take the password back from it.
 
     Generating a fresh password instead would silently break the stack: the Postgres volume
     and database_url both still use the old one.
     """
     if _read(secrets_dir / "postgres_password") is not None:
         return
-    url = _read(secrets_dir / "database_url")
+    name = "database_migrations_url"
+    url = _read(secrets_dir / name)
+    if url is None:  # from before the owner/app split, database_url was the owner's URL
+        name, url = "database_url", _read(secrets_dir / "database_url")
     if url is None:
         return
     match = _LOCAL_DATABASE_URL.match(url)
     if match is None:
+        if _LOCAL_APP_DATABASE_URL.match(url):
+            return  # the app's URL holds the app's password, not the owner's
         raise SecretsInconsistent(
-            "postgres_password is missing but database_url exists and is not a local-stack URL, "
+            f"postgres_password is missing but {name} exists and is not a local-stack URL, "
             "so the two cannot be matched up. Either restore .secrets/postgres_password, or "
-            "delete .secrets/database_url too and run `just reset && just up` (wipes the local "
+            f"delete .secrets/{name} too and run `just reset && just up` (wipes the local "
             "database) to regenerate both."
         )
     _write_secret(secrets_dir / "postgres_password", match["password"])
@@ -325,13 +348,25 @@ def _recover_postgres_password(secrets_dir: Path, result: InitResult) -> None:
 
 def _sync_local_urls(secrets_dir: Path, result: InitResult) -> None:
     """Rewrite generated local URLs whose port (or embedded password) is out of date."""
-    db_path = secrets_dir / "database_url"
-    url = _read(db_path)
+    owner_path = secrets_dir / "database_migrations_url"
+    url = _read(owner_path)
     password = _read(secrets_dir / "postgres_password")
     match = _LOCAL_DATABASE_URL.match(url) if url else None
     if match and password and (match["port"], match["password"]) != (_postgres_port(), password):
         # postgres_password is the source of truth: docker compose creates the database with it.
-        _write_secret(db_path, _local_database_url(password, _postgres_port()))
+        _write_secret(owner_path, _local_database_url(password, _postgres_port()))
+        result.updated.append("database_migrations_url")
+
+    app_path = secrets_dir / "database_url"
+    url = _read(app_path)
+    if url and _LOCAL_DATABASE_URL.match(url):
+        # From before the owner/app split: point the app at its own role from now on.
+        _write_secret(app_path, _database_url({}))
+        result.updated.append("database_url")
+    elif url and (app := _LOCAL_APP_DATABASE_URL.match(url)) and app["port"] != _postgres_port():
+        _write_secret(
+            app_path, _local_database_url(app["password"], _postgres_port(), LOCAL_APP_ROLE)
+        )
         result.updated.append("database_url")
 
     redis_path = secrets_dir / "redis_url"

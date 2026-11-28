@@ -21,6 +21,9 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+# role_grants.event_id references events.id, so load that table wherever this one is used
+# (the admin command imports only this module).
+import pathcreators.domain.events.models  # noqa: F401
 from pathcreators.db.base import Base, Timestamps, UUIDPrimaryKey
 
 EMAIL_MAX_LENGTH = 320
@@ -64,8 +67,8 @@ class UserIdentity(UUIDPrimaryKey, Timestamps, Base):
 class RoleGrant(UUIDPrimaryKey, Base):
     """A granted role: ``admin`` (platform-wide) or ``event-manager`` (platform or one event).
 
-    ``event_id`` has no foreign key yet: the events table arrives with E04.S2, which should
-    add it. NULL means "every event".
+    ``event_id`` NULL means "every event". Deleting an event deletes the grants for it
+    (E04.S2 added the foreign key).
     """
 
     __tablename__ = "role_grants"
@@ -79,7 +82,9 @@ class RoleGrant(UUIDPrimaryKey, Base):
         ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
     role: Mapped[str] = mapped_column(String(32))
-    event_id: Mapped[uuid.UUID | None] = mapped_column()
+    event_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("events.id", ondelete="CASCADE"), index=True
+    )
     granted_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
     )

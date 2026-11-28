@@ -1,0 +1,208 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useMemo, type ReactNode } from 'react'
+import { useForm, useWatch, type FieldErrors } from 'react-hook-form'
+
+import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
+import { Button } from '../../components/ui/button'
+import { FormField } from '../../components/ui/form-field'
+import { Input } from '../../components/ui/input'
+import { inputClasses } from '../../components/ui/styles'
+import {
+  eventFormSchema,
+  formFieldOf,
+  type EventFormField,
+  type EventFormInput,
+  type EventFormValues,
+} from './form'
+import { timeZoneOptions } from './timezone'
+
+export type DirtyFields = Partial<Record<EventFormField, boolean | undefined>>
+
+/** What a save can come back with: the API's messages by API field name. */
+export type FieldProblems = Readonly<Record<string, string>>
+
+export interface EventFormProps {
+  defaultValues: EventFormInput
+  submitLabel: string
+  pendingLabel: string
+  /** Save; resolve with the API's field messages when it refused, to show next to fields. */
+  onSubmit: (values: EventFormValues, dirty: DirtyFields) => Promise<FieldProblems | undefined>
+  /** What the API said went wrong, in plain words. */
+  serverError?: string | null
+  /** Shown next to the submit button, e.g. a Cancel link. */
+  secondaryAction?: ReactNode
+  /** The saved AI-access opening (ms) when editing: it isn't re-checked against the clock. */
+  savedOpening?: number
+  /** Form fields that can't change any more (AI access has opened). */
+  lockedFields?: readonly EventFormField[]
+}
+
+function countErrors(errors: FieldErrors<EventFormInput>): number {
+  return Object.keys(errors).length
+}
+
+const LOCKED_HELP = 'Locked: AI access has opened.'
+
+/** Create and edit share this form. Rules: `form.ts` (they match the API's). */
+export function EventForm({
+  defaultValues,
+  submitLabel,
+  pendingLabel,
+  onSubmit,
+  serverError,
+  secondaryAction,
+  savedOpening,
+  lockedFields = [],
+}: EventFormProps) {
+  const schema = useMemo(() => eventFormSchema(savedOpening), [savedOpening])
+  const {
+    register,
+    handleSubmit,
+    setError,
+    control,
+    formState: { errors, isSubmitting, isSubmitted, dirtyFields },
+  } = useForm<EventFormInput, unknown, EventFormValues>({
+    resolver: zodResolver(schema),
+    defaultValues,
+  })
+  const zones = useMemo(() => timeZoneOptions(defaultValues.timezone), [defaultValues.timezone])
+  const problems = countErrors(errors)
+  const zone = useWatch({ control, name: 'timezone' })
+  const locked = (field: EventFormField) => lockedFields.includes(field)
+  const message = (field: EventFormField) => errors[field]?.message
+  const help = (field: EventFormField, text?: string) => (locked(field) ? LOCKED_HELP : text)
+
+  const submit = handleSubmit(async (values) => {
+    const refused = await onSubmit(values, dirtyFields)
+    for (const [apiField, text] of Object.entries(refused ?? {})) {
+      const field = formFieldOf(apiField)
+      if (field) setError(field, { type: 'server', message: text }, { shouldFocus: true })
+    }
+  })
+
+  const time = (field: EventFormField, label: string, description?: string) => (
+    <FormField label={label} description={help(field, description)} error={message(field)} required>
+      <Input type="datetime-local" readOnly={locked(field)} {...register(field)} />
+    </FormField>
+  )
+  const count = (field: EventFormField, label: string, min: number, description?: string) => (
+    <FormField label={label} description={help(field, description)} error={message(field)} required>
+      <Input
+        type="number"
+        inputMode="numeric"
+        min={min}
+        step={1}
+        readOnly={locked(field)}
+        {...register(field, { valueAsNumber: true })}
+      />
+    </FormField>
+  )
+
+  return (
+    <form
+      noValidate
+      className="space-y-8"
+      onSubmit={(event) => {
+        void submit(event)
+      }}
+    >
+      {isSubmitted && problems > 0 && (
+        <Alert variant="destructive" role="alert">
+          <AlertTitle>
+            Not quite ready: {problems === 1 ? '1 field needs' : `${String(problems)} fields need`}{' '}
+            attention.
+          </AlertTitle>
+        </Alert>
+      )}
+      {serverError && (
+        <Alert variant="destructive" role="alert">
+          <AlertTitle>We couldn't save the event.</AlertTitle>
+          <AlertDescription>
+            <p>{serverError}</p>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      <fieldset className="grid items-start gap-4">
+        <legend className="mb-2 text-lg font-semibold">About the event</legend>
+        <FormField label="Event name" error={message('name')} required>
+          <Input autoComplete="off" maxLength={120} {...register('name')} />
+        </FormField>
+      </fieldset>
+
+      <fieldset className="grid items-start gap-4 md:grid-cols-3">
+        <legend className="mb-2 text-lg font-semibold">When</legend>
+        <FormField
+          className="md:col-span-3"
+          label="Time zone"
+          description={help(
+            'timezone',
+            'Where the event happens. Enter every time below in this time zone.',
+          )}
+          error={message('timezone')}
+          required
+        >
+          {locked('timezone') ? (
+            <Input readOnly {...register('timezone')} />
+          ) : (
+            <select className={`${inputClasses} h-10`} {...register('timezone')}>
+              {zones.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          )}
+        </FormField>
+        <p className="text-sm text-muted-foreground md:col-span-3" data-testid="time-zone-note">
+          Times are in the event's time zone ({zone}).
+        </p>
+        {time('starts_at', 'Starts')}
+        {time('build_starts_at', 'Building starts', 'When teams start building.')}
+        {time('ends_at', 'Ends')}
+      </fieldset>
+
+      <fieldset className="grid items-start gap-4 md:grid-cols-2">
+        <legend className="mb-2 text-lg font-semibold">AI access</legend>
+        <p className="text-sm text-muted-foreground md:col-span-2">
+          When teams can start, and must stop, using Claude and design inspiration (Mobbin). It
+          lasts at least an hour. Once AI access opens, times, time zone and default budgets are
+          locked.
+        </p>
+        {time(
+          'window_opens_at',
+          'AI access opens',
+          'Up to 7 days before the event, so builders can set up.',
+        )}
+        {time('window_closes_at', 'AI access closes')}
+      </fieldset>
+
+      <fieldset className="grid items-start gap-4 md:grid-cols-2">
+        <legend className="mb-2 text-lg font-semibold">Teams and budgets</legend>
+        {count('max_teams', 'Most teams', 1)}
+        {count('max_team_size', 'Most people per team', 1)}
+        {count('ai_tokens', 'AI tokens per team', 0, 'For the whole event. Use 0 to turn AI off.')}
+        {count('ai_requests', 'AI requests per team', 0, 'For the whole event.')}
+        {count(
+          'design_requests',
+          'Design searches per team',
+          0,
+          'Mobbin searches for the whole event. Use 0 to turn them off.',
+        )}
+        {count(
+          'spend_cap_usd',
+          'Spend cap per team (US dollars)',
+          1,
+          'A hard limit on what one team can cost.',
+        )}
+      </fieldset>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" disabled={isSubmitting}>
+          {isSubmitting ? pendingLabel : submitLabel}
+        </Button>
+        {secondaryAction}
+      </div>
+    </form>
+  )
+}

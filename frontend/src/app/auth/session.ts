@@ -16,21 +16,41 @@ export type SessionState = Schemas['SessionOut']
 
 export const SESSION_QUERY_KEY = ['auth', 'session'] as const
 
-/** What the API says went wrong: a stable `code` and plain words. */
+/**
+ * What the API says went wrong: a stable `code` and plain words, plus `fields` (`{field:
+ * message}`) when the problem is about particular form fields.
+ */
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
+  readonly fields: Readonly<Record<string, string>>
 
-  constructor(status: number, code: string, message: string) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    fields: Readonly<Record<string, string>> = {},
+  ) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
+    this.fields = fields
   }
 }
 
 interface ProblemBody {
-  detail?: { code?: string; message?: string } | string
+  detail?: { code?: string; message?: string; fields?: unknown } | string
+}
+
+/** `{field: message}` from a problem body, keeping only string messages. */
+export function fieldMessages(value: unknown): Record<string, string> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return {}
+  return Object.fromEntries(
+    Object.entries(value).filter(
+      (entry): entry is [string, string] => typeof entry[1] === 'string',
+    ),
+  )
 }
 
 async function toApiError(response: Response): Promise<ApiError> {
@@ -45,6 +65,7 @@ async function toApiError(response: Response): Promise<ApiError> {
     response.status,
     detail?.code ?? `http_${response.status}`,
     detail?.message ?? `Request failed with status ${response.status}`,
+    fieldMessages(detail?.fields),
   )
 }
 

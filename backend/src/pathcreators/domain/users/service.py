@@ -11,6 +11,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from pathcreators.domain import audit
 from pathcreators.domain.users.identity import EMAIL_ISSUER, VerifiedIdentity, normalise_email
 from pathcreators.domain.users.models import (
     DISPLAY_NAME_MAX_LENGTH,
@@ -156,7 +157,10 @@ async def grant_role(
     event_id: uuid.UUID | None = None,
     granted_by: uuid.UUID | None = None,
 ) -> bool:
-    """Grant a role. Returns False if the user already had it. Does not commit."""
+    """Grant a role. Returns False if the user already had it. Does not commit.
+
+    The grant is written to the audit log, by ``granted_by`` or, when that is None, by the
+    system actor ``admin-command`` (the bootstrap command)."""
     _check_grantable(role, event_id)
     existing = await db.execute(
         select(RoleGrant.id).where(
@@ -173,13 +177,39 @@ async def grant_role(
         )
     )
     await db.flush()
+    await _audit_grant(db, "role.granted", user_id, role, event_id, granted_by)
     return True
 
 
+async def _audit_grant(
+    db: AsyncSession,
+    action: str,
+    user_id: uuid.UUID,
+    role: Role,
+    event_id: uuid.UUID | None,
+    by: uuid.UUID | None,
+) -> None:
+    await audit.record(
+        db,
+        actor=audit.Actor.user(by) if by else audit.Actor.system("admin-command"),
+        action=action,
+        target_type="user",
+        target_id=user_id,
+        event_id=event_id,
+        details={"role": role.value, "scope": "event" if event_id else "every-event"},
+    )
+
+
 async def revoke_role(
-    db: AsyncSession, user_id: uuid.UUID, role: Role, *, event_id: uuid.UUID | None = None
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    role: Role,
+    *,
+    event_id: uuid.UUID | None = None,
+    revoked_by: uuid.UUID | None = None,
 ) -> bool:
-    """Remove a granted role. Returns False if the user did not have it. Does not commit."""
+    """Remove a granted role. Returns False if the user did not have it. Does not commit.
+    Audited like ``grant_role``."""
     result = await db.execute(
         delete(RoleGrant)
         .where(
@@ -189,7 +219,10 @@ async def revoke_role(
         )
         .returning(RoleGrant.id)
     )
-    return result.first() is not None
+    if result.first() is None:
+        return False
+    await _audit_grant(db, "role.revoked", user_id, role, event_id, revoked_by)
+    return True
 
 
 async def grants_of(db: AsyncSession, user_id: uuid.UUID) -> list[Grant]:

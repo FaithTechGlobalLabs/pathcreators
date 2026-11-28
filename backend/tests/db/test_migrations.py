@@ -35,10 +35,13 @@ async def test_models_match_migrations(engine: AsyncEngine) -> None:
         assert await conn.run_sync(diff) == []
 
 
-async def test_downgrade_and_upgrade_round_trip(database_url: str) -> None:
+async def test_downgrade_and_upgrade_round_trip(scratch_database_url: str) -> None:
+    # A database of its own: downgrades refuse to drop tables that hold rows (the audit log).
+    database_url = scratch_database_url
     config = alembic_config()
     config.attributes["database_url"] = database_url
     # Alembic's env.py runs its own event loop, so call it from a worker thread.
+    await asyncio.to_thread(command.upgrade, config, "head")
     await asyncio.to_thread(command.downgrade, config, "base")
     await asyncio.to_thread(command.upgrade, config, "head")
     engine = create_async_engine(database_url)

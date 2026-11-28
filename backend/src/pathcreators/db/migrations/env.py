@@ -6,12 +6,13 @@ import asyncio
 
 from alembic import context
 from sqlalchemy import pool
-from sqlalchemy.engine import Connection
+from sqlalchemy.engine import Connection, make_url
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from pathcreators.db.base import Base
 from pathcreators.db.registry import import_all_models
 from pathcreators.db.settings import DatabaseSettings
+from pathcreators.settings import Environment, Settings
 
 config = context.config
 import_all_models()
@@ -19,17 +20,41 @@ target_metadata = Base.metadata
 
 
 def _database_url() -> str:
-    # Tests (and tools) may pass a URL explicitly; otherwise read settings.
+    """Migrations run as the schema owner (``database_migrations_url``). Tests and tools may
+    pass a URL explicitly. Only locally and in tests may Alembic fall back to ``database_url``."""
     explicit = config.attributes.get("database_url")
     if explicit:
         return str(explicit)
+    settings = DatabaseSettings()
+    if settings.database_migrations_url is not None:
+        return settings.database_migrations_url.get_secret_value()
+    local = Settings().environment in (Environment.LOCAL, Environment.TEST)
+    if local and settings.database_url is not None:
+        return settings.database_url.get_secret_value()
+    raise SystemExit(
+        "database_migrations_url is not set. Run `just init-secrets` (local) or provide "
+        ".secrets/database_migrations_url / PATHCREATORS_DATABASE_MIGRATIONS_URL (the schema "
+        "owner's URL; the app's database_url is not enough outside local and test)."
+    )
+
+
+def _app_role_credentials() -> tuple[str | None, str | None]:
+    """The app's database role (and password, to create it if missing): the user in
+    ``database_url``. Tests pass ``app_role_credentials``; an explicit URL without them means
+    a one-user database, so there is no separate role to grant."""
+    if "app_role_credentials" in config.attributes:
+        role, password = config.attributes["app_role_credentials"]
+        return role, password
+    if config.attributes.get("database_url"):
+        return None, None
     url = DatabaseSettings().database_url
     if url is None:
-        raise SystemExit(
-            "database_url is not set. Run `just init-secrets` (local) or provide "
-            ".secrets/database_url / PATHCREATORS_DATABASE_URL."
-        )
-    return url.get_secret_value()
+        return None, None
+    parsed = make_url(url.get_secret_value())
+    return parsed.username, parsed.password
+
+
+config.attributes["app_role_credentials"] = _app_role_credentials()
 
 
 def _configure(connection: Connection) -> None:

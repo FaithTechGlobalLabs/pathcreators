@@ -5,6 +5,11 @@
 # stack can share a machine with other projects. The Postgres password is a dev-only
 # value from .secrets/postgres_password (created by `just init-secrets`), passed in by
 # the justfile as PC_POSTGRES_PASSWORD.
+#
+# Two database users: `pathcreators` (created here) owns the schema and runs migrations
+# (.secrets/database_migrations_url); `pathcreators_app` is the app's least-privilege role
+# (.secrets/database_url). The events migration creates it, with the password from
+# database_url, on fresh and existing volumes alike.
 
 name: pc
 

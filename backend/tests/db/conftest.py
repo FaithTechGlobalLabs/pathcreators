@@ -11,8 +11,10 @@ example the local compose Postgres); a uniquely named database is created and dr
 from __future__ import annotations
 
 import os
+import secrets
 import uuid
 from collections.abc import AsyncIterator, Iterator
+from dataclasses import dataclass
 
 import pytest
 from alembic import command
@@ -73,13 +75,67 @@ def _external_database(admin_url: str) -> Iterator[str]:
         asyncio.run(run(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
 
 
+@dataclass(frozen=True)
+class AppRole:
+    """The least-privilege role the app connects as (created by the events migration)."""
+
+    name: str
+    password: str
+
+
 @pytest.fixture(scope="session")
-def migrated_database_url(database_url: str) -> str:
-    """The session database upgraded to the Alembic head."""
+def app_role() -> AppRole:
+    return AppRole(f"pc_test_app_{uuid.uuid4().hex[:8]}", secrets.token_urlsafe(24))
+
+
+@pytest.fixture(scope="session")
+def migrated_database_url(database_url: str, app_role: AppRole) -> Iterator[str]:
+    """The session database upgraded to the Alembic head, as the owner, with the app role
+    created and granted (as ``database_migrations_url`` + ``database_url`` would)."""
     config = alembic_config()
     config.attributes["database_url"] = database_url
+    config.attributes["app_role_credentials"] = (app_role.name, app_role.password)
     command.upgrade(config, "head")
-    return database_url
+    yield database_url
+    _drop_role(database_url, app_role.name)
+
+
+def _drop_role(database_url: str, role: str) -> None:
+    import asyncio
+
+    async def run() -> None:
+        engine = create_async_engine(database_url, isolation_level="AUTOCOMMIT")
+        async with engine.connect() as conn:
+            quoted = (
+                await conn.execute(text("SELECT quote_ident(CAST(:r AS text))"), {"r": role})
+            ).scalar()
+            await conn.execute(text(f"DROP OWNED BY {quoted}"))
+            await conn.execute(text(f"DROP ROLE IF EXISTS {quoted}"))
+        await engine.dispose()
+
+    asyncio.run(run())
+
+
+@pytest.fixture(scope="session")
+def app_database_url(migrated_database_url: str, app_role: AppRole) -> str:
+    """The session database, connecting as the app's least-privilege role."""
+    url = make_url(migrated_database_url).set(username=app_role.name, password=app_role.password)
+    return url.render_as_string(hide_password=False)
+
+
+@pytest.fixture
+async def scratch_database_url(database_url: str) -> AsyncIterator[str]:
+    """An empty database of its own on the same server (for migration up/down tests)."""
+    name = f"pc_scratch_{uuid.uuid4().hex[:8]}"
+    admin = create_async_engine(database_url, isolation_level="AUTOCOMMIT")
+    async with admin.connect() as conn:
+        await conn.execute(text(f'CREATE DATABASE "{name}"'))
+    try:
+        yield make_url(database_url).set(database=name).render_as_string(hide_password=False)
+    finally:
+        async with admin.connect() as conn:
+            await conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+        await admin.dispose()
 
 
 @pytest.fixture(scope="session")

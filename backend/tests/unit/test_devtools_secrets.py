@@ -94,7 +94,7 @@ def test_init_then_check_passes_locally(manifest: tool.Manifest, tmp_path: Path)
     assert stat.S_IMODE(secrets_dir.stat().st_mode) == 0o700
     assert stat.S_IMODE((secrets_dir / "session_secret").stat().st_mode) == 0o600
     password = (secrets_dir / "postgres_password").read_text().strip()
-    assert password in (secrets_dir / "database_url").read_text()
+    assert password in (secrets_dir / "database_migrations_url").read_text()
 
 
 def test_init_never_overwrites(manifest: tool.Manifest, tmp_path: Path) -> None:
@@ -216,26 +216,34 @@ def test_init_follows_a_port_change_without_touching_passwords(
     tool.init(manifest, tmp_path)
     before = _snapshot(tmp_path)
     assert ":58432/" in before["database_url"]
+    assert ":58432/" in before["database_migrations_url"]
     assert ":58379/" in before["redis_url"]
 
     monkeypatch.setenv("PC_POSTGRES_PORT", "59432")
     monkeypatch.setenv("PC_REDIS_PORT", "59379")
     result = tool.init(manifest, tmp_path)
 
-    assert sorted(result.updated) == ["database_url", "redis_url"]
+    assert sorted(result.updated) == ["database_migrations_url", "database_url", "redis_url"]
     assert result.created == []
     after = _snapshot(tmp_path)
     assert ":59432/" in after["database_url"]
-    assert before["postgres_password"].strip() in after["database_url"]
+    assert ":59432/" in after["database_migrations_url"]
+    assert before["postgres_password"].strip() in after["database_migrations_url"]
+    # The app keeps its own role and password; only the port moved.
+    assert after["database_url"].replace(":59432/", ":58432/") == before["database_url"]
     assert after["redis_url"].strip() == "redis://127.0.0.1:59379/0"
-    for name in set(before) - {"database_url", "redis_url"}:
+    for name in set(before) - {"database_url", "database_migrations_url", "redis_url"}:
         assert after[name] == before[name], f"{name} must never be rewritten"
     assert stat.S_IMODE((tmp_path / "database_url").stat().st_mode) == 0o600
 
     # Back to the defaults: rewritten again, then stable.
     monkeypatch.delenv("PC_POSTGRES_PORT")
     monkeypatch.delenv("PC_REDIS_PORT")
-    assert sorted(tool.init(manifest, tmp_path).updated) == ["database_url", "redis_url"]
+    assert sorted(tool.init(manifest, tmp_path).updated) == [
+        "database_migrations_url",
+        "database_url",
+        "redis_url",
+    ]
     assert tool.init(manifest, tmp_path).updated == []
     assert _snapshot(tmp_path) == before
 
@@ -251,7 +259,7 @@ def test_init_leaves_custom_urls_alone(
     (tmp_path / "redis_url").write_text(custom_redis)
     monkeypatch.setenv("PC_POSTGRES_PORT", "59432")
     monkeypatch.setenv("PC_REDIS_PORT", "59379")
-    assert tool.init(manifest, tmp_path).updated == []
+    assert tool.init(manifest, tmp_path).updated == ["database_migrations_url"]
     assert (tmp_path / "database_url").read_text() == custom_db
     assert (tmp_path / "redis_url").read_text() == custom_redis
 
@@ -262,7 +270,7 @@ def test_init_recovers_a_missing_postgres_password_from_database_url(
 ) -> None:
     tool.init(manifest, tmp_path)
     password = (tmp_path / "postgres_password").read_text()
-    url = (tmp_path / "database_url").read_text()
+    url = (tmp_path / "database_migrations_url").read_text()
     (tmp_path / "postgres_password").unlink()
 
     result = tool.init(manifest, tmp_path)
@@ -270,7 +278,7 @@ def test_init_recovers_a_missing_postgres_password_from_database_url(
     assert result.created == ["postgres_password"]
     assert result.updated == []
     assert (tmp_path / "postgres_password").read_text() == password
-    assert (tmp_path / "database_url").read_text() == url
+    assert (tmp_path / "database_migrations_url").read_text() == url
 
 
 @pytest.mark.usefixtures("default_ports")
@@ -280,8 +288,9 @@ def test_init_rewrites_database_url_when_the_password_was_changed(
     tool.init(manifest, tmp_path)
     (tmp_path / "postgres_password").write_text("rotated-dev-value\n")
     result = tool.init(manifest, tmp_path)
-    assert result.updated == ["database_url"]
-    assert "pathcreators:rotated-dev-value@" in (tmp_path / "database_url").read_text()
+    assert result.updated == ["database_migrations_url"]
+    assert "pathcreators:rotated-dev-value@" in (tmp_path / "database_migrations_url").read_text()
+    assert "rotated-dev-value" not in (tmp_path / "database_url").read_text()
     assert (tmp_path / "postgres_password").read_text() == "rotated-dev-value\n"
 
 
@@ -289,7 +298,9 @@ def test_init_rewrites_database_url_when_the_password_was_changed(
 def test_init_refuses_a_missing_password_with_a_custom_database_url(
     manifest: tool.Manifest, tmp_path: Path
 ) -> None:
-    tmp_path.joinpath("database_url").write_text("postgresql+asyncpg://me:<pw>@elsewhere/db\n")
+    tmp_path.joinpath("database_migrations_url").write_text(
+        "postgresql+asyncpg://me:<pw>@elsewhere/db\n"
+    )
     with pytest.raises(tool.SecretsInconsistent, match="postgres_password is missing"):
         tool.init(manifest, tmp_path)
     assert not (tmp_path / "postgres_password").exists()
@@ -311,3 +322,46 @@ def test_init_cli_never_prints_values(
     for path in tmp_path.iterdir():
         if path.name != "README.md":
             assert path.read_text().strip() not in out
+
+
+@pytest.mark.usefixtures("default_ports")
+def test_the_app_and_migrations_use_different_database_users(
+    manifest: tool.Manifest, tmp_path: Path
+) -> None:
+    tool.init(manifest, tmp_path)
+    app = (tmp_path / "database_url").read_text()
+    owner = (tmp_path / "database_migrations_url").read_text()
+    password = (tmp_path / "postgres_password").read_text().strip()
+    assert app.startswith("postgresql+asyncpg://pathcreators_app:")
+    assert owner.startswith(f"postgresql+asyncpg://pathcreators:{password}@")
+    assert password not in app
+
+
+@pytest.mark.usefixtures("default_ports")
+def test_a_database_url_from_before_the_split_moves_to_the_app_role(
+    manifest: tool.Manifest, tmp_path: Path
+) -> None:
+    tool.init(manifest, tmp_path)
+    owner = (tmp_path / "database_migrations_url").read_text()
+    (tmp_path / "database_url").write_text(owner)  # the old layout: the app used the owner
+    result = tool.init(manifest, tmp_path)
+    assert result.updated == ["database_url"]
+    assert (
+        (tmp_path / "database_url").read_text().startswith("postgresql+asyncpg://pathcreators_app:")
+    )
+    assert (tmp_path / "database_migrations_url").read_text() == owner
+
+
+@pytest.mark.usefixtures("default_ports")
+def test_an_old_checkout_recovers_the_owner_password_from_database_url(
+    manifest: tool.Manifest, tmp_path: Path
+) -> None:
+    tool.init(manifest, tmp_path)
+    owner = (tmp_path / "database_migrations_url").read_text()
+    password = (tmp_path / "postgres_password").read_text()
+    for name in ("postgres_password", "database_migrations_url"):
+        (tmp_path / name).unlink()
+    (tmp_path / "database_url").write_text(owner)
+    tool.init(manifest, tmp_path)
+    assert (tmp_path / "postgres_password").read_text() == password
+    assert (tmp_path / "database_migrations_url").read_text() == owner

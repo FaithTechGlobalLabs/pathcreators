@@ -28,6 +28,7 @@ import uuid
 from collections.abc import Sequence
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from pathcreators.db.session import Database
@@ -50,12 +51,33 @@ def _out(line: str) -> None:
     sys.stdout.write(line + "\n")
 
 
+EVENT_FOREIGN_KEY = "fk_role_grants_event_id_events"
+
+
+def _is_missing_event(exc: IntegrityError) -> bool:
+    """Only a foreign-key violation on role_grants.event_id means "no such event"."""
+    orig = exc.orig
+    cause = getattr(orig, "__cause__", None)  # the asyncpg error, which names the constraint
+    sqlstate = getattr(orig, "sqlstate", None) or getattr(cause, "sqlstate", None)
+    constraint = getattr(cause, "constraint_name", None) or getattr(orig, "constraint_name", None)
+    return sqlstate == "23503" and constraint == EVENT_FOREIGN_KEY
+
+
 async def _grant(db: AsyncSession, email: str, role: Role, event_id: uuid.UUID | None) -> int:
     email = normalise_email(email)
     user, created = await ensure_user_for_email(db, email)
+    try:
+        granted = await grant_role(db, user.id, role, event_id=event_id)
+    except IntegrityError as exc:
+        await db.rollback()
+        if _is_missing_event(exc):
+            _out(f"There's no event with id {event_id}. Copy the id from the event's page.")
+        else:
+            _out("The database refused the grant, so nothing changed. Run the command again.")
+        return 2
     if created:
         _out(f"Created an account for {email}. It is theirs when they first sign in.")
-    if await grant_role(db, user.id, role, event_id=event_id):
+    if granted:
         scope = f"event {event_id}" if event_id else "every event"
         _out(f"Granted {role.value} to {email} ({scope}).")
     else:

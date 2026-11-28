@@ -1,6 +1,259 @@
 {
   "components": {
     "schemas": {
+      "AuditActorOut": {
+        "properties": {
+          "name": {
+            "description": "The user's display name, or which part of the system acted",
+            "title": "Name",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "user",
+              "system"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          }
+        },
+        "required": [
+          "type",
+          "user_id",
+          "name"
+        ],
+        "title": "AuditActorOut",
+        "type": "object"
+      },
+      "AuditEntryOut": {
+        "properties": {
+          "action": {
+            "examples": [
+              "event.created"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/AuditActorOut"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "details": {
+            "additionalProperties": true,
+            "title": "Details",
+            "type": "object"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Id"
+          },
+          "target_type": {
+            "title": "Target Type",
+            "type": "string"
+          },
+          "team_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Id"
+          }
+        },
+        "required": [
+          "seq",
+          "at",
+          "actor",
+          "action",
+          "target_type",
+          "target_id",
+          "event_id",
+          "team_id",
+          "details"
+        ],
+        "title": "AuditEntryOut",
+        "type": "object"
+      },
+      "AuditPageOut": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/AuditEntryOut"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "next_before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as `before` to get the next (older) page; null when there is none",
+            "title": "Next Before"
+          }
+        },
+        "required": [
+          "entries",
+          "next_before"
+        ],
+        "title": "AuditPageOut",
+        "type": "object"
+      },
+      "CapacityCheckOut": {
+        "properties": {
+          "available": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Upstream capacity; null when it isn't set",
+            "title": "Available"
+          },
+          "expected": {
+            "description": "Expected load if every team is full and uses its quota, at peak, including overlapping events",
+            "title": "Expected",
+            "type": "integer"
+          },
+          "label": {
+            "description": "What is compared, in plain words",
+            "title": "Label",
+            "type": "string"
+          },
+          "measure": {
+            "$ref": "#/components/schemas/Measure"
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Expected load as a % of capacity; null when capacity is unset or 0",
+            "title": "Percent"
+          },
+          "service": {
+            "$ref": "#/components/schemas/Service"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CheckStatus"
+          }
+        },
+        "required": [
+          "service",
+          "measure",
+          "label",
+          "expected",
+          "available",
+          "percent",
+          "status"
+        ],
+        "title": "CapacityCheckOut",
+        "type": "object"
+      },
+      "CapacityOut": {
+        "description": "EVT-02: expected load against upstream capacity. A warning never blocks saving.",
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/CapacityCheckOut"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "overlapping_events": {
+            "description": "Other events whose AI access overlaps; their load is included",
+            "title": "Overlapping Events",
+            "type": "integer"
+          },
+          "peak_factor": {
+            "description": "How much busier the busiest hour is assumed to be",
+            "title": "Peak Factor",
+            "type": "number"
+          },
+          "source": {
+            "description": "Where the capacity numbers come from",
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/EstimateStatus",
+            "description": "`warning`: some load is over capacity (or capacity is 0); `unknown`: some capacity isn't set"
+          }
+        },
+        "required": [
+          "status",
+          "source",
+          "peak_factor",
+          "overlapping_events",
+          "checks"
+        ],
+        "title": "CapacityOut",
+        "type": "object"
+      },
+      "CheckStatus": {
+        "enum": [
+          "ok",
+          "over",
+          "no_capacity",
+          "unknown"
+        ],
+        "title": "CheckStatus",
+        "type": "string"
+      },
       "CodeIn": {
         "properties": {
           "code": {
@@ -64,6 +317,351 @@
         "title": "DatabaseState",
         "type": "string"
       },
+      "EstimateStatus": {
+        "enum": [
+          "ok",
+          "warning",
+          "unknown"
+        ],
+        "title": "EstimateStatus",
+        "type": "string"
+      },
+      "EventDefaultsOut": {
+        "description": "What a new event starts with.",
+        "properties": {
+          "timezone": {
+            "description": "IANA zone new events start with",
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "timezone"
+        ],
+        "title": "EventDefaultsOut",
+        "type": "object"
+      },
+      "EventIn": {
+        "additionalProperties": false,
+        "description": "A new event. Times need a time zone (ISO 8601 with an offset, e.g. ``\u2026T18:00:00Z``).",
+        "properties": {
+          "build_starts_at": {
+            "format": "date-time",
+            "title": "Build Starts At",
+            "type": "string"
+          },
+          "default_quotas": {
+            "$ref": "#/components/schemas/QuotasIn"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "max_team_size": {
+            "title": "Max Team Size",
+            "type": "integer"
+          },
+          "max_teams": {
+            "title": "Max Teams",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 240,
+            "title": "Name",
+            "type": "string"
+          },
+          "spend_cap_usd": {
+            "description": "Hard spend cap per team, whole US dollars",
+            "title": "Spend Cap Usd",
+            "type": "integer"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "IANA zone the event happens in; defaults to the platform's default zone",
+            "examples": [
+              "Asia/Beirut"
+            ],
+            "title": "Timezone"
+          },
+          "window_closes_at": {
+            "description": "When AI and design access closes",
+            "format": "date-time",
+            "title": "Window Closes At",
+            "type": "string"
+          },
+          "window_opens_at": {
+            "description": "When AI and design access opens",
+            "format": "date-time",
+            "title": "Window Opens At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "starts_at",
+          "ends_at",
+          "build_starts_at",
+          "window_opens_at",
+          "window_closes_at",
+          "max_teams",
+          "max_team_size",
+          "default_quotas",
+          "spend_cap_usd"
+        ],
+        "title": "EventIn",
+        "type": "object"
+      },
+      "EventOut": {
+        "properties": {
+          "build_starts_at": {
+            "format": "date-time",
+            "title": "Build Starts At",
+            "type": "string"
+          },
+          "capacity": {
+            "$ref": "#/components/schemas/CapacityOut"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "default_quotas": {
+            "$ref": "#/components/schemas/QuotasOut"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "locked_fields": {
+            "description": "Fields that can't change any more because AI access has opened",
+            "items": {
+              "type": "string"
+            },
+            "title": "Locked Fields",
+            "type": "array"
+          },
+          "max_team_size": {
+            "title": "Max Team Size",
+            "type": "integer"
+          },
+          "max_teams": {
+            "title": "Max Teams",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "spend_cap_usd": {
+            "title": "Spend Cap Usd",
+            "type": "integer"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/EventStatus"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "window_closes_at": {
+            "format": "date-time",
+            "title": "Window Closes At",
+            "type": "string"
+          },
+          "window_opens_at": {
+            "format": "date-time",
+            "title": "Window Opens At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "timezone",
+          "starts_at",
+          "ends_at",
+          "build_starts_at",
+          "window_opens_at",
+          "window_closes_at",
+          "max_teams",
+          "max_team_size",
+          "default_quotas",
+          "spend_cap_usd",
+          "status",
+          "locked_fields",
+          "capacity",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "EventOut",
+        "type": "object"
+      },
+      "EventPatch": {
+        "additionalProperties": false,
+        "description": "Only the fields to change. Once AI access opens, only the name, team limits and spend\ncap can change (409 ``event_locked`` otherwise).",
+        "properties": {
+          "build_starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Build Starts At"
+          },
+          "default_quotas": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuotasPatch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "max_team_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Team Size"
+          },
+          "max_teams": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Teams"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 240,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "spend_cap_usd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spend Cap Usd"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
+          "window_closes_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Closes At"
+          },
+          "window_opens_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Opens At"
+          }
+        },
+        "title": "EventPatch",
+        "type": "object"
+      },
       "EventRoleOut": {
         "properties": {
           "event_id": {
@@ -82,6 +680,15 @@
         ],
         "title": "EventRoleOut",
         "type": "object"
+      },
+      "EventStatus": {
+        "enum": [
+          "upcoming",
+          "open",
+          "ended"
+        ],
+        "title": "EventStatus",
+        "type": "string"
       },
       "HTTPValidationError": {
         "properties": {
@@ -156,6 +763,15 @@
         "title": "LinkPreviewOut",
         "type": "object"
       },
+      "Measure": {
+        "enum": [
+          "tokens_per_hour",
+          "requests_per_hour",
+          "concurrent_builders"
+        ],
+        "title": "Measure",
+        "type": "string"
+      },
       "ProfileIn": {
         "properties": {
           "display_name": {
@@ -169,6 +785,104 @@
         ],
         "title": "ProfileIn",
         "type": "object"
+      },
+      "QuotasIn": {
+        "additionalProperties": false,
+        "properties": {
+          "ai_requests": {
+            "description": "AI requests per team for the whole event",
+            "title": "Ai Requests",
+            "type": "integer"
+          },
+          "ai_tokens": {
+            "description": "AI tokens per team for the whole event",
+            "title": "Ai Tokens",
+            "type": "integer"
+          },
+          "design_requests": {
+            "description": "Design gateway (Mobbin) calls per team",
+            "title": "Design Requests",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ai_tokens",
+          "ai_requests",
+          "design_requests"
+        ],
+        "title": "QuotasIn",
+        "type": "object"
+      },
+      "QuotasOut": {
+        "properties": {
+          "ai_requests": {
+            "title": "Ai Requests",
+            "type": "integer"
+          },
+          "ai_tokens": {
+            "title": "Ai Tokens",
+            "type": "integer"
+          },
+          "design_requests": {
+            "title": "Design Requests",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ai_tokens",
+          "ai_requests",
+          "design_requests"
+        ],
+        "title": "QuotasOut",
+        "type": "object"
+      },
+      "QuotasPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "ai_requests": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Requests"
+          },
+          "ai_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Tokens"
+          },
+          "design_requests": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Design Requests"
+          }
+        },
+        "title": "QuotasPatch",
+        "type": "object"
+      },
+      "Service": {
+        "enum": [
+          "ai",
+          "design"
+        ],
+        "title": "Service",
+        "type": "string"
       },
       "SessionOut": {
         "properties": {
@@ -395,6 +1109,155 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/audit": {
+      "get": {
+        "operationId": "read_audit_log_api_audit_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "event_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Event Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "team_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Team Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Action"
+            }
+          },
+          {
+            "in": "query",
+            "name": "target_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Target Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "target_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Target Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "description": "Entries per page",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Entries per page",
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditPageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The audit log, newest first (admins)",
+        "tags": [
+          "audit"
+        ]
+      }
+    },
     "/api/auth/me": {
       "get": {
         "operationId": "get_me_api_auth_me_get",
@@ -658,6 +1521,274 @@
         "summary": "End this browser's session",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/events": {
+      "get": {
+        "operationId": "read_events_api_events_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EventOut"
+                  },
+                  "title": "Response Read Events Api Events Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "The events you manage, soonest first",
+        "tags": [
+          "events"
+        ]
+      },
+      "post": {
+        "operationId": "create_api_events_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create an event",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/events/defaults": {
+      "get": {
+        "operationId": "read_defaults_api_events_defaults_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventDefaultsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "What a new event starts with",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/events/{event_id}": {
+      "get": {
+        "operationId": "read_event_api_events__event_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "One event, with its capacity estimate",
+        "tags": [
+          "events"
+        ]
+      },
+      "patch": {
+        "operationId": "change_event_api_events__event_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change an event",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/events/{event_id}/audit": {
+      "get": {
+        "operationId": "read_event_audit_api_events__event_id__audit_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "team_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Team Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditPageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The event's audit log, newest first",
+        "tags": [
+          "events"
         ]
       }
     },
