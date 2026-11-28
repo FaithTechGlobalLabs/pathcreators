@@ -272,7 +272,8 @@ flowchart LR
   classDef done fill:#2a9d8f,stroke:#1d6b62,color:#fff
   classDef run fill:#9ad1ff,stroke:#2c6ea3,color:#0f1b2d
   class E01_S1,E03_S1,E03_S2,E04_S1,E04_S2,E04_S3,E05_S4,E06_S1,E06_S2,E06_S3,E06_S6,E09_S1,E09_S2,E15_S2,E15_S3 crit
-  class E01_S1,E02_S1,E02_S2,E02_S4,E03_S1 run
+  class E03_S1 done
+  class E01_S1,E02_S1,E02_S2,E02_S4 run
 ```
 
 ### Epic dependency overview
@@ -437,7 +438,7 @@ These pairs are independent by dependency, so they *could* be dispatched togethe
 | Story | Sprint | Wave | Depends on | Zones | Effort (d) | Chain after (d) | Status |
 | --- | --- | ---: | --- | --- | ---: | ---: | --- |
 | [E01.S1](./epics/E01-walking-skeleton.md) A developer runs PathCreators locally w… | S0 | 1 | — | root, be-core, fe-shell, cli-core | 8 | 80.5 | running |
-| [E03.S1](./epics/E03-pathfinder-look-and-feel.md) We know Pathfinder's brand | S0 | 2 | E01.S1.T1 | docs-brand | 2.5 | 72.5 | running |
+| [E03.S1](./epics/E03-pathfinder-look-and-feel.md) We know Pathfinder's brand | S0 | 2 | E01.S1.T1 | docs-brand | 2.5 | 72.5 | done |
 | [E02.S4](./epics/E02-proven-foundations.md) We know how users sign in, brainstorm,… | S0 | 2 | E01.S1.T1 | — | 2.5 | 67 | running |
 | [E01.S2](./epics/E01-walking-skeleton.md) Every merged change is checked and live… | S0 | 2 | E01.S1 | ci, infra-tf, helm-platform | 11.5 | 57.5 | todo |
 | [E02.S1](./epics/E02-proven-foundations.md) We know builders can use Claude through… | S0 | 2 | E01.S1.T1 | — | 6.5 | 45.5 | running |

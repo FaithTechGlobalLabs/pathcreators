@@ -329,14 +329,14 @@
       "zones": [
         "docs-brand"
       ],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E03.S1.T1",
           "title": "Pathfinder branding guides discovery (agent task): an agent fetches pathfinder.faithtech.com (and faithtech.com) and collects the branding guidelines",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E03.S1.T2",
@@ -345,7 +345,7 @@
           "deps": [
             "E03.S1.T1"
           ],
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "E03.S1.T3",
@@ -354,7 +354,7 @@
           "deps": [
             "E03.S1.T1"
           ],
-          "status": "doing"
+          "status": "done"
         }
       ]
     },
