@@ -9,7 +9,7 @@ export function Console({ panels = consolePanels }: { panels?: ConsolePanel[] })
           <section
             key={id}
             aria-labelledby={`panel-${id}`}
-            className="rounded-lg border border-slate-200 p-4"
+            className="rounded-lg border bg-card p-4 text-card-foreground"
           >
             <h2 id={`panel-${id}`} className="mb-2 font-semibold">
               {title}

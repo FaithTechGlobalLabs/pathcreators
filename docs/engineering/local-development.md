@@ -64,9 +64,11 @@ never rewritten, and a URL you pointed somewhere else yourself is left alone.
 | `just reset` | stop everything and wipe the local database |
 | `just status`, `just logs [api\|web]` | what is running; follow logs (`.run/*.log`) |
 | `just lint` | ruff + mypy, ESLint + Prettier + tsc, gofmt + go vet + staticcheck |
-| `just test` | hook check, secret guards, script portability, migration-head check, pytest, Vitest, go test |
+| `just test` | hook check, secret guards, script portability, migration-head check, pytest, brand-token check, Vitest, Playwright browser tests (axe), go test. Needs no network; see [Browser tests](#browser-tests-one-time-setup) |
 | `just fmt` | format everything |
 | `just check-secrets` | compare `.secrets/` with the manifest (names only) |
+| `just frontend::setup-e2e` | one-time download of the Chromium the browser tests use |
+| `just frontend::theme` | regenerate the frontend theme and favicon from `docs/brand/tokens.json` |
 | `just backend::migration "msg"` | autogenerate an Alembic migration |
 | `just cli::build` / `just cli::build-all` | build `creator` for this machine / all six targets |
 | `just k3d-up` / `just k3d-down` | create / delete the `pc-dev` cluster; `export KUBECONFIG=$(scripts/k3d.sh kubeconfig)`. k3d names its containers `k3d-pc-dev-*` (the `k3d-` prefix is imposed by k3d), not `pc-*` |
@@ -91,6 +93,37 @@ rules in [implementation-plan §6](../plan/implementation-plan.md#6-secrets-mana
 Never commit, paste or log a secret value. The gitleaks pre-commit hook and
 `scripts/test-secret-guards.sh` (part of `just test`) back this up. `just test` fails if
 this clone's hook is not active; `just install-hooks` fixes that.
+
+## Browser tests (one-time setup)
+
+`just test` ends the frontend part with `just frontend::e2e`: Playwright builds the web app
+(`vite build`), serves it with `vite preview` on a free port, and checks the app shell and the
+component gallery in Chromium at desktop (1440x900) and phone (390x844) size, in the dark and
+the light theme. It runs axe (WCAG 2.1 A and AA plus best practices, NFR-10) and tests the
+keyboard, the theme toggle and the phone menu. It answers `/api/health` itself, so no API or
+database is needed.
+
+The tests never download anything. Install the pinned Chromium headless shell once per machine:
+
+```sh
+just frontend::setup-e2e
+```
+
+Until you do, `just frontend::e2e` prints a loud SKIPPING banner and passes; with `CI` set it
+fails instead. The browser goes to `~/.cache/ms-playwright` (or `$PLAYWRIGHT_BROWSERS_PATH`).
+In CI, run `just frontend::setup-e2e --with-deps` and cache that folder.
+
+Other frontend checks in `just test`:
+
+- `just frontend::check-theme` fails if `docs/brand/tokens.css`, `frontend/src/theme/*.css` or
+  `frontend/public/favicon.svg` is stale against `docs/brand/tokens.json`. Fix it with
+  `just frontend::theme`. Never hand-edit those files or type colour values in components: use
+  the token classes (`bg-card`, `text-link`). A Vitest guard rejects colour literals.
+- Vitest runs vitest-axe on each component and on the shell.
+
+Demo screenshots and an axe report: start a stack (`just up`), then
+`PC_E2E_BASE_URL=http://127.0.0.1:58173 just frontend::screenshots`. They are written to
+`frontend/e2e/screenshots/`.
 
 ## Tests that need a database
 

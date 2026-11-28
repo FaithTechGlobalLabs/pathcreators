@@ -28,12 +28,12 @@ export function HealthStatus() {
       aria-live="polite"
       data-testid="health-status"
       className={`inline-flex items-center gap-2 rounded-md px-3 py-2 font-mono text-sm ${
-        ok ? 'bg-emerald-50 text-emerald-900' : 'bg-amber-50 text-amber-900'
+        ok ? 'bg-success text-success-foreground' : 'bg-warning text-warning-foreground'
       }`}
     >
       <span
         aria-hidden="true"
-        className={`size-2 rounded-full ${ok ? 'bg-emerald-600' : 'bg-amber-500'}`}
+        className={`size-2 rounded-full ${ok ? 'bg-success-foreground' : 'bg-warning-foreground'}`}
       />
       {text}
     </p>

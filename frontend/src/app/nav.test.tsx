@@ -7,7 +7,7 @@ import { collectNavItems, navItems, type NavItem } from './nav'
 
 describe('nav registry (src/features/*/nav.ts)', () => {
   it('discovers nav items from feature folders, in order', () => {
-    expect(navItems.map((i) => i.id)).toEqual(['status', 'console'])
+    expect(navItems.map((i) => i.id)).toEqual(['status', 'console', 'gallery'])
   })
 
   it('sorts by order, rejects duplicate ids and skips files without `nav`', () => {

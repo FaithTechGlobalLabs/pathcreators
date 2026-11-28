@@ -1,10 +1,19 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark light" />
     <title>PathCreators</title>
+    <script>
+      // Apply the saved theme before first paint (key: src/theme/theme.ts THEME_STORAGE_KEY).
+      try {
+        if (localStorage.getItem('pathcreators-theme') === 'light') {
+          document.documentElement.classList.replace('dark', 'light')
+        }
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

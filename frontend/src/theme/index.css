@@ -1,8 +1,64 @@
-/* Theme entry. Brand tokens from the Pathfinder brand discovery (E03.S1) replace these. */
+/*
+ * Theme entry (E03.S2). Every colour, font, size, radius and breakpoint comes from
+ * docs/brand/tokens.json through the generated tokens.css and theme.css (run `pnpm theme`).
+ * Do not add colour values here or in components: use the token utilities (bg-card, text-link).
+ */
 @import 'tailwindcss';
+@import 'tw-animate-css';
 
-@theme {
-  --color-brand: oklch(0.45 0.12 250);
-  --color-brand-contrast: oklch(0.98 0 0);
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+/* Self-hosted open fonts. Noi Grotesk is not licensed, so headings fall back to Plus Jakarta Sans. */
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/plus-jakarta-sans';
+
+@import './tokens.css';
+@import './theme.css';
+
+/* Dark is the default theme; `.dark` / `.light` on <html> (or on a ThemeScope) switch it. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  * {
+    border-color: hsl(var(--border));
+  }
+
+  html,
+  body {
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+  }
+
+  body {
+    min-height: 100dvh;
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Pathfinder sets every heading in the display face at weight 500. */
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-display);
+    font-weight: var(--font-weight-medium);
+  }
+
+  /* Fallback focus style for anything that does not set its own ring (NFR-10, WCAG 2.4.7). */
+  :focus-visible {
+    outline: var(--focus-ring-width) solid hsl(var(--ring));
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }

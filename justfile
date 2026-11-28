@@ -49,13 +49,15 @@ lint:
     just frontend::lint
     just cli::lint
 
-# Run every test suite: secret guards, dev-stack portability, migration heads, backend, frontend, CLI
+# Run every test suite: secret guards, dev-stack portability, migration heads, backend, frontend
+# (Vitest, then Playwright + axe in Chromium), CLI
 test: ensure-hooks
     just test-secret-guards
     just test-dev-stack
     just db-check-heads
     just backend::test
     just frontend::test
+    just frontend::e2e
     just cli::test
 
 # Format backend, frontend and CLI code

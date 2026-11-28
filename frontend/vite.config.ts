@@ -14,6 +14,8 @@ export default defineConfig({
     host: '127.0.0.1',
     port: webPort,
     strictPort: true,
+    // Playwright writes screenshots and axe reports under e2e/; don't reload pages for them.
+    watch: { ignored: ['**/e2e/**', '**/playwright-report/**', '**/test-results/**'] },
     // The browser only talks to Vite; API calls are proxied, so no CORS is needed locally.
     proxy: {
       '/api': { target: apiTarget, changeOrigin: false },
@@ -24,8 +26,12 @@ export default defineConfig({
   preview: { host: '127.0.0.1', port: webPort, strictPort: true },
   test: {
     environment: 'jsdom',
+    // Playwright specs live in e2e/ and run with `just frontend::e2e`.
+    include: ['src/**/*.test.{ts,tsx}'],
     setupFiles: ['./src/test/setup.ts'],
-    css: false,
+    // Styles are not processed in unit tests, but `?raw` CSS imports must keep their text: the
+    // theme test compares the generated CSS with docs/brand/tokens.json.
+    css: { include: [/\?raw$/] },
     restoreMocks: true,
   },
 })

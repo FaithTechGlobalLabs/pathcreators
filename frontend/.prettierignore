@@ -2,3 +2,8 @@ dist
 coverage
 pnpm-lock.yaml
 src/api/generated
+# Generated from docs/brand/tokens.json by scripts/build-theme.ts
+src/theme/tokens.css
+src/theme/theme.css
+# Playwright output
+e2e/screenshots

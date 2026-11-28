@@ -8,7 +8,7 @@ export function HealthPage() {
       <h1 className="text-2xl font-semibold">PathCreators is running</h1>
       <HealthStatus />
       {data && (
-        <dl className="grid max-w-md grid-cols-2 gap-x-4 gap-y-1 text-sm text-slate-600">
+        <dl className="grid max-w-md grid-cols-2 gap-x-4 gap-y-1 text-sm text-muted-foreground">
           <dt>Version</dt>
           <dd>{data.version}</dd>
           <dt>Environment</dt>

@@ -16,14 +16,30 @@ fmt: install
     pnpm run format
     pnpm exec eslint . --fix
 
-# Run the Vitest suite once
-test *args: install
+# Run the Vitest suite once (after checking the theme is current with the brand tokens)
+test *args: install check-theme
     pnpm exec vitest run {{ args }}
 
-# Production build into dist/
-build: install
-    pnpm run build
+# Fail if docs/brand/tokens.css or the frontend theme is stale against docs/brand/tokens.json
+check-theme:
+    python3 ../docs/brand/tools/build_tokens.py --check > /dev/null || python3 ../docs/brand/tools/build_tokens.py --check
+    pnpm run --silent theme:check
 
-# Vite dev server on 127.0.0.1:${PC_WEB_PORT:-58173}, proxying /api to the API
-dev: install
-    pnpm exec vite
+# Regenerate src/theme/{tokens,theme}.css and public/favicon.svg from docs/brand/tokens.json
+theme: install
+    pnpm run theme
+
+# Browser tests against the production build: axe (WCAG 2.1 AA) on the shell and gallery in both
+# themes, keyboard, responsive. Offline: skips loudly if Chromium is missing (fails when CI is set).
+e2e *args: install
+    ./scripts/e2e.sh {{ args }}
+
+# One-time (needs the network): download the pinned Chromium headless shell for the e2e tests.
+# CI: add --with-deps and cache PLAYWRIGHT_BROWSERS_PATH (default ~/.cache/ms-playwright).
+setup-e2e *args: install
+    pnpm exec playwright install --only-shell chromium {{ args }}
+
+# Demo screenshots (desktop 1440x900, phone 390x844, dark and light) and axe reports into
+# e2e/screenshots/. Point PC_E2E_BASE_URL at a running stack, e.g. http://127.0.0.1:58173
+screenshots: install
+    PC_SCREENSHOTS=1 ./scripts/e2e.sh e2e/screenshots.spec.ts
