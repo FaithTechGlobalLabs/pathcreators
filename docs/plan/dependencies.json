@@ -513,14 +513,14 @@
         "be-email",
         "fe-shell"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E04.S1.T1",
           "title": "Email service behind an SMTP interface, templates, Mailpit locally (moved from E04.S3)",
           "estimate_days": 1.5,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E04.S1.T2",
