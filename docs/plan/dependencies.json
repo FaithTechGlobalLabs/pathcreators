@@ -16,7 +16,7 @@
         "fe-shell",
         "cli-core"
       ],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E01.S1.T1",
@@ -32,7 +32,7 @@
           "deps": [
             "E01.S1.T1"
           ],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E01.S1.T3",
@@ -41,7 +41,7 @@
           "deps": [
             "E01.S1.T2"
           ],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E01.S1.T4",
@@ -50,7 +50,7 @@
           "deps": [
             "E01.S1.T3"
           ],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E01.S1.T5",
@@ -59,7 +59,7 @@
           "deps": [
             "E01.S1.T3"
           ],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E01.S1.T6",
@@ -68,7 +68,7 @@
           "deps": [
             "E01.S1.T1"
           ],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E01.S1.T7",
@@ -78,7 +78,7 @@
             "E01.S1.T3",
             "E01.S1.T5"
           ],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E01.S1.T8",
@@ -87,7 +87,7 @@
           "deps": [
             "E01.S1.T1"
           ],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E01.S1.T9",
@@ -98,7 +98,7 @@
             "E01.S1.T5",
             "E01.S1.T6"
           ],
-          "status": "doing"
+          "status": "done"
         }
       ]
     },
