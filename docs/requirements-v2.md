@@ -367,7 +367,7 @@ Requirement IDs are stable and should be referenced in tickets. **Must** = v1 la
 
 | ID | Pri | Requirement | Acceptance criteria |
 | --- | --- | --- | --- |
-| REG-01 | Must | A signed-in Pathfinder user can register a team for an event in PathCreators and becomes its **team leader**. | The team is created as *Pending*. |
+| REG-01 | Must | A signed-in PathCreators user can register a team for an event in PathCreators and becomes its **team leader**. | The team is created as *Pending*. |
 | REG-02 | Must | The leader invites members by email or join link. Members join with their PathCreators account (email sign-in). | The member appears on the team. Max team size is enforced (value TBD). |
 | REG-03 | Must | Each member is marked as **participant** or **builder**. Members can change their own flag until the event starts. The leader can change anyone's. | Only builders can download the installer and receive a builder token. |
 | REG-04 | Must | A participant can belong to only one team per event. | A second join is rejected with a clear message. |
@@ -569,7 +569,7 @@ Creator is a **branded wrapper of Claude Code**. It never forks or patches Claud
 
 ## 9. Data model (logical)
 
-Only PathCreators-specific entities are shown. Users come from Pathfinder.
+Only PathCreators-specific entities are shown. Users are PathCreators accounts (ADR-006: User, Session, SignInRequest, RoleGrant).
 
 ```mermaid
 erDiagram
