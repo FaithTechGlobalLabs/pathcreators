@@ -2578,7 +2578,7 @@
     },
     "cli-core": {
       "type": "exclusive",
-      "paths": "`cli/cmd/root.go`, `cli/internal/{config,keychain,setup/framework,launch}/**`",
+      "paths": "`cli/cmd/root.go`, `cli/cmd/registry.go`, `cli/internal/{config,keychain,setup/framework,doctor/framework,registry,launch}/**`",
       "rule": "Creator root command, default launch, config, setup framework. Steps and checks are private files."
     },
     "creator-plugin": {

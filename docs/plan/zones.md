@@ -33,7 +33,7 @@ Code a story creates inside **its own** feature folder doesn't need a zone. For 
 | fe-intake | exclusive | `frontend/src/features/intake/**` | Intake wizard |
 | fe-team-page-shell | exclusive | `frontend/src/features/team-page/{TeamPage.tsx,layout/**,registry.ts}` | Team page frame. Sections in `team-page/sections/<name>.tsx` are private. |
 | fe-console-shell | exclusive | `frontend/src/features/console/{Console.tsx,layout/**,overview/**,registry.ts}` | Console frame and overview. Panels in `console/panels/<name>.tsx` are private. |
-| cli-core | exclusive | `cli/cmd/root.go`, `cli/internal/{config,keychain,setup/framework,launch}/**` | Creator root command, default launch, config, setup framework. Steps and checks are private files. |
+| cli-core | exclusive | `cli/cmd/root.go`, `cli/cmd/registry.go`, `cli/internal/{config,keychain,setup/framework,doctor/framework,registry,launch}/**` | Creator root command, default launch, config, setup framework. Steps and checks are private files. |
 | creator-plugin | exclusive | `creator-plugin/**` | FaithTech Claude Code plugin: commands, status line, output style, hooks, bundled skill |
 | ci | exclusive | `.github/workflows/**` | Platform CI/CD workflows |
 | infra-tf | exclusive | `infra/terraform/**` | Infrastructure as code |
