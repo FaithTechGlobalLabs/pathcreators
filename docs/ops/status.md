@@ -17,19 +17,21 @@ None yet. Bootstrap task **E01.S1.T1** is done on `main` (git repo, monorepo fol
 | Story | Branch / worktree | Zones held | Notes |
 | --- | --- | --- | --- |
 | ⭐ E01.S1 Local skeleton + extension points | `story/E01.S1-local-skeleton` · `../pc-worktrees/E01.S1` | root, be-core, fe-shell, cli-core | Critical path. T2–T9. |
-| ⭐ E03.S1 Pathfinder brand discovery | `story/E03.S1-brand-discovery` · `../pc-worktrees/E03.S1` | docs-brand | Critical path. Headless Playwright. T1 + T3; T2 needs FaithTech (H7). |
 | E02.S1 Claude gateway, provider pool, Creator branding spikes | `story/E02.S1-claude-gateway-spikes` · `../pc-worktrees/E02.S1` | — | Mock upstream only (no H5). ADR-001/002/008/009 as Proposed. |
 
 ## Awaiting human review (H8)
 
 | Story | Branch | Local CI | What's in it | Can it close? |
 | --- | --- | --- | --- | --- |
+| ⭐ E03.S1 Brand discovery | `story/E03.S1-brand-discovery` (4 commits, `docs/brand/**` only) | ✅ token contrast check passes, gitleaks clean, all files < 500 KB | Brand guide, 198 tokens, assets, 23 screenshots, capture tooling, FaithTech review pack, voice & copy guide | **T1 + T3 done.** T2 waits on FaithTech (H7, `docs/brand/review-request.md`). **Merging it unblocks E03.S2** (critical path) once E01.S1 is also merged. |
 | E02.S2 Mobbin | `story/E02.S2-mobbin-spike` (1 commit) | ✅ pytest 4/4, gitleaks clean | ADR-003 *Proposed*; MCP spike (`spikes/E02.S2/`) with fake and real Mobbin REST clients | **Partial.** Merge the work, but T1/T2 stay open until Mobbin answers and a key exists. |
 | E02.S4 Auth, Miro, signing | `story/E02.S4-auth-miro-signing` (2 commits) | ✅ docs only, gitleaks clean | ADR-006 and ADR-007 *Proposed*; `docs/vendor/code-signing.md` ordering guide | **Partial.** Merge the work, but T1–T3 stay open until the Pathfinder team and Miro answer and the certificates are ordered. |
 
 **⚠ Finding from E02.S2:** Mobbin's public Terms forbid account sharing (cl. 4.1) and API/MCP access beyond internal use (cl. 3.5). C-10 (one org account distributed to teams) therefore needs a **licence or written exception** from Mobbin. The draft email ([human-inputs §3.2](./human-inputs.md#32-mobbin-one-organisation-account-distributed-through-a-gateway-e02s2t1--adr-003)) now asks for exactly that. If they refuse, the §14 fallback drops the design gateway from E10.
 
 **⚠ Finding from E02.S4:** **Pathfinder has no OIDC provider.** It uses Supabase Auth (email + password), built with Lovable; the OIDC discovery URL returns 404. E04.S1 (critical path) therefore builds sign-in behind an identity-provider interface and, without a committed answer from the Pathfinder team by the S0 demo, ships the **magic-link fallback** (implementation-plan §13). Also: Pathfinder already creates a Miro board per team (`create-miro-board`), so reusing it is the cheapest path for E08. The Pathfinder and Miro drafts ([human-inputs §3.3–3.4](./human-inputs.md#33-pathfinder-team-sign-in-for-pathcreators-e02s4t1--adr-006)) now ask about both.
+
+**Brand at a glance (E03.S1):** Pathfinder is dark by default (light toggle), on Tailwind + shadcn/ui like us. Black `#000000` / white text; button yellow `#FFD900` (shadcn `accent`, which Pathfinder's default Button uses — E03.S2 must copy that override); links/focus `#FFF538` dark, `#EB6600` light. Headings Noi Grotesk Medium (commercial; licence unconfirmed, fallback Plus Jakarta Sans), body Inter. 8px radius, flat with borders, Lucide icons. Our tokens fix five Pathfinder contrast misses so everything passes WCAG AA. No public FaithTech press kit exists.
 
 ## Blocked, and what unblocks it
 
@@ -43,6 +45,8 @@ None yet. Bootstrap task **E01.S1.T1** is done on `main` (git repo, monorepo fol
 | E03.S1.T2 brand approval | H7 | A FaithTech brand contact |
 
 ## Decisions taken on defaults
+
+- **Plan change (orchestrator):** E03.S2 now depends on **E03.S1.T1 + T3** instead of the whole of E03.S1, so FaithTech's brand approval (T2, H7) no longer holds the critical path. Approval feedback becomes token tweaks later. `dag.py check` green.
 
 - All §12 defaults in force (D-01 API key pool first, subscription seats off; D-02 builders via MCP only; D-03 board per team; D-04 medium; D-13 `pathcreators.faithtech.com`; D-15 "Creator").
 - **E02.S1 T2–T4 started before T1 (Anthropic's written answer)**, against a mock upstream only, per handover §10 risk 2 ("build behind interfaces with the defaults"). No real LLM API is called and no one's Claude login is used. ADRs stay *Proposed* until Anthropic answers.

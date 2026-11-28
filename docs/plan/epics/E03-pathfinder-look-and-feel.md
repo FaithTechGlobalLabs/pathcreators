@@ -52,7 +52,7 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Sprint:** S1 · **Delivers:** NFR-10, D-13 · **Estimate:** 5.5d
 
-**Depends on:** E01.S1, E03.S1 · **Zones:** fe-shell, fe-components
+**Depends on:** E01.S1, E03.S1.T1, E03.S1.T3 · **Zones:** fe-shell, fe-components
 
 **Acceptance criteria**
 

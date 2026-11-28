@@ -402,7 +402,8 @@
       "critical": true,
       "depends_on": [
         "E01.S1",
-        "E03.S1"
+        "E03.S1.T1",
+        "E03.S1.T3"
       ],
       "zones": [
         "fe-shell",

@@ -442,7 +442,7 @@ These pairs are independent by dependency, so they *could* be dispatched togethe
 | [E01.S2](./epics/E01-walking-skeleton.md) Every merged change is checked and live… | S0 | 2 | E01.S1 | ci, infra-tf, helm-platform | 11.5 | 57.5 | todo |
 | [E02.S1](./epics/E02-proven-foundations.md) We know builders can use Claude through… | S0 | 2 | E01.S1.T1 | — | 6.5 | 45.5 | running |
 | [E02.S2](./epics/E02-proven-foundations.md) We know Mobbin can be shared from one o… | S0 | 2 | E01.S1.T1 | — | 1.5 | 22.5 | running |
-| [E03.S2](./epics/E03-pathfinder-look-and-feel.md) A participant sees a branded, accessibl… | S1 | 3 | E01.S1, E03.S1 | fe-shell, fe-components | 5.5 | 69.5 | todo |
+| [E03.S2](./epics/E03-pathfinder-look-and-feel.md) A participant sees a branded, accessibl… | S1 | 3 | E01.S1, E03.S1.T1, E03.S1.T3 | fe-shell, fe-components | 5.5 | 69.5 | todo |
 | [E02.S3](./epics/E02-proven-foundations.md) We know a team can get a repo and a liv… | S1 | 3 | E01.S2 | — | 4.5 | 46 | todo |
 | [E14.S3](./epics/E14-safe-at-event-scale.md) We see problems before teams do | S6 | 3 | E01.S2 | helm-platform, infra-tf | 2 | 9.5 | todo |
 | [E04.S1](./epics/E04-events-and-teams.md) I sign in with my Pathfinder account | S1 | 4 | E01.S1, E02.S4, E03.S2 | be-auth, fe-shell | 4 | 64 | todo |
