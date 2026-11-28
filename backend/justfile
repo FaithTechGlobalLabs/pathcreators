@@ -35,3 +35,12 @@ migration message:
 # Fail if the Alembic history has more than one head
 check-heads:
     uv run --frozen python -m pathcreators.devtools.migrations
+
+# Audit locked dependencies for known vulnerabilities (pip-audit, OSV/PyPI advisories)
+audit:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    reqs=$(mktemp)
+    trap 'rm -f "$reqs"' EXIT
+    uv export --frozen --all-groups --no-emit-project --format requirements-txt --quiet --output-file "$reqs"
+    uvx --quiet pip-audit@2.10.1 --requirement "$reqs" --require-hashes --disable-pip --progress-spinner off

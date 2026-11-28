@@ -1,0 +1,121 @@
+# Deploy one environment (called by cd.yml). Same scripts as local staging:
+# image-digests.sh -> k8s-secrets.sh -> helm-deploy.sh (migration hook, --atomic, by digest)
+# -> smoke-test.sh -> promote-images.sh.
+#   staging:     deploys the digests of :<sha> (just built), then tags them staged-<sha>.
+#   production:  only for a commit on main whose images passed staging (staged-<sha>);
+#                deploys those digests, then tags them production.
+name: Deploy
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: staging or production
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.12.5"
+  HELM_VERSION: "v3.22.1"
+
+jobs:
+  deploy:
+    name: ${{ inputs.environment }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment:
+      name: ${{ inputs.environment }}
+      url: https://${{ vars.APP_HOST }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # production checks the tagged commit is on main
+          persist-credentials: false
+      - name: Production deploys only commits on main
+        if: inputs.environment == 'production'
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_SHA is not on main; tag a commit that was merged to main."
+            exit 1
+          fi
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: ${{ env.HELM_VERSION }}
+      - uses: digitalocean/action-doctl@3cb3953159719656269e044e0e24ca16dd2a690f # v2.5.2
+        with:
+          token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
+      - name: Registry login (20 minutes)
+        run: doctl registry login --expiry-seconds 1200
+      - name: Resolve the image digests to deploy
+        id: digests
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          DO_REGISTRY: ${{ vars.DO_REGISTRY }}
+        run: |
+          # staging: what CD just built; production: what passed staging for this commit.
+          source_tag="$GITHUB_SHA"
+          if [ "$ENVIRONMENT" = production ]; then source_tag="staged-$GITHUB_SHA"; fi
+          scripts/image-digests.sh "$DO_REGISTRY" "$source_tag" | tee -a "$GITHUB_OUTPUT"
+          echo "source_tag=$source_tag" >> "$GITHUB_OUTPUT"
+      - name: Cluster credentials (20 minutes)
+        env:
+          DOKS_CLUSTER: ${{ vars.DOKS_CLUSTER }}
+        run: |
+          doctl kubernetes cluster kubeconfig save --expiry-seconds 1200 "$DOKS_CLUSTER"
+          kubectl config current-context
+      - name: Sync app secrets into pathcreators-app
+        # GitHub secret names may not start with GITHUB_, so every app secret is PC_<NAME>.
+        # The list must match config/secrets.manifest.yaml (scripts/tests checks it).
+        env:
+          session_secret: ${{ secrets.PC_SESSION_SECRET }}
+          credentials_master_key: ${{ secrets.PC_CREDENTIALS_MASTER_KEY }}
+          builder_token_pepper: ${{ secrets.PC_BUILDER_TOKEN_PEPPER }}
+          magic_link_secret: ${{ secrets.PC_MAGIC_LINK_SECRET }}
+          mobbin_api_key: ${{ secrets.PC_MOBBIN_API_KEY }}
+          github_app_id: ${{ secrets.PC_GITHUB_APP_ID }}
+          github_app_private_key: ${{ secrets.PC_GITHUB_APP_PRIVATE_KEY }}
+          github_webhook_secret: ${{ secrets.PC_GITHUB_WEBHOOK_SECRET }}
+          miro_access_token: ${{ secrets.PC_MIRO_ACCESS_TOKEN }}
+          smtp_password: ${{ secrets.PC_SMTP_PASSWORD }}
+          ENVIRONMENT: ${{ inputs.environment }}
+        run: |
+          dir="$RUNNER_TEMP/pc-secrets"
+          mkdir -m 700 "$dir"
+          for name in session_secret credentials_master_key builder_token_pepper magic_link_secret \
+              mobbin_api_key github_app_id github_app_private_key github_webhook_secret \
+              miro_access_token smtp_password; do
+            value="${!name}"
+            if [ -n "$value" ]; then printf '%s' "$value" > "$dir/$name"; fi
+          done
+          # --strict: a secret the environment needs but GitHub lacks fails the deploy.
+          scripts/k8s-secrets.sh apply --env "$ENVIRONMENT" --from "$dir" --strict
+          rm -rf "$dir"
+      - name: Deploy by digest (migrations run first as a hook Job)
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          DO_REGISTRY: ${{ vars.DO_REGISTRY }}
+          BACKEND_DIGEST: ${{ steps.digests.outputs.backend }}
+          WEB_DIGEST: ${{ steps.digests.outputs.web }}
+        run: |
+          scripts/helm-deploy.sh --env "$ENVIRONMENT" --tag "$GITHUB_SHA" --registry "$DO_REGISTRY" \
+            --backend-digest "$BACKEND_DIGEST" --web-digest "$WEB_DIGEST"
+      - name: Smoke test
+        env:
+          APP_HOST: ${{ vars.APP_HOST }}
+        run: scripts/smoke-test.sh "https://$APP_HOST" --timeout 600 --browser
+      - name: Promote the deployed digests
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          DO_REGISTRY: ${{ vars.DO_REGISTRY }}
+          SOURCE_TAG: ${{ steps.digests.outputs.source_tag }}
+        run: |
+          if [ "$ENVIRONMENT" = staging ]; then target="staged-$GITHUB_SHA"; else target=production; fi
+          scripts/promote-images.sh "$DO_REGISTRY" "$SOURCE_TAG" "$target"

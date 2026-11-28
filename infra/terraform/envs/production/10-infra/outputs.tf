@@ -1,0 +1,98 @@
+# Consumed by envs/production/20-cluster through terraform_remote_state. Keep names stable.
+
+output "cluster_id" {
+  description = "DOKS cluster ID."
+  value       = module.kubernetes.cluster_id
+}
+
+output "cluster_name" {
+  description = "DOKS cluster name (use with the digitalocean_kubernetes_cluster data source for credentials)."
+  value       = module.kubernetes.cluster_name
+}
+
+output "cluster_endpoint" {
+  description = "Kubernetes API server URL."
+  value       = module.kubernetes.endpoint
+}
+
+output "region" {
+  description = "DigitalOcean region."
+  value       = var.region
+}
+
+output "vpc_id" {
+  description = "VPC UUID."
+  value       = module.network.vpc_id
+}
+
+output "project_id" {
+  description = "DigitalOcean project ID."
+  value       = module.network.project_id
+}
+
+output "registry_endpoint" {
+  description = "Container registry endpoint, e.g. registry.digitalocean.com/pathcreators."
+  value       = module.registry.endpoint
+}
+
+output "registry_name" {
+  description = "Container registry name."
+  value       = module.registry.name
+}
+
+output "platform_db" {
+  description = "Platform database connection (app user)."
+  sensitive   = true
+  value = {
+    host         = module.databases.platform.host
+    private_host = module.databases.platform.private_host
+    port         = module.databases.platform.port
+    database     = module.databases.platform.database
+    user         = module.databases.platform.user
+    password     = module.databases.platform.password
+    sslmode      = module.databases.platform.sslmode
+  }
+}
+
+output "teams_db" {
+  description = "Teams Postgres cluster admin connection."
+  sensitive   = true
+  value = {
+    private_host   = module.databases.teams.private_host
+    port           = module.databases.teams.port
+    admin_user     = module.databases.teams.admin_user
+    admin_password = module.databases.teams.admin_password
+    cluster_id     = module.databases.teams.cluster_id
+  }
+}
+
+output "cache" {
+  description = "Valkey cache connection (Redis protocol over TLS)."
+  sensitive   = true
+  value = {
+    private_host = module.databases.cache.private_host
+    port         = module.databases.cache.port
+    password     = module.databases.cache.password
+    uri_private  = module.databases.cache.uri_private
+  }
+}
+
+output "dns_zone" {
+  description = "DNS zone hosted on DigitalOcean."
+  value       = module.dns.zone
+}
+
+output "dns_nameservers" {
+  description = "Name servers the parent zone must delegate to."
+  value       = module.dns.nameservers
+}
+
+output "vpc_ip_range" {
+  description = "VPC CIDR. The DO load balancer reaches the gateway pods from it; 20-cluster lets only this range in."
+  value       = module.network.vpc_ip_range
+}
+
+output "cluster_subnet" {
+  description = "Pod network CIDR (trusted proxy range for the app)."
+  value       = module.kubernetes.cluster_subnet
+}

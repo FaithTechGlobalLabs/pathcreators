@@ -1,0 +1,83 @@
+{{- if .Values.web.enabled }}
+{{- $c := .Values.web }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "pathcreators.fullname" (list $ "web") }}
+  labels:
+    {{- include "pathcreators.labels" . | nindent 4 }}
+    {{- include "pathcreators.selector" (list $ "web") | nindent 4 }}
+spec:
+  replicas: {{ $c.replicas }}
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels:
+      {{- include "pathcreators.selector" (list $ "web") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "pathcreators.labels" . | nindent 8 }}
+        {{- include "pathcreators.selector" (list $ "web") | nindent 8 }}
+    spec:
+      {{- include "pathcreators.podSpecCommon" . | nindent 6 }}
+      containers:
+        - name: web
+          image: {{ include "pathcreators.image" (list $ "web") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ $c.port }}
+          livenessProbe:
+            httpGet: { path: {{ $c.livenessPath }}, port: http }
+            periodSeconds: 15
+          readinessProbe:
+            httpGet: { path: {{ $c.readinessPath }}, port: http }
+            periodSeconds: 5
+          resources: {{- toYaml $c.resources | nindent 12 }}
+          securityContext: {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          volumeMounts:
+            # nginx needs writable cache and pid locations under a read-only root.
+            - name: nginx-cache
+              mountPath: /var/cache/nginx
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: nginx-cache
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "pathcreators.fullname" (list $ "web") }}
+  labels:
+    {{- include "pathcreators.labels" . | nindent 4 }}
+    {{- include "pathcreators.selector" (list $ "web") | nindent 4 }}
+spec:
+  selector:
+    {{- include "pathcreators.selector" (list $ "web") | nindent 4 }}
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+{{- if gt (int $c.replicas) 1 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "pathcreators.fullname" (list $ "web") }}
+  labels:
+    {{- include "pathcreators.labels" . | nindent 4 }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      {{- include "pathcreators.selector" (list $ "web") | nindent 6 }}
+{{- end }}
+{{- end }}

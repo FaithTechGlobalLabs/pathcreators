@@ -1,0 +1,12 @@
+# Set by the cluster-addons Terraform module.
+mode: local-ca # local-ca | letsencrypt
+localCA:
+  name: pathcreators-local-ca
+  secretName: pathcreators-local-ca
+  commonName: PathCreators local CA
+letsencrypt:
+  name: letsencrypt
+  server: https://acme-v02.api.letsencrypt.org/directory
+  email: ""
+  tokenSecretName: digitalocean-dns
+  tokenSecretKey: access-token

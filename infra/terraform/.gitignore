@@ -1,0 +1,4 @@
+# Real backend settings (bucket, endpoint) for DO Spaces; copy from backend.hcl.example.
+envs/*/backend.hcl
+# Lock files belong to root modules (envs/*) only.
+modules/**/.terraform.lock.hcl

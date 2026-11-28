@@ -1,0 +1,10 @@
+PathCreators {{ .Values.image.tag }} is deployed to {{ .Values.environmentLabel }}.
+
+  Web app:  https://{{ .Values.domain }}
+  Health:   https://{{ .Values.domain }}/api/health
+{{- if and .Values.gateway.enabled .Values.routes.gatewaySubdomain }}
+  Gateway:  https://{{ .Values.routes.gatewaySubdomain }}.{{ .Values.domain }}
+{{- end }}
+
+Routes attach to Gateway {{ .Values.edge.namespace }}/{{ .Values.edge.name }}.
+Secrets are mounted from: {{ range .Values.secrets.sources }}{{ .name }} {{ end }}

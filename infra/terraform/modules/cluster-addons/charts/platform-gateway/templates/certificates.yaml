@@ -1,0 +1,26 @@
+# The listeners' certificates, from the cluster-addons ClusterIssuer (local CA on k3d,
+# Let's Encrypt DNS-01 on DigitalOcean).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: pathcreators-wildcard
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: pathcreators-wildcard-tls
+  dnsNames:
+    - {{ .Values.domain | quote }}
+    - {{ printf "*.%s" .Values.domain | quote }}
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  issuerRef: { kind: ClusterIssuer, group: cert-manager.io, name: {{ .Values.clusterIssuer }} }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: pathcreators-apps
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: pathcreators-apps-tls
+  dnsNames:
+    - {{ printf "*.apps.%s" .Values.domain | quote }}
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  issuerRef: { kind: ClusterIssuer, group: cert-manager.io, name: {{ .Values.clusterIssuer }} }

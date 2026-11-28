@@ -1,18 +1,12 @@
+import type { paths, Schemas } from '../../api/client'
 import { getJson } from '../../lib/http'
 
-// Mirrors HealthResponse in backend/src/pathcreators/api/status.py. Replaced by the generated
-// OpenAPI client (src/api/generated) once E01.S2.T7 lands.
-export type DatabaseState = 'connected' | 'unavailable' | 'not_configured'
+// Types come from the backend's OpenAPI document (src/api/generated, `just api-client`), so a
+// change to HealthResponse in backend/src/pathcreators/api/status.py fails the type-check here
+// until the client is regenerated.
+export type DatabaseState = Schemas['DatabaseState']
+export type HealthResponse = Schemas['HealthResponse']
 
-export interface HealthResponse {
-  status: 'healthy' | 'degraded'
-  version: string
-  environment: string
-  database: {
-    status: DatabaseState
-    schema_revision: string | null
-    latency_ms: number | null
-  }
-}
+const healthPath = '/api/health' satisfies keyof paths
 
-export const fetchHealth = () => getJson<HealthResponse>('/api/health')
+export const fetchHealth = () => getJson<HealthResponse>(healthPath)

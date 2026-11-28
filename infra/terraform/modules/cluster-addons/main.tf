@@ -1,0 +1,174 @@
+# Cluster add-ons shared by every Kubernetes environment: Envoy Gateway with the shared
+# Gateway (Gateway API, ADR-012), cert-manager (ClusterIssuer + the listeners' wildcard
+# certificates) and metrics-server. Used by envs/local (k3d) and envs/*/20-cluster (DOKS),
+# so local staging runs the same charts, versions and values as DigitalOcean.
+
+locals {
+  labels = {
+    "app.kubernetes.io/part-of"    = "pathcreators"
+    "app.kubernetes.io/managed-by" = "terraform"
+    "pathcreators.io/environment"  = var.environment
+  }
+  cluster_issuer    = var.issuer_mode == "local-ca" ? "pathcreators-local-ca" : "letsencrypt"
+  dns01_secret      = "digitalocean-dns"
+  gateway_namespace = "pathcreators-gateway"
+  gateway_name      = "pathcreators"
+  gateway_service   = "pathcreators-gateway"
+  service_annotations = merge(
+    var.gateway_service_annotations,
+    var.proxy_protocol ? { "service.beta.kubernetes.io/do-loadbalancer-enable-proxy-protocol" = "true" } : {},
+  )
+}
+
+resource "kubernetes_namespace_v1" "envoy_gateway" {
+  metadata {
+    name   = "envoy-gateway-system"
+    labels = local.labels
+  }
+}
+
+resource "kubernetes_namespace_v1" "gateway" {
+  metadata {
+    name   = local.gateway_namespace
+    labels = local.labels
+  }
+}
+
+resource "kubernetes_namespace_v1" "cert_manager" {
+  metadata {
+    name   = "cert-manager"
+    labels = local.labels
+  }
+}
+
+# The Envoy Gateway controller and the Gateway API CRDs (standard channel), pinned.
+resource "helm_release" "envoy_gateway" {
+  name       = "envoy-gateway"
+  repository = "oci://docker.io/envoyproxy"
+  chart      = "gateway-helm"
+  version    = var.envoy_gateway_chart_version
+  namespace  = kubernetes_namespace_v1.envoy_gateway.metadata[0].name
+  timeout    = 600
+
+  values = [yamlencode({
+    deployment = { pod = { nodeSelector = var.system_node_selector } }
+    certgen    = { job = { nodeSelector = var.system_node_selector } }
+  })]
+}
+
+resource "helm_release" "cert_manager" {
+  name       = "cert-manager"
+  repository = "https://charts.jetstack.io"
+  chart      = "cert-manager"
+  version    = var.cert_manager_chart_version
+  namespace  = kubernetes_namespace_v1.cert_manager.metadata[0].name
+  timeout    = 600
+
+  values = [yamlencode({
+    crds         = { enabled = true }
+    nodeSelector = var.system_node_selector
+    webhook      = { nodeSelector = var.system_node_selector }
+    cainjector   = { nodeSelector = var.system_node_selector }
+    startupapicheck = {
+      nodeSelector = var.system_node_selector
+    }
+    # DNS-01 self-checks ask public resolvers, not the cluster's DNS.
+    extraArgs = var.issuer_mode == "letsencrypt" ? [
+      "--dns01-recursive-nameservers-only",
+      "--dns01-recursive-nameservers=1.1.1.1:53,8.8.8.8:53",
+    ] : []
+  })]
+}
+
+resource "helm_release" "metrics_server" {
+  name       = "metrics-server"
+  repository = "https://kubernetes-sigs.github.io/metrics-server/"
+  chart      = "metrics-server"
+  version    = var.metrics_server_chart_version
+  namespace  = "kube-system"
+  timeout    = 300
+
+  values = [yamlencode({
+    nodeSelector = var.system_node_selector
+    args         = var.metrics_server_kubelet_insecure_tls ? ["--kubelet-insecure-tls"] : []
+  })]
+}
+
+# Token for cert-manager's DigitalOcean DNS-01 solver (letsencrypt mode only).
+resource "kubernetes_secret_v1" "dns01" {
+  count = var.issuer_mode == "letsencrypt" ? 1 : 0
+
+  metadata {
+    name      = local.dns01_secret
+    namespace = kubernetes_namespace_v1.cert_manager.metadata[0].name
+    labels    = local.labels
+  }
+  data = {
+    "access-token" = var.dns01_digitalocean_token
+  }
+
+  lifecycle {
+    precondition {
+      condition     = var.dns01_digitalocean_token != null && var.dns01_digitalocean_token != ""
+      error_message = "letsencrypt mode needs dns01_digitalocean_token (TF_VAR_dns01_digitalocean_token from .secrets/digitalocean_dns_token)."
+    }
+    precondition {
+      condition     = can(regex("^[^@\\s]+@[^@\\s]+$", var.acme_email))
+      error_message = "letsencrypt mode needs acme_email."
+    }
+  }
+}
+
+# ClusterIssuers live in a small local chart so Terraform can plan them before the
+# cert-manager CRDs exist (kubernetes_manifest cannot).
+resource "helm_release" "cluster_issuers" {
+  name      = "pathcreators-cluster-issuers"
+  chart     = "${path.module}/charts/cluster-issuers"
+  namespace = kubernetes_namespace_v1.cert_manager.metadata[0].name
+
+  values = [yamlencode({
+    mode = var.issuer_mode
+    localCA = {
+      name       = "pathcreators-local-ca"
+      secretName = "pathcreators-local-ca"
+      commonName = "PathCreators ${var.environment} CA"
+    }
+    letsencrypt = {
+      name            = "letsencrypt"
+      server          = var.acme_server
+      email           = var.acme_email
+      tokenSecretName = local.dns01_secret
+      tokenSecretKey  = "access-token"
+    }
+  })]
+
+  depends_on = [helm_release.cert_manager, kubernetes_secret_v1.dns01]
+}
+
+# The shared Gateway: EnvoyProxy (LB Service, replicas), GatewayClass, the Gateway with its
+# listeners and wildcard certificates, the client traffic policy, the HTTP->HTTPS redirect
+# and the NetworkPolicy that admits only the load balancer. A local chart, so it can be
+# planned before the CRDs exist. Apps attach HTTPRoutes to its listeners.
+resource "helm_release" "platform_gateway" {
+  name      = "pathcreators-platform-gateway"
+  chart     = "${path.module}/charts/platform-gateway"
+  namespace = kubernetes_namespace_v1.gateway.metadata[0].name
+  timeout   = 600
+
+  values = [yamlencode({
+    environment        = var.environment
+    domain             = var.domain
+    clusterIssuer      = local.cluster_issuer
+    gatewayName        = local.gateway_name
+    proxyNamespace     = kubernetes_namespace_v1.envoy_gateway.metadata[0].name
+    serviceName        = local.gateway_service
+    serviceAnnotations = local.service_annotations
+    replicas           = var.gateway_replicas
+    nodeSelector       = var.system_node_selector
+    proxyProtocol      = var.proxy_protocol
+    sourceCIDRs        = var.gateway_source_cidrs
+    httpsRedirectPort  = var.https_redirect_port
+  })]
+
+  depends_on = [helm_release.envoy_gateway, helm_release.cluster_issuers]
+}

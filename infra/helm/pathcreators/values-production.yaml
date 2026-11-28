@@ -1,0 +1,17 @@
+# DigitalOcean production (D-13 default domain). Deployed by .github/workflows/cd.yml on a
+# v* tag, after the production environment's required reviewers approve.
+environment: production
+environmentLabel: production
+image:
+  registry: registry.digitalocean.com/pathcreators
+domain: pathcreators.faithtech.com
+networkPolicy:
+  egress:
+    # VPC range of 10-infra (output vpc_ip_range); the managed databases live there.
+    databaseCIDRs: [10.120.0.0/20]
+api:
+  replicas: 2
+gateway:
+  replicas: 3
+web:
+  replicas: 2

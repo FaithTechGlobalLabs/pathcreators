@@ -1,0 +1,65 @@
+# Client side of every listener: TLS 1.2+, and on DigitalOcean the PROXY protocol is
+# required, so the client address comes from the load balancer. Envoy never trusts a
+# client-sent X-Forwarded-For (no trusted hops); it appends the real address, which the
+# apps read as the rightmost entry from a trusted proxy.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: {{ .Values.gatewayName }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: {{ .Values.gatewayName }}
+  {{- if .Values.proxyProtocol }}
+  proxyProtocol:
+    optional: false
+  {{- end }}
+  clientIPDetection:
+    xForwardedFor:
+      numTrustedHops: 0
+  tls:
+    minVersion: "1.2"
+---
+# Plain HTTP only redirects to HTTPS.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: https-redirect
+  namespace: {{ .Release.Namespace }}
+spec:
+  parentRefs:
+    - name: {{ .Values.gatewayName }}
+      sectionName: http
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301
+            {{- with .Values.httpsRedirectPort }}
+            port: {{ . }}
+            {{- end }}
+---
+# Only the load balancer may connect to the Envoy proxies. On DigitalOcean that is the VPC
+# range; it also closes the node ports DOKS leaves open to the internet, so nobody can
+# skip the LB and send a forged PROXY header. (Envoy listens on 10080/10443 inside the pod.)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pathcreators-gateway-sources
+  namespace: {{ .Values.proxyNamespace }}
+spec:
+  podSelector:
+    matchLabels:
+      pathcreators.io/role: gateway-proxy
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        {{- range (required "sourceCIDRs is required" .Values.sourceCIDRs) }}
+        - ipBlock: { cidr: {{ . }} }
+        {{- end }}
+      ports:
+        - { protocol: TCP, port: 10080 }
+        - { protocol: TCP, port: 10443 }

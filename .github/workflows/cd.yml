@@ -1,0 +1,72 @@
+# PathCreators CD.
+#
+#   push to main  ->  CI  ->  build + push images (tag = commit SHA)  ->  deploy staging by
+#                     digest  ->  smoke test  ->  promote the digests to staged-<sha>
+#   tag v*        ->  check the commit is on main  ->  deploy production with the digests
+#                     under staged-<sha> (what staging ran; nothing is rebuilt)  ->  promote
+#                     them to production, after the production environment's reviewers approve
+#
+# Migrations run inside each deploy as the chart's pre-install/pre-upgrade Job.
+# Needs (docs/engineering/ci-cd.md, "Go live"): repository variable DO_REGISTRY,
+# per-environment DOKS_CLUSTER and APP_HOST, the DIGITALOCEAN_ACCESS_TOKEN secret and the
+# app secrets PC_* in each GitHub environment. The local stand-in is
+# `just deploy-local-staging` and scripts/git-hooks/post-receive-local-staging.
+name: CD
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+# Never cancel a deploy halfway; queue the next one instead.
+concurrency:
+  group: cd-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+
+  images:
+    name: Build and push images
+    if: github.ref == 'refs/heads/main'
+    needs: ci
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # git describe for the image version label
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: digitalocean/action-doctl@3cb3953159719656269e044e0e24ca16dd2a690f # v2.5.2
+        with:
+          token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
+      - name: Log in to the DigitalOcean registry (20-minute credentials)
+        run: doctl registry login --expiry-seconds 1200
+      - name: Build and push (layer cache kept in the registry as :buildcache)
+        env:
+          DO_REGISTRY: ${{ vars.DO_REGISTRY }}
+          PC_BUILD_CACHE: registry
+        run: scripts/build-images.sh --registry "$DO_REGISTRY" --tag "$GITHUB_SHA" --push
+
+  staging:
+    name: Deploy staging
+    if: github.ref == 'refs/heads/main'
+    needs: images
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: staging
+    secrets: inherit
+
+  production:
+    name: Deploy production
+    if: startsWith(github.ref, 'refs/tags/v')
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: production
+    secrets: inherit

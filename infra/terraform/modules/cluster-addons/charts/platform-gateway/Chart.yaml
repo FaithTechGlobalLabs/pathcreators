@@ -1,0 +1,5 @@
+apiVersion: v2
+name: pathcreators-platform-gateway
+description: The shared Gateway API Gateway (Envoy Gateway) for PathCreators, installed by the cluster-addons Terraform module (ADR-012)
+type: application
+version: 0.1.0

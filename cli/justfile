@@ -71,3 +71,7 @@ release-check:
 # Build release archives and checksums locally into ./dist (no publishing)
 snapshot: release-check
     goreleaser release --snapshot --clean
+
+# Report known vulnerabilities in code paths we actually call (govulncheck)
+audit:
+    go tool govulncheck ./...

@@ -1,0 +1,101 @@
+{{- $domain := required "domain is required" .Values.domain -}}
+# How Envoy runs: replicas on the system pool, behind one LoadBalancer Service with a fixed
+# name. externalTrafficPolicy Local keeps the client (or LB) address, which the
+# NetworkPolicy below checks.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: {{ .Values.gatewayName }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyDeployment:
+        replicas: {{ .Values.replicas }}
+        pod:
+          labels:
+            pathcreators.io/role: gateway-proxy
+          {{- with .Values.nodeSelector }}
+          nodeSelector: {{- toYaml . | nindent 12 }}
+          {{- end }}
+      {{- if gt (int .Values.replicas) 1 }}
+      envoyPDB:
+        minAvailable: 1
+      {{- end }}
+      envoyService:
+        name: {{ .Values.serviceName }}
+        type: LoadBalancer
+        externalTrafficPolicy: Local
+        {{- with .Values.serviceAnnotations }}
+        annotations: {{- toYaml . | nindent 10 }}
+        {{- end }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: {{ .Values.gatewayName }}
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+  parametersRef:
+    group: gateway.envoyproxy.io
+    kind: EnvoyProxy
+    name: {{ .Values.gatewayName }}
+    namespace: {{ .Release.Namespace }}
+---
+# One Gateway for the whole cluster. Platform listeners accept routes only from
+# pathcreators-system; the apps listener only from namespaces labelled
+# pathcreators.io/team-routes=allowed (team namespaces, E07), so a team can never claim a
+# platform hostname.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: {{ .Values.gatewayName }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  gatewayClassName: {{ .Values.gatewayName }}
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        namespaces: { from: Same }
+    - name: https-apex
+      protocol: HTTPS
+      port: 443
+      hostname: {{ $domain | quote }}
+      tls:
+        mode: Terminate
+        certificateRefs: [{ name: pathcreators-wildcard-tls }]
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: pathcreators-system
+    - name: https-services
+      protocol: HTTPS
+      port: 443
+      hostname: {{ printf "*.%s" $domain | quote }}
+      tls:
+        mode: Terminate
+        certificateRefs: [{ name: pathcreators-wildcard-tls }]
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: pathcreators-system
+    - name: https-apps
+      protocol: HTTPS
+      port: 443
+      hostname: {{ printf "*.apps.%s" $domain | quote }}
+      tls:
+        mode: Terminate
+        certificateRefs: [{ name: pathcreators-apps-tls }]
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              pathcreators.io/team-routes: allowed

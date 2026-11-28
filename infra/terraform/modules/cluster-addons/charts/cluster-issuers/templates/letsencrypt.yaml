@@ -1,0 +1,20 @@
+{{- if eq .Values.mode "letsencrypt" }}
+# ACME DNS-01 through DigitalOcean DNS: the only challenge that can issue wildcard
+# certificates (*.staging.pathcreators.faithtech.com, team app domains).
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: {{ .Values.letsencrypt.name }}
+spec:
+  acme:
+    server: {{ required "letsencrypt.server is required" .Values.letsencrypt.server | quote }}
+    email: {{ required "letsencrypt.email is required" .Values.letsencrypt.email | quote }}
+    privateKeySecretRef:
+      name: {{ .Values.letsencrypt.name }}-account-key
+    solvers:
+      - dns01:
+          digitalocean:
+            tokenSecretRef:
+              name: {{ .Values.letsencrypt.tokenSecretName }}
+              key: {{ .Values.letsencrypt.tokenSecretKey }}
+{{- end }}

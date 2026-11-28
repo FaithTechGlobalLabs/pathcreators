@@ -1,0 +1,91 @@
+{{- $domain := required "domain is required" .Values.domain }}
+{{- $hsts := .Values.routes.hsts }}
+# The web app and API on the zone apex, attached to the shared Gateway's apex listener.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "pathcreators.labels" . | nindent 4 }}
+spec:
+  parentRefs:
+    - name: {{ .Values.edge.name }}
+      namespace: {{ .Values.edge.namespace }}
+      sectionName: {{ .Values.edge.apexListener }}
+  hostnames: [{{ $domain | quote }}]
+  rules:
+    {{- if .Values.api.enabled }}
+    - matches:
+        {{- range .Values.routes.apiPaths }}
+        - path: { type: PathPrefix, value: {{ . }} }
+        {{- end }}
+      backendRefs:
+        - name: {{ include "pathcreators.fullname" (list $ "api") }}
+          port: 80
+      timeouts:
+        request: {{ .Values.routes.apiTimeout }}
+      {{- if $hsts }}
+      filters:
+        - type: ResponseHeaderModifier
+          responseHeaderModifier:
+            set: [{ name: Strict-Transport-Security, value: {{ $hsts | quote }} }]
+      {{- end }}
+    {{- end }}
+    - matches:
+        - path: { type: PathPrefix, value: / }
+      backendRefs:
+        - name: {{ include "pathcreators.fullname" (list $ "web") }}
+          port: 80
+      {{- if $hsts }}
+      filters:
+        - type: ResponseHeaderModifier
+          responseHeaderModifier:
+            set: [{ name: Strict-Transport-Security, value: {{ $hsts | quote }} }]
+      {{- end }}
+{{- if and .Values.gateway.enabled .Values.routes.gatewaySubdomain }}
+{{- $host := printf "%s.%s" .Values.routes.gatewaySubdomain $domain }}
+---
+# The AI gateway on gateway.<zone>: long streaming responses, bodies up to 32 MB.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ .Release.Name }}-gateway
+  labels:
+    {{- include "pathcreators.labels" . | nindent 4 }}
+spec:
+  parentRefs:
+    - name: {{ .Values.edge.name }}
+      namespace: {{ .Values.edge.namespace }}
+      sectionName: {{ .Values.edge.servicesListener }}
+  hostnames: [{{ $host | quote }}]
+  rules:
+    - matches:
+        - path: { type: PathPrefix, value: / }
+      backendRefs:
+        - name: {{ include "pathcreators.fullname" (list $ "gateway") }}
+          port: 80
+      timeouts:
+        request: {{ .Values.routes.gatewayTimeout }}
+      {{- if $hsts }}
+      filters:
+        - type: ResponseHeaderModifier
+          responseHeaderModifier:
+            set: [{ name: Strict-Transport-Security, value: {{ $hsts | quote }} }]
+      {{- end }}
+---
+# Envoy buffers each request body up to this size and answers 413 above it. Responses are
+# not buffered, so SSE still streams.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: {{ .Release.Name }}-gateway
+  labels:
+    {{- include "pathcreators.labels" . | nindent 4 }}
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: {{ .Release.Name }}-gateway
+  requestBuffer:
+    limit: {{ .Values.routes.gatewayMaxRequestBody }}
+{{- end }}

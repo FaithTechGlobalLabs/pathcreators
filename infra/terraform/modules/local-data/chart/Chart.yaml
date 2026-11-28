@@ -1,0 +1,5 @@
+apiVersion: v2
+name: pathcreators-local-data
+description: In-cluster Postgres and Redis for the local staging stand-in (never used on DigitalOcean)
+type: application
+version: 0.1.0

@@ -1,0 +1,99 @@
+{{- /* api, gateway and worker: one image, one Deployment + Service each. */}}
+{{- range $name := list "api" "gateway" "worker" }}
+{{- $c := index $.Values $name }}
+{{- if $c.enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "pathcreators.fullname" (list $ $name) }}
+  labels:
+    {{- include "pathcreators.labels" $ | nindent 4 }}
+    {{- include "pathcreators.selector" (list $ $name) | nindent 4 }}
+spec:
+  replicas: {{ $c.replicas }}
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels:
+      {{- include "pathcreators.selector" (list $ $name) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "pathcreators.labels" $ | nindent 8 }}
+        {{- include "pathcreators.selector" (list $ $name) | nindent 8 }}
+    spec:
+      {{- include "pathcreators.podSpecCommon" $ | nindent 6 }}
+      terminationGracePeriodSeconds: 30
+      {{- if gt (int $c.replicas) 1 }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "pathcreators.selector" (list $ $name) | nindent 14 }}
+      {{- end }}
+      containers:
+        - name: {{ $name }}
+          image: {{ include "pathcreators.image" (list $ "backend") }}
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          args: {{- toYaml $c.args | nindent 12 }}
+          env:
+            {{- include "pathcreators.backendEnv" $ | nindent 12 }}
+            - name: PORT
+              value: {{ $c.port | quote }}
+          ports:
+            - name: http
+              containerPort: {{ $c.port }}
+          startupProbe:
+            httpGet: { path: {{ $c.livenessPath }}, port: http }
+            periodSeconds: 2
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: { path: {{ $c.livenessPath }}, port: http }
+            periodSeconds: 15
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: { path: {{ $c.readinessPath }}, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources: {{- toYaml $c.resources | nindent 12 }}
+          securityContext: {{- toYaml $.Values.containerSecurityContext | nindent 12 }}
+          volumeMounts:
+            {{- include "pathcreators.secretsMount" $ | nindent 12 }}
+      volumes:
+        {{- include "pathcreators.secretsVolume" $ | nindent 8 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "pathcreators.fullname" (list $ $name) }}
+  labels:
+    {{- include "pathcreators.labels" $ | nindent 4 }}
+    {{- include "pathcreators.selector" (list $ $name) | nindent 4 }}
+spec:
+  selector:
+    {{- include "pathcreators.selector" (list $ $name) | nindent 4 }}
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+{{- if gt (int $c.replicas) 1 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "pathcreators.fullname" (list $ $name) }}
+  labels:
+    {{- include "pathcreators.labels" $ | nindent 4 }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      {{- include "pathcreators.selector" (list $ $name) | nindent 6 }}
+{{- end }}
+{{- end }}
+{{- end }}

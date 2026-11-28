@@ -1,0 +1,24 @@
+# Partial S3-backend configuration for the staging roots (DigitalOcean Spaces).
+#
+# Copy to backend.hcl in this folder and fill in the bucket. backend.hcl must not
+# be committed. It holds no secrets, but it is per-operator configuration.
+# The state key is passed separately per root, so 10-infra and 20-cluster
+# share this file:
+#
+#   cd infra/terraform/envs/staging/10-infra
+#   terraform init -backend-config=../backend.hcl \
+#     -backend-config="key=staging/10-infra/terraform.tfstate"
+#
+# Credentials are never written here. Export the Spaces access keys instead:
+#   AWS_ACCESS_KEY_ID      <- .secrets/do_spaces_access_key_id
+#   AWS_SECRET_ACCESS_KEY  <- .secrets/do_spaces_secret_access_key
+#
+# The bucket must already exist (create it once in the control panel, in the same
+# region as the endpoint, and enable versioning). Locking uses a .tflock object in the
+# same bucket (use_lockfile = true in the backend block).
+
+bucket = "pathcreators-tfstate"
+
+endpoints = {
+  s3 = "https://fra1.digitaloceanspaces.com"
+}

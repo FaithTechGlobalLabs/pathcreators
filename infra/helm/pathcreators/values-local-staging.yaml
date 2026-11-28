@@ -1,0 +1,23 @@
+# Local staging on k3d (scripts/local-staging.sh). Registry and domain are overridden by
+# scripts/deploy-local-staging.sh from the PC_STAGING_* variables.
+environment: staging
+environmentLabel: local-staging
+logLevel: INFO
+image:
+  registry: k3d-pc-staging-registry:58451
+domain: staging.pathcreators.localtest.me
+# k3s pod network.
+trustedProxyCIDRs: [10.42.0.0/16]
+api:
+  replicas: 1
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+gateway:
+  replicas: 2
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+worker:
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+web:
+  replicas: 1

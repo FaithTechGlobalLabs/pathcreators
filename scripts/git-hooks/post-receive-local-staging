@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# post-receive hook for a local bare remote: every push to main deploys to local staging.
+# The local stand-in for .github/workflows/cd.yml's "deploy staging on main" (ADR-011).
+#
+# Install (in the bare repo; not done automatically):
+#   ln -s <repo>/scripts/git-hooks/post-receive-local-staging <bare>.git/hooks/post-receive
+#
+# Optional settings, read from <bare>.git/pc-local-staging.env (shell syntax) if present:
+#   PC_STAGING_*         cluster name, ports and domain (see scripts/local-staging.sh)
+#   PC_DEPLOY_BRANCH     branch that deploys                       [main]
+#   PC_DEPLOY_LOG        log file                                  [<bare>.git/pc-deploy.log]
+#   PC_DEPLOY_WORKDIR    checkout the deploy builds from           [<bare>.git/pc-deploy-work]
+#   PC_DEPLOY_BROWSER=1  also check the page in headless Chrome
+#
+# Safety:
+#   - The push never waits and never fails because of a deploy: the hook only queues a
+#     background job (detached, stdin closed, output to the log) and returns.
+#   - One deploy at a time: a lock file serialises jobs. A job that gets the lock deploys the
+#     branch's newest commit and skips if that commit is already live, so a burst of pushes
+#     ends in one deploy of the latest main, never an older one.
+#   - It builds from its own checkout, never from a developer's working tree.
+set -euo pipefail
+
+git_dir=$(cd "${GIT_DIR:-.}" && pwd)
+if [ -f "$git_dir/pc-local-staging.env" ]; then
+  set -a  # export the settings to the deploy scripts
+  . "$git_dir/pc-local-staging.env"
+  set +a
+fi
+branch=${PC_DEPLOY_BRANCH:-main}
+log=${PC_DEPLOY_LOG:-$git_dir/pc-deploy.log}
+workdir=${PC_DEPLOY_WORKDIR:-$git_dir/pc-deploy-work}
+lock="$git_dir/pc-deploy.lock"
+last="$git_dir/pc-deploy.last"
+self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
+[ -L "$0" ] && self=$(readlink -f "$0" 2>/dev/null || python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$0")
+
+stamp() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+
+run_deploy() {
+  # Background job: serialise, pick the newest commit, deploy it.
+  # Git's hook variables would point every git command below at the bare repo.
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_QUARANTINE_PATH GIT_OBJECT_DIRECTORY \
+    GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_PUSH_OPTION_COUNT
+  exec 9>"$lock"
+  if command -v flock >/dev/null 2>&1; then
+    flock 9
+  else
+    until mkdir "$lock.d" 2>/dev/null; do sleep 2; done
+    trap 'rmdir "$lock.d"' EXIT
+  fi
+
+  local sha
+  sha=$(git --git-dir="$git_dir" rev-parse --verify --quiet "refs/heads/$branch") || {
+    echo "$(stamp) $branch no longer exists; nothing to deploy"; return 0; }
+  if [ -f "$last" ] && [ "$(cat "$last")" = "$sha" ]; then
+    echo "$(stamp) $sha is already live; skipping"
+    return 0
+  fi
+
+  echo "$(stamp) ==> deploying $branch $sha to local staging"
+  local started
+  started=$(date +%s)
+  if [ ! -d "$workdir/.git" ]; then
+    git clone --quiet --no-checkout "$git_dir" "$workdir"
+  fi
+  git -C "$workdir" fetch --quiet --force origin "+refs/heads/$branch:refs/remotes/origin/$branch"
+  git -C "$workdir" checkout --quiet --force --detach "$sha"
+  git -C "$workdir" clean -qfdx -e .run
+
+  local args=(--tag "$(git -C "$workdir" rev-parse --short=12 HEAD)")
+  [ "${PC_DEPLOY_BROWSER:-0}" = 1 ] || args+=(--no-browser)
+  if "$workdir/scripts/deploy-local-staging.sh" "${args[@]}"; then
+    echo "$sha" >"$last"
+    echo "$(stamp) <== $sha is live ($(($(date +%s) - started))s after the job started)"
+  else
+    echo "$(stamp) !!! deploy of $sha FAILED; the previous release is still live (helm --atomic)"
+    return 1
+  fi
+}
+
+if [ "${1:-}" = --run ]; then
+  run_deploy
+  exit $?
+fi
+
+# Hook mode: read "<old> <new> <ref>" lines from git.
+deploy=0
+while read -r _old new ref; do
+  if [ "$ref" = "refs/heads/$branch" ] && [ "$new" != 0000000000000000000000000000000000000000 ]; then
+    deploy=1
+  fi
+done
+[ "$deploy" -eq 1 ] || exit 0
+
+mkdir -p "$(dirname "$log")"
+echo "$(stamp) push to $branch received; queueing a deploy" >>"$log"
+detach=()
+command -v setsid >/dev/null 2>&1 && detach=(setsid)
+GIT_DIR="$git_dir" nohup ${detach[@]+"${detach[@]}"} bash "$self" --run </dev/null >>"$log" 2>&1 &
+echo "local staging: deploy of $branch queued; follow it with: tail -f $log"
+exit 0

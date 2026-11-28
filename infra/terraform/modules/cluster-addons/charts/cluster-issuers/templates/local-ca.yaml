@@ -1,0 +1,37 @@
+{{- if eq .Values.mode "local-ca" }}
+# A self-signed root, a CA certificate signed by it, and a CA ClusterIssuer that signs the
+# wildcard certificate for the local staging domain. Trust the CA with
+# `scripts/local-staging.sh ca > ca.crt` (public certificate only).
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: pathcreators-selfsigned
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ .Values.localCA.name }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  isCA: true
+  commonName: {{ .Values.localCA.commonName | quote }}
+  secretName: {{ .Values.localCA.secretName }}
+  duration: 87600h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    kind: ClusterIssuer
+    name: pathcreators-selfsigned
+    group: cert-manager.io
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: {{ .Values.localCA.name }}
+spec:
+  ca:
+    secretName: {{ .Values.localCA.secretName }}
+{{- end }}

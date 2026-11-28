@@ -41,6 +41,48 @@ k3d-up:
 k3d-down:
     ./scripts/k3d.sh down
 
+# --- Local staging: k3d stand-in for DigitalOcean staging (docs/engineering/local-staging.md)
+
+# Create the local staging cluster + registry and apply infra/terraform/envs/local
+local-staging-up:
+    ./scripts/local-staging.sh up
+
+# Pause the local staging cluster (keeps its data)
+local-staging-stop:
+    ./scripts/local-staging.sh stop
+
+# Resume a paused local staging cluster
+local-staging-start:
+    ./scripts/local-staging.sh start
+
+# Delete the local staging cluster and its registry (wipes its data)
+local-staging-down:
+    ./scripts/local-staging.sh down
+
+# Show nodes, platform pods and the URL of local staging
+local-staging-status:
+    ./scripts/local-staging.sh status
+
+# Build, push to the k3d registry, migrate and roll out, then smoke-test (local CD)
+deploy-local-staging *args:
+    ./scripts/deploy-local-staging.sh {{ args }}
+
+# Back up the local staging platform DB to .run/backups/
+db-backup:
+    KUBECONFIG="$(./scripts/local-staging.sh kubeconfig)" ./scripts/db-backup.sh backup
+
+# Prove a platform DB backup restores data written before it (pass --in-place to restore over it)
+db-restore-drill *args:
+    ./scripts/db-restore-drill.sh {{ args }}
+
+# Regenerate the typed API client from the backend's OpenAPI document
+api-client:
+    ./scripts/api-client.sh generate
+
+# Fail if the generated API client is stale (CI contract check)
+api-client-check:
+    ./scripts/api-client.sh check
+
 # --- Quality ----------------------------------------------------------------------------
 
 # Lint and type-check backend, frontend and CLI
@@ -49,11 +91,12 @@ lint:
     just frontend::lint
     just cli::lint
 
-# Run every test suite: secret guards, dev-stack portability, migration heads, backend, frontend
-# (Vitest, then Playwright + axe in Chromium), CLI
+# Run every test suite: secret guards, dev-stack portability, deploy tooling, migration heads,
+# backend, frontend (Vitest, then Playwright + axe in Chromium), CLI
 test: ensure-hooks
     just test-secret-guards
     just test-dev-stack
+    just test-scripts
     just db-check-heads
     just backend::test
     just frontend::test
@@ -100,3 +143,57 @@ scan-secrets *args="--log-opts=HEAD":
 # Prove .gitignore + gitleaks + the pre-commit hook block secrets (uses a throwaway repo)
 test-secret-guards:
     ./scripts/test-secret-guards.sh
+
+# --- CI: the same steps as .github/workflows/ci.yml (one job per recipe) -------------------
+
+# Run every CI job locally, exactly as GitHub Actions does
+ci: ci-plan ci-secrets ci-backend ci-frontend ci-cli ci-scripts ci-infra
+
+# Plan checks: dependency graph, zones and the progress table
+ci-plan:
+    python3 docs/plan/tools/dag.py check
+    python3 docs/plan/tools/update_progress.py --check
+
+# gitleaks over every commit of the current branch
+ci-secrets:
+    gitleaks git --redact --no-banner --config .gitleaks.toml .
+
+# Backend: ruff + mypy, one Alembic head, pytest, pip-audit
+ci-backend:
+    just backend::lint
+    just db-check-heads
+    just backend::test
+    just backend::audit
+
+# Frontend: ESLint + Prettier + tsc, Vitest, Playwright + axe, production build, API contract, pnpm audit
+ci-frontend:
+    just frontend::lint
+    just frontend::test
+    just frontend::e2e
+    just frontend::build
+    just api-client-check
+    just frontend::audit
+
+# CLI: gofmt + go vet + staticcheck, go test, govulncheck
+ci-cli:
+    just cli::lint
+    just cli::test
+    just cli::audit
+
+# Scripts: secret guards, portability, and tests for the deploy tooling
+ci-scripts:
+    just test-secret-guards
+    just test-dev-stack
+    just test-scripts
+
+# Infrastructure: actionlint, Terraform (fmt, validate, mocked tests, tflint), Helm
+ci-infra:
+    actionlint
+    ./scripts/ci/terraform-check.sh
+    ./scripts/ci/helm-check.sh
+
+# Tests for the deploy, secrets and CI tooling in scripts/ (pytest + ruff)
+test-scripts:
+    cd backend && uv run --frozen ruff check ../scripts
+    cd backend && uv run --frozen ruff format --check ../scripts
+    cd backend && uv run --frozen pytest -c ../scripts/tests/pytest.ini ../scripts/tests

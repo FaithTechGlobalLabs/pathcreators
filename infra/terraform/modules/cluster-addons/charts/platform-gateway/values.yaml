@@ -1,0 +1,13 @@
+# Set by the cluster-addons Terraform module.
+environment: local-staging
+domain: staging.pathcreators.localtest.me
+clusterIssuer: pathcreators-local-ca
+gatewayName: pathcreators
+proxyNamespace: envoy-gateway-system
+serviceName: pathcreators-gateway
+serviceAnnotations: {}
+replicas: 1
+nodeSelector: {}
+proxyProtocol: false
+sourceCIDRs: []
+httpsRedirectPort: null

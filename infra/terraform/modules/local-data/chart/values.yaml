@@ -1,0 +1,11 @@
+# Set by the local-data Terraform module.
+nodeSelector: {}
+postgres:
+  image: postgres:16-alpine
+  database: pathcreators
+  user: pathcreators
+  password: "" # set_sensitive from Terraform
+  storage: 2Gi
+redis:
+  image: redis:7.4-alpine
+  password: "" # set_sensitive from Terraform

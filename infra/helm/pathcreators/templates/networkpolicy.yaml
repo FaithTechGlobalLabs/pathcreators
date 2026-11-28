@@ -1,0 +1,95 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $proxies := dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" .Values.edge.proxyNamespace)) "podSelector" (dict "matchLabels" .Values.edge.proxyPodLabels) }}
+# Default for every pod of the release: no inbound traffic at all.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-default-deny
+  labels:
+    {{- include "pathcreators.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: pathcreators
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes: [Ingress]
+---
+# web, api and gateway accept connections only from the Envoy proxies of the shared
+# Gateway. Nothing else (team pods, other platform pods) can reach them, which is what
+# makes trusting X-Forwarded-For from the pod network safe.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-from-gateway
+  labels:
+    {{- include "pathcreators.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/instance
+        operator: In
+        values: [{{ .Release.Name }}]
+      - key: app.kubernetes.io/component
+        operator: In
+        values: [web, api, gateway]
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - {{- toYaml $proxies | nindent 10 }}
+      ports:
+        - { protocol: TCP, port: {{ .Values.web.port }} }
+        - { protocol: TCP, port: {{ .Values.api.port }} }
+        {{- if ne (int .Values.gateway.port) (int .Values.api.port) }}
+        - { protocol: TCP, port: {{ .Values.gateway.port }} }
+        {{- end }}
+{{- if .Values.networkPolicy.egress.enabled }}
+---
+# Outbound: DNS, the platform namespace (in-cluster Postgres/Redis on k3d), the managed
+# databases in the VPC, and the public internet on a few ports. No private ranges otherwise,
+# so platform pods cannot reach team namespaces, node ports or cloud metadata.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-egress
+  labels:
+    {{- include "pathcreators.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: pathcreators
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    - to:
+        - podSelector: {}
+    {{- with .Values.networkPolicy.egress.databaseCIDRs }}
+    - to:
+        {{- range . }}
+        - ipBlock: { cidr: {{ . }} }
+        {{- end }}
+      ports:
+        {{- range $.Values.networkPolicy.egress.databasePorts }}
+        - { protocol: TCP, port: {{ . }} }
+        {{- end }}
+    {{- end }}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16]
+      ports:
+        {{- range .Values.networkPolicy.egress.internetPorts }}
+        - { protocol: TCP, port: {{ . }} }
+        {{- end }}
+    {{- with .Values.networkPolicy.egress.extraRules }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- end }}
+{{- end }}

@@ -43,3 +43,15 @@ setup-e2e *args: install
 # e2e/screenshots/. Point PC_E2E_BASE_URL at a running stack, e.g. http://127.0.0.1:58173
 screenshots: install
     PC_SCREENSHOTS=1 ./scripts/e2e.sh e2e/screenshots.spec.ts
+
+# Production build into dist/ (regenerates the typed API client types first)
+build: install
+    pnpm run build
+
+# Audit dependencies for known vulnerabilities (all severities fail)
+audit: install
+    pnpm audit --audit-level low
+
+# Vite dev server on 127.0.0.1:${PC_WEB_PORT:-58173}, proxying /api to the API
+dev: install
+    pnpm exec vite

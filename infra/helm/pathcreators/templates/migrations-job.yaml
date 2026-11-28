@@ -1,0 +1,40 @@
+{{- if .Values.migrations.enabled }}
+# `alembic upgrade head` before the new pods start. Runs as a Helm hook on every install and
+# upgrade, with the same image tag and secrets as the release. If it fails, the deploy fails
+# and (with --atomic) the previous release stays live.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-migrate
+  labels:
+    {{- include "pathcreators.labels" . | nindent 4 }}
+    {{- include "pathcreators.selector" (list $ "migrate") | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: {{ .Values.migrations.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.migrations.activeDeadlineSeconds }}
+  template:
+    metadata:
+      labels:
+        {{- include "pathcreators.labels" . | nindent 8 }}
+        {{- include "pathcreators.selector" (list $ "migrate") | nindent 8 }}
+    spec:
+      {{- include "pathcreators.podSpecCommon" . | nindent 6 }}
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: {{ include "pathcreators.image" (list $ "backend") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: [migrate]
+          env:
+            {{- include "pathcreators.backendEnv" . | nindent 12 }}
+          resources: {{- toYaml .Values.migrations.resources | nindent 12 }}
+          securityContext: {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          volumeMounts:
+            {{- include "pathcreators.secretsMount" . | nindent 12 }}
+      volumes:
+        {{- include "pathcreators.secretsVolume" . | nindent 8 }}
+{{- end }}

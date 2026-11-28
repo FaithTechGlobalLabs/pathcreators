@@ -1,0 +1,14 @@
+# DigitalOcean staging (D-13 default domain). Deployed by .github/workflows/cd.yml on main.
+environment: staging
+environmentLabel: staging
+image:
+  registry: registry.digitalocean.com/pathcreators
+domain: staging.pathcreators.faithtech.com
+networkPolicy:
+  egress:
+    # VPC range of 10-infra (output vpc_ip_range); the managed databases live there.
+    databaseCIDRs: [10.110.0.0/20]
+api:
+  replicas: 1
+web:
+  replicas: 1

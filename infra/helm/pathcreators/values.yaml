@@ -1,0 +1,160 @@
+# PathCreators platform chart. Defaults are production-shaped; each environment overlays
+# values-<env>.yaml (local-staging, staging, production). See docs/engineering/environments.md.
+#
+# Secrets are never Helm values. The pods mount existing Kubernetes Secrets as files in
+# /run/secrets/<name>, the same names as ./.secrets/ locally (implementation-plan §6):
+#   pathcreators-infra  database_url, redis_url               (written by Terraform)
+#   pathcreators-app    session_secret, credentials_master_key, … (scripts/k8s-secrets.sh)
+
+# Environment reported by the app (PATHCREATORS_ENVIRONMENT): staging | production.
+environment: production
+# Free-form label for dashboards and logs (local-staging, staging, production).
+environmentLabel: production
+logLevel: INFO
+
+image:
+  # registry.digitalocean.com/<registry>, or the k3d registry for local staging.
+  registry: registry.digitalocean.com/pathcreators
+  # Set at deploy time to the git SHA (scripts/helm-deploy.sh --tag).
+  tag: ""
+  pullPolicy: IfNotPresent
+  backend: pathcreators-backend
+  web: pathcreators-web
+  # Image digests (sha256:…). When set, pods pull <registry>/<image>@<digest>, so the exact
+  # image that passed staging is what production runs (CD promotes digests, never rebuilds).
+  digests:
+    backend: ""
+    web: ""
+
+imagePullSecrets: []
+
+secrets:
+  mountPath: /run/secrets
+  # Projected into one directory. A missing required Secret keeps the pods from starting.
+  sources:
+    - name: pathcreators-infra
+      optional: false
+    - name: pathcreators-app
+      optional: false
+
+# DNS zone of this environment. The web app is served on the apex, services on subdomains.
+domain: pathcreators.faithtech.com
+
+# The shared Gateway (Gateway API, Envoy Gateway; ADR-012) created by Terraform
+# (cluster-addons). The chart attaches HTTPRoutes to its listeners; TLS is terminated there
+# with the zone's wildcard certificate.
+edge:
+  name: pathcreators
+  namespace: pathcreators-gateway
+  apexListener: https-apex
+  servicesListener: https-services
+  # Namespace and pod label of the Envoy proxies (the only allowed callers, see networkPolicy).
+  proxyNamespace: envoy-gateway-system
+  proxyPodLabels:
+    pathcreators.io/role: gateway-proxy
+
+routes:
+  # Paths on the apex host that go to the api; everything else goes to web.
+  apiPaths: [/api, /healthz, /readyz, /docs, /openapi.json]
+  apiTimeout: 60s
+  # Host for the AI gateway (Claude Code's ANTHROPIC_BASE_URL): <subdomain>.<domain>; "" disables it.
+  gatewaySubdomain: gateway
+  # Long streaming (SSE) responses.
+  gatewayTimeout: 900s
+  # Largest request body the AI gateway accepts (bigger requests get 413 at the edge).
+  gatewayMaxRequestBody: 32Mi
+  hsts: max-age=31536000; includeSubDomains
+
+# Requests reach the pods only through the Envoy proxies, which append the real client
+# address to X-Forwarded-For. uvicorn believes X-Forwarded-* only from these ranges (the
+# pod network; FORWARDED_ALLOW_IPS), and the NetworkPolicy below makes sure only the
+# proxies can connect at all. DOKS pod network: 10.244.0.0/16 (do-kubernetes cluster_subnet).
+trustedProxyCIDRs: [10.244.0.0/16]
+
+networkPolicy:
+  enabled: true
+  egress:
+    enabled: true
+    # Managed Postgres / Valkey on DigitalOcean are in the VPC (25060 pg, 25061 cache).
+    databaseCIDRs: []
+    databasePorts: [25060, 25061]
+    # Ports allowed to the public internet (upstream APIs, SMTP submission).
+    internetPorts: [443, 465, 587]
+    # Extra egress rules (NetworkPolicyEgressRule objects), e.g. the Kubernetes API for the
+    # orchestrator.
+    extraRules: []
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+# Platform pods run on the system node pool; team workloads use the tainted teams pool.
+nodeSelector:
+  pathcreators.io/pool: system
+tolerations: []
+
+# Backend roles share one image (backend/Dockerfile) and differ by command.
+api:
+  enabled: true
+  replicas: 2
+  port: 8000
+  args: [api]
+  livenessPath: /healthz
+  readinessPath: /readyz
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 512Mi }
+
+gateway:
+  enabled: true
+  # The gateway is on the builders' hot path: at least 2 replicas (NFR-05).
+  replicas: 2
+  port: 8000
+  args: [gateway]
+  livenessPath: /healthz
+  readinessPath: /healthz
+  resources:
+    requests: { cpu: 200m, memory: 256Mi }
+    limits: { memory: 768Mi }
+
+worker:
+  enabled: true
+  replicas: 1
+  port: 8000
+  args: [worker]
+  livenessPath: /healthz
+  readinessPath: /healthz
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 512Mi }
+
+web:
+  enabled: true
+  replicas: 2
+  port: 8080
+  livenessPath: /_web/healthz
+  readinessPath: /_web/healthz
+  resources:
+    requests: { cpu: 20m, memory: 32Mi }
+    limits: { memory: 128Mi }
+
+# Database migrations: a Job that runs `alembic upgrade head` before every install and
+# upgrade (Helm pre-install/pre-upgrade hook). A failed migration fails the deploy, and
+# `helm upgrade --atomic` keeps the previous release running.
+migrations:
+  enabled: true
+  backoffLimit: 1
+  activeDeadlineSeconds: 600
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { memory: 512Mi }
