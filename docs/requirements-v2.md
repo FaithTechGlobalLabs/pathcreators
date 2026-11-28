@@ -360,7 +360,7 @@ Requirement IDs are stable and should be referenced in tickets. **Must** = v1 la
 | ID | Pri | Requirement | Acceptance criteria |
 | --- | --- | --- | --- |
 | EVT-01 | Must | An event manager can create an event with name, dates, build start, event window (when gateway access opens and closes), max teams, per-team quotas (AI, design) and spend cap. | The event appears in PathCreators. Fields are editable until the window opens. |
-| EVT-02 | Must | The system estimates the event's expected load (teams × builders × quota) against upstream capacity for Claude and Mobbin, and warns if either is exceeded. | The warning shows on event save and on the console. |
+| EVT-02 | Must | The system estimates the event's expected load against upstream capacity for Claude and Mobbin, and warns if either is exceeded. Quotas are per team, so budget load is teams × per-team quota over the window, and concurrency load is teams × builders per team against concurrent capacity. Overlapping events (D-04) are summed. | The warning shows on event save and on the console. |
 | EVT-03 | Must | An event manager can close an event early or extend its window. | Both gateways follow the change within 1 minute. |
 
 ### 7.2 Teams and registration — `REG`
