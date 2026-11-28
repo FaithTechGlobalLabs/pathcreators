@@ -41,10 +41,10 @@ Owner decision (2026-11-28, ADR-006): PathCreators has its own accounts and does
 
 **Tasks**
 
-- [~] **E04.S1.T1** Email service behind an SMTP interface, templates, Mailpit locally (moved from E04.S3) · 1.5d · deps: —
-- [ ] **E04.S1.T2** Own accounts: `IdentityProvider` interface, email magic link + one-time code (single-use, 15-min expiry, rate limits, no account enumeration), server-side sessions, logout; dev-only local login · 2.5d · deps: E04.S1.T1
-- [ ] **E04.S1.T3** User/role model and permission guards (participant, builder, leader, event manager, admin) · 1.5d · deps: E04.S1.T2
-- [ ] **E04.S1.T4** Frontend: email sign-in (enter email, check your email, enter code), sign-out, current user, role-aware navigation · 0.5d · deps: E04.S1.T3
+- [x] **E04.S1.T1** Email service behind an SMTP interface, templates, Mailpit locally (moved from E04.S3) · 1.5d · deps: —
+- [x] **E04.S1.T2** Own accounts: `IdentityProvider` interface, email magic link + one-time code (single-use, 15-min expiry, rate limits, no account enumeration), server-side sessions, logout; dev-only local login · 2.5d · deps: E04.S1.T1
+- [x] **E04.S1.T3** User/role model and permission guards (participant, builder, leader, event manager, admin) · 1.5d · deps: E04.S1.T2
+- [x] **E04.S1.T4** Frontend: email sign-in (enter email, check your email, enter code), sign-out, current user, role-aware navigation · 0.5d · deps: E04.S1.T3
 
 ### E04.S2 — An event manager sets up an event
 
