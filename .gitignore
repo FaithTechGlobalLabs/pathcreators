@@ -41,6 +41,8 @@ kubeconfig*
 .vscode/
 
 # --- Local agent / tooling state ----------------------------------------
+# Local stack pids, logs and the k3d kubeconfig (scripts/dev-stack.sh, scripts/k3d.sh)
+.run/
 .cadence/
 .claude/settings.local.json
 .worktrees/

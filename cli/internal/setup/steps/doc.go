@@ -1,0 +1,28 @@
+// Package steps holds the individual steps run by "creator setup".
+//
+// There are no steps yet. To add one:
+//
+//  1. Create one new file in this folder, for example claude_settings.go.
+//
+//  2. Define a type that implements framework.Step (ID, Title, Order,
+//     Check, Apply, Undo). Every step must be reversible: Undo puts the
+//     computer back the way it was, and all three methods are safe to run
+//     more than once.
+//
+//  3. Register it from init():
+//
+//     func init() { framework.Register(claudeSettings{}) }
+//
+// Rules:
+//
+//   - ID is short, lower case, and uses dashes: "claude-settings".
+//   - Title is plain language for someone new to computers:
+//     "Save your FaithTech settings for Claude Code".
+//   - Order leaves gaps (10, 20, 30, ...) so steps can be added in between.
+//   - Never read or write the real home directory in tests; give the step a
+//     directory field and point it at t.TempDir().
+//
+// main.go imports this package for its side effects, so a new file is all
+// that is needed; nothing else has to change. The test in this package checks
+// every registered step.
+package steps

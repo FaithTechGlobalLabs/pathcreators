@@ -2,11 +2,25 @@
 
 PathCreators is a sub-service of FaithTech's Pathfinder platform. It gives every team at a FaithTech build night a ready-to-use toolbox: **Creator** (a branded terminal app that launches Claude Code), AI access through the PathCreators AI gateway, a GitHub repo with CI/CD, a Kubernetes pod and database per team, design inspiration, a Miro board, and a web app and console to run the event.
 
+## Quick start
+
+Needs Docker, [just](https://just.systems), [uv](https://docs.astral.sh/uv/), Node 22 + pnpm 9, Go 1.27 and gitleaks. Works on Linux and macOS (stock bash 3.2 is fine); on Windows use WSL 2.
+
+```sh
+just up              # Postgres, Redis, Mailpit, the API and the web app
+```
+
+`just up` and `just test` also switch on the gitleaks pre-commit hook for your clone (`just install-hooks` does it on its own), so secrets are blocked before they reach a commit.
+
+Open <http://127.0.0.1:58173>: it shows **API: healthy · DB: connected**. `just down` stops everything.
+`just lint` and `just test` must pass before you open a pull request. Details: [`docs/engineering/local-development.md`](docs/engineering/local-development.md).
+
 ## Where to start
 
 - **Plan and progress:** [`docs/plan/index.md`](docs/plan/index.md)
 - **Requirements:** [`docs/requirements-v2.md`](docs/requirements-v2.md)
 - **How the work is split between parallel agents:** [`docs/plan/dependencies.md`](docs/plan/dependencies.md)
+- **Engineering conventions and extension points:** [`docs/engineering/`](docs/engineering/README.md)
 - **Delivery status:** [`docs/ops/status.md`](docs/ops/status.md)
 
 ## Repository layout

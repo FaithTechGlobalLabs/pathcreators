@@ -1,0 +1,38 @@
+# gitleaks configuration for PathCreators.
+# Used by the pre-commit hook (.githooks/pre-commit, installed with `just install-hooks`),
+# by `just scan-secrets`, and by CI (E01.S2). Docs: https://github.com/gitleaks/gitleaks
+
+title = "PathCreators gitleaks config"
+
+# Start from gitleaks' built-in rules (cloud keys, GitHub tokens, private keys, …).
+[extend]
+useDefault = true
+
+# Connection strings with an inline password. database_url is our most common
+# secret, and the default rules do not catch it. The user name may be empty, as in
+# Redis's password-only form redis://:<password>@host.
+[[rules]]
+id = "pathcreators-dsn-with-password"
+description = "Database or Redis URL with an inline password"
+regex = '''(?i)\b(?:postgres(?:ql)?(?:\+asyncpg|\+psycopg)?|redis|rediss|mysql)://[^\s:/@'"]*:([^\s@'"]{6,})@[^\s'"]+'''
+secretGroup = 1
+keywords = ["postgres", "redis", "mysql"]
+
+[rules.allowlist]
+description = "Placeholders and variable interpolation are not secrets"
+regexTarget = "secret"
+regexes = [
+  '''^\$\{.*\}$''',
+  '''^\$[A-Za-z_]+$''',
+  '''^<[^>]+>$''',
+  '''^\*+$''',
+  '''^\{[^}]*\}$''',
+]
+
+[allowlist]
+description = "Generated files without secrets"
+paths = [
+  '''(^|/)uv\.lock$''',
+  '''(^|/)pnpm-lock\.yaml$''',
+  '''(^|/)go\.sum$''',
+]

@@ -1,0 +1,55 @@
+# GoReleaser configuration for Creator (the `creator` binary).
+# Docs: https://goreleaser.com/customization/
+#
+# This file only builds, archives and checksums. It does not publish,
+# sign or notarise anything. Code signing (Windows), notarisation (macOS)
+# and the release target (GitHub Releases + PathCreators download endpoint)
+# are added in later stories.
+version: 2
+
+project_name: creator
+
+before:
+  hooks:
+    - go mod tidy
+    - go test ./...
+
+builds:
+  - id: creator
+    main: .
+    binary: creator
+    env:
+      - CGO_ENABLED=0
+    goos: [darwin, linux, windows]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X github.com/faithtech/pathcreators/cli/internal/version.Version={{ .Version }}
+      - -X github.com/faithtech/pathcreators/cli/internal/version.Commit={{ .ShortCommit }}
+      - -X github.com/faithtech/pathcreators/cli/internal/version.Date={{ .Date }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: creator
+    ids: [creator]
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+
+# NFR-03: every installer artefact ships with a SHA-256 checksum.
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+changelog:
+  disable: true
+
+release:
+  disable: true

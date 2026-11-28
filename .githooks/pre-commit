@@ -1,0 +1,30 @@
+#!/bin/sh
+# PathCreators pre-commit hook: block secrets before they reach git history.
+# Install with `just install-hooks` (sets core.hooksPath to .githooks).
+set -eu
+
+repo_root=$(git rev-parse --show-toplevel)
+cd "$repo_root"
+
+# 1. Nothing under .secrets/ may ever be committed, even with `git add -f`.
+#    (README.md is allowed so the folder can explain itself.)
+blocked=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '^\.secrets/' | grep -v -E '^\.secrets/README\.md$' || true)
+if [ -n "$blocked" ]; then
+  echo "pre-commit: refusing to commit files from .secrets/:" >&2
+  echo "$blocked" | sed 's/^/  /' >&2
+  echo "Secrets live only in .secrets/ (git-ignored). Unstage them with: git restore --staged <file>" >&2
+  exit 1
+fi
+
+# 2. gitleaks scans the staged changes.
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks is not installed, so secrets cannot be checked." >&2
+  echo "Install it (https://github.com/gitleaks/gitleaks#installing) and commit again." >&2
+  exit 1
+fi
+
+if ! gitleaks git --pre-commit --staged --redact --no-banner --verbose --config "$repo_root/.gitleaks.toml" "$repo_root"; then
+  echo "pre-commit: gitleaks found what looks like a secret in your staged changes (values are redacted above)." >&2
+  echo "Move the value into a file in .secrets/ and reference it by name. See docs/engineering/local-development.md." >&2
+  exit 1
+fi

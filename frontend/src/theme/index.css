@@ -1,0 +1,8 @@
+/* Theme entry. Brand tokens from the Pathfinder brand discovery (E03.S1) replace these. */
+@import 'tailwindcss';
+
+@theme {
+  --color-brand: oklch(0.45 0.12 250);
+  --color-brand-contrast: oklch(0.98 0 0);
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
