@@ -371,14 +371,14 @@
         "E01.S2"
       ],
       "zones": [],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E02.S3.T1",
           "title": "GitHub App spike: template repo creation, invite by username, accept webhook, collaborator limits → ADR-004",
           "estimate_days": 1.5,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E02.S3.T2",
@@ -454,14 +454,14 @@
         "helm-platform",
         "infra-tf"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E14.S3.T1",
           "title": "Metrics, dashboards, Sentry, uptime checks, SLO alerts",
           "estimate_days": 2.0,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         }
       ]
     },

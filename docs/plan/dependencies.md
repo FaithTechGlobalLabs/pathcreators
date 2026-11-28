@@ -273,7 +273,7 @@ flowchart LR
   classDef run fill:#9ad1ff,stroke:#2c6ea3,color:#0f1b2d
   class E01_S1,E03_S1,E03_S2,E04_S1,E04_S2,E04_S3,E05_S4,E06_S1,E06_S2,E06_S3,E06_S6,E09_S1,E09_S2,E15_S2,E15_S3 crit
   class E01_S1,E01_S2,E02_S1,E02_S2,E02_S4,E03_S1,E03_S2 done
-  class E04_S1 run
+  class E02_S3,E04_S1,E14_S3 run
 ```
 
 ### Epic dependency overview
@@ -444,8 +444,8 @@ These pairs are independent by dependency, so they *could* be dispatched togethe
 | [E02.S1](./epics/E02-proven-foundations.md) We know builders can use Claude through… | S0 | 2 | E01.S1.T1 | — | 6.5 | 45.5 | done |
 | [E02.S2](./epics/E02-proven-foundations.md) We know Mobbin can be shared from one o… | S0 | 2 | E01.S1.T1 | — | 1.5 | 22.5 | done |
 | [E03.S2](./epics/E03-pathfinder-look-and-feel.md) A participant sees a branded, accessibl… | S1 | 3 | E01.S1, E03.S1.T1, E03.S1.T3 | fe-shell, fe-components | 5.5 | 70 | done |
-| [E02.S3](./epics/E02-proven-foundations.md) We know a team can get a repo and a liv… | S1 | 3 | E01.S2 | — | 4.5 | 46 | todo |
-| [E14.S3](./epics/E14-safe-at-event-scale.md) We see problems before teams do | S6 | 3 | E01.S2 | helm-platform, infra-tf | 2 | 9.5 | todo |
+| [E02.S3](./epics/E02-proven-foundations.md) We know a team can get a repo and a liv… | S1 | 3 | E01.S2 | — | 4.5 | 46 | running |
+| [E14.S3](./epics/E14-safe-at-event-scale.md) We see problems before teams do | S6 | 3 | E01.S2 | helm-platform, infra-tf | 2 | 9.5 | running |
 | [E04.S1](./epics/E04-events-and-teams.md) I sign in with my PathCreators account | S1 | 4 | E01.S1, E02.S4.T1, E03.S2 | be-auth, be-email, fe-shell | 6 | 64.5 | running |
 | [E02.S5](./epics/E02-proven-foundations.md) Go / no-go on the architecture (M0) | S1 | 4 | E02.S1, E02.S2, E02.S3, E02.S4 | docs-requirements | 0.5 | 0.5 | todo |
 | [E04.S2](./epics/E04-events-and-teams.md) An event manager sets up an event | S1 | 5 | E04.S1 | domain-events, be-audit, fe-events | 5 | 58.5 | todo |

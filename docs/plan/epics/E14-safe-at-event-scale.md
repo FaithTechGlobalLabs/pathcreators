@@ -75,7 +75,7 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [ ] **E14.S3.T1** Metrics, dashboards, Sentry, uptime checks, SLO alerts · 2d · deps: —
+- [~] **E14.S3.T1** Metrics, dashboards, Sentry, uptime checks, SLO alerts · 2d · deps: —
 
 ### E14.S4 — Creator is trusted on every supported OS
 

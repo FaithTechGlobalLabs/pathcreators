@@ -70,29 +70,29 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 
 ### Overall
 
-`███▒░░░░░░░░░░░░░░░░` **17%** · 7/55 stories done · 32/163 tasks done, 1 in progress · 38/224.5 ideal days
+`███▒░░░░░░░░░░░░░░░░` **18%** · 7/55 stories done · 32/163 tasks done, 3 in progress · 38/224.5 ideal days
 
 ### Milestones
 
 | Milestone | By end of | Progress | % | Stories done |
 | --- | --- | --- | ---: | ---: |
-| **M0** | S1 | `█████████████░░░░░░░` | 65% | 7/12 |
+| **M0** | S1 | `█████████████▒░░░░░░` | 66% | 7/12 |
 | **M1** | S4 | `█████░░░░░░░░░░░░░░░` | 25% | 7/31 |
 | **M2** | S5 | `████░░░░░░░░░░░░░░░░` | 21% | 7/40 |
-| **M3** | S6 | `████░░░░░░░░░░░░░░░░` | 18% | 7/52 |
-| **M4** | S7 | `███▒░░░░░░░░░░░░░░░░` | 17% | 7/55 |
+| **M3** | S6 | `████░░░░░░░░░░░░░░░░` | 19% | 7/52 |
+| **M4** | S7 | `███▒░░░░░░░░░░░░░░░░` | 18% | 7/55 |
 
 ### Sprints
 
 | Sprint | Goal | Progress | % | Stories | Effort (d) | Status |
 | --- | --- | --- | ---: | ---: | ---: | --- |
 | [S0](./sprints.md#s0--skeleton-running-brand-captured-vendor-questions-out) | Skeleton running, brand captured, vendor questions out | `████████████████████` | 100% | 6/6 | 32.5 | ✅ Done |
-| [S1](./sprints.md#s1--proven-foundations-sign-in-events-and-teams) | Proven foundations; sign in, events and teams · **M0** | `████▒░░░░░░░░░░░░░░░` | 23% | 1/6 | 27.5 | 🔄 In progress |
+| [S1](./sprints.md#s1--proven-foundations-sign-in-events-and-teams) | Proven foundations; sign in, events and teams · **M0** | `████▒▒░░░░░░░░░░░░░░` | 25% | 1/6 | 27.5 | 🔄 In progress |
 | [S2](./sprints.md#s2--teams-arrive-prepared-a-builder-talks-to-claude) | Teams arrive prepared; a builder talks to Claude | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/6 | 26.5 | ⏳ Not started |
 | [S3](./sprints.md#s3--fair-share-event-windows-and-creator-environments-appear-automatically) | Fair share, event windows and Creator; environments appear automatically | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/5 | 32 | ⏳ Not started |
 | [S4](./sprints.md#s4--teams-ship-their-app-provider-pool-boards-the-skill-guides-them) | Teams ship their app; provider pool; boards; the skill guides them · **M1** | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/8 | 39 | ⏳ Not started |
 | [S5](./sprints.md#s5--event-path-design-gateway-team-page-console-close-and-budget) | Event path: design gateway, team page, console, close and budget · **M2** | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/9 | 29.5 | ⏳ Not started |
-| [S6](./sprints.md#s6--safe-at-scale-skill-approved-runbook-ready) | Safe at scale, skill approved, runbook ready · **M3** | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/12 | 29 | ⏳ Not started |
+| [S6](./sprints.md#s6--safe-at-scale-skill-approved-runbook-ready) | Safe at scale, skill approved, runbook ready · **M3** | `▒░░░░░░░░░░░░░░░░░░░` | 3% | 0/12 | 29 | 🔄 In progress |
 | [S7](./sprints.md#s7--pilot-and-launch) | Pilot and launch · **M4** | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/3 | 8.5 | ⏳ Not started |
 
 ### Epics
@@ -100,7 +100,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | Epic | Progress | % | Stories | Effort (d) | Status |
 | --- | --- | --- | ---: | ---: | --- |
 | [E01 — A running PathCreators skeleton](./epics/E01-walking-skeleton.md) | `████████████████████` | 100% | 2/2 | 19.5 | ✅ Done |
-| [E02 — Proven foundations (validation)](./epics/E02-proven-foundations.md) | `██████████████░░░░░░` | 68% | 3/5 | 15.5 | 🔄 In progress |
+| [E02 — Proven foundations (validation)](./epics/E02-proven-foundations.md) | `██████████████▒░░░░░` | 73% | 3/5 | 15.5 | 🔄 In progress |
 | [E03 — Looks and sounds like Pathfinder](./epics/E03-pathfinder-look-and-feel.md) | `████████████████████` | 100% | 2/2 | 8 | ✅ Done |
 | [E04 — Sign in, set up events, form teams](./epics/E04-events-and-teams.md) | `▒▒░░░░░░░░░░░░░░░░░░` | 4% | 0/3 | 17 | 🔄 In progress |
 | [E05 — Teams arrive prepared](./epics/E05-teams-arrive-prepared.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/4 | 10 | ⏳ Not started |
@@ -112,7 +112,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | [E11 — One place to start and get help](./epics/E11-one-place-to-start.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/3 | 7 | ⏳ Not started |
 | [E12 — Run the event from one screen](./epics/E12-run-the-event.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/4 | 11 | ⏳ Not started |
 | [E13 — Close the event cleanly, within budget](./epics/E13-close-cleanly-within-budget.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/3 | 8 | ⏳ Not started |
-| [E14 — Safe and reliable at event scale](./epics/E14-safe-at-event-scale.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/6 | 15 | ⏳ Not started |
+| [E14 — Safe and reliable at event scale](./epics/E14-safe-at-event-scale.md) | `▒▒▒░░░░░░░░░░░░░░░░░` | 7% | 0/6 | 15 | 🔄 In progress |
 | [E15 — Pilot and launch](./epics/E15-pilot-and-launch.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/3 | 8.5 | ⏳ Not started |
 
 ### Stories
@@ -127,7 +127,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | [E02.S2 — We know Mobbin can be shared from one organisation account](./epics/E02-proven-foundations.md) | S0 | `████████████████████` | 100% | 2/2 | ✅ Done |
 | [E02.S4 — We know how users sign in, brainstorm, and trust the installer](./epics/E02-proven-foundations.md) | S0 | `████████████████████` | 100% | 3/3 | ✅ Done |
 | [E03.S1 — We know Pathfinder's brand](./epics/E03-pathfinder-look-and-feel.md) | S0 | `████████████████████` | 100% | 3/3 | ✅ Done |
-| [E02.S3 — We know a team can get a repo and a live app](./epics/E02-proven-foundations.md) | S1 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/2 | ⏳ Not started |
+| [E02.S3 — We know a team can get a repo and a live app](./epics/E02-proven-foundations.md) | S1 | `▒▒▒▒▒▒▒░░░░░░░░░░░░░` | 17% | 0/2 | 🔄 In progress |
 | [E02.S5 — Go / no-go on the architecture (M0)](./epics/E02-proven-foundations.md) | S1 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/1 | ⏳ Not started |
 | [E03.S2 — A participant sees a branded, accessible PathCreators shell](./epics/E03-pathfinder-look-and-feel.md) | S1 | `████████████████████` | 100% | 3/3 | ✅ Done |
 | [E04.S1 — I sign in with my PathCreators account](./epics/E04-events-and-teams.md) | S1 | `▒▒▒▒▒░░░░░░░░░░░░░░░` | 12% | 0/4 | 🔄 In progress |
@@ -168,7 +168,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | [E13.S2 — Team work is kept or retired per policy](./epics/E13-close-cleanly-within-budget.md) | S6 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/2 | ⏳ Not started |
 | [E14.S1 — Teams can't reach each other](./epics/E14-safe-at-event-scale.md) | S6 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/2 | ⏳ Not started |
 | [E14.S2 — The gateway stays fast under event load](./epics/E14-safe-at-event-scale.md) | S6 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/2 | ⏳ Not started |
-| [E14.S3 — We see problems before teams do](./epics/E14-safe-at-event-scale.md) | S6 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/1 | ⏳ Not started |
+| [E14.S3 — We see problems before teams do](./epics/E14-safe-at-event-scale.md) | S6 | `▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒` | 50% | 0/1 | 🔄 In progress |
 | [E14.S4 — Creator is trusted on every supported OS](./epics/E14-safe-at-event-scale.md) | S6 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/3 | ⏳ Not started |
 | [E14.S5 — Personal data is handled responsibly](./epics/E14-safe-at-event-scale.md) | S6 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/1 | ⏳ Not started |
 | [E14.S6 — Pre-pilot adversarial review](./epics/E14-safe-at-event-scale.md) | S6 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/1 | ⏳ Not started |
@@ -181,7 +181,9 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 
 ### In progress now
 
+- **E02.S3.T1** GitHub App spike: template repo creation, invite by username, accept webhook, collaborator limits → ADR-004 _(story E02.S3)_
 - **E04.S1.T1** Email service behind an SMTP interface, templates, Mailpit locally (moved from E04.S3) _(story E04.S1)_
+- **E14.S3.T1** Metrics, dashboards, Sentry, uptime checks, SLO alerts _(story E14.S3)_
 
 <!-- progress:end -->
 

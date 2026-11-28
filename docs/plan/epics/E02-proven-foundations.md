@@ -85,7 +85,7 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [ ] **E02.S3.T1** GitHub App spike: template repo creation, invite by username, accept webhook, collaborator limits → ADR-004 · 1.5d · deps: —
+- [~] **E02.S3.T1** GitHub App spike: template repo creation, invite by username, accept webhook, collaborator limits → ADR-004 · 1.5d · deps: —
 - [ ] **E02.S3.T2** Cluster + DB spike: namespace with quota + network policy, GitHub Actions deploy, wildcard TLS, per-team DB, cost per team → ADR-005 · 3d · deps: E02.S3.T1
 
 ### E02.S4 — We know how users sign in, brainstorm, and trust the installer
