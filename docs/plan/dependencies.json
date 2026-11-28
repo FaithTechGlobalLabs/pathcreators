@@ -7,7 +7,7 @@
       "sprint": "S0",
       "wave": 1,
       "estimate_days": 8.0,
-      "chain_after_days": 80.0,
+      "chain_after_days": 80.5,
       "critical": true,
       "depends_on": [],
       "zones": [
@@ -209,7 +209,7 @@
       "tasks": [
         {
           "id": "E02.S1.T1",
-          "title": "Anthropic: confirm terms for a multi-user gateway, set up the Console org + PathCreators workspace + spend limit, ask about non-profit/event credits → ADR-001",
+          "title": "Upstream terms: decided by the owner (ADR-010). Set up the Anthropic Console org + PathCreators workspace + spend limit (human, H5); optionally ask Anthropic about non-profit/event credits → ADR-001",
           "estimate_days": 1.0,
           "deps": [],
           "status": "doing"
@@ -260,7 +260,7 @@
       "tasks": [
         {
           "id": "E02.S2.T1",
-          "title": "Mobbin: written confirmation of org-account distribution, API/MCP availability, limits, caching → ADR-003",
+          "title": "Mobbin terms: record the owner decision in ADR-003; API/MCP availability, limits and caching from Mobbin's docs (the email is optional) → ADR-003",
           "estimate_days": 1.0,
           "deps": [],
           "status": "doing"
@@ -283,7 +283,7 @@
       "sprint": "S0",
       "wave": 2,
       "estimate_days": 2.5,
-      "chain_after_days": 66.5,
+      "chain_after_days": 67.0,
       "critical": false,
       "depends_on": [
         "E01.S1.T1"
@@ -293,7 +293,7 @@
       "tasks": [
         {
           "id": "E02.S4.T1",
-          "title": "Pathfinder auth discovery with the Pathfinder team: OIDC/OAuth, user identifiers, navigation linking → ADR-006",
+          "title": "Choose PathCreators' own sign-in mechanism (accounts, email magic link / one-time code, identity-provider interface, account linking later) → ADR-006",
           "estimate_days": 1.0,
           "deps": [],
           "status": "doing"
@@ -321,7 +321,7 @@
       "sprint": "S0",
       "wave": 2,
       "estimate_days": 2.5,
-      "chain_after_days": 72.0,
+      "chain_after_days": 72.5,
       "critical": true,
       "depends_on": [
         "E01.S1.T1"
@@ -398,7 +398,7 @@
       "sprint": "S1",
       "wave": 3,
       "estimate_days": 5.5,
-      "chain_after_days": 69.5,
+      "chain_after_days": 70.0,
       "critical": true,
       "depends_on": [
         "E01.S1",
@@ -496,35 +496,36 @@
     },
     {
       "id": "E04.S1",
-      "title": "I sign in with my Pathfinder account",
+      "title": "I sign in with my PathCreators account",
       "epic": "E04",
       "sprint": "S1",
       "wave": 4,
-      "estimate_days": 4.0,
-      "chain_after_days": 64.0,
+      "estimate_days": 6.0,
+      "chain_after_days": 64.5,
       "critical": true,
       "depends_on": [
         "E01.S1",
-        "E02.S4",
+        "E02.S4.T1",
         "E03.S2"
       ],
       "zones": [
         "be-auth",
+        "be-email",
         "fe-shell"
       ],
       "status": "todo",
       "tasks": [
         {
           "id": "E04.S1.T1",
-          "title": "OIDC sign-in via Authlib, server-side sessions, logout; dev-only local login",
-          "estimate_days": 2.0,
+          "title": "Email service behind an SMTP interface, templates, Mailpit locally (moved from E04.S3)",
+          "estimate_days": 1.5,
           "deps": [],
           "status": "todo"
         },
         {
           "id": "E04.S1.T2",
-          "title": "User/role model and permission guards (participant, builder, leader, event manager, admin)",
-          "estimate_days": 1.5,
+          "title": "Own accounts: `IdentityProvider` interface, email magic link + one-time code (single-use, 15-min expiry, rate limits, no account enumeration), server-side sessions, logout; dev-only local login",
+          "estimate_days": 2.5,
           "deps": [
             "E04.S1.T1"
           ],
@@ -532,10 +533,19 @@
         },
         {
           "id": "E04.S1.T3",
-          "title": "Frontend: sign-in/out, current user, role-aware navigation",
-          "estimate_days": 0.5,
+          "title": "User/role model and permission guards (participant, builder, leader, event manager, admin)",
+          "estimate_days": 1.5,
           "deps": [
             "E04.S1.T2"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E04.S1.T4",
+          "title": "Frontend: email sign-in (enter email, check your email, enter code), sign-out, current user, role-aware navigation",
+          "estimate_days": 0.5,
+          "deps": [
+            "E04.S1.T3"
           ],
           "status": "todo"
         }
@@ -548,7 +558,7 @@
       "sprint": "S1",
       "wave": 5,
       "estimate_days": 5.0,
-      "chain_after_days": 60.0,
+      "chain_after_days": 58.5,
       "critical": true,
       "depends_on": [
         "E04.S1"
@@ -602,15 +612,14 @@
       "epic": "E04",
       "sprint": "S1",
       "wave": 6,
-      "estimate_days": 7.5,
-      "chain_after_days": 55.0,
+      "estimate_days": 6.0,
+      "chain_after_days": 53.5,
       "critical": true,
       "depends_on": [
         "E04.S2"
       ],
       "zones": [
         "domain-teams",
-        "be-email",
         "fe-team-page-shell"
       ],
       "status": "todo",
@@ -624,36 +633,28 @@
         },
         {
           "id": "E04.S3.T2",
-          "title": "Email service behind an SMTP interface, templates, Mailpit locally",
+          "title": "Invites (email + join link, using the E04.S1 email service and a private invite template) with max size; join flow API",
           "estimate_days": 1.5,
-          "deps": [],
+          "deps": [
+            "E04.S3.T1"
+          ],
           "status": "todo"
         },
         {
           "id": "E04.S3.T3",
-          "title": "Invites (email + join link) with max size; join flow API",
+          "title": "Participant/builder flag with edit rules; leadership transfer; withdrawal",
           "estimate_days": 1.5,
           "deps": [
-            "E04.S3.T1",
             "E04.S3.T2"
           ],
           "status": "todo"
         },
         {
           "id": "E04.S3.T4",
-          "title": "Participant/builder flag with edit rules; leadership transfer; withdrawal",
-          "estimate_days": 1.5,
-          "deps": [
-            "E04.S3.T3"
-          ],
-          "status": "todo"
-        },
-        {
-          "id": "E04.S3.T5",
           "title": "Frontend: register team, join flow, member management, basic team page",
           "estimate_days": 2.0,
           "deps": [
-            "E04.S3.T3"
+            "E04.S3.T2"
           ],
           "status": "todo"
         }

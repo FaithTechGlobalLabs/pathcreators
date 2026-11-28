@@ -179,7 +179,7 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Acceptance criteria**
 
-- Upstreams (subscription, Anthropic API key pool, cloud Claude, other providers) and per-event routing policies are data, editable without a deploy
+- Upstreams (Anthropic API key pool, cloud Claude, other providers; no subscription seats, ADR-010) and per-event routing policies are data, editable without a deploy
 - Load spreads across healthy upstreams in a tier. Failover to the next tier is invisible to the builder.
 - Non-Claude providers are served through translation and only when their capability test passes
 - Usage and cost are recorded per upstream

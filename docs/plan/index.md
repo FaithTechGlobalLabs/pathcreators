@@ -70,7 +70,7 @@ _Last regenerated: 2026-11-28 · effort-weighted (ideal days) · █ done · ▒
 
 ### Overall
 
-`▒▒░░░░░░░░░░░░░░░░░░` **5%** · 0/55 stories done · 1/163 tasks done, 19 in progress · 0.5/224 ideal days
+`▒▒░░░░░░░░░░░░░░░░░░` **5%** · 0/55 stories done · 1/163 tasks done, 19 in progress · 0.5/224.5 ideal days
 
 ### Milestones
 
@@ -87,7 +87,7 @@ _Last regenerated: 2026-11-28 · effort-weighted (ideal days) · █ done · ▒
 | Sprint | Goal | Progress | % | Stories | Effort (d) | Status |
 | --- | --- | --- | ---: | ---: | ---: | --- |
 | [S0](./sprints.md#s0--skeleton-running-brand-captured-vendor-questions-out) | Skeleton running, brand captured, vendor questions out | `▒▒▒▒▒▒▒▒▒▒▒▒▒░░░░░░░` | 32% | 0/6 | 32.5 | 🔄 In progress |
-| [S1](./sprints.md#s1--proven-foundations-sign-in-events-and-teams) | Proven foundations; sign in, events and teams · **M0** | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/6 | 27 | ⏳ Not started |
+| [S1](./sprints.md#s1--proven-foundations-sign-in-events-and-teams) | Proven foundations; sign in, events and teams · **M0** | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/6 | 27.5 | ⏳ Not started |
 | [S2](./sprints.md#s2--teams-arrive-prepared-a-builder-talks-to-claude) | Teams arrive prepared; a builder talks to Claude | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/6 | 26.5 | ⏳ Not started |
 | [S3](./sprints.md#s3--fair-share-event-windows-and-creator-environments-appear-automatically) | Fair share, event windows and Creator; environments appear automatically | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/5 | 32 | ⏳ Not started |
 | [S4](./sprints.md#s4--teams-ship-their-app-provider-pool-boards-the-skill-guides-them) | Teams ship their app; provider pool; boards; the skill guides them · **M1** | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/8 | 39 | ⏳ Not started |
@@ -102,7 +102,7 @@ _Last regenerated: 2026-11-28 · effort-weighted (ideal days) · █ done · ▒
 | [E01 — A running PathCreators skeleton](./epics/E01-walking-skeleton.md) | `█▒▒▒▒▒▒▒░░░░░░░░░░░░` | 22% | 0/2 | 19.5 | 🔄 In progress |
 | [E02 — Proven foundations (validation)](./epics/E02-proven-foundations.md) | `▒▒▒▒▒▒▒▒▒▒▒▒▒▒░░░░░░` | 34% | 0/5 | 15.5 | 🔄 In progress |
 | [E03 — Looks and sounds like Pathfinder](./epics/E03-pathfinder-look-and-feel.md) | `▒▒▒▒▒░░░░░░░░░░░░░░░` | 12% | 0/2 | 8 | 🔄 In progress |
-| [E04 — Sign in, set up events, form teams](./epics/E04-events-and-teams.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/3 | 16.5 | ⏳ Not started |
+| [E04 — Sign in, set up events, form teams](./epics/E04-events-and-teams.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/3 | 17 | ⏳ Not started |
 | [E05 — Teams arrive prepared](./epics/E05-teams-arrive-prepared.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/4 | 10 | ⏳ Not started |
 | [E06 — Builders build with Claude on their own devices](./epics/E06-build-with-claude.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/7 | 48 | ⏳ Not started |
 | [E07 — Teams ship their app](./epics/E07-teams-ship-their-app.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/6 | 30 | ⏳ Not started |
@@ -130,9 +130,9 @@ _Last regenerated: 2026-11-28 · effort-weighted (ideal days) · █ done · ▒
 | [E02.S3 — We know a team can get a repo and a live app](./epics/E02-proven-foundations.md) | S1 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/2 | ⏳ Not started |
 | [E02.S5 — Go / no-go on the architecture (M0)](./epics/E02-proven-foundations.md) | S1 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/1 | ⏳ Not started |
 | [E03.S2 — A participant sees a branded, accessible PathCreators shell](./epics/E03-pathfinder-look-and-feel.md) | S1 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/3 | ⏳ Not started |
-| [E04.S1 — I sign in with my Pathfinder account](./epics/E04-events-and-teams.md) | S1 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/3 | ⏳ Not started |
+| [E04.S1 — I sign in with my PathCreators account](./epics/E04-events-and-teams.md) | S1 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/4 | ⏳ Not started |
 | [E04.S2 — An event manager sets up an event](./epics/E04-events-and-teams.md) | S1 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/4 | ⏳ Not started |
-| [E04.S3 — A leader forms a team and invites members](./epics/E04-events-and-teams.md) | S1 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/5 | ⏳ Not started |
+| [E04.S3 — A leader forms a team and invites members](./epics/E04-events-and-teams.md) | S1 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/4 | ⏳ Not started |
 | [E05.S1 — I complete my intake](./epics/E05-teams-arrive-prepared.md) | S2 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/2 | ⏳ Not started |
 | [E05.S2 — I give my GitHub username](./epics/E05-teams-arrive-prepared.md) | S2 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/2 | ⏳ Not started |
 | [E05.S3 — The event manager knows who is coming](./epics/E05-teams-arrive-prepared.md) | S2 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/4 | ⏳ Not started |
@@ -189,13 +189,13 @@ _Last regenerated: 2026-11-28 · effort-weighted (ideal days) · █ done · ▒
 - **E01.S1.T7** Local stack: docker-compose (Postgres, Redis, Mailpit), justfile (`up`, `test`, `lint`, `check-secrets`), k3d helper script _(story E01.S1)_
 - **E01.S1.T8** Engineering conventions: branching, commit style, PR template, review rules, ADR template, parallel-work protocol (dependencies.md) _(story E01.S1)_
 - **E01.S1.T9** Extension points for parallel work: auto-discovered API routers, `import.meta.glob` frontend routes, team-page section and console panel registries, CLI command / setup-step / doctor-check registries, per-module settings classes, migration-head CI check _(story E01.S1)_
-- **E02.S1.T1** Anthropic: confirm terms for a multi-user gateway, set up the Console org + PathCreators workspace + spend limit, ask about non-profit/event credits → ADR-001 _(story E02.S1)_
+- **E02.S1.T1** Upstream terms: decided by the owner (ADR-010). Set up the Anthropic Console org + PathCreators workspace + spend limit (human, H5); optionally ask Anthropic about non-profit/event credits → ADR-001 _(story E02.S1)_
 - **E02.S1.T2** Spike gateway + Claude Code: streaming, tool use, long sessions, error display; compare with LiteLLM → ADR-002 _(story E02.S1)_
 - **E02.S1.T3** Provider pool spike: Anthropic API key pool, cloud-provider Claude, one non-Claude provider via translation; scripted Claude Code build task per provider; failover → ADR-008 _(story E02.S1)_
 - **E02.S1.T4** Creator branding spike: a wrapper launches Claude Code with a plugin (skill, command, status line, output style, session hook); terms/attribution check → ADR-009 _(story E02.S1)_
-- **E02.S2.T1** Mobbin: written confirmation of org-account distribution, API/MCP availability, limits, caching → ADR-003 _(story E02.S2)_
+- **E02.S2.T1** Mobbin terms: record the owner decision in ADR-003; API/MCP availability, limits and caching from Mobbin's docs (the email is optional) → ADR-003 _(story E02.S2)_
 - **E02.S2.T2** Spike: call Mobbin with the org account from a minimal server-side MCP tool _(story E02.S2)_
-- **E02.S4.T1** Pathfinder auth discovery with the Pathfinder team: OIDC/OAuth, user identifiers, navigation linking → ADR-006 _(story E02.S4)_
+- **E02.S4.T1** Choose PathCreators' own sign-in mechanism (accounts, email magic link / one-time code, identity-provider interface, account linking later) → ADR-006 _(story E02.S4)_
 - **E02.S4.T2** Miro: board-per-team via API from a template, editing without accounts, plan/cost → ADR-007 _(story E02.S4)_
 - **E02.S4.T3** Order the Apple Developer (notarisation) and Windows code-signing certificates _(story E02.S4)_
 - **E03.S1.T1** Pathfinder branding guides discovery (agent task): an agent fetches pathfinder.faithtech.com (and faithtech.com) and collects the branding guidelines _(story E03.S1)_

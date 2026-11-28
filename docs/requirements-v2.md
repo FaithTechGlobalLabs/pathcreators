@@ -2,14 +2,18 @@
 
 | | |
 | --- | --- |
-| **Version** | 2.3 (draft) |
+| **Version** | 2.4 (draft) |
 | **Date** | 2026-11-28 |
 | **Source** | [`base-requirements.md`](./base-requirements.md) (brainstorming PRD, @Kristaps, Hackathon team). The base doc is unchanged. |
 | **Status** | Draft. Architecture direction agreed, details open (see [§12](#12-open-decisions)). |
 | **Audience** | Engineering, ops and event staff building and running PathCreators |
 
+> **Changes in 2.4 (owner decisions, 2026-11-28, [ADR-010](./adr/ADR-010-internal-use-upstreams-and-accounts.md)):**
+> - **Internal use only.** PathCreators serves the owner's own people and is not distributed. On that basis the owner approved: an upstream pool of **Anthropic API keys plus other LLM server providers** (no Claude subscription seats, ever), and the **shared Mobbin account** behind the design gateway. The vendor emails are optional, not blocking.
+> - **Own accounts.** PathCreators has its own accounts and sign-in (email magic link with a one-time code, [ADR-006](./adr/ADR-006-pathfinder-auth.md)) behind an identity-provider interface. It does not depend on Pathfinder auth. A-7 is reduced to navigation linking.
+>
 > **Changes in 2.3:**
-> - **Upstream provider pool.** The AI gateway is no longer tied to one Claude subscription. Behind it sits a **pool of upstreams**: Claude subscription seats (if the terms allow), an **Anthropic API key pool**, Claude through cloud providers (Bedrock / Vertex), and **other LLM providers** (through a translation layer). A per-event routing policy and failover choose between them (C-12, GW-12 … GW-15, D-01).
+> - **Upstream provider pool.** The AI gateway is no longer tied to one Claude subscription. Behind it sits a **pool of upstreams**: an **Anthropic API key pool**, Claude through cloud providers (Bedrock / Vertex), and **other LLM providers** (through a translation layer). A per-event routing policy and failover choose between them (C-12, GW-12 … GW-15, D-01).
 > - **Creator, the branded builder terminal app.** Builders run `creator`, a FaithTech-branded wrapper around Claude Code. It sets up the device, then launches Claude Code with FaithTech's banner, status line, commands, skill, MCP servers and tone. It never modifies Claude Code (C-13, `CRT-*`). D-05 is resolved.
 >
 > **Changes in 2.2:**
@@ -54,7 +58,7 @@
 
 **PathCreators** is a new service in the Pathfinder ecosystem (Pathfinder: https://pathfinder.faithtech.com). It gives every team at a FaithTech build a ready-to-use set of tools:
 
-1. **An AI pair-builder.** This is not an AI agent building on a server. PathCreators **tunnels AI access to the team**: each builder runs **Creator**, PathCreators' branded terminal app wrapping Claude Code with the FaithTech skill, on their own device. Their requests go through PathCreators to FaithTech's **pool of AI providers**: a Claude subscription, an Anthropic API key pool, or another LLM provider. Builders work, run and commit on their own machines, with no Claude account or payment of their own.
+1. **An AI pair-builder.** This is not an AI agent building on a server. PathCreators **tunnels AI access to the team**: each builder runs **Creator**, PathCreators' branded terminal app wrapping Claude Code with the FaithTech skill, on their own device. Their requests go through PathCreators to FaithTech's **pool of AI providers**: an Anthropic API key pool, cloud-provider Claude, or another LLM provider. Builders work, run and commit on their own machines, with no Claude account or payment of their own.
 2. **A place to ship.** The team creates its repository in FaithTech's GitHub organisation from the PathCreators web page, and every member is invited automatically. A CI/CD pipeline deploys to the team's own pod on a FaithTech Kubernetes cluster, with a public URL and its own database on a shared database server.
 3. **Design inspiration.** Mobbin, from one FaithTech account shared across the organisation and distributed to teams through PathCreators, the same way as Claude.
 4. **A brainstorming board.** Miro.
@@ -119,9 +123,9 @@ The key distinction: a **participant** uses the PathCreators **web interface**. 
 
 ### 4.1 In scope (v1)
 
-- **PathCreators web app** (sub-service of Pathfinder, using Pathfinder accounts): events, team registration, intake (including GitHub usernames), team page, repo creation, event manager console.
+- **PathCreators web app** (linked from Pathfinder, with its own accounts and sign-in): events, team registration, intake (including GitHub usernames), team page, repo creation, event manager console.
 - **Distribution gateways**: the layer between teams and FaithTech's organisation accounts.
-  - **AI gateway**: builders' Claude Code ↔ FaithTech's **upstream provider pool** (Claude subscription, Anthropic API key pool, cloud-provider Claude, other LLM providers), with routing and failover.
+  - **AI gateway**: builders' Claude Code ↔ FaithTech's **upstream provider pool** (Anthropic API key pool, cloud-provider Claude, other LLM providers), with routing and failover.
   - **Design gateway**: builders' Claude Code (via MCP) ↔ FaithTech's single Mobbin account.
   - Both handle authentication, per-team quotas, event windows, metering and cut-off.
 - **Creator, the builder terminal app** (runs on participants' own devices): one binary (`creator`) that sets up the device (installs and configures Claude Code, the FaithTech skill and plugin, MCP servers, the team repo clone) and launches **branded Claude Code sessions** (banner, status line, FaithTech commands, tone).
@@ -148,7 +152,7 @@ The key distinction: a **participant** uses the PathCreators **web interface**. 
 | # | Decision | Status |
 | --- | --- | --- |
 | C-1 | Reuse existing end-user tools. Build **PathCreators**, a separate platform in the Pathfinder ecosystem, as the access and distribution layer. | Decided |
-| C-2 | **Claude runs on builders' devices.** PathCreators tunnels AI access through an **AI gateway** to FaithTech's Claude subscription. No AI agent runs on FaithTech servers on a team's behalf. | Decided |
+| C-2 | **Claude runs on builders' devices.** PathCreators tunnels AI access through an **AI gateway** to FaithTech's upstream provider pool (C-12). No AI agent runs on FaithTech servers on a team's behalf. | Decided |
 | C-3 | **Distribution, not allocation.** Teams don't receive seats or accounts. They receive a quota of shared organisation capacity, valid during their event window and enforced at a gateway. | Decided |
 | C-4 | **Installer on participants' devices.** A script downloaded from PathCreators installs and configures everything a builder needs. | Decided |
 | C-5 | **Hosting on Kubernetes.** Each team gets its own pod (and namespace) on a FaithTech cluster. The cluster is on DigitalOcean, following the earlier hosting decision (to confirm, D-07). | Direction decided, details later |
@@ -156,9 +160,9 @@ The key distinction: a **participant** uses the PathCreators **web interface**. 
 | C-7 | **GitHub (FaithTech org)** for git hosting and CI/CD. Builders commit on their own devices and push to the team repo, and the pipeline deploys to the team's pod. | Decided |
 | C-8 | **Fully automated** team provisioning and close-down wherever the vendor offers an API. | Decided |
 | C-9 | FaithTech pays for all tools, with a **hard spend cap per team**. | Decided (amount TBD, D-06) |
-| C-10 | **Mobbin: one account for the whole organisation**, distributed to teams through PathCreators' **design gateway** (same model as the AI gateway). | Decided (licence to validate, A-3) |
+| C-10 | **Mobbin: one account for the whole organisation**, distributed to teams through PathCreators' **design gateway** (same model as the AI gateway). | Decided (owner, internal use, ADR-010) |
 | C-11 | **Team-triggered repo creation with personal GitHub accounts.** Members give their GitHub username in the intake. The team creates its repo from the web page, and PathCreators creates it in the FaithTech org and invites every member. | Decided |
-| C-12 | **Upstream provider pool.** The AI gateway serves requests from a pool of upstreams behind one interface. Upstream types: Claude subscription seats, an Anthropic API key pool, cloud-provider Claude (Bedrock, Vertex), and other LLM providers through translation. Each event has a routing policy (primary, fallback order, allowed models). Builders never see which upstream served them. | Decided (mix and terms per D-01) |
+| C-12 | **Upstream provider pool.** The AI gateway serves requests from a pool of upstreams behind one interface. Upstream types: an Anthropic API key pool, cloud-provider Claude (Bedrock, Vertex), and other LLM providers through translation. Claude subscription seats are excluded (ADR-010). Each event has a routing policy (primary, fallback order, allowed models). Builders never see which upstream served them. | Decided (ADR-010) |
 | C-13 | **Creator, a branded wrapper of Claude Code.** Builders use `creator`, a FaithTech-branded terminal app. It sets up the device, then launches the official Claude Code with FaithTech configuration delivered through Claude Code's supported extension points (plugin, settings, status line, output style, hooks, MCP). No fork, no binary changes. | Decided (A-8 to validate) |
 
 ### 5.2 Architecture
@@ -196,7 +200,7 @@ flowchart LR
 
     DBS[("Database server<br/>1 DB per team")]
     subgraph POOL["Upstream provider pool (FaithTech)"]
-        UP1[("Claude subscription seats")]
+        UP1[("Cloud-provider Claude")]
         UP2[("Anthropic API key pool")]
         UP3[("Cloud Claude<br/>Bedrock / Vertex")]
         UP4[("Other LLM providers<br/>via translation")]
@@ -226,11 +230,11 @@ flowchart LR
 
 | Component | Responsibility | Build or buy |
 | --- | --- | --- |
-| **PathCreators web app + API** | Events, registration, intake (incl. GitHub usernames), team page, **Create repository** action, event manager console, audit log. Uses Pathfinder accounts (sign-in). | Build |
+| **PathCreators web app + API** | Events, registration, intake (incl. GitHub usernames), team page, **Create repository** action, event manager console, audit log. Own accounts with email magic-link sign-in (ADR-006). | Build |
 | **AI gateway** | Accepts Claude Code model requests carrying a builder token. Checks team, event window and quota, picks an upstream from the pool by the event's routing policy, streams responses back, records usage and cost per upstream. Cuts access at close. | Build (thin proxy) or adapt an existing LLM gateway |
-| **Upstream provider pool + router** | Provider adapters behind one interface: Claude subscription, Anthropic API key pool (several keys/workspaces), cloud-provider Claude, other LLM providers (request/response translation from the Anthropic Messages format). Health checks, rate-limit awareness, failover order, per-provider price tables. | Build adapters, or reuse a gateway library for translation (spike E02.S1) |
+| **Upstream provider pool + router** | Provider adapters behind one interface: Anthropic API key pool (several keys/workspaces), cloud-provider Claude, other LLM providers (request/response translation from the Anthropic Messages format). Health checks, rate-limit awareness, failover order, per-provider price tables. | Build adapters, or reuse a gateway library for translation (spike E02.S1) |
 | **Design gateway** | A hosted MCP endpoint that Claude Code connects to with the builder token. It checks team, window and quota, calls Mobbin with FaithTech's single organisation account, and records usage. Cuts access at close. Shares auth, quota and metering code with the AI gateway. | Build |
-| **Organisation credentials** | FaithTech's upstream credentials (subscription tokens, API keys, cloud-provider credentials, other providers' keys) and the one Mobbin account. They never leave the server side. | Buy |
+| **Organisation credentials** | FaithTech's upstream credentials (API keys, cloud-provider credentials, other providers' keys) and the one Mobbin account. They never leave the server side. | Buy |
 | **Creator (builder terminal app)** | One cross-platform binary, `creator`. `creator setup` installs and configures Claude Code, signs the builder in, installs the FaithTech plugin (skill, commands, status line, output style, hooks) and MCPs, checks the GitHub invite, clones the repo. `creator` (no arguments) runs a pre-flight check and launches a branded Claude Code session in the team repo. Also `doctor`, `status`, `update`, `uninstall`. | Build (Go launcher + Claude Code plugin) |
 | **FaithTech Claude Code plugin** | The branding and FaithTech behaviour inside Claude Code, using only supported extension points: skill, slash commands (`/inspire`, `/ship`, `/status`, `/help-me`), status line (team · quota · window · last deploy), output style (FaithTech voice), session hooks (welcome, purpose reminder), MCP server config. Versioned and pinned per event. | Build |
 | **Provisioning orchestrator** | On approval: namespace, deploy target, database and gateway quotas. On **Create repository**: repo from template in the FaithTech org, pipeline wired to the namespace, all members invited. Keeps repo access in sync with team membership. Reverses all of this at close. | Build (background worker) |
@@ -310,7 +314,7 @@ sequenceDiagram
 
     B->>W: open team page, copy the install command
     B->>I: install Creator, run `creator setup`
-    I->>W: start device sign-in (Pathfinder account)
+    I->>W: start device sign-in (PathCreators account)
     B->>W: approve sign-in in browser
     W-->>I: builder token (scoped to this builder + team)
     I->>I: install/verify Claude Code, point it at the AI gateway with the builder token
@@ -364,7 +368,7 @@ Requirement IDs are stable and should be referenced in tickets. **Must** = v1 la
 | ID | Pri | Requirement | Acceptance criteria |
 | --- | --- | --- | --- |
 | REG-01 | Must | A signed-in Pathfinder user can register a team for an event in PathCreators and becomes its **team leader**. | The team is created as *Pending*. |
-| REG-02 | Must | The leader invites members by email or join link. Members join with their Pathfinder account. | The member appears on the team. Max team size is enforced (value TBD). |
+| REG-02 | Must | The leader invites members by email or join link. Members join with their PathCreators account (email sign-in). | The member appears on the team. Max team size is enforced (value TBD). |
 | REG-03 | Must | Each member is marked as **participant** or **builder**. Members can change their own flag until the event starts. The leader can change anyone's. | Only builders can download the installer and receive a builder token. |
 | REG-04 | Must | A participant can belong to only one team per event. | A second join is rejected with a clear message. |
 | REG-05 | Must | The leader can transfer leadership. | The new leader is recorded. |
@@ -396,7 +400,7 @@ Requirement IDs are stable and should be referenced in tickets. **Must** = v1 la
 | GW-09 | Should | Builders and leaders see their team's remaining quota in the web app and on request from the CLI. | Shown on the team page. |
 | GW-10 | Must | By default the gateway does **not** store prompt or response content, only metadata (who, when, size, model, outcome). | Verified in code review. Any content logging is opt-in and documented. |
 | GW-11 | Should | The gateway controls which models teams can use (e.g. a default model and an allowed list). | Requests for disallowed models are refused or mapped to the default. |
-| GW-12 | Must | **Upstream provider pool.** Upstreams are registered as data: type (*subscription / Anthropic API key / cloud Claude / other provider*), endpoint, credential reference, models offered, capacity and rate limits, price table, status. Several keys or accounts of the same type form a pool. | An admin can add, disable or remove an upstream without a deploy. Credentials stay write-only. |
+| GW-12 | Must | **Upstream provider pool.** Upstreams are registered as data: type (*Anthropic API key / cloud Claude / other provider*), endpoint, credential reference, models offered, capacity and rate limits, price table, status. Several keys or accounts of the same type form a pool. | An admin can add, disable or remove an upstream without a deploy. Credentials stay write-only. |
 | GW-13 | Must | **Routing policy per event:** primary upstream(s), fallback order, allowed models and model mapping (e.g. requested model → served model per upstream). Load is spread across healthy upstreams in the same tier. | Changing the policy takes effect within 1 min. Usage records show which upstream served each request. |
 | GW-14 | Must | **Failover.** If an upstream errors, rate-limits or is unhealthy, the request is retried on the next upstream in the policy, without the builder noticing (except a short delay). | Fault-injection test: disabling the primary keeps sessions working on the fallback. |
 | GW-15 | Should | **Other LLM providers via translation.** Requests in Anthropic Messages format (incl. streaming and tool use) are translated to the provider's API and back. Each provider/model is tagged with a capability level (tool use, streaming, context size) and only offered where it meets Claude Code's needs. | A Claude Code session completes a scripted build task (edit files, run commands) on each enabled non-Claude provider. Unsuitable models are blocked. |
@@ -422,7 +426,7 @@ This is the "script downloaded from the platform" from the brainstorm, now part 
 | ID | Pri | Requirement | Acceptance criteria |
 | --- | --- | --- | --- |
 | INS-01 | Must | Builders download the installer from their team page. One command (or one download) starts it. | It works on every supported OS (D-12). |
-| INS-02 | Must | The installer signs the builder in with their Pathfinder account through a browser device flow and receives a **builder token** scoped to that builder and team. | No passwords are typed into the terminal. The token is stored in the OS credential store where available. |
+| INS-02 | Must | The installer signs the builder in with their PathCreators account through a browser device flow and receives a **builder token** scoped to that builder and team. | No passwords are typed into the terminal. The token is stored in the OS credential store where available. |
 | INS-03 | Must | The installer installs the official Claude Code, or verifies an existing install. It configures it to send model requests to the AI gateway with the builder token, and installs the FaithTech plugin. | `creator` (and plain `claude`) starts and answers without asking for an Anthropic login. |
 | INS-04 | Must | The installer installs the **FaithTech skill** (the version pinned for the event). | The skill is listed and usable. |
 | INS-05 | Must | The installer configures the **MCP servers**: the design gateway (Mobbin) and the PathCreators MCP (if built), both authenticated with the builder token. | The servers show as connected in Claude Code. |
@@ -594,7 +598,7 @@ erDiagram
 | **BuilderToken** | id, membership_id, device_label, issued_at, expires_at, revoked_at, last_seen_at |
 | **Quota** | team_id, service (*ai / design*), unit (D-06), limit, used, rate_limit |
 | **OrgCredential** | id, service (*ai / mobbin*), secret_ref, status, capacity / licence limits |
-| **Upstream** | id, type (*subscription / anthropic_api / cloud_claude / other_provider*), endpoint, credential_id, models[], capability_level, rate_limits, price_table, tier, health, status |
+| **Upstream** | id, type (*anthropic_api / cloud_claude / other_provider*), endpoint, credential_id, models[], capability_level, rate_limits, price_table, tier, health, status |
 | **RoutingPolicy** | event_id, tiers (ordered upstream groups), allowed_models, model_map, failover rules |
 | **UsageRecord** | at, service, builder_token_id, team_id, org_credential_id, model_or_tool, units, outcome |
 | **TeamEnvironment** | team_id, namespace, database_name, db_secret_ref, repo_url, repo_created_by, repo_created_at, app_url, state (§6.2), last_error |
@@ -606,8 +610,8 @@ erDiagram
 
 | Service | Used for | How it's automated | Credential held by | Status |
 | --- | --- | --- | --- | --- |
-| **Pathfinder** | User accounts and sign-in, ecosystem home | PathCreators signs in with Pathfinder accounts (SSO/OAuth, TBD with the Pathfinder team) | — | To confirm (A-7) |
-| **Claude (Anthropic)** | Claude Code on devices (launched by Creator). Model access behind the AI gateway (subscription seats and/or API key pool). | Claude Code points at the gateway (custom base URL + builder token). The gateway forwards with an upstream from the pool. | AI gateway only | Upstream mix and terms open (D-01, A-1, A-2) |
+| **Pathfinder** | Ecosystem home | Navigation links between Pathfinder and PathCreators. PathCreators has its own accounts (ADR-006); it does not use Pathfinder sign-in. | — | Linking to agree with the Pathfinder team (A-7, optional) |
+| **Claude (Anthropic)** | Claude Code on devices (launched by Creator). Model access behind the AI gateway (Anthropic API key pool). | Claude Code points at the gateway (custom base URL + builder token). The gateway forwards with an upstream from the pool. | AI gateway only | Decided by the owner for internal use (D-01, ADR-010) |
 | **Cloud-provider Claude (Bedrock / Vertex)** | Optional upstream tier (capacity, credits, failover) | Gateway provider adapter | AI gateway only | Option (D-01) |
 | **Other LLM providers** | Optional upstream tier (cost, open models, failover) | Gateway translation adapter (Anthropic Messages ⇄ provider API) | AI gateway only | Option, capability-gated (D-01, A-9) |
 | **Mobbin** | Design inspiration, through the design gateway | The design gateway calls Mobbin (API/MCP) with FaithTech's single organisation account | Design gateway only | Decided (C-10). Licence and API to validate (A-3). |
@@ -626,7 +630,7 @@ erDiagram
 | W3 | **Hosting + database platform** | Cluster setup, namespace template (quotas, network policies, ingress, TLS), database server, per-team DB provisioning | HOST-*, DATA-* | D-07, D-08 |
 | W4 | **Git + CI/CD** | GitHub org + GitHub App, starter template repo, deploy workflow, repo-creation and membership-sync logic | GIT-* | W3, D-14 |
 | W5 | **Orchestrator** | Team provisioning, repo creation and close jobs, state machine, retries, close report | PROV-*, CLS-*, COST-* | W1, W3, W4 |
-| W6 | **PathCreators web app** | Event setup, registration, intake (incl. GitHub username step), team page with Create repository and checklist, console, audit log, Pathfinder sign-in | EVT-*, REG-*, INT-*, TBX-*, OPS-* | A-7 |
+| W6 | **PathCreators web app** | Event setup, registration, intake (incl. GitHub username step), team page with Create repository and checklist, console, audit log, own email sign-in (ADR-006) | EVT-*, REG-*, INT-*, TBX-*, OPS-* | — |
 | W7 | **FaithTech skill + PathCreators MCP** | Skill content and versioning, MCP server for team context | SKL-*, GIT-09, HOST-05 | W4 |
 | W8 | **Brainstorming access** | Miro board model and embedding | BRN-* | D-03 |
 | W9 | **Event manager runbook** | Setup, monitoring, support, invite chasing, close-out procedures | OPS-* | W5, W6 |
@@ -651,7 +655,7 @@ Listed in the order they block work. Each needs an owner and an answer. The reco
 
 | ID | Decision | Options | Recommendation | Blocks |
 | --- | --- | --- | --- | --- |
-| D-01 | **Upstream provider mix.** Which upstreams go in the pool, in which tier, and are they allowed? Options sit side by side behind the gateway (C-12). A Claude subscription shared across many builders is likely against Anthropic's terms (A-2). API keys are the documented gateway path. Non-Claude models may handle Claude Code's tool use less well (A-9). | Claude subscription seats / Anthropic API key pool / Enterprise agreement / cloud-provider Claude (Bedrock, Vertex) / other LLM providers (via translation) | **Tier 1: Anthropic API key pool** (one FaithTech org, a PathCreators workspace with spend limits, several keys for rate-limit headroom). **Tier 2: cloud-provider Claude** as failover and for any cloud credits. **Subscription seats only if Anthropic confirms in writing** that the use is allowed. **Other providers: off by default.** Enable per event only for models that pass the GW-15 capability test (useful for cost or open-model events). Ask Anthropic about non-profit or event credits. | W1, M0 |
+| D-01 | **Upstream provider mix.** Which upstreams go in the pool, in which tier, and are they allowed? Options sit side by side behind the gateway (C-12). Claude subscription seats are out (ADR-010). API keys are the documented gateway path. Non-Claude models may handle Claude Code's tool use less well (A-9). | Anthropic API key pool / Enterprise agreement / cloud-provider Claude (Bedrock, Vertex) / other LLM providers (via translation) | **Tier 1: Anthropic API key pool** (one FaithTech org, a PathCreators workspace with spend limits, several keys for rate-limit headroom). **Tier 2: cloud-provider Claude** as failover and for any cloud credits. **Subscription seats: removed** (owner decision, ADR-010; not an option). **Other providers: off by default.** Enable per event only for models that pass the GW-15 capability test (useful for cost or open-model events). Ask Anthropic about non-profit or event credits. | W1, M0 |
 | D-02 | **Mobbin distribution details:** which Mobbin plan, and whether non-builder participants also get web browsing through the gateway. | Org plan + MCP for builders only / org plan + MCP for builders + a search view on the team page for everyone | **Builders via MCP first (v1 Must). Add the team-page search view (DES-06) only if Mobbin's terms allow serving results to non-account holders.** Get the distribution model confirmed by Mobbin in writing before M0, as it's the main risk to C-10. | W1, DES-* |
 | D-03 | **Miro model.** | Board per team / one shared board with a frame per team | **Board per team**, auto-created from a FaithTech template board via the Miro API, shared as "anyone with the link can edit" and embedded on the team page. Teams don't overwrite each other, and the board can be handed over at close. Fallback: shared board with frames if per-team boards need paid seats. | W8, BRN-02 |
 | D-04 | **Scale target:** teams per event, team size, builders per team, events per year, overlapping events? | Small (≤10 teams) / medium (10–50) / large (50+) | **Design for medium (up to 50 teams × 6 members, about 300 builders, 2 overlapping events). Pilot with small.** Keep every size as configuration (NFR-07) so large is a capacity purchase, not a rebuild. | NFR-07, upstream capacity, cluster sizing |
@@ -661,7 +665,7 @@ Listed in the order they block work. Each needs an owner and an answer. The reco
 | D-10 | **Close policy.** What happens to each team's repo, app and database after the event. | Repo: transfer to the team / archive in org. App: keep live N days / remove. DB: export / drop. | **Repo:** archive in the FaithTech org and offer a transfer to the leader's GitHub account for 30 days. **App:** keep live 14 days (useful for demos and judging), then remove. **DB:** offer a dump download on the team page, drop after 30 days. Members keep their local clones regardless. | CLS-02 |
 | D-11 | **Team approval:** manual by the event manager, or automatic on registration up to max teams? | Manual / automatic | **Manual for the pilot and first event** (to catch bad data early), **then automatic up to max teams**, with the event manager able to reject. | Phase 4 |
 | D-12 | **Supported devices:** OSes and versions, and the fallback for builders without a suitable laptop. | — | **macOS 13+, Windows 10/11, Ubuntu 22.04+.** The installer installs prerequisites such as git. Chromebooks and tablets are unsupported for builders, who can join as participants or pair with a teammate. Ask about devices in the intake so organisers can arrange loaners. | W2, NFR-09 |
-| D-13 | **PathCreators identity:** URL/domain and how it appears inside Pathfinder. | Section of Pathfinder / sub-domain / separate app | **Sub-domain (e.g. `pathcreators.faithtech.com`) linked from Pathfinder's navigation, with shared Pathfinder sign-in.** It keeps PathCreators deployable on its own while users feel they're in one ecosystem. | W6 |
+| D-13 | **PathCreators identity:** URL/domain and how it appears inside Pathfinder. | Section of Pathfinder / sub-domain / separate app | **Sub-domain (e.g. `pathcreators.faithtech.com`) linked from Pathfinder's navigation, with PathCreators' own sign-in (ADR-006).** It keeps PathCreators deployable on its own while users feel they're in one ecosystem. | W6 |
 | D-15 | **Creator name and command.** | "Creator" / `creator` (working name) / another name | **Keep "Creator" with the `creator` command**, shown as "PathCreators Creator · powered by Claude Code". Run a trademark and command-name collision check before launch. | W2 |
 | D-14 | **Repo membership type and visibility.** How members are added to the FaithTech org, and whether repos are public. | Org members vs. outside collaborators. Private vs. public. | **Outside collaborators with write access on the team repo only** (not org members), so they get no visibility into other repos and need no paid org seats. **Private during the event**, with an option for the team to make it public at close. Check the GitHub org plan's limits on private-repo collaborators (A-4). | W4, GIT-03, GIT-06 |
 
@@ -680,12 +684,12 @@ Each needs a yes/no from the M0 spike or a vendor check before work commits.
 | ID | Assumption | How to validate |
 | --- | --- | --- |
 | A-1 | Claude Code can be pointed at a custom gateway (base URL + bearer token) with no Anthropic login on the device, with full streaming and tool use. | Claude Code docs (LLM gateway configuration) + spike |
-| A-2 | The chosen upstream (D-01) may legally back a multi-user gateway. Per Anthropic's terms checked on 2026-11-28, sharing subscription credentials is prohibited for individual plans, and the Team plan docs assume one person per seat. **Expect API credentials to be required.** | Anthropic terms / sales confirmation |
-| A-3 | **Mobbin allows one organisation account to be distributed to many users through a FaithTech-run gateway, and exposes an API or MCP the gateway can call.** Limits (requests, seats, caching) are known. | Written confirmation from Mobbin + spike |
+| A-2 | The chosen upstream (D-01) may legally back a multi-user gateway. Per Anthropic's terms checked on 2026-11-28, sharing subscription credentials is prohibited for individual plans, and the Team plan docs assume one person per seat. **Owner decision (ADR-010):** PathCreators is internal-only for the owner's own people and not distributed; it uses API credentials and provider-pool upstreams, never subscription seats. Anthropic confirmation is optional. | Closed by owner decision |
+| A-3 | **Mobbin allows one organisation account to be distributed to many users through a FaithTech-run gateway, and exposes an API or MCP the gateway can call.** Limits (requests, seats, caching) are known. **Owner decision (ADR-010):** internal use, so the shared account proceeds; Mobbin confirmation is optional. | Spike (API/MCP and limits) |
 | A-4 | A FaithTech GitHub App can validate usernames, create repos from a template, invite and remove outside collaborators, and receive invite-accepted webhooks. The org plan allows enough private-repo collaborators for the D-04 scale. | GitHub docs + spike |
 | A-5 | One managed cluster and one database server can host the D-04 event size within the per-team cap. | Sizing estimate + spike |
 | A-6 | The embedded Miro board (or per-team boards) can be opened and edited by members without their own Miro accounts. | Pilot |
-| A-7 | PathCreators can use Pathfinder accounts for sign-in (SSO/OAuth) and appear inside the Pathfinder ecosystem. | Pathfinder team |
+| A-7 | PathCreators appears inside the Pathfinder ecosystem (navigation links). Sign-in no longer depends on Pathfinder: PathCreators has its own accounts (ADR-006). | Pathfinder team (optional) |
 | A-8 | Claude Code can be fully branded and configured through supported extension points (plugin with skills/commands/hooks, status line, output style, settings, MCP), launched by a wrapper, within its licence and terms. | Claude Code docs + spike (E02.S1) + terms check |
 | A-9 | Non-Claude models served through translation can run Claude Code sessions acceptably (tool use, streaming, long context) for at least one useful provider/model. | Spike with a scripted build task (E02.S1) |
 
@@ -693,8 +697,8 @@ Each needs a yes/no from the M0 spike or a vendor check before work commits.
 
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
-| Upstream Claude model not permitted or too costly (D-01, A-2) | Core model blocked or over budget | Resolve D-01 first. Build the gateway so the upstream is pluggable (subscription, API or cloud provider). |
-| Mobbin's licence doesn't permit distribution from one org account (A-3) | C-10 blocked | Confirm in writing before M0. Fallback: drop the MCP and link teams to Mobbin's free tier, or negotiate a non-profit/event licence. |
+| Upstream Claude model not permitted or too costly (D-01, A-2) | Core model blocked or over budget | Resolve D-01 first. Build the gateway so the upstream is pluggable (API key pool, cloud provider, other providers). Owner accepted the terms risk for internal use (ADR-010). |
+| Mobbin's licence doesn't permit distribution from one org account (A-3) | C-10 blocked | Owner accepted the risk for internal use (ADR-010); written confirmation optional. Fallback: drop the MCP and link teams to Mobbin's free tier, or negotiate a non-profit/event licence. |
 | AI gateway outage during an event | All builders lose Claude at once | NFR-05 redundancy, health alerts, a tested failover procedure in the runbook. |
 | Builders arrive without a GitHub account or never accept the invitation | Can't push, so the team can't deploy | GitHub username step in the intake (INT-02), reminders (INT-05), invite status on the team page and console (GIT-05), installer check (INS-06), runbook step to chase invites before the event. |
 | Device diversity (OS, permissions, corporate laptops) breaks the installer | Builders can't start | D-12 support matrix, intake device question, `doctor` command, onboarding before event day, loaner fallback. |
@@ -729,7 +733,7 @@ Each needs a yes/no from the M0 spike or a vendor check before work commits.
 | **MCP** | Model Context Protocol: how Claude Code connects to external tools such as the design gateway or the PathCreators MCP. |
 | **Creator** | PathCreators' branded builder terminal app (`creator`). It sets up the device and launches Claude Code with FaithTech's plugin, status line, commands and voice. |
 | **FaithTech plugin** | The Claude Code plugin Creator installs: skill, slash commands, status line, output style, hooks, MCP config. |
-| **Upstream provider pool** | The set of AI upstreams behind the AI gateway (subscription seats, API key pool, cloud Claude, other providers), chosen per request by the event's routing policy. |
+| **Upstream provider pool** | The set of AI upstreams behind the AI gateway (API key pool, cloud Claude, other providers), chosen per request by the event's routing policy. |
 
 ---
 
@@ -748,7 +752,7 @@ Each needs a yes/no from the M0 spike or a vendor check before work commits.
 | §5 Build decision ("no new platform") | C-1, §1 | **Revised:** no new end-user tools, but PathCreators is a new platform inside the Pathfinder ecosystem |
 | §6 Access flow step 1 (register) | REG-*, INT-02 | GitHub username collected in the intake |
 | §6 step 2 (1 team = 1 account) | C-3, Quota, BuilderToken | **Replaced:** each builder gets a token, each team quotas of shared capacity |
-| §6 step 3 (seat with email + password + skill) | INS-02/03/04 | **Replaced:** device sign-in with a Pathfinder account. No shared password. |
+| §6 step 3 (seat with email + password + skill) | INS-02/03/04 | **Replaced:** device sign-in with a PathCreators account. No shared password. |
 | §6 step 4 (members access the Toolbox) | GIT-01–05, INS-*, TBX-* | Team creates its repo (members auto-invited). Builders onboard through the installer, participants through the web app. |
 | §6 step 5 (OTP forwarding) | — | **Removed:** no shared login means no codes to forward |
 | §6 step 6 (remove access, rotate seats) | GW-07, DES-05, CLS-*, G-4 | **Reframed:** access ends at the gateways, and capacity is redistributed to the next event |

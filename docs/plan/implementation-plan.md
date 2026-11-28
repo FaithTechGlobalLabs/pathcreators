@@ -57,9 +57,9 @@ Each choice can be revisited through an ADR (`docs/adr/`). Alternatives are list
 | Cache, counters, rate limits | **Redis 7** (DigitalOcean Managed) | Gateway hot path: quota counters, token-bucket rate limits, auth cache with fast invalidation (GW-06, GW-08) | Postgres-only (too slow on the hot path) |
 | Background jobs / orchestrator | **Procrastinate** (Postgres-backed task queue) | Retries, scheduled and periodic jobs, async. Uses the Postgres we already run, and jobs commit in the same transaction as state changes. | Celery + Redis, ARQ, Temporal (too heavy for v1) |
 | AI gateway | **FastAPI + httpx** streaming proxy (SSE passthrough) with a **provider-adapter interface** | Full control over builder auth, quotas, windows and metering. Small surface area. | LiteLLM proxy (to be compared in E02.S1) |
-| Upstream provider pool | Adapters for the **Anthropic API key pool**, **Claude subscription seats** (only if terms allow), **cloud-provider Claude** (Bedrock via boto3, Vertex via google-auth), and **other providers** through an Anthropic-Messages ⇄ provider translation layer (reuse LiteLLM's translation as a library if the ADR-008 spike favours it). Routing policy and health in Redis. | One interface, many upstreams. Failover and cost choice become configuration (C-12). | Single upstream (rejected: no resilience, no cost choice) |
+| Upstream provider pool | Adapters for the **Anthropic API key pool**, **cloud-provider Claude** (Bedrock via boto3, Vertex via google-auth), and **other providers** through an Anthropic-Messages ⇄ provider translation layer (reuse LiteLLM's translation as a library if the ADR-008 spike favours it). Routing policy and health in Redis. | One interface, many upstreams. Failover and cost choice become configuration (C-12). | Single upstream (rejected: no resilience, no cost choice) |
 | Design gateway + PathCreators MCP | **Official MCP Python SDK**, Streamable HTTP transport, mounted in the gateway service | Standard way for Claude Code to reach hosted tools | Custom REST + local MCP shim |
-| Auth (web) | **OIDC with Pathfinder** via **Authlib**, server-side sessions (secure cookies) | Shared Pathfinder sign-in (A-7). Sessions keep tokens off the browser. | JWT in localStorage (rejected) |
+| Auth (web) | **PathCreators' own accounts**: email **magic link + one-time code** behind an `IdentityProvider` interface (ADR-006), server-side sessions (secure cookies) | Owner decision: no dependency on Pathfinder auth. No passwords to store or reset. Sessions keep tokens off the browser. Another provider (e.g. Pathfinder OIDC) can be added later as a second `IdentityProvider`. | Pathfinder OIDC (rejected by owner: not available, adds a dependency); email + password (rejected for v1: hashing, resets, lockout); JWT in localStorage (rejected) |
 | Auth (CLI) | **OAuth 2.0 Device Authorization Grant (RFC 8628)** issued by PathCreators. The builder token is stored hashed server-side. | No passwords in the terminal (INS-02) | Copy-paste tokens |
 | Org credential storage | **Envelope encryption** in Postgres (AES-GCM via `cryptography`). Master key from `.secrets/` locally, a Kubernetes Secret in clusters. | Credentials are rotatable data and never returned by the API (NFR-01) | HashiCorp Vault (later, if needed) |
 | Frontend libraries | **React Router**, **TanStack Query**, **react-hook-form + Zod**, **Tailwind CSS** + **shadcn/ui** (themed from the Pathfinder brand discovery, E03.S1), **pnpm** | Productive and accessible primitives, easy to theme | MUI, Chakra |
@@ -165,10 +165,9 @@ pathcreators/                      # this repository (pathfinder-hackathon-manag
 ├── session_secret                  # web session signing
 ├── credentials_master_key          # envelope-encryption master key (32 bytes, base64)
 ├── builder_token_pepper            # HMAC pepper for hashed builder tokens
-├── pathfinder_oidc_client_id
-├── pathfinder_oidc_client_secret
+├── magic_link_secret               # signs email sign-in links / codes (ADR-006)
 ├── anthropic_api_key               # local/spike only; prod stores it via the admin UI
-├── mobbin_api_key                  # depends on ADR-003
+├── mobbin_api_key                  # shared org account (ADR-003, ADR-010)
 ├── github_app_id
 ├── github_app_private_key          # PEM contents (file has no extension on purpose)
 ├── github_webhook_secret
@@ -192,7 +191,7 @@ Domains are decided in D-13 (recommendation: `pathcreators.faithtech.com`, stagi
 
 | Milestone | Target (end of) | Exit criteria |
 | --- | --- | --- |
-| **M0 — Validated** | Sprint 1 | E01–E02 done; E03, E04 running. ADR-001 … ADR-007 accepted. Claude Code works through a spike gateway. Mobbin distribution confirmed in writing (or fallback chosen). A GitHub App created a repo and invited a user. A sample app deployed to a team namespace with a per-team DB. Users sign in with Pathfinder and form teams on staging. |
+| **M0 — Validated** | Sprint 1 | E01–E02 done; E03, E04 running. ADR-001 … ADR-007 accepted. Claude Code works through a spike gateway. Mobbin shared account approved by the owner (ADR-010) and its API/MCP proven. A GitHub App created a repo and invited a user. A sample app deployed to a team namespace with a per-team DB. Users sign in with their PathCreators accounts (email magic link) and form teams on staging. |
 | **M1 — Single-team path** | Sprint 4 | E05–E09 done. One team goes end to end on staging: intake with GitHub usernames → approval → environment → builder installs and talks to Claude through the AI gateway → Create repository → clone → push → live app with its own DB, guided by the FaithTech skill, with a Miro board. |
 | **M2 — Event path** | Sprint 5 | E10–E13 core stories done. Many teams in parallel: design gateway, Claude sees team context, guided team page with help, event manager overview and actions, close job and budget guards. |
 | **M3 — Pilot-ready** | Sprint 6 | E14 done, plus the remaining E11/E12/E13 stories, skill approval (E09.S2) and the runbook (E15.S1). Isolation, load and observability done. Signed installer passes the device matrix. |
@@ -275,7 +274,7 @@ Domains are decided in D-13 (recommendation: `pathcreators.faithtech.com`, stagi
 
 | Decision | Gates | Default if not decided by the gating sprint |
 | --- | --- | --- |
-| D-01 upstream provider mix | E06.S2, E06.S7 | Tier 1 Anthropic API key pool; tier 2 cloud Claude; others off by default |
+| D-01 upstream provider mix | E06.S2, E06.S7 | **Decided by owner (ADR-010):** tier 1 Anthropic API key pool; tier 2 cloud Claude / other LLM server providers (others enabled per event after the GW-15 test). Subscription seats removed. |
 | D-02 Mobbin details | E10.S1, E10.S3 | Builders via MCP only |
 | D-03 Miro | E08.S1 | Board per team |
 | D-04 scale | E01.S2 sizing, E14.S2 load targets | Medium (50 teams × 6) |
@@ -293,8 +292,8 @@ Domains are decided in D-13 (recommendation: `pathcreators.faithtech.com`, stagi
 
 | Risk | Effect on plan | Response |
 | --- | --- | --- |
-| Vendor answers (Anthropic, Mobbin) arrive late | E06/E10 slip | Ask in S0. Build against the defaults in §12 behind interfaces, so a change of upstream is configuration. |
-| Pathfinder auth not available as OIDC | E04.S1 blocked | Ask in S0 (E02.S4). Fallback: PathCreators' own accounts with email magic links, linked to Pathfinder later. |
+| Vendor terms (Anthropic, Mobbin) | Owner accepted the risk for internal use (ADR-010) | Vendor emails are optional. Upstreams stay pluggable, so a change of upstream is configuration. |
+| Email sign-in deliverability | Users can't sign in | Own accounts by owner decision (ADR-006). Use a transactional email provider with SPF/DKIM, show the one-time code as a fallback, and alert on bounce rates. |
 | Code-signing certificates (Apple, Windows) take weeks | Installer friction (unsigned warnings) | Order in S0 (E02.S4.T3). Ship checksum-verified unsigned builds for the pilot if needed. |
 | Thin team or part-time availability | Milestones slip | Scope is tagged Must/Should. Should-level stories (e.g. E10.S3) and S6 polish are the first to defer. Each story is a complete slice, so deferring one never leaves half-built layers behind. |
 

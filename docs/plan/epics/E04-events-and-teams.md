@@ -2,44 +2,49 @@
 
 | | |
 | --- | --- |
-| **Outcome** | People sign in with Pathfinder, event managers create events, and leaders form teams with members marked as participants or builders. |
+| **Outcome** | People sign in with their PathCreators accounts (email magic link), event managers create events, and leaders form teams with members marked as participants or builders. |
 | **Why in this order** | Every later capability (tokens, repos, quotas) belongs to a team in an event. |
-| **Requirements** | A-7, EVT-01, EVT-02, REG-01 … REG-06, OPS-03 |
-| **Depends on** | E01, E03.S2, E02.S4 (ADR-006) |
-| **Size** | 3 stories · 12 tasks · 16.5 ideal days |
+| **Requirements** | EVT-01, EVT-02, REG-01 … REG-06, OPS-03, ADR-006 |
+| **Depends on** | E01, E03.S2, E02.S4.T1 (ADR-006) |
+| **Size** | 3 stories · 12 tasks · 17 ideal days |
 | **Sprints** | S1 |
 
 ## The running story
 
-> An event manager signs in with Pathfinder and creates "Build Night Beirut" with dates, window, team limit and caps. A leader signs in, registers a team and emails invites. Members click the link, join with their Pathfinder accounts and mark themselves as builders. Every admin action shows up in the audit log.
+> An event manager signs in with their email and creates "Build Night Beirut" with dates, window, team limit and caps. A leader signs in, registers a team and emails invites. Members click the link, sign in with their email and mark themselves as builders. Every admin action shows up in the audit log.
 
 Each story below is a vertical slice that runs on staging and is demoed at the sprint review. Its tasks are listed in build order.
 **Depends on** lists what must be merged before an agent may start the story. **Zones** lists the shared code areas it writes; two stories sharing a zone never run at the same time (see [`../dependencies.md`](../dependencies.md)).
 
 Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 docs/plan/tools/update_progress.py`.
 
-### E04.S1 — I sign in with my Pathfinder account
+### E04.S1 — I sign in with my PathCreators account
 
-> **As a** participant, **I want** to sign in with my existing Pathfinder account, **so that** I don't create yet another account.
+> **As a** participant, **I want** to sign in with just my email address, **so that** I don't have to create or remember a password.
 
-**Sprint:** S1 · **Delivers:** A-7, §3 roles · **Estimate:** 4d
+Owner decision (2026-11-28, ADR-006): PathCreators has its own accounts and does not depend on Pathfinder auth.
 
-**Depends on:** E01.S1, E02.S4, E03.S2 · **Zones:** be-auth, fe-shell
+**Sprint:** S1 · **Delivers:** §3 roles, INS-02 prerequisite · **Estimate:** 6d
+
+**Depends on:** E01.S1, E02.S4.T1, E03.S2 · **Zones:** be-auth, be-email, fe-shell
 
 **Acceptance criteria**
 
-- Sign-in and sign-out work through Pathfinder OIDC on staging (or the ADR-006 fallback)
+- Sign-in by email magic link with a one-time code (ADR-006) works on staging, behind an `IdentityProvider` interface so another provider can be added later
+- Links and codes are single-use, expire within 15 minutes, are rate-limited per email and per IP, and the response never reveals whether an email has an account
+- First sign-in creates the account; sign-out ends the server-side session
 - Sessions are server-side with secure cookies
 - Roles (participant, builder, leader, event manager, admin) are enforced by permission guards
 - A dev-only local login exists for development
 
-**Demo:** Sign in on staging with a Pathfinder test account and see your name and role.
+**Demo:** Sign in on staging with an email address (link or code from the mail), see your name and role, sign out.
 
 **Tasks**
 
-- [ ] **E04.S1.T1** OIDC sign-in via Authlib, server-side sessions, logout; dev-only local login · 2d · deps: —
-- [ ] **E04.S1.T2** User/role model and permission guards (participant, builder, leader, event manager, admin) · 1.5d · deps: E04.S1.T1
-- [ ] **E04.S1.T3** Frontend: sign-in/out, current user, role-aware navigation · 0.5d · deps: E04.S1.T2
+- [ ] **E04.S1.T1** Email service behind an SMTP interface, templates, Mailpit locally (moved from E04.S3) · 1.5d · deps: —
+- [ ] **E04.S1.T2** Own accounts: `IdentityProvider` interface, email magic link + one-time code (single-use, 15-min expiry, rate limits, no account enumeration), server-side sessions, logout; dev-only local login · 2.5d · deps: E04.S1.T1
+- [ ] **E04.S1.T3** User/role model and permission guards (participant, builder, leader, event manager, admin) · 1.5d · deps: E04.S1.T2
+- [ ] **E04.S1.T4** Frontend: email sign-in (enter email, check your email, enter code), sign-out, current user, role-aware navigation · 0.5d · deps: E04.S1.T3
 
 ### E04.S2 — An event manager sets up an event
 
@@ -69,9 +74,9 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 > **As a** team leader, **I want** to register my team and invite members, who mark whether they will build, **so that** our team exists in PathCreators with the right people.
 
-**Sprint:** S1 · **Delivers:** REG-01 … REG-06 · **Estimate:** 7.5d
+**Sprint:** S1 · **Delivers:** REG-01 … REG-06 · **Estimate:** 6d
 
-**Depends on:** E04.S2 · **Zones:** domain-teams, be-email, fe-team-page-shell
+**Depends on:** E04.S2 · **Zones:** domain-teams, fe-team-page-shell
 
 **Acceptance criteria**
 
@@ -86,7 +91,6 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 **Tasks**
 
 - [ ] **E04.S3.T1** Team and Membership models + registration API with the one-team-per-event rule · 1d · deps: —
-- [ ] **E04.S3.T2** Email service behind an SMTP interface, templates, Mailpit locally · 1.5d · deps: —
-- [ ] **E04.S3.T3** Invites (email + join link) with max size; join flow API · 1.5d · deps: E04.S3.T1, E04.S3.T2
-- [ ] **E04.S3.T4** Participant/builder flag with edit rules; leadership transfer; withdrawal · 1.5d · deps: E04.S3.T3
-- [ ] **E04.S3.T5** Frontend: register team, join flow, member management, basic team page · 2d · deps: E04.S3.T3
+- [ ] **E04.S3.T2** Invites (email + join link, using the E04.S1 email service and a private invite template) with max size; join flow API · 1.5d · deps: E04.S3.T1
+- [ ] **E04.S3.T3** Participant/builder flag with edit rules; leadership transfer; withdrawal · 1.5d · deps: E04.S3.T2
+- [ ] **E04.S3.T4** Frontend: register team, join flow, member management, basic team page · 2d · deps: E04.S3.T2

@@ -28,7 +28,7 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Acceptance criteria**
 
-- Anthropic has confirmed in writing which upstreams (D-01) may back a multi-user gateway: subscription seats, API key pool, cloud Claude
+- Upstream mix decided (D-01): **owner decision 2026-11-28, ADR-010.** PathCreators is internal-only; upstreams are the Anthropic API key pool plus other LLM server providers. Subscription seats are removed. Anthropic confirmation is optional.
 - Claude Code with `ANTHROPIC_BASE_URL` + a token helper streams responses, runs tools and survives a long session through the spike gateway
 - Custom proxy vs. LiteLLM compared
 - The provider pool is proven: an Anthropic API key pool, cloud-provider Claude, and one non-Claude provider through translation each run a scripted Claude Code build task. Capability results recorded.
@@ -39,15 +39,15 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [~] **E02.S1.T1** Anthropic: confirm terms for a multi-user gateway, set up the Console org + PathCreators workspace + spend limit, ask about non-profit/event credits → ADR-001 · 1d · deps: —
-  - Send the questions on day 1 of Sprint 0.
+- [~] **E02.S1.T1** Upstream terms: decided by the owner (ADR-010). Set up the Anthropic Console org + PathCreators workspace + spend limit (human, H5); optionally ask Anthropic about non-profit/event credits → ADR-001 · 1d · deps: —
+  - The Anthropic email is optional and does not block anything.
 - [~] **E02.S1.T2** Spike gateway + Claude Code: streaming, tool use, long sessions, error display; compare with LiteLLM → ADR-002 · 2d · deps: E02.S1.T1
 - [~] **E02.S1.T3** Provider pool spike: Anthropic API key pool, cloud-provider Claude, one non-Claude provider via translation; scripted Claude Code build task per provider; failover → ADR-008 · 2d · deps: E02.S1.T2
 - [~] **E02.S1.T4** Creator branding spike: a wrapper launches Claude Code with a plugin (skill, command, status line, output style, session hook); terms/attribution check → ADR-009 · 1.5d · deps: E02.S1.T2
 
 ### E02.S2 — We know Mobbin can be shared from one organisation account
 
-> **As a** product owner, **I want** Mobbin's written agreement and a working call through a gateway, **so that** the design gateway (C-10) is safe to build.
+> **As a** product owner, **I want** a working Mobbin call through a gateway with the shared organisation account, **so that** the design gateway (C-10) is safe to build.
 
 **Sprint:** S0 · **Delivers:** A-3, D-02, C-10 · **Estimate:** 1.5d
 
@@ -55,16 +55,15 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Acceptance criteria**
 
-- Mobbin has confirmed distribution of one org account via a FaithTech gateway, with limits and caching rules
+- Shared org account approved: **owner decision 2026-11-28 (internal use, ADR-010), recorded in ADR-003.** Mobbin's confirmation of limits and caching is optional.
 - A spike fetches inspiration results with the org credential server-side
-- ADR-003 accepted. If refused, the fallback from requirements §14 is chosen.
+- ADR-003 accepted.
 
 **Demo:** A spike script returns Mobbin results for "onboarding screens" with the credential held server-side.
 
 **Tasks**
 
-- [~] **E02.S2.T1** Mobbin: written confirmation of org-account distribution, API/MCP availability, limits, caching → ADR-003 · 1d · deps: —
-  - Send on day 1 of Sprint 0.
+- [~] **E02.S2.T1** Mobbin terms: record the owner decision in ADR-003; API/MCP availability, limits and caching from Mobbin's docs (the email is optional) → ADR-003 · 1d · deps: —
 - [~] **E02.S2.T2** Spike: call Mobbin with the org account from a minimal server-side MCP tool · 0.5d · deps: E02.S2.T1
 
 ### E02.S3 — We know a team can get a repo and a live app
@@ -91,15 +90,15 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 ### E02.S4 — We know how users sign in, brainstorm, and trust the installer
 
-> **As a** product owner, **I want** answers from Pathfinder and Miro, and code-signing in motion, **so that** sign-in, boards and installer trust aren't surprises later.
+> **As a** product owner, **I want** our own sign-in mechanism chosen, answers from Miro, and code-signing in motion, **so that** sign-in, boards and installer trust aren't surprises later.
 
-**Sprint:** S0 · **Delivers:** A-6, A-7, D-03 · **Estimate:** 2.5d
+**Sprint:** S0 · **Delivers:** A-6, D-03 · **Estimate:** 2.5d
 
 **Depends on:** E01.S1.T1 · **Zones:** —
 
 **Acceptance criteria**
 
-- The Pathfinder team has confirmed an OIDC/OAuth option (or the fallback is chosen) → ADR-006
+- PathCreators' own login mechanism is chosen, behind an identity-provider interface (owner decision: no dependency on Pathfinder auth) → ADR-006
 - Miro board-per-team via API and editing without accounts confirmed (or the fallback is chosen) → ADR-007
 - Apple Developer and Windows code-signing certificates ordered
 
@@ -107,8 +106,8 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [~] **E02.S4.T1** Pathfinder auth discovery with the Pathfinder team: OIDC/OAuth, user identifiers, navigation linking → ADR-006 · 1d · deps: —
-  - Fallback if there's no OIDC: PathCreators email magic-link accounts, linked to Pathfinder later.
+- [~] **E02.S4.T1** Choose PathCreators' own sign-in mechanism (accounts, email magic link / one-time code, identity-provider interface, account linking later) → ADR-006 · 1d · deps: —
+  - Owner decision 2026-11-28: do not depend on Pathfinder auth. Navigation linking with Pathfinder is optional.
 - [~] **E02.S4.T2** Miro: board-per-team via API from a template, editing without accounts, plan/cost → ADR-007 · 1d · deps: —
 - [~] **E02.S4.T3** Order the Apple Developer (notarisation) and Windows code-signing certificates · 0.5d · deps: —
   - Lead time can be weeks.
@@ -123,7 +122,7 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Acceptance criteria**
 
-- ADR-001 … ADR-007 accepted
+- ADR-001 … ADR-007 accepted (ADR-010 is already decided by the owner)
 - requirements-v2 decisions, assumptions and risks updated
 - Go/no-go recorded
 
