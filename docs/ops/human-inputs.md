@@ -87,30 +87,35 @@ Send from a FaithTech address. Replace `[brackets]`. Each draft lists what we ne
 
 ### 3.2 Mobbin: one organisation account distributed through a gateway (E02.S2.T1 → ADR-003)
 
-**To:** Mobbin support / sales (via their website contact or support email)
-**Subject:** FaithTech non-profit: sharing one Mobbin organisation account with event teams via a server-side integration
+> **Read first (from E02.S2 research, verified 2026-11-28):** Mobbin's public Terms (https://mobbin.com/terms) currently **forbid** what C-10 assumes. Cl. 4.1: "any form of account sharing (i.e. one account used by multiple users) is strictly prohibited." Cl. 3.5 limits the API/MCP to "personal or internal business use" and bans reselling or sublicensing access. Cl. 3.2 bans caching. So this email asks for a **written exception or a dedicated licence**, not a confirmation. Also from public docs: the REST API (`POST /v1/screens/search`, workspace API key, 60 requests/min per workspace) needs a Team or Enterprise plan. Mobbin's own MCP uses per-user OAuth, so it can't sit behind one FaithTech identity. No non-profit pricing is listed. Details: `docs/adr/ADR-003-mobbin-distribution.md` (story branch `story/E02.S2-mobbin-spike`).
+
+**To:** Mobbin sales (Enterprise contact form on mobbin.com) — this is a licensing request, so sales rather than support
+**Subject:** FaithTech non-profit: licence for event teams to search Mobbin through a FaithTech integration
 
 > Hello Mobbin team,
 >
-> I'm [name] at FaithTech, a non-profit community of Christian technologists. We run build nights where volunteer teams build an app in a day or a weekend, and we'd love them to use Mobbin for design inspiration.
+> I'm [name] at FaithTech, a non-profit community of Christian technologists. We run build nights where volunteer teams, many of them first-time builders, build an app in a day or a weekend. We'd love them to use Mobbin for design inspiration.
 >
-> We're building an internal service (PathCreators) that would hold **one FaithTech Mobbin account** server-side and let event participants search inspiration through it, so they don't each need a paid account. Concretely: a FaithTech-run integration (an MCP endpoint used from Claude Code, and possibly a search view on the team's web page) would call Mobbin with our credential. Participants never see the credential. We'd apply per-team limits and cut access off when the event ends. Scale: up to ~300 participants per event, a few events a year.
+> We're building an internal service (PathCreators) that gives each team a ready-made toolbox. For Mobbin, the idea is: FaithTech holds **one Mobbin workspace** and a FaithTech-run server calls your **REST API** with the workspace API key, so participants can search inspiration from Claude Code (and possibly a search view on their team page). Participants never see the key. We'd apply per-team limits, keep usage logs per team, and cut access when the event ends. Scale: up to ~300 participants per event, a few events a year.
 >
-> Could you confirm in writing:
+> We've read your Terms and understand that, as written, account sharing (cl. 4.1) and providing API/MCP access beyond internal use (cl. 3.5) aren't allowed. So we're asking whether you'd offer a **licence or written exception** that covers this. Specifically:
 >
-> 1. **Is this distribution model allowed** under your terms, and on which plan (Team, Enterprise, a non-profit/event licence)?
-> 2. **API or MCP access.** Do you offer an official API or MCP server we can call from a server? If so, how do we get access, and what are the rate limits?
-> 3. **Who may see results.** May results be shown only to the builder using Claude Code, or also to other team members in a web view who don't hold a Mobbin account?
-> 4. **Caching.** May we cache results or thumbnails, and for how long? Any attribution or linking requirements?
-> 5. **Limits.** Seat, request or usage limits we must stay within per event.
-> 6. **Pricing.** Pricing for this use, and whether you offer non-profit or community-event pricing.
+> 1. **Permission.** Would you allow FaithTech to give time-limited event participants Mobbin search through a FaithTech integration, under a Team or Enterprise plan or a dedicated event/non-profit licence? If so, which plan, and how many seats would we need?
+> 2. **API keys.** How are workspace API keys issued, and may one key serve a server acting on behalf of many end users?
+> 3. **Rate limits.** Is 60 requests per 60 seconds per workspace the limit for that plan? Can it be raised for an event window?
+> 4. **Who may see results.** Only the builder using Claude Code, or also team members in a web view who don't hold a Mobbin account?
+> 5. **Caching and use of images.** May we cache results or image URLs at all (even for minutes)? May builders download or paste screenshots into prototypes during the event, and what may they do with them afterwards?
+> 6. **MCP.** Is there a service-account or API-key route to your MCP server, or should we keep to the REST API?
+> 7. **Conditions.** Attribution, data-use or logging conditions we must follow.
+> 8. **Pricing.** Pricing for this use, and whether there's non-profit, community-event or hackathon pricing.
+> 9. **Contact.** Who should we contact for key revocation or event-day issues?
 >
-> If this isn't possible, we'd simply link teams to Mobbin's free tier, but we'd much rather do it properly with you.
+> If this isn't possible, we'll simply point teams to Mobbin's own plans, but we'd much rather do it properly with you.
 >
 > Thank you,
 > [name], [title], FaithTech · [email]
 
-**What we need back:** written yes/no on Q1 with the plan, API/MCP access details and limits, result-sharing and caching rules, pricing. → ADR-003. If refused: fallback from requirements §14.
+**What we need back:** a written licence or exception covering Q1 (with plan and seats), API key and rate-limit details, result-sharing and caching rules, pricing. → ADR-003. **If refused:** fallback from requirements §14 (drop the design-gateway MCP; teams use Mobbin directly, or negotiate later). That would remove C-10 / DES-* scope from E10.
 
 ### 3.3 Pathfinder team: sign-in for PathCreators (E02.S4.T1 → ADR-006)
 
@@ -189,4 +194,5 @@ The brand discovery agent is preparing a ready-to-send review pack at `docs/bran
 
 - Put each vendor reply (or a summary with the date and sender) in the matching ADR under `docs/adr/`, and change its status from *Proposed* to *Accepted* (or record the fallback).
 - Tell the orchestrator when a secret has been placed in `./.secrets/`, by **file name only**.
-- The questions in section 3 will be refined when the research stories (E02.S1, E02.S2, E02.S4) report back. Changes will be noted at the top of this page.
+- The questions in section 3 are refined as the research stories report back. Changelog:
+  - 2026-11-28: §3.2 Mobbin rewritten after E02.S2 found that Mobbin's Terms forbid account sharing; it now asks for a licence/exception.

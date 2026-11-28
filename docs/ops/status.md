@@ -19,12 +19,15 @@ None yet. Bootstrap task **E01.S1.T1** is done on `main` (git repo, monorepo fol
 | ⭐ E01.S1 Local skeleton + extension points | `story/E01.S1-local-skeleton` · `../pc-worktrees/E01.S1` | root, be-core, fe-shell, cli-core | Critical path. T2–T9. |
 | ⭐ E03.S1 Pathfinder brand discovery | `story/E03.S1-brand-discovery` · `../pc-worktrees/E03.S1` | docs-brand | Critical path. Headless Playwright. T1 + T3; T2 needs FaithTech (H7). |
 | E02.S1 Claude gateway, provider pool, Creator branding spikes | `story/E02.S1-claude-gateway-spikes` · `../pc-worktrees/E02.S1` | — | Mock upstream only (no H5). ADR-001/002/008/009 as Proposed. |
-| E02.S2 Mobbin licence + spike | `story/E02.S2-mobbin-spike` · `../pc-worktrees/E02.S2` | — | Public research, ADR-003 Proposed, MCP spike with fake client. |
 | E02.S4 Pathfinder auth, Miro, code signing | `story/E02.S4-auth-miro-signing` · `../pc-worktrees/E02.S4` | — | Passive discovery + docs research; ADR-006/007 Proposed; cert ordering guide. |
 
 ## Awaiting human review (H8)
 
-None yet.
+| Story | Branch | Local CI | What's in it | Can it close? |
+| --- | --- | --- | --- | --- |
+| E02.S2 Mobbin | `story/E02.S2-mobbin-spike` (1 commit) | ✅ pytest 4/4, gitleaks clean | ADR-003 *Proposed*; MCP spike (`spikes/E02.S2/`) with fake and real Mobbin REST clients | **Partial.** Merge the work, but T1/T2 stay open until Mobbin answers and a key exists. |
+
+**⚠ Finding from E02.S2:** Mobbin's public Terms forbid account sharing (cl. 4.1) and API/MCP access beyond internal use (cl. 3.5). C-10 (one org account distributed to teams) therefore needs a **licence or written exception** from Mobbin. The draft email ([human-inputs §3.2](./human-inputs.md#32-mobbin-one-organisation-account-distributed-through-a-gateway-e02s2t1--adr-003)) now asks for exactly that. If they refuse, the §14 fallback drops the design gateway from E10.
 
 ## Blocked, and what unblocks it
 
