@@ -41,13 +41,13 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 - [x] **E01.S1.T1** Initialise the git repo and monorepo layout (backend/, frontend/, cli/, infra/, skill/, templates/, config/, docs/adr/) with a root README · 0.5d · deps: —
 - [~] **E01.S1.T2** Secrets convention: `.gitignore` check, `config/secrets.manifest.yaml`, `just check-secrets`, gitleaks pre-commit hook · 1d · deps: E01.S1.T1
   - Layout and rules: implementation-plan §6. The root `.gitignore` already exists.
-- [ ] **E01.S1.T3** Backend scaffold: uv, FastAPI app factory, pydantic-settings with `secrets_dir=.secrets`, `/healthz`, structlog + request IDs, ruff/mypy/pytest · 1d · deps: E01.S1.T2
-- [ ] **E01.S1.T4** Database layer: async SQLAlchemy 2, Alembic, base model (UUID PKs, timestamps), first migration, testcontainers fixtures · 1d · deps: E01.S1.T3
-- [ ] **E01.S1.T5** Frontend scaffold: Vite + React + TS (pnpm), ESLint/Prettier, Vitest, Tailwind, React Router, TanStack Query; a health page calling the API · 1d · deps: E01.S1.T3
+- [~] **E01.S1.T3** Backend scaffold: uv, FastAPI app factory, pydantic-settings with `secrets_dir=.secrets`, `/healthz`, structlog + request IDs, ruff/mypy/pytest · 1d · deps: E01.S1.T2
+- [~] **E01.S1.T4** Database layer: async SQLAlchemy 2, Alembic, base model (UUID PKs, timestamps), first migration, testcontainers fixtures · 1d · deps: E01.S1.T3
+- [~] **E01.S1.T5** Frontend scaffold: Vite + React + TS (pnpm), ESLint/Prettier, Vitest, Tailwind, React Router, TanStack Query; a health page calling the API · 1d · deps: E01.S1.T3
 - [~] **E01.S1.T6** Creator CLI scaffold: Go module, cobra, `creator version`, GoReleaser config, cross-compile for macOS/Windows/Linux · 1d · deps: E01.S1.T1
-- [ ] **E01.S1.T7** Local stack: docker-compose (Postgres, Redis, Mailpit), justfile (`up`, `test`, `lint`, `check-secrets`), k3d helper script · 1d · deps: E01.S1.T3, E01.S1.T5
+- [~] **E01.S1.T7** Local stack: docker-compose (Postgres, Redis, Mailpit), justfile (`up`, `test`, `lint`, `check-secrets`), k3d helper script · 1d · deps: E01.S1.T3, E01.S1.T5
 - [~] **E01.S1.T8** Engineering conventions: branching, commit style, PR template, review rules, ADR template, parallel-work protocol (dependencies.md) · 0.5d · deps: E01.S1.T1
-- [ ] **E01.S1.T9** Extension points for parallel work: auto-discovered API routers, `import.meta.glob` frontend routes, team-page section and console panel registries, CLI command / setup-step / doctor-check registries, per-module settings classes, migration-head CI check · 1d · deps: E01.S1.T3, E01.S1.T5, E01.S1.T6
+- [~] **E01.S1.T9** Extension points for parallel work: auto-discovered API routers, `import.meta.glob` frontend routes, team-page section and console panel registries, CLI command / setup-step / doctor-check registries, per-module settings classes, migration-head CI check · 1d · deps: E01.S1.T3, E01.S1.T5, E01.S1.T6
 
 ### E01.S2 — Every merged change is checked and live on staging
 

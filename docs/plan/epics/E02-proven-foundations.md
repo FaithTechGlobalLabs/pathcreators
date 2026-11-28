@@ -41,9 +41,9 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 - [~] **E02.S1.T1** Anthropic: confirm terms for a multi-user gateway, set up the Console org + PathCreators workspace + spend limit, ask about non-profit/event credits → ADR-001 · 1d · deps: —
   - Send the questions on day 1 of Sprint 0.
-- [ ] **E02.S1.T2** Spike gateway + Claude Code: streaming, tool use, long sessions, error display; compare with LiteLLM → ADR-002 · 2d · deps: E02.S1.T1
-- [ ] **E02.S1.T3** Provider pool spike: Anthropic API key pool, cloud-provider Claude, one non-Claude provider via translation; scripted Claude Code build task per provider; failover → ADR-008 · 2d · deps: E02.S1.T2
-- [ ] **E02.S1.T4** Creator branding spike: a wrapper launches Claude Code with a plugin (skill, command, status line, output style, session hook); terms/attribution check → ADR-009 · 1.5d · deps: E02.S1.T2
+- [~] **E02.S1.T2** Spike gateway + Claude Code: streaming, tool use, long sessions, error display; compare with LiteLLM → ADR-002 · 2d · deps: E02.S1.T1
+- [~] **E02.S1.T3** Provider pool spike: Anthropic API key pool, cloud-provider Claude, one non-Claude provider via translation; scripted Claude Code build task per provider; failover → ADR-008 · 2d · deps: E02.S1.T2
+- [~] **E02.S1.T4** Creator branding spike: a wrapper launches Claude Code with a plugin (skill, command, status line, output style, session hook); terms/attribution check → ADR-009 · 1.5d · deps: E02.S1.T2
 
 ### E02.S2 — We know Mobbin can be shared from one organisation account
 
@@ -65,7 +65,7 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 - [~] **E02.S2.T1** Mobbin: written confirmation of org-account distribution, API/MCP availability, limits, caching → ADR-003 · 1d · deps: —
   - Send on day 1 of Sprint 0.
-- [ ] **E02.S2.T2** Spike: call Mobbin with the org account from a minimal server-side MCP tool · 0.5d · deps: E02.S2.T1
+- [~] **E02.S2.T2** Spike: call Mobbin with the org account from a minimal server-side MCP tool · 0.5d · deps: E02.S2.T1
 
 ### E02.S3 — We know a team can get a repo and a live app
 
@@ -110,7 +110,7 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 - [~] **E02.S4.T1** Pathfinder auth discovery with the Pathfinder team: OIDC/OAuth, user identifiers, navigation linking → ADR-006 · 1d · deps: —
   - Fallback if there's no OIDC: PathCreators email magic-link accounts, linked to Pathfinder later.
 - [~] **E02.S4.T2** Miro: board-per-team via API from a template, editing without accounts, plan/cost → ADR-007 · 1d · deps: —
-- [ ] **E02.S4.T3** Order the Apple Developer (notarisation) and Windows code-signing certificates · 0.5d · deps: —
+- [~] **E02.S4.T3** Order the Apple Developer (notarisation) and Windows code-signing certificates · 0.5d · deps: —
   - Lead time can be weeks.
 
 ### E02.S5 — Go / no-go on the architecture (M0)

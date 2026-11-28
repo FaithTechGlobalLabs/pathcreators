@@ -1,64 +1,82 @@
 # PathCreators delivery status
 
-**Updated:** 2026-11-28 (session 1, Sprint 0 day 1) · **Machine:** bosh (Linux) · **Remote:** none (H1 missing; the orchestrator is the local merge queue)
+**Updated:** 2026-11-28, end of session 1 (Sprint 0, day 1) · **Machine:** bosh (Linux) · **Remote:** none (H1 missing; the orchestrator is the local merge queue)
+
+> **State: stopped at the human gate.** All five wave-2 stories are built and waiting for review (H8). Nothing else can be dispatched until something merges. **Two actions unblock everything:** name a reviewer (H8), and send the Anthropic email ([human-inputs §3.1](./human-inputs.md)), which is now a go/no-go question for the product.
 
 ## Progress (from [`../plan/index.md`](../plan/index.md))
 
-- **Overall:** 2% · 0/55 stories · 1/163 tasks done, 9 in progress
-- **Sprint S0:** 15% · 0/6 stories
-- **M0 (end of S1):** 8% · 0/12 stories
+- **Overall:** 5% · 0/55 stories merged · 1/163 tasks done, 19 built or in progress
+- **Sprint S0:** 32% · 0/6 stories merged (5 of 6 built; E01.S2 not startable yet)
+- **M0 (end of S1):** 18% · 0/12 stories
+
+`[~]` in the epic files now means "built, on a story branch, waiting for review or for a human/vendor step". Tasks become `[x]` only after merge.
+
+## ⚠ Top risks found today
+
+1. **Anthropic's terms forbid the core model by default.** Claude Code's *Legal and compliance* page: "Unless we've mutually agreed otherwise … Customers may not pay for, resell, or intermediate Claude usage on their end users' behalf. Each end user must authenticate with their own … credential." This covers API keys **and** Bedrock/Vertex. PathCreators (FaithTech pays, builders bring nothing) needs a **mutual agreement with Anthropic**, or written confirmation that event participants count as FaithTech's "own authorized users". The orchestrator verified the quote at https://code.claude.com/docs/en/legal-and-compliance. **E06 (critical path) and M0 depend on this.** The draft in human-inputs §3.1 now asks for an agreement. Same page: Creator must not restrict Claude Code's built-in sign-in methods, and must say "runs Claude Code", not "powered by".
+2. **Mobbin's terms forbid account sharing** (cl. 4.1) and API/MCP access beyond internal use (cl. 3.5). C-10 needs a licence or written exception. If refused, the design gateway leaves E10. Draft: human-inputs §3.2.
+3. **Pathfinder has no OIDC provider.** It uses Supabase email/password auth (built with Lovable). E04.S1 builds sign-in behind an identity-provider interface and falls back to magic links if there's no committed answer by the S0 demo. Draft: human-inputs §3.3.
 
 ## Stories merged
 
-None yet. Bootstrap task **E01.S1.T1** is done on `main` (git repo, monorepo folders, root README; gitleaks clean).
+None. Bootstrap task **E01.S1.T1** is on `main`.
 
 ## Stories running
 
-| Story | Branch / worktree | Zones held | Notes |
-| --- | --- | --- | --- |
-| E02.S1 Claude gateway, provider pool, Creator branding spikes | `story/E02.S1-claude-gateway-spikes` · `../pc-worktrees/E02.S1` | — | Mock upstream only (no H5). ADR-001/002/008/009 as Proposed. |
+None.
 
 ## Awaiting human review (H8)
 
-| Story | Branch | Local CI | What's in it | Can it close? |
-| --- | --- | --- | --- | --- |
-| ⭐ **E01.S1 Local skeleton** — review first | `story/E01.S1-local-skeleton` (10 commits, rebased on `main`) | ✅ `just lint` (ruff, mypy --strict, ESLint, Prettier, tsc, gofmt, go vet, staticcheck) · `just test` (47 backend incl. testcontainers Postgres, 16 frontend, 7 Go pkgs, secret guards, single migration head) · gitleaks clean · `dag.py check` + `update_progress.py --check` green | Backend (FastAPI, settings from `.secrets/`, async SQLAlchemy + Alembic, DB-backed health), frontend (Vite/React/TS, Tailwind, Router, TanStack Query), Creator CLI (Go, cobra, GoReleaser), docker-compose `pc`, justfile, secrets manifest + check, gitleaks pre-commit hook, extension points for every registry, engineering conventions, PR + ADR templates | **Complete: all 9 tasks.** Demo verified by the agent in a fresh clone: `just up` → "API: healthy · DB: connected" at http://127.0.0.1:58173. **Merging it, plus E03.S1, unblocks E03.S2 (critical path) and E01.S2.** |
-| ⭐ E03.S1 Brand discovery | `story/E03.S1-brand-discovery` (4 commits, `docs/brand/**` only) | ✅ token contrast check passes, gitleaks clean, all files < 500 KB | Brand guide, 198 tokens, assets, 23 screenshots, capture tooling, FaithTech review pack, voice & copy guide | **T1 + T3 done.** T2 waits on FaithTech (H7, `docs/brand/review-request.md`). **Merging it unblocks E03.S2** (critical path) once E01.S1 is also merged. |
-| E02.S2 Mobbin | `story/E02.S2-mobbin-spike` (1 commit) | ✅ pytest 4/4, gitleaks clean | ADR-003 *Proposed*; MCP spike (`spikes/E02.S2/`) with fake and real Mobbin REST clients | **Partial.** Merge the work, but T1/T2 stay open until Mobbin answers and a key exists. |
-| E02.S4 Auth, Miro, signing | `story/E02.S4-auth-miro-signing` (2 commits) | ✅ docs only, gitleaks clean | ADR-006 and ADR-007 *Proposed*; `docs/vendor/code-signing.md` ordering guide | **Partial.** Merge the work, but T1–T3 stay open until the Pathfinder team and Miro answer and the certificates are ordered. |
+All branches pass local CI as described and sit cleanly ahead of `main`. Review with `git diff main...<branch>` (see [human-inputs §1](./human-inputs.md#how-to-review-a-story-h8-while-there-is-no-remote)).
 
-**⚠ Finding from E02.S2:** Mobbin's public Terms forbid account sharing (cl. 4.1) and API/MCP access beyond internal use (cl. 3.5). C-10 (one org account distributed to teams) therefore needs a **licence or written exception** from Mobbin. The draft email ([human-inputs §3.2](./human-inputs.md#32-mobbin-one-organisation-account-distributed-through-a-gateway-e02s2t1--adr-003)) now asks for exactly that. If they refuse, the §14 fallback drops the design gateway from E10.
+| # | Story | Branch | Local CI | What's in it | Can it close? |
+| --- | --- | --- | --- | --- | --- |
+| 1 | ⭐ **E01.S1 Local skeleton** | `story/E01.S1-local-skeleton` (10 commits) | ✅ `just lint` (ruff, mypy --strict, ESLint, Prettier, tsc, gofmt, go vet, staticcheck) · `just test` (47 backend incl. testcontainers Postgres, 16 frontend, 7 Go packages, secret guards, single migration head) · gitleaks clean · plan checks green | Backend (FastAPI, settings from `.secrets/`, async SQLAlchemy + Alembic, DB-backed health), frontend (Vite/React/TS, Tailwind, Router, TanStack Query), Creator CLI (Go, cobra, GoReleaser), docker-compose `pc`, justfile, secrets manifest + check, gitleaks pre-commit hook, every extension-point registry, engineering conventions, PR + ADR templates | **Complete: all 9 tasks.** Demo verified by the agent in a fresh clone: `just up` → "API: healthy · DB: connected" at http://127.0.0.1:58173. Merging it plus #2 unblocks **E03.S2** ⭐ and **E01.S2**. |
+| 2 | ⭐ **E03.S1 Brand discovery** | `story/E03.S1-brand-discovery` (4 commits, `docs/brand/**` only) | ✅ token contrast check (WCAG AA) passes, gitleaks clean, all files < 500 KB | Brand guide, 198 design tokens, assets, 23 screenshots, reproducible capture tooling, FaithTech review pack, voice & copy guide | **T1 + T3 done**, which is all E03.S2 needs. T2 waits on FaithTech (H7): send `docs/brand/review-request.md`. |
+| 3 | E02.S1 Claude gateway spikes | `story/E02.S1-claude-gateway-spikes` (5 commits) | ✅ pytest 25/25, gitleaks clean | Spike gateway (builder auth, SSE passthrough, 429 no-retry denials), mock upstreams, key pool + failover, Anthropic⇄OpenAI translation, LiteLLM comparison, branded Creator launcher + plugin; ADR-001/002/008/009 *Proposed*; evidence logs | **Partial.** Real Claude Code 2.1.332 streamed, ran tools, held a 286 s session and survived the primary being killed mid-stream, **against mocks only**. Real-provider runs need H5 and cloud credentials. ADRs wait on Anthropic (risk 1). |
+| 4 | E02.S2 Mobbin | `story/E02.S2-mobbin-spike` (1 commit) | ✅ pytest 4/4, gitleaks clean | ADR-003 *Proposed*; MCP spike with fake and real Mobbin REST clients | **Partial.** Waits on Mobbin (risk 2) and a key. |
+| 5 | E02.S4 Auth, Miro, signing | `story/E02.S4-auth-miro-signing` (2 commits) | ✅ docs only, gitleaks clean | ADR-006, ADR-007 *Proposed*; `docs/vendor/code-signing.md` ordering guide | **Partial.** Waits on the Pathfinder team, Miro and the certificate order. |
 
-**⚠ Finding from E02.S4:** **Pathfinder has no OIDC provider.** It uses Supabase Auth (email + password), built with Lovable; the OIDC discovery URL returns 404. E04.S1 (critical path) therefore builds sign-in behind an identity-provider interface and, without a committed answer from the Pathfinder team by the S0 demo, ships the **magic-link fallback** (implementation-plan §13). Also: Pathfinder already creates a Miro board per team (`create-miro-board`), so reusing it is the cheapest path for E08. The Pathfinder and Miro drafts ([human-inputs §3.3–3.4](./human-inputs.md#33-pathfinder-team-sign-in-for-pathcreators-e02s4t1--adr-006)) now ask about both.
+**Suggested review order:** 1, 2 (critical path), then 3, 4, 5. Partial stories can be merged so their ADRs and spikes are on `main`. Their open tasks stay `[~]` until the vendor or human step happens.
 
-**Brand at a glance (E03.S1):** Pathfinder is dark by default (light toggle), on Tailwind + shadcn/ui like us. Black `#000000` / white text; button yellow `#FFD900` (shadcn `accent`, which Pathfinder's default Button uses — E03.S2 must copy that override); links/focus `#FFF538` dark, `#EB6600` light. Headings Noi Grotesk Medium (commercial; licence unconfirmed, fallback Plus Jakarta Sans), body Inter. 8px radius, flat with borders, Lucide icons. Our tokens fix five Pathfinder contrast misses so everything passes WCAG AA. No public FaithTech press kit exists.
+**Notes for the E01.S1 reviewer:** start with `README.md`, `docs/engineering/local-development.md` and `docs/engineering/extension-points.md`. After merge, run `just install-hooks` once on `main`. Pins: TypeScript 6.0.x, React Router v8, `httpx2` for Starlette's test client. The first migration is an empty baseline. Uninstall is `creator setup --undo`.
 
-**Notes for the E01.S1 reviewer:** (1) Start with `README.md` and `docs/engineering/local-development.md`, then `docs/engineering/extension-points.md`. (2) After merge, run `just install-hooks` once on `main` (it changes git config shared by all worktrees, so the agent didn't). (3) Pins: TypeScript 6.0.x (typescript-eslint lacks 7), React Router v8, `httpx2` for Starlette's test client. (4) The first migration is an empty baseline. (5) Uninstall is `creator setup --undo`. (6) Orchestrator follow-up already done: the `cli-core` zone now covers the new CLI registry and doctor framework.
+**Brand at a glance (E03.S1):** Pathfinder is dark by default (light toggle), on Tailwind + shadcn/ui like us. Black `#000000` with white text; button yellow `#FFD900` (shadcn `accent`, which Pathfinder's default Button uses); links/focus `#FFF538` dark, `#EB6600` light. Headings Noi Grotesk Medium (commercial; licence unconfirmed; fallback Plus Jakarta Sans), body Inter. 8px radius, flat with borders, Lucide icons. Our tokens fix five Pathfinder contrast misses. No public FaithTech press kit exists.
+
+## Requirement changes proposed by E02.S1 (for E02.S5 / M0, not applied)
+
+- **GW-01:** Claude Code retries 401/403 for ~4 minutes and then shows "Failed to authenticate". A 429 with `x-should-retry: false` shows our message in 0.4 s. Suggest: policy denials (quota, event closed, suspended) use 429 no-retry; invalid tokens stay 401.
+- **CRT-04:** a plugin `/status` command is shadowed by Claude Code's built-in `/status`. Rename it, e.g. `/team-status`.
+- **CRT-07 / D-15:** say "runs Claude Code", not "powered by Claude Code".
+- **Quota:** Claude Code's auto mode sends extra classifier requests through the gateway, and they count against team quota.
 
 ## Blocked, and what unblocks it
 
 | Item | Blocked on | Unblocks with |
 | --- | --- | --- |
 | **Every merge** | **H8**: no human reviewer named | Name a reviewer ([human-inputs §1](./human-inputs.md#1-inputs-h1h8)) |
-| E02.S1.T1, E02.S2.T1, E02.S4.T1–T3 (vendor answers, cert order) | H6: nobody to send the drafts | Send the drafts in [human-inputs §3](./human-inputs.md#3-drafts-to-send) |
-| E02.S1 real-API run (T2/T3 end to end) | H5: Anthropic Console + key | Key in `.secrets/anthropic_api_key` |
-| E02.S2.T2 real Mobbin call | Mobbin answer + credential | Mobbin reply, then `.secrets/mobbin_api_key` |
-| E01.S2 CI + staging, E02.S3 | H1, H2, H3, H4 (and E01.S1 merged) | Repo/remote, sandbox GitHub org, DO token, domain |
+| **E06 and M0 go/no-go** | Anthropic agreement (risk 1) | Send [human-inputs §3.1](./human-inputs.md) first |
+| E02.S1.T1, E02.S2.T1, E02.S4.T1–T3 | H6: nobody to send the drafts / order certificates | Send the drafts in [human-inputs §3](./human-inputs.md#3-drafts-to-send) |
+| E02.S1 real-provider runs | H5 (Anthropic key), cloud credentials | Key in `.secrets/anthropic_api_key` (staff spike use only until §3.1 is answered) |
+| E02.S2.T2 real Mobbin call | Mobbin licence + key | Mobbin reply, then `.secrets/mobbin_api_key` |
+| E01.S2 CI + staging, then E02.S3, E14.S3 | E01.S1 merge, H1, H2, H3, H4 | Merge + repo/remote, sandbox GitHub org, DO token, domain |
 | E03.S1.T2 brand approval | H7 | A FaithTech brand contact |
 
 ## Decisions taken on defaults
 
-- **Plan change (orchestrator):** E03.S2 now depends on **E03.S1.T1 + T3** instead of the whole of E03.S1, so FaithTech's brand approval (T2, H7) no longer holds the critical path. Approval feedback becomes token tweaks later. `dag.py check` green.
-
 - All §12 defaults in force (D-01 API key pool first, subscription seats off; D-02 builders via MCP only; D-03 board per team; D-04 medium; D-13 `pathcreators.faithtech.com`; D-15 "Creator").
-- **E02.S1 T2–T4 started before T1 (Anthropic's written answer)**, against a mock upstream only, per handover §10 risk 2 ("build behind interfaces with the defaults"). No real LLM API is called and no one's Claude login is used. ADRs stay *Proposed* until Anthropic answers.
-- Local ports for the pc- stack: Postgres 58432, Redis 58379, Mailpit 58025/58026, API 58000, web 58173 (all 127.0.0.1); spikes use 58600–58799.
+- **E02.S1 T2–T4 ran before T1 (Anthropic's answer)**, against mock upstreams only, per handover §10 risk 2. No real LLM API was called, no one's login was used, and egress traps logged 0 outbound model requests.
+- **Plan change:** E03.S2 depends on **E03.S1.T1 + T3**, not the whole of E03.S1, so FaithTech's brand approval (H7) no longer holds the critical path.
+- **Plan change:** the `cli-core` zone now also covers `cli/cmd/registry.go` and `cli/internal/{registry,doctor/framework}/**` (created by E01.S1).
+- Local ports for the pc- stack: Postgres 58432, Redis 58379, Mailpit 58025/58026, API 58000, web 58173, k3d API 58443 (all 127.0.0.1). Spikes use 58600–58799.
 - Pre-flight: go 1.27.4, just 1.59.0, k3d 5.9.0, terraform 1.17.2 installed into `~/.local` (checksums verified). Python 3.12 is the system 3.12.3.
+- Housekeeping: the E02.S1 LiteLLM venv (~642 MB) and spike run directories are under `/tmp/claude-1000/pc-E02.S1/`, and safe to delete. No pc- containers or k3d clusters are running.
 
 ## Critical-path delta
 
-On plan (day 1). **E01.S1 (8d) and E03.S1 (2.5d), the first two critical-path stories, are both built and in the review queue.** **Risk:** without an H8 reviewer, E01.S1 can't merge, and E03.S2 → E04.S1 → … stall behind it.
+**Ahead of plan on build, about to fall behind on review.** E01.S1 (8d) and E03.S1 (2.5d) were both built on day 1, but the path has no slack: every day without an H8 reviewer is a day lost on E03.S2 → E04.S1 → … → E15.S3. **Separately, risk 1 can invalidate E06 regardless of schedule.**
 
 ## Next dispatch
 
-When E01.S1 merges: **E03.S2** ⭐ (needs E03.S1 too) and **E01.S2** (needs H1/H3/H4 for its infra half). After E01.S2: E02.S3, E14.S3.
+As soon as E01.S1 and E03.S1 merge: **E03.S2** ⭐ (branded shell, zones fe-shell + fe-components) and **E01.S2** (CI and Helm can be built locally; Terraform apply waits on H3/H4). After E01.S2: E02.S3 (needs H2/H3), E14.S3.

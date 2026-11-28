@@ -18,8 +18,8 @@ Answer inline (edit this file or reply to the orchestrator). Secret values go **
 | **H2** | A **sandbox GitHub org** for spikes and staging, and permission to create a GitHub App in it | E02.S3, E07.S2 | Those stories wait | |
 | **H3** | DigitalOcean account/team, a separate staging project, and an API token in `.secrets/digitalocean_token`. Confirm the staging spend ceiling you're comfortable with (estimate comes from E01.S2/E02.S3). | E01.S2, E02.S3 | Infra stories wait. The local stack still works. | |
 | **H4** | DNS control for `pathcreators.faithtech.com` (D-13 default), or a staging domain we may use | E01.S2 (TLS) | Staging can't get a public URL and TLS | |
-| **H5** | Anthropic Console org access for FaithTech, a **PathCreators workspace with a spend limit**, and one API key for the spike in `.secrets/anthropic_api_key` | E02.S1 spike (end-to-end run against the real API) | The spike runs against a mock upstream only. Real streaming/tool-use/failover is unproven. | |
-| **H6** | Who sends the vendor emails in section 3 (Anthropic, Mobbin, Pathfinder team, Miro), and who orders the code-signing certificates | E02.S1.T1, E02.S2.T1, E02.S4 | Drafts below wait to be sent. **Risk:** vendor answers gate E06/E10, and certificates take weeks. | |
+| **H5** | Anthropic Console org access for FaithTech, a **PathCreators workspace with a spend limit**, and one API key for the spike in `.secrets/anthropic_api_key` | E02.S1 spike (end-to-end run against the real API) | The spike runs against a mock upstream only. Real streaming/tool-use/failover is unproven. **Note:** a key is enough for FaithTech staff to run the spike, but **not** for serving event participants until Anthropic answers §3.1. | |
+| **H6** | Who sends the vendor emails in section 3 (Anthropic **first**, Mobbin, Pathfinder team, Miro), and who orders the code-signing certificates | E02.S1.T1, E02.S2.T1, E02.S4 | Drafts below wait to be sent. **Risk:** vendor answers gate E06/E10, and certificates take weeks. | |
 | **H7** | A FaithTech contact for brand assets (official logo files, usage rights, lockup approval) and for approving the FaithTech skill content | E03.S1.T2, E09.S2 | We build on the brand discovered from the public site. Approval waits. | |
 | **H8** | **Who reviews merges.** Name the human reviewer(s). Every story stops at "awaiting human review" until one of them approves. | Every story | **Nothing merges.** Story branches pile up in the queue, and dependent stories can't start. This is the hard gate on throughput. | |
 
@@ -48,7 +48,7 @@ Per implementation-plan §12, open decisions use their default until someone say
 | D-03 Miro | Board per team |
 | D-04 scale | Medium: 50 teams × 6 |
 | D-13 domain | `pathcreators.faithtech.com` |
-| D-15 Creator name | "Creator" / `creator` |
+| D-15 Creator name | "Creator" / `creator`, described as "runs Claude Code" (not "powered by") per Anthropic's naming rule |
 
 ---
 
@@ -56,34 +56,44 @@ Per implementation-plan §12, open decisions use their default until someone say
 
 Send from a FaithTech address. Replace `[brackets]`. Each draft lists what we need back, so the reply can go straight into the ADR.
 
-### 3.1 Anthropic: multi-user gateway terms, Console org, credits (E02.S1.T1 → ADR-001)
+### 3.1 Anthropic: an agreement for FaithTech-funded Claude Code at events (E02.S1.T1 → ADR-001) — **send first**
 
-**To:** Anthropic sales / partnerships (via https://www.anthropic.com/contact-sales), or our account contact if we have one
-**Subject:** FaithTech: Claude Code for volunteer build nights through a central gateway — terms question
+> **Read first (from E02.S1, quote verified by the orchestrator on 2026-11-28):** Anthropic's Claude Code *Legal and compliance* page (https://code.claude.com/docs/en/legal-and-compliance), under "Can customers offer Claude Code in their products?", says: *"Unless we've mutually agreed otherwise … Customers may not pay for, resell, or intermediate Claude usage on their end users' behalf. Each end user must authenticate with their own Anthropic API key, Claude subscription plan credentials, or 3P inference provider credential (Amazon Bedrock, Google Cloud's Agent Platform, Microsoft Foundry). That usage is billed directly to the end user."* There is a carve-out for keys used by "the customer's own authorized users", billed to the key owner and "not resold or intermediated".
+>
+> **What this means:** PathCreators' core model (FaithTech pays, builders bring nothing, M-3 = 0) is **not allowed by default**, through API keys **or** Bedrock/Vertex. It needs a **mutual agreement with Anthropic**, or Anthropic confirming in writing that registered event participants count as FaithTech's "own authorized users". The same section also says: the binary must run unmodified; Creator may not remove, disable or restrict Claude Code's built-in sign-in methods; and we may say a product "runs Claude Code", but not use the name in a way that suggests Anthropic built or endorses it ("powered by Claude Code" should become "runs Claude Code"). Full analysis: `docs/adr/ADR-001-upstream-mix.md` on branch `story/E02.S1-claude-gateway-spikes`.
+>
+> **This is the single biggest risk to the plan.** E06 (critical path) and M0 depend on the answer. Please send this first and ask for a call.
+
+**To:** Anthropic sales / partnerships (https://www.anthropic.com/contact-sales); mention we're a non-profit and ask for someone who can discuss a custom agreement
+**Subject:** FaithTech (non-profit): agreement to provide Claude Code to volunteer build-night participants
 
 > Hello,
 >
-> I'm [name], [role] at FaithTech, a non-profit community of Christian technologists. We run build nights ("Create" events) where small teams of volunteers, many of them first-time builders, build a working app in a day or a weekend.
+> I'm [name], [role] at FaithTech, a non-profit community of Christian technologists. We run build nights ("Create" events) where small volunteer teams, many of them first-time builders, build a working app in a day or a weekend. We'd like every builder to use **Claude Code on their own laptop, paid for by FaithTech**, so that no participant needs their own Claude account or payment method.
 >
-> We're building **PathCreators**, an internal service that gives each team a ready-to-use toolbox. A central part of it is giving every builder access to **Claude Code on their own laptop**, paid for by FaithTech, so that no participant needs their own Claude account or payment method.
+> **How it would work.** Each builder installs the official, unmodified Claude Code. A small FaithTech launcher sets `ANTHROPIC_BASE_URL` to a FaithTech-run gateway and supplies a short-lived, per-builder token through `apiKeyHelper`. The gateway authenticates each builder individually, checks that their team is approved and the event is live, applies per-team spend limits, and forwards the request using FaithTech's own API credentials, which never leave our servers. We log usage metadata per builder (not prompts or responses), can suspend anyone instantly, and cut all access when the event ends. Expected scale: up to ~50 teams × 6 builders (~300 people) per event, up to two overlapping events, several events a year. Nothing is resold: participants pay nothing, and FaithTech pays Anthropic.
 >
-> **How it would work.** Each builder runs the official, unmodified Claude Code, configured with `ANTHROPIC_BASE_URL` pointing at a FaithTech-run gateway and a short-lived per-builder token (via `apiKeyHelper`). The gateway authenticates the builder, checks that their team is approved and the event is live, applies per-team quotas, and forwards the request to Anthropic using FaithTech's own API credentials, which never leave our servers. We store usage metadata only, not prompts or responses. Access ends automatically when the event closes. Expected scale: up to ~50 teams × 6 builders (~300 builders) per event, two events may overlap, several events a year.
+> We've read the Claude Code *Legal and compliance* page. As we understand it, paying for or intermediating Claude usage on end users' behalf isn't allowed "unless we've mutually agreed otherwise", with a carve-out for a customer's "own authorized users". So:
 >
-> We'd be grateful for written answers to the following:
+> 1. **Authorized users.** Would registered, individually identified event participants, invited and managed by FaithTech for a time-boxed event, count as FaithTech's "own authorized users" under that carve-out, with usage billed to FaithTech's key and not resold?
+> 2. **Agreement.** If not, would Anthropic agree to this use under a mutual agreement (an Enterprise agreement, an addendum, a non-profit or education programme)? What would the process, terms and lead time be?
+> 3. **Cloud providers.** Does the same answer apply if FaithTech serves Claude through its own Amazon Bedrock or Google Cloud account?
+> 4. **Subscriptions.** We assume Claude subscription seats can never be pooled or shared for this. Is there any per-participant seat option suited to time-boxed events?
+> 5. **Gateway requirements.** What would you require of our gateway: per-user identification, rate limiting, abuse handling, data retention, Zero Data Retention eligibility, end-user notices (age, acceptable use)?
+> 6. **Capacity.** Which tier and rate limits would a new organisation get for ~300 concurrent Claude Code users in bursts? Should we use several keys in one workspace, or request a limit increase ahead of each event?
+> 7. **Credits.** Do you have non-profit, education or event credit programmes we could apply for?
+> 8. **Naming.** Our launcher is called "Creator" and would say it "runs Claude Code", with no Anthropic logos. Is that acceptable, or do you need to approve the wording?
+> 9. **Other models.** Your docs say routing Claude Code to non-Claude models through a gateway isn't supported. Is that "unsupported" or "not permitted"? We'd keep it off by default either way.
+> 10. **Console setup.** Is one FaithTech Console organisation with a dedicated PathCreators workspace, a spend limit and several keys the right setup?
 >
-> 1. **Permitted upstreams.** Is the setup above permitted when FaithTech's gateway uses **Anthropic API keys** from FaithTech's Console organisation? Is it permitted with **Claude subscription seats** (Team or Enterprise) in any form? We assume not and won't enable it without your written confirmation.
-> 2. **Terms that apply.** Which terms govern this use (Commercial Terms, Usage Policy, anything specific to redistributing access to end users)? Are there obligations toward the end users (e.g. age, acceptable-use notice, attribution) that we must pass on?
-> 3. **Console setup.** Recommended structure: one FaithTech organisation with a dedicated PathCreators workspace and spend limit, and several API keys for rate-limit headroom. Is spreading load across several keys in one workspace acceptable, or should we request higher rate limits instead?
-> 4. **Rate limits.** What tier/limits should we plan for ~300 concurrent Claude Code users in bursts? How do we request an increase ahead of an event?
-> 5. **Credits.** Do you have non-profit, education or event credit programmes we could apply for?
-> 6. **Cloud providers.** If we also route through Claude on Amazon Bedrock or Google Vertex AI as failover, does anything change in the answers above?
-> 7. **Branding.** We launch Claude Code through a small FaithTech-branded wrapper ("Creator", shown as "PathCreators Creator · powered by Claude Code") that uses only documented extension points (plugin, skill, commands, hooks, status line, output style). Is that acceptable, and what attribution do you require?
+> We'd really value a call. This decides whether we can offer Claude Code to our community at all, and we want to do it within your terms.
 >
-> Happy to jump on a call. Thank you!
->
+> Thank you,
 > [name], [title], FaithTech · [email] · [phone]
 
-**What we need back:** a written yes/no on Q1 for each upstream, the terms that apply, rate-limit guidance, credits info, and any branding/attribution requirements. → ADR-001, ADR-009.
+**What we need back:** a written answer to Q1, or an agreement under Q2 (this is the go/no-go for E06); the Bedrock/Vertex answer (Q3); gateway requirements; rate limits; credits; naming approval. → ADR-001, ADR-009, M0 (E02.S5).
+
+**If Anthropic says no:** the fallback is that each builder signs in to Claude Code with their own account or key (which breaks success metric M-3 and much of E06's gateway, quota and metering scope), or FaithTech negotiates later. That would be an M0 re-plan, not something the orchestrator can decide.
 
 ### 3.2 Mobbin: one organisation account distributed through a gateway (E02.S2.T1 → ADR-003)
 
@@ -217,3 +227,4 @@ The brand discovery agent is preparing a ready-to-send review pack at `docs/bran
 - The questions in section 3 are refined as the research stories report back. Changelog:
   - 2026-11-28: §3.2 Mobbin rewritten after E02.S2 found that Mobbin's Terms forbid account sharing; it now asks for a licence/exception.
   - 2026-11-28: §3.3 Pathfinder rewritten after E02.S4 found Supabase email/password auth and no OIDC; §3.4 Miro now asks to reuse Pathfinder's existing `create-miro-board`; §3.5 lists the certificate decisions.
+  - 2026-11-28: §3.1 Anthropic rewritten as a request for an agreement, after E02.S1 found that Claude Code's terms forbid paying for or intermediating end users' usage unless Anthropic agrees otherwise.

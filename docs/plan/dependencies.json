@@ -41,7 +41,7 @@
           "deps": [
             "E01.S1.T2"
           ],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E01.S1.T4",
@@ -50,7 +50,7 @@
           "deps": [
             "E01.S1.T3"
           ],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E01.S1.T5",
@@ -59,7 +59,7 @@
           "deps": [
             "E01.S1.T3"
           ],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E01.S1.T6",
@@ -78,7 +78,7 @@
             "E01.S1.T3",
             "E01.S1.T5"
           ],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E01.S1.T8",
@@ -98,7 +98,7 @@
             "E01.S1.T5",
             "E01.S1.T6"
           ],
-          "status": "todo"
+          "status": "doing"
         }
       ]
     },
@@ -221,7 +221,7 @@
           "deps": [
             "E02.S1.T1"
           ],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E02.S1.T3",
@@ -230,7 +230,7 @@
           "deps": [
             "E02.S1.T2"
           ],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E02.S1.T4",
@@ -239,7 +239,7 @@
           "deps": [
             "E02.S1.T2"
           ],
-          "status": "todo"
+          "status": "doing"
         }
       ]
     },
@@ -272,7 +272,7 @@
           "deps": [
             "E02.S2.T1"
           ],
-          "status": "todo"
+          "status": "doing"
         }
       ]
     },
@@ -310,7 +310,7 @@
           "title": "Order the Apple Developer (notarisation) and Windows code-signing certificates",
           "estimate_days": 0.5,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         }
       ]
     },
