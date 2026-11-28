@@ -25,7 +25,6 @@ See [`../plan/index.md`](../plan/index.md) for the live numbers.
 | E03.S1 Brand discovery | `aba31c5` | 13 fixed:<br>• light-mode contrast in recipes<br>• added the shadcn `tokens.css` mapping<br>• alpha compositing in the contrast checker<br>• blurred people and cropped the staff grid<br>• open fonts for the lockups<br>• DRAFT markers<br>• pinned tooling |
 | E02.S4 Sign-in, Miro, signing | `bd10c8b` | ADR-006 rewritten for own sign-in. Pathfinder internals trimmed. ADR-007 uses our own Miro app. Notarisation steps fixed. |
 | E02.S2 Mobbin | `d8f5307` | ADR-003 accepted. Dependencies locked. Distinct rate-limit and auth errors. Real leak test. Lazy client. |
-
 | E01.S1 Local skeleton | `1e8ff81` | macOS-safe start/stop, port-override safety, nav registry, fail-loud discovery, auto-installed gitleaks hook, per-project compose volumes |
 | E02.S1 Claude gateway spikes | `40a8f1b` | gzip passthrough, truncated-stream errors, reproducible mid-stream evidence, header/query pass-through, real auth-stripping test, ADRs aligned with ADR-010 |
 | E03.S2 Branded shell | `d7c4f05` | offline `just test`, colour guard across features, fresh screenshots, gallery out of prod nav, FormField/Progress a11y, e2e on prod build |
