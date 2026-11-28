@@ -18,6 +18,9 @@ Each row says:
 | # | Item | Stand-in used for "done-locally" | To go live |
 | --- | --- | --- | --- |
 | G-1 | Repo remote (H1) | Local bare repo `/home/bisharah/ITC/faithtech/pc-remote.git` | Create the GitHub repo. Then run `git remote set-url origin <url> && git push -u origin main`. |
+| G-2 | DigitalOcean account with billing (H3; spends money) | k3d cluster `pc-e01s2` applied by `infra/terraform/envs/local` | Put tokens in `.secrets/digitalocean_token`, `.secrets/digitalocean_dns_token`, `.secrets/do_spaces_access_key_id` and `.secrets/do_spaces_secret_access_key`. Create private, versioned state buckets (`pathcreators-tfstate`, plus a separate one for production) and copy `backend.hcl.example` to `backend.hcl`. Apply `envs/staging/10-infra`, then `20-cluster`, exactly as `docs/engineering/infrastructure.md` lists. |
+| G-3 | Domain and DNS (H4) | `*.staging.pathcreators.localtest.me` with a local CA | FaithTech delegates `staging.pathcreators.faithtech.com` (and production) to ns1–3.digitalocean.com. Set `acme_email` and `TF_VAR_dns01_digitalocean_token` for the cert-manager DNS-01 issuer. |
+| G-4 | GitHub Actions for CI/CD (needs G-1) | `just ci`, `just deploy-local-staging`, and the post-receive hook script (not installed) | Set the variable `DO_REGISTRY` and the secret `DIGITALOCEAN_ACCESS_TOKEN`. Create environments `staging` and `production`, each with `DOKS_CLUSTER`, `APP_HOST` and the `PC_*` secrets. See `docs/engineering/ci-cd.md`. Optionally set `control_plane_allowed_cidrs`. |
 
 ## 2. Vendors and upstreams
 

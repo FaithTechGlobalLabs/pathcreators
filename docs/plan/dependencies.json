@@ -119,21 +119,21 @@
         "infra-tf",
         "helm-platform"
       ],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E01.S2.T1",
           "title": "PathCreators CI (GitHub Actions): lint, type-check, tests, gitleaks, pip-audit / pnpm audit / govulncheck",
           "estimate_days": 1.5,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E01.S2.T2",
           "title": "Environment definitions (local / staging / production), config matrix and domains (D-13 default)",
           "estimate_days": 0.5,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E01.S2.T3",
@@ -142,7 +142,7 @@
           "deps": [
             "E01.S2.T2"
           ],
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "E01.S2.T4",
@@ -151,7 +151,7 @@
           "deps": [
             "E01.S2.T3"
           ],
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "E01.S2.T5",
@@ -160,7 +160,7 @@
           "deps": [
             "E01.S2.T4"
           ],
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "E01.S2.T6",
@@ -170,7 +170,7 @@
             "E01.S2.T1",
             "E01.S2.T5"
           ],
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "E01.S2.T7",
@@ -179,7 +179,7 @@
           "deps": [
             "E01.S2.T1"
           ],
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "E01.S2.T8",
@@ -188,7 +188,7 @@
           "deps": [
             "E01.S2.T3"
           ],
-          "status": "todo"
+          "status": "done"
         }
       ]
     },
