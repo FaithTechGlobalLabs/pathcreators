@@ -273,7 +273,7 @@ flowchart LR
   classDef run fill:#9ad1ff,stroke:#2c6ea3,color:#0f1b2d
   class E01_S1,E03_S1,E03_S2,E04_S1,E04_S2,E04_S3,E05_S4,E06_S1,E06_S2,E06_S3,E06_S6,E09_S1,E09_S2,E15_S2,E15_S3 crit
   class E01_S1,E01_S2,E02_S1,E02_S2,E02_S4,E03_S1,E03_S2,E04_S1 done
-  class E02_S3,E14_S3 run
+  class E02_S3,E04_S2,E14_S3 run
 ```
 
 ### Epic dependency overview
@@ -448,7 +448,7 @@ These pairs are independent by dependency, so they *could* be dispatched togethe
 | [E14.S3](./epics/E14-safe-at-event-scale.md) We see problems before teams do | S6 | 3 | E01.S2 | helm-platform, infra-tf | 2 | 9.5 | running |
 | [E04.S1](./epics/E04-events-and-teams.md) I sign in with my PathCreators account | S1 | 4 | E01.S1, E02.S4.T1, E03.S2 | be-auth, be-email, fe-shell | 6 | 64.5 | done |
 | [E02.S5](./epics/E02-proven-foundations.md) Go / no-go on the architecture (M0) | S1 | 4 | E02.S1, E02.S2, E02.S3, E02.S4 | docs-requirements | 0.5 | 0.5 | todo |
-| [E04.S2](./epics/E04-events-and-teams.md) An event manager sets up an event | S1 | 5 | E04.S1 | domain-events, be-audit, fe-events | 5 | 58.5 | todo |
+| [E04.S2](./epics/E04-events-and-teams.md) An event manager sets up an event | S1 | 5 | E04.S1 | domain-events, be-audit, fe-events | 5 | 58.5 | running |
 | [E04.S3](./epics/E04-events-and-teams.md) A leader forms a team and invites membe… | S1 | 6 | E04.S2 | domain-teams, fe-team-page-shell | 6 | 53.5 | todo |
 | [E05.S4](./epics/E05-teams-arrive-prepared.md) The event manager approves teams | S2 | 7 | E04.S3 | domain-teams, fe-events | 1.5 | 47.5 | todo |
 | [E05.S1](./epics/E05-teams-arrive-prepared.md) I complete my intake | S2 | 7 | E04.S3 | domain-intake, fe-intake | 3 | 34.5 | todo |

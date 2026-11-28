@@ -568,14 +568,14 @@
         "be-audit",
         "fe-events"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E04.S2.T1",
           "title": "Event model, migration and API with validation",
           "estimate_days": 1.5,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E04.S2.T2",

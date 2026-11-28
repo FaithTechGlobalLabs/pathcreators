@@ -65,7 +65,7 @@ Owner decision (2026-11-28, ADR-006): PathCreators has its own accounts and does
 
 **Tasks**
 
-- [ ] **E04.S2.T1** Event model, migration and API with validation · 1.5d · deps: —
+- [~] **E04.S2.T1** Event model, migration and API with validation · 1.5d · deps: —
 - [ ] **E04.S2.T2** Audit log service + hooks (first used by event actions) · 1d · deps: E04.S2.T1
 - [ ] **E04.S2.T3** Capacity estimate and warning against configured upstream capacity · 1d · deps: E04.S2.T1
 - [ ] **E04.S2.T4** Frontend: event list, create/edit form, capacity warning · 1.5d · deps: E04.S2.T1
