@@ -622,14 +622,14 @@
         "domain-teams",
         "fe-team-page-shell"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E04.S3.T1",
           "title": "Team and Membership models + registration API with the one-team-per-event rule",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E04.S3.T2",

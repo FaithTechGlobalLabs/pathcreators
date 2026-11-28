@@ -90,7 +90,7 @@ Owner decision (2026-11-28, ADR-006): PathCreators has its own accounts and does
 
 **Tasks**
 
-- [ ] **E04.S3.T1** Team and Membership models + registration API with the one-team-per-event rule · 1d · deps: —
+- [~] **E04.S3.T1** Team and Membership models + registration API with the one-team-per-event rule · 1d · deps: —
 - [ ] **E04.S3.T2** Invites (email + join link, using the E04.S1 email service and a private invite template) with max size; join flow API · 1.5d · deps: E04.S3.T1
 - [ ] **E04.S3.T3** Participant/builder flag with edit rules; leadership transfer; withdrawal · 1.5d · deps: E04.S3.T2
 - [ ] **E04.S3.T4** Frontend: register team, join flow, member management, basic team page · 2d · deps: E04.S3.T2
