@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PathCreators Pitch</title>
+<!--
+  PathCreators pitch deck. Self-contained: open in a browser.
+  Navigate: → / ← / Space / click. Press F for fullscreen. Print (Cmd/Ctrl+P) gives one slide per page.
+  Colours are placeholders until the Pathfinder brand discovery (plan story E03.S1) lands:
+  swap the tokens in :root.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0f1b2d;
+    --ink-2: #1c2c44;
+    --paper: #f7f3ec;
+    --paper-2: #ece5d8;
+    --gold: #e3a83f;
+    --teal: #2a9d8f;
+    --coral: #e76f51;
+    --muted: #6b7585;
+    --line: rgba(15, 27, 45, .12);
+    --serif: "Fraunces", Georgia, serif;
+    --sans: "Inter", system-ui, -apple-system, Segoe UI, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #0a1220; overflow: hidden; }
+  body { font-family: var(--sans); color: var(--ink); }
+
+  .deck { position: fixed; inset: 0; display: grid; place-items: center; }
+  .slide {
+    position: absolute; width: 1600px; height: 900px; left: 50%; top: 50%;
+    transform-origin: center; background: var(--paper); overflow: hidden;
+    padding: 90px 110px; display: none; flex-direction: column;
+  }
+  .slide.active { display: flex; }
+  .slide.dark { background: var(--ink); color: var(--paper); }
+  .slide.dark .muted { color: #a9b3c2; }
+
+  .kicker { font: 600 18px/1 var(--sans); letter-spacing: .18em; text-transform: uppercase; color: var(--teal); margin-bottom: 26px; }
+  .dark .kicker { color: var(--gold); }
+  h1 { font: 700 104px/1.02 var(--serif); letter-spacing: -.02em; }
+  h2 { font: 700 64px/1.08 var(--serif); letter-spacing: -.015em; margin-bottom: 36px; max-width: 1250px; }
+  h3 { font: 600 28px/1.25 var(--sans); margin-bottom: 10px; }
+  p, li { font-size: 26px; line-height: 1.5; }
+  .muted { color: var(--muted); }
+  .lead { font-size: 34px; line-height: 1.45; max-width: 1180px; }
+  .gold { color: var(--gold); }
+  .teal { color: var(--teal); }
+  .foot { position: absolute; left: 110px; right: 110px; bottom: 44px; display: flex; justify-content: space-between; font-size: 16px; color: var(--muted); letter-spacing: .04em; }
+  .dark .foot { color: #7f8a9b; }
+
+  .grid { display: grid; gap: 28px; }
+  .g2 { grid-template-columns: 1fr 1fr; }
+  .g3 { grid-template-columns: repeat(3, 1fr); }
+  .g4 { grid-template-columns: repeat(4, 1fr); }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: 30px 32px; }
+  .dark .card { background: var(--ink-2); border-color: rgba(255,255,255,.08); }
+  .card p { font-size: 22px; }
+  .pill { display: inline-block; font: 600 15px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; padding: 9px 14px; border-radius: 999px; background: var(--paper-2); color: var(--ink); margin-bottom: 18px; }
+  .dark .pill { background: rgba(227,168,63,.15); color: var(--gold); }
+  .big-num { font: 700 88px/1 var(--serif); color: var(--gold); }
+
+  /* Title slide */
+  .title-wrap { margin-top: auto; margin-bottom: auto; }
+  .path-art { position: absolute; right: -60px; top: 40px; width: 760px; opacity: .95; }
+
+  /* Journey */
+  .journey { display: flex; align-items: flex-start; gap: 0; margin-top: 30px; }
+  .step { flex: 1; text-align: center; position: relative; padding: 0 8px; }
+  .step .dot { width: 64px; height: 64px; border-radius: 50%; margin: 0 auto 18px; display: grid; place-items: center; font: 700 24px var(--sans); background: #fff; border: 3px solid var(--teal); color: var(--teal); position: relative; z-index: 1; }
+  .step.hl .dot { background: var(--gold); border-color: var(--gold); color: var(--ink); }
+  .step::before { content: ""; position: absolute; top: 31px; left: -50%; width: 100%; height: 3px; background: var(--teal); opacity: .35; }
+  .step:first-child::before { display: none; }
+  .step h4 { font: 600 21px/1.25 var(--sans); margin-bottom: 6px; }
+  .step span { font-size: 17px; color: var(--muted); line-height: 1.35; display: block; }
+
+  /* Terminal mock */
+  .term { background: #0b1322; border-radius: 18px; box-shadow: 0 30px 80px rgba(0,0,0,.35); overflow: hidden; font: 400 17px/1.6 var(--mono); color: #d7deea; }
+  .term .bar { background: #18233a; padding: 14px 18px; display: flex; gap: 9px; align-items: center; }
+  .term .bar i { width: 13px; height: 13px; border-radius: 50%; display: block; background: #ff5f57; }
+  .term .bar i:nth-child(2) { background: #febc2e; } .term .bar i:nth-child(3) { background: #28c840; }
+  .term .bar b { font: 500 15px var(--sans); color: #8d99ae; margin-left: 12px; }
+  .term pre { padding: 26px 30px; white-space: pre-wrap; font: inherit; }
+  .t-p { color: var(--gold); } .t-ok { color: #6ee7b7; } .t-dim { color: #7c879b; } .t-ai { color: #9ad1ff; }
+
+  /* Browser mock */
+  .browser { background: #fff; border-radius: 18px; box-shadow: 0 30px 80px rgba(15,27,45,.18); overflow: hidden; border: 1px solid var(--line); }
+  .browser .bar { background: var(--paper-2); padding: 12px 16px; display: flex; gap: 8px; align-items: center; }
+  .browser .bar i { width: 12px; height: 12px; border-radius: 50%; background: #d4cbbb; display: block; }
+  .browser .url { margin-left: 14px; background: #fff; border-radius: 8px; padding: 6px 14px; font: 500 15px var(--sans); color: var(--muted); flex: 1; }
+  .browser .body { padding: 26px 30px; }
+  .tp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+  .tp-head h5 { font: 700 30px var(--serif); }
+  .badge { font: 600 14px var(--sans); padding: 6px 12px; border-radius: 999px; background: #e3f4f1; color: #1d7d72; }
+  .badge.warn { background: #fdecd2; color: #a56510; }
+  .check { display: flex; align-items: center; gap: 14px; font-size: 19px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .check:last-child { border-bottom: 0; }
+  .check .b { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-size: 15px; font-weight: 700; flex: none; }
+  .b.y { background: var(--teal); color: #fff; } .b.n { border: 2px solid #c9c1b2; color: transparent; } .b.p { background: var(--gold); color: var(--ink); }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 18px; }
+  .tile { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; font-size: 16px; }
+  .tile b { display: block; font-size: 18px; margin-bottom: 4px; }
+  .meter { height: 10px; background: var(--paper-2); border-radius: 99px; overflow: hidden; margin-top: 8px; }
+  .meter > div { height: 100%; background: var(--teal); border-radius: 99px; }
+
+  /* Console table */
+  table { width: 100%; border-collapse: collapse; font-size: 18px; }
+  th { text-align: left; font: 600 14px var(--sans); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); padding: 10px 12px; border-bottom: 2px solid var(--line); }
+  td { padding: 12px 12px; border-bottom: 1px solid var(--line); }
+  .ok { color: #1d7d72; font-weight: 600; } .warn { color: #b26a00; font-weight: 600; } .bad { color: #c0392b; font-weight: 600; }
+
+  .quote { font: 500 54px/1.25 var(--serif); max-width: 1300px; }
+  .arrow { font-family: var(--sans); color: var(--gold); padding: 0 18px; }
+
+  /* Nav UI */
+  .hud { position: fixed; bottom: 16px; right: 20px; font: 500 13px var(--sans); color: #8d99ae; z-index: 10; user-select: none; }
+  .progress { position: fixed; left: 0; bottom: 0; height: 4px; background: var(--gold); transition: width .25s; z-index: 10; }
+
+  @media print {
+    @page { size: 1600px 900px; margin: 0; }
+    html, body { overflow: visible; background: #fff; height: auto; }
+    .deck { position: static; display: block; }
+    .slide { position: relative; display: flex !important; transform: none !important; left: 0; top: 0; page-break-after: always; break-after: page; }
+    .hud, .progress { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="deck" id="deck">
+
+  <!-- 1. Title -->
+  <section class="slide dark">
+    <svg class="path-art" viewBox="0 0 760 820" fill="none" aria-hidden="true">
+      <path d="M40 780 C 220 700, 160 520, 330 470 S 560 420, 520 260 S 640 70, 720 40" stroke="#e3a83f" stroke-width="6" stroke-linecap="round" stroke-dasharray="2 18"/>
+      <circle cx="40" cy="780" r="16" fill="#2a9d8f"/>
+      <circle cx="330" cy="470" r="12" fill="#e3a83f"/>
+      <circle cx="520" cy="260" r="12" fill="#e3a83f"/>
+      <circle cx="720" cy="40" r="22" fill="#e3a83f"/>
+      <circle cx="720" cy="40" r="42" stroke="#e3a83f" stroke-opacity=".35" stroke-width="3"/>
+    </svg>
+    <div class="title-wrap">
+      <div class="kicker">A Pathfinder service · FaithTech</div>
+      <h1>PathCreators</h1>
+      <p class="lead muted" style="margin-top:28px">From a God-given idea to a live app,<br>in one evening, with everything set up for you.</p>
+    </div>
+    <div class="foot"><span>Pitch · 2026</span><span>pathcreators.faithtech.com</span></div>
+  </section>
+
+  <!-- 2. Problem -->
+  <section class="slide">
+    <div class="kicker">The problem</div>
+    <h2>People give up their evenings to build for the Kingdom, then spend them fighting setup.</h2>
+    <div class="grid g3" style="margin-top:20px">
+      <div class="card"><div class="pill">Friction</div><h3>Download. Register. Pay. Activate.</h3><p class="muted">Repeated for every tool, every person, every team. It eats the time meant for building.</p></div>
+      <div class="card"><div class="pill">Uneven</div><h3>Some have built for years. Some never have.</h3><p class="muted">With no clear starting point, new builders stall before they begin.</p></div>
+      <div class="card"><div class="pill">Blind</div><h3>Organisers don't know who's coming.</h3><p class="muted">No skills picture, no needs, no way to prepare the right support.</p></div>
+    </div>
+    <div class="foot"><span>PathCreators</span><span>02</span></div>
+  </section>
+
+  <!-- 3. Imagine -->
+  <section class="slide dark">
+    <div class="kicker">Imagine</div>
+    <p class="quote">It's 6:30 pm at a FaithTech build night.<br>By <span class="gold">6:40</span>, every builder is talking to an AI pair-builder on their own laptop.<br>By <span class="gold">9:30</span>, every team has a live app to share.</p>
+    <div class="foot"><span>PathCreators</span><span>03</span></div>
+  </section>
+
+  <!-- 4. Who -->
+  <section class="slide">
+    <div class="kicker">Built for everyone in the room</div>
+    <h2>One toolbox, four very different people.</h2>
+    <div class="grid g4">
+      <div class="card"><div class="pill">New builder</div><h3>Maya</h3><p class="muted">Has never written code. Has an idea for a prayer-request app and a free evening.</p></div>
+      <div class="card"><div class="pill">Experienced builder</div><h3>Daniel</h3><p class="muted">Ships for a living. Wants his own editor, no setup, and to move fast.</p></div>
+      <div class="card"><div class="pill">Participant</div><h3>Grace</h3><p class="muted">Designer and storyteller. Never opens a terminal, but shapes the whole product.</p></div>
+      <div class="card"><div class="pill">Event manager</div><h3>Sam</h3><p class="muted">Runs the night. Needs to see every team, help fast, and close cleanly.</p></div>
+    </div>
+    <div class="foot"><span>PathCreators</span><span>04</span></div>
+  </section>
+
+  <!-- 5. Journey -->
+  <section class="slide">
+    <div class="kicker">The journey</div>
+    <h2>From “we’re a team” to “it’s live”, without a single setup call.</h2>
+    <div class="journey">
+      <div class="step"><div class="dot">1</div><h4>Register</h4><span>Leader signs in with Pathfinder and invites the team</span></div>
+      <div class="step"><div class="dot">2</div><h4>Intake</h4><span>Skills, device, GitHub username</span></div>
+      <div class="step"><div class="dot">3</div><h4>Approved</h4><span>Hosting space and database appear automatically</span></div>
+      <div class="step hl"><div class="dot">4</div><h4>One command</h4><span>Claude Code, the FaithTech skill and Mobbin, ready</span></div>
+      <div class="step"><div class="dot">5</div><h4>Create repo</h4><span>One click, and everyone is invited</span></div>
+      <div class="step hl"><div class="dot">6</div><h4>Build &amp; push</h4><span>Commit on your own laptop</span></div>
+      <div class="step"><div class="dot">7</div><h4>Live</h4><span>A public URL, with its own data</span></div>
+      <div class="step"><div class="dot">8</div><h4>Close</h4><span>Access ends cleanly and the work is kept</span></div>
+    </div>
+    <div class="grid g3" style="margin-top:auto; margin-bottom:40px">
+      <div class="card" style="text-align:center"><div class="big-num">1</div><p class="muted" style="margin-top:10px">command to set up a builder’s laptop</p></div>
+      <div class="card" style="text-align:center"><div class="big-num">0</div><p class="muted" style="margin-top:10px">tool licences to buy, activate or pay for</p></div>
+      <div class="card" style="text-align:center"><div class="big-num">~10<span style="font-size:44px">min</span></div><p class="muted" style="margin-top:10px">from “approved” to the first prompt</p></div>
+    </div>
+    <div class="foot"><span>PathCreators</span><span>05</span></div>
+  </section>
+
+  <!-- 6. One command -->
+  <section class="slide dark">
+    <div class="grid" style="grid-template-columns: .85fr 1.15fr; align-items:center; gap:60px; height:100%">
+      <div>
+        <div class="kicker">One command</div>
+        <h2>One line pasted. Ten minutes later, Maya is building.</h2>
+        <p class="muted">No Anthropic account. No payment. No password typed into a terminal. The installer shows what it will change, and can undo all of it.</p>
+      </div>
+      <div class="term">
+        <div class="bar"><i></i><i></i><i></i><b>Terminal — maya</b></div>
+<pre><span class="t-p">$</span> curl -fsSL pathcreators.faithtech.com/install | sh
+<span class="t-p">$</span> creator setup
+<span class="t-ok">✓</span> Signed in · <b>Team Lamplight</b> · Build Night Beirut
+<span class="t-ok">✓</span> Claude Code + FaithTech plugin v1.2 · Mobbin · ~/lamplight
+<span class="t-p">$</span> creator
+<span class="t-p">  ╭─ PathCreators · Creator ─────────────────────────╮
+  │  Team Lamplight · 2h 50m left · AI budget 34%    │
+  │  “Thought → Build.” What are we making today?    │
+  ╰──────────────────── powered by Claude Code ──────╯</span>
+<span class="t-ai">›</span> I want an app where my church can share prayer requests
+<span class="t-ai">  Beautiful. Before we write code, who is this for, and why does
+  it matter to them? Then we'll sketch the first screen…</span></pre>
+      </div>
+    </div>
+    <div class="foot"><span>PathCreators</span><span>06</span></div>
+  </section>
+
+  <!-- 7. Team page -->
+  <section class="slide">
+    <div class="grid g2" style="align-items:center; gap:70px; height:100%">
+      <div>
+        <div class="kicker">One place to start</div>
+        <h2>Every team has a page that says what to do next.</h2>
+        <p class="muted">Grace never opens a terminal. She brainstorms on the team's Miro board, browses inspiration, and watches the live app grow, all from the same page.</p>
+      </div>
+      <div class="browser">
+        <div class="bar"><i></i><i></i><i></i><div class="url">pathcreators.faithtech.com/teams/lamplight</div></div>
+        <div class="body">
+          <div class="tp-head"><h5>Team Lamplight</h5><span class="badge">Ready to build</span></div>
+          <div class="check"><span class="b y">✓</span> Intake complete (4 of 4)</div>
+          <div class="check"><span class="b y">✓</span> GitHub usernames added</div>
+          <div class="check"><span class="b y">✓</span> Repository created · faithtech/lamplight</div>
+          <div class="check"><span class="b p">!</span> Daniel hasn't accepted the GitHub invite <span class="muted" style="margin-left:auto;font-size:15px">Resend</span></div>
+          <div class="check"><span class="b n">·</span> Run the installer (2 of 3 builders done)</div>
+          <div class="tiles">
+            <div class="tile"><b>Live app</b>lamplight.beirut.apps…</div>
+            <div class="tile"><b>Miro board</b>Open brainstorm →</div>
+            <div class="tile"><b>AI budget</b>34% used<div class="meter"><div style="width:34%"></div></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="foot"><span>PathCreators</span><span>07</span></div>
+  </section>
+
+  <!-- 8. Toolbox -->
+  <section class="slide">
+    <div class="kicker">The toolbox</div>
+    <h2>We don't build new tools. We hand you the best ones, ready to use.</h2>
+    <div class="grid g3">
+      <div class="card"><div class="pill">AI pair-builder</div><h3>Creator: Claude Code, branded for FaithTech</h3><p class="muted">One command on your own device. The FaithTech skill, <code>/inspire</code> and <code>/ship</code> guide you from idea to deploy, with purpose in view.</p></div>
+      <div class="card"><div class="pill">Ship</div><h3>Repo, CI/CD, hosting, database</h3><p class="muted">A repo in FaithTech's GitHub org, a pipeline, your own pod with a public URL, and your own database.</p></div>
+      <div class="card"><div class="pill">Create together</div><h3>Mobbin + Miro</h3><p class="muted">Real design inspiration inside Claude, and a brainstorming board for every team.</p></div>
+    </div>
+    <p class="muted" style="margin-top:34px">Every tool passes three tests: <b class="teal">Access</b> in minutes · <b class="teal">Cost</b> affordable per team · <b class="teal">Purpose</b> it serves what the team is building.</p>
+    <div class="foot"><span>PathCreators</span><span>08</span></div>
+  </section>
+
+  <!-- 9. How: distribution -->
+  <section class="slide dark">
+    <div class="kicker">How it works</div>
+    <h2>FaithTech’s accounts, shared fairly with every team.</h2>
+    <svg viewBox="0 0 1380 430" width="1380" height="430" aria-label="Builders' laptops connect through PathCreators gateways to FaithTech's Claude and Mobbin accounts">
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#e3a83f"/></marker></defs>
+      <g font-family="Inter, sans-serif">
+        <g fill="#1c2c44" stroke="rgba(255,255,255,.12)">
+          <rect x="0" y="20" width="300" height="110" rx="18"/><rect x="0" y="160" width="300" height="110" rx="18"/><rect x="0" y="300" width="300" height="110" rx="18"/>
+        </g>
+        <g fill="#f7f3ec" font-size="24" font-weight="600"><text x="30" y="70">Team Lamplight</text><text x="30" y="210">Team Harvest</text><text x="30" y="350">Team Shalom</text></g>
+        <g fill="#a9b3c2" font-size="18"><text x="30" y="102">3 builders · own laptops</text><text x="30" y="242">4 builders · own laptops</text><text x="30" y="382">2 builders · own laptops</text></g>
+        <rect x="480" y="60" width="420" height="310" rx="26" fill="#e3a83f"/>
+        <text x="690" y="130" text-anchor="middle" font-size="34" font-weight="700" fill="#0f1b2d">PathCreators</text>
+        <text x="690" y="172" text-anchor="middle" font-size="20" fill="#0f1b2d">distribution gateways</text>
+        <g font-size="19" fill="#0f1b2d"><text x="530" y="230">✓ who you are (builder token)</text><text x="530" y="266">✓ your team's fair share</text><text x="530" y="302">✓ only during the event</text><text x="530" y="338">✓ usage metered, budget capped</text></g>
+        <g fill="#1c2c44" stroke="rgba(255,255,255,.12)"><rect x="1080" y="60" width="300" height="130" rx="18"/><rect x="1080" y="240" width="300" height="130" rx="18"/></g>
+        <g fill="#f7f3ec" font-size="26" font-weight="700"><text x="1110" y="105">AI provider pool</text><text x="1110" y="295">Mobbin</text></g>
+        <g fill="#a9b3c2" font-size="17"><text x="1110" y="137">Claude · API key pool</text><text x="1110" y="163">other LLMs · failover</text><text x="1110" y="330">FaithTech org account</text></g>
+        <g stroke="#e3a83f" stroke-width="3" marker-end="url(#ah)" fill="none">
+          <path d="M300 75 C 390 75, 400 160, 478 180"/><path d="M300 215 L 478 215"/><path d="M300 355 C 390 355, 400 270, 478 250"/>
+          <path d="M900 170 L 1078 125"/><path d="M900 260 L 1078 305"/>
+        </g>
+      </g>
+    </svg>
+    <p class="muted" style="margin-top:18px">Teams never receive accounts or passwords. If one provider is busy, the next one answers. When the event ends, access ends at the gateway, and the capacity goes to the next event.</p>
+    <div class="foot"><span>PathCreators</span><span>09</span></div>
+  </section>
+
+  <!-- 10. Ship -->
+  <section class="slide">
+    <div class="kicker">Ship it</div>
+    <h2>Commit on your laptop. Push. It's live.</h2>
+    <div class="grid g4" style="margin-top:10px">
+      <div class="card"><div class="big-num">1</div><h3 style="margin-top:14px">Create repository</h3><p class="muted">One click on the team page. Everyone is invited by GitHub username.</p></div>
+      <div class="card"><div class="big-num">2</div><h3 style="margin-top:14px">Build with Claude</h3><p class="muted">On your own device, in your own editor, guided by the FaithTech skill.</p></div>
+      <div class="card"><div class="big-num">3</div><h3 style="margin-top:14px">git push</h3><p class="muted">CI/CD builds and deploys to your team's own pod, automatically.</p></div>
+      <div class="card"><div class="big-num">4</div><h3 style="margin-top:14px">Share the link</h3><p class="muted">A public URL with its own database, ready for the demo and judging.</p></div>
+    </div>
+    <div class="foot"><span>PathCreators</span><span>10</span></div>
+  </section>
+
+  <!-- 11. Organisers -->
+  <section class="slide">
+    <div class="grid" style="grid-template-columns: .8fr 1.2fr; gap:60px; align-items:center; height:100%">
+      <div>
+        <div class="kicker">For organisers</div>
+        <h2>Sam runs the whole night from one screen.</h2>
+        <p class="muted">Sam knows every team's skills before the night starts, sees readiness and usage live, fixes things in one click, and hears about problems before the teams notice.</p>
+      </div>
+      <div class="browser">
+        <div class="bar"><i></i><i></i><i></i><div class="url">pathcreators.faithtech.com/events/beirut/console</div></div>
+        <div class="body">
+          <table>
+            <thead><tr><th>Team</th><th>Ready</th><th>Builders</th><th>Last deploy</th><th>AI budget</th></tr></thead>
+            <tbody>
+              <tr><td><b>Lamplight</b></td><td class="ok">Ready</td><td>2 / 3</td><td class="ok">✓ 4 min ago</td><td>34%</td></tr>
+              <tr><td><b>Harvest</b></td><td class="ok">Ready</td><td>4 / 4</td><td class="bad">✕ build failed</td><td>61%</td></tr>
+              <tr><td><b>Shalom</b></td><td class="warn">Invite pending</td><td>1 / 2</td><td class="muted">—</td><td>12%</td></tr>
+              <tr><td><b>Mercy Lab</b></td><td class="ok">Ready</td><td>3 / 3</td><td class="ok">✓ 12 min ago</td><td class="warn">82% ⚠</td></tr>
+            </tbody>
+          </table>
+          <p class="muted" style="font-size:16px;margin-top:14px">Actions: resend invites · retry · adjust budget · suspend · close event</p>
+        </div>
+      </div>
+    </div>
+    <div class="foot"><span>PathCreators</span><span>11</span></div>
+  </section>
+
+  <!-- 12. Close -->
+  <section class="slide dark">
+    <div class="kicker">When the night ends</div>
+    <h2>Nothing lingers. Nothing is lost.</h2>
+    <div class="grid g3">
+      <div class="card"><div class="pill">Access</div><h3>Ends on time</h3><p class="muted">The gateways stop at close, and builder tokens are revoked. Nothing needs to be done on anyone's laptop.</p></div>
+      <div class="card"><div class="pill">Work</div><h3>Stays with the team</h3><p class="muted">Code lives on their laptops and in git. The repo can be transferred, the database exported, and the app kept live for judging.</p></div>
+      <div class="card"><div class="pill">Capacity</div><h3>Flows to the next event</h3><p class="muted">Shared accounts are distributed, not handed out, so there's nothing to chase or reclaim.</p></div>
+    </div>
+    <div class="foot"><span>PathCreators</span><span>12</span></div>
+  </section>
+
+  <!-- 13. Purpose -->
+  <section class="slide">
+    <div class="kicker">Why we're doing this</div>
+    <p class="quote" style="margin-top:40px">Thought <span class="muted" style="font-size:34px">(Holy Spirit)</span><span class="arrow">→</span>Build <span class="muted" style="font-size:34px">(Holy Spirit + tool)</span></p>
+    <p class="lead muted" style="margin-top:50px">PathCreators removes everything that stands between the idea and the build, so builders spend their gift of time on what they came for: serving God with their talents.</p>
+    <div class="foot"><span>PathCreators</span><span>13</span></div>
+  </section>
+
+  <!-- 14. Roadmap -->
+  <section class="slide">
+    <div class="kicker">The road to launch</div>
+    <h2>Sixteen weeks, with something new working every two.</h2>
+    <div class="journey" style="margin-top:40px">
+      <div class="step"><div class="dot">M0</div><h4>Validated</h4><span>Week 4 · vendor answers, sign-in, teams</span></div>
+      <div class="step hl"><div class="dot">💬</div><h4>Claude on laptops</h4><span>Week 6 · one command, builders talk to Claude</span></div>
+      <div class="step"><div class="dot">M1</div><h4>A team ships</h4><span>Week 10 · repo → push → live app</span></div>
+      <div class="step"><div class="dot">M2</div><h4>A full event</h4><span>Week 12 · many teams, console, close</span></div>
+      <div class="step"><div class="dot">M3</div><h4>Pilot-ready</h4><span>Week 14 · safe, fast, signed</span></div>
+      <div class="step hl"><div class="dot">M4</div><h4>Launch</h4><span>Week 16 · first real build night</span></div>
+    </div>
+    <div class="foot"><span>PathCreators</span><span>14</span></div>
+  </section>
+
+  <!-- 15. Close -->
+  <section class="slide dark">
+    <div class="title-wrap">
+      <div class="kicker">PathCreators</div>
+      <h1>What will you build?</h1>
+      <p class="lead muted" style="margin-top:28px">Help us pilot the first PathCreators build night.<br>Bring a team, an idea, and an evening.</p>
+    </div>
+    <div class="foot"><span>A Pathfinder service · FaithTech</span><span>15</span></div>
+  </section>
+
+</div>
+<div class="progress" id="progress"></div>
+<div class="hud" id="hud"></div>
+<script>
+  (function () {
+    var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+    var i = Math.max(0, Math.min(slides.length - 1, (parseInt(location.hash.slice(1), 10) || 1) - 1));
+    function fit() {
+      var s = Math.min(window.innerWidth / 1600, window.innerHeight / 900);
+      slides.forEach(function (el) { el.style.transform = 'translate(-50%, -50%) scale(' + s + ')'; });
+    }
+    function show(n) {
+      i = Math.max(0, Math.min(slides.length - 1, n));
+      slides.forEach(function (el, k) { el.classList.toggle('active', k === i); });
+      document.getElementById('hud').textContent = (i + 1) + ' / ' + slides.length + '  ·  ← →  ·  F fullscreen';
+      document.getElementById('progress').style.width = ((i + 1) / slides.length * 100) + '%';
+      history.replaceState(null, '', '#' + (i + 1));
+    }
+    document.addEventListener('keydown', function (e) {
+      if (['ArrowRight', 'PageDown', ' ', 'Enter'].indexOf(e.key) > -1) { e.preventDefault(); show(i + 1); }
+      else if (['ArrowLeft', 'PageUp', 'Backspace'].indexOf(e.key) > -1) { e.preventDefault(); show(i - 1); }
+      else if (e.key === 'Home') show(0);
+      else if (e.key === 'End') show(slides.length - 1);
+      else if (e.key === 'f' || e.key === 'F') {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+        else document.exitFullscreen && document.exitFullscreen();
+      }
+    });
+    document.getElementById('deck').addEventListener('click', function (e) {
+      if (e.clientX > window.innerWidth / 3) show(i + 1); else show(i - 1);
+    });
+    window.addEventListener('resize', fit);
+    fit(); show(i);
+  })();
+</script>
+</body>
+</html>

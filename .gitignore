@@ -1,0 +1,46 @@
+# --- Secrets: never commit ---------------------------------------------
+# All local secrets live in ./.secrets/ (see docs/plan/implementation-plan.md §6).
+.secrets/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# --- Python -------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- Node / frontend ----------------------------------------------------
+node_modules/
+dist/
+.vite/
+coverage/
+
+# --- Go / CLI -----------------------------------------------------------
+cli/bin/
+cli/dist/
+
+# --- Infra --------------------------------------------------------------
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+kubeconfig*
+
+# --- OS / editors -------------------------------------------------------
+.DS_Store
+.idea/
+.vscode/
+
+# --- Local agent / tooling state ----------------------------------------
+.cadence/
+.claude/settings.local.json
+.worktrees/

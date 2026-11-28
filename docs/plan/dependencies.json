@@ -1,0 +1,2791 @@
+{
+  "stories": [
+    {
+      "id": "E01.S1",
+      "title": "A developer runs PathCreators locally with one command",
+      "epic": "E01",
+      "sprint": "S0",
+      "wave": 1,
+      "estimate_days": 8.0,
+      "chain_after_days": 80.0,
+      "critical": true,
+      "depends_on": [],
+      "zones": [
+        "root",
+        "be-core",
+        "fe-shell",
+        "cli-core"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E01.S1.T1",
+          "title": "Initialise the git repo and monorepo layout (backend/, frontend/, cli/, infra/, skill/, templates/, config/, docs/adr/) with a root README",
+          "estimate_days": 0.5,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E01.S1.T2",
+          "title": "Secrets convention: `.gitignore` check, `config/secrets.manifest.yaml`, `just check-secrets`, gitleaks pre-commit hook",
+          "estimate_days": 1.0,
+          "deps": [
+            "E01.S1.T1"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E01.S1.T3",
+          "title": "Backend scaffold: uv, FastAPI app factory, pydantic-settings with `secrets_dir=.secrets`, `/healthz`, structlog + request IDs, ruff/mypy/pytest",
+          "estimate_days": 1.0,
+          "deps": [
+            "E01.S1.T2"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E01.S1.T4",
+          "title": "Database layer: async SQLAlchemy 2, Alembic, base model (UUID PKs, timestamps), first migration, testcontainers fixtures",
+          "estimate_days": 1.0,
+          "deps": [
+            "E01.S1.T3"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E01.S1.T5",
+          "title": "Frontend scaffold: Vite + React + TS (pnpm), ESLint/Prettier, Vitest, Tailwind, React Router, TanStack Query; a health page calling the API",
+          "estimate_days": 1.0,
+          "deps": [
+            "E01.S1.T3"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E01.S1.T6",
+          "title": "Creator CLI scaffold: Go module, cobra, `creator version`, GoReleaser config, cross-compile for macOS/Windows/Linux",
+          "estimate_days": 1.0,
+          "deps": [
+            "E01.S1.T1"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E01.S1.T7",
+          "title": "Local stack: docker-compose (Postgres, Redis, Mailpit), justfile (`up`, `test`, `lint`, `check-secrets`), k3d helper script",
+          "estimate_days": 1.0,
+          "deps": [
+            "E01.S1.T3",
+            "E01.S1.T5"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E01.S1.T8",
+          "title": "Engineering conventions: branching, commit style, PR template, review rules, ADR template, parallel-work protocol (dependencies.md)",
+          "estimate_days": 0.5,
+          "deps": [
+            "E01.S1.T1"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E01.S1.T9",
+          "title": "Extension points for parallel work: auto-discovered API routers, `import.meta.glob` frontend routes, team-page section and console panel registries, CLI command / setup-step / doctor-check registries, per-module settings classes, migration-head CI check",
+          "estimate_days": 1.0,
+          "deps": [
+            "E01.S1.T3",
+            "E01.S1.T5",
+            "E01.S1.T6"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E01.S2",
+      "title": "Every merged change is checked and live on staging",
+      "epic": "E01",
+      "sprint": "S0",
+      "wave": 2,
+      "estimate_days": 11.5,
+      "chain_after_days": 57.5,
+      "critical": false,
+      "depends_on": [
+        "E01.S1"
+      ],
+      "zones": [
+        "ci",
+        "infra-tf",
+        "helm-platform"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E01.S2.T1",
+          "title": "PathCreators CI (GitHub Actions): lint, type-check, tests, gitleaks, pip-audit / pnpm audit / govulncheck",
+          "estimate_days": 1.5,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E01.S2.T2",
+          "title": "Environment definitions (local / staging / production), config matrix and domains (D-13 default)",
+          "estimate_days": 0.5,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E01.S2.T3",
+          "title": "Terraform: DO project, VPC, DOKS with system + teams node pools, container registry, managed Postgres ×2 (platform, team DBs), managed Redis, DNS",
+          "estimate_days": 3.0,
+          "deps": [
+            "E01.S2.T2"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E01.S2.T4",
+          "title": "Cluster add-ons: ingress-nginx, cert-manager with wildcard DNS-01, metrics-server",
+          "estimate_days": 2.0,
+          "deps": [
+            "E01.S2.T3"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E01.S2.T5",
+          "title": "PathCreators Helm chart: web, api, worker, gateway; secrets mounted as files with the same names as `.secrets/`",
+          "estimate_days": 2.0,
+          "deps": [
+            "E01.S2.T4"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E01.S2.T6",
+          "title": "CD: build/push images, deploy staging on `main`, production on tag, migrations as a pre-deploy job",
+          "estimate_days": 1.5,
+          "deps": [
+            "E01.S2.T1",
+            "E01.S2.T5"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E01.S2.T7",
+          "title": "OpenAPI → TypeScript client generation wired into the frontend build and CI contract check",
+          "estimate_days": 0.5,
+          "deps": [
+            "E01.S2.T1"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E01.S2.T8",
+          "title": "Backups and a restore drill for the platform DB",
+          "estimate_days": 0.5,
+          "deps": [
+            "E01.S2.T3"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E02.S1",
+      "title": "We know builders can use Claude through our gateway",
+      "epic": "E02",
+      "sprint": "S0",
+      "wave": 2,
+      "estimate_days": 6.5,
+      "chain_after_days": 45.5,
+      "critical": false,
+      "depends_on": [
+        "E01.S1.T1"
+      ],
+      "zones": [],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E02.S1.T1",
+          "title": "Anthropic: confirm terms for a multi-user gateway, set up the Console org + PathCreators workspace + spend limit, ask about non-profit/event credits → ADR-001",
+          "estimate_days": 1.0,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E02.S1.T2",
+          "title": "Spike gateway + Claude Code: streaming, tool use, long sessions, error display; compare with LiteLLM → ADR-002",
+          "estimate_days": 2.0,
+          "deps": [
+            "E02.S1.T1"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E02.S1.T3",
+          "title": "Provider pool spike: Anthropic API key pool, cloud-provider Claude, one non-Claude provider via translation; scripted Claude Code build task per provider; failover → ADR-008",
+          "estimate_days": 2.0,
+          "deps": [
+            "E02.S1.T2"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E02.S1.T4",
+          "title": "Creator branding spike: a wrapper launches Claude Code with a plugin (skill, command, status line, output style, session hook); terms/attribution check → ADR-009",
+          "estimate_days": 1.5,
+          "deps": [
+            "E02.S1.T2"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E02.S2",
+      "title": "We know Mobbin can be shared from one organisation account",
+      "epic": "E02",
+      "sprint": "S0",
+      "wave": 2,
+      "estimate_days": 1.5,
+      "chain_after_days": 22.5,
+      "critical": false,
+      "depends_on": [
+        "E01.S1.T1"
+      ],
+      "zones": [],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E02.S2.T1",
+          "title": "Mobbin: written confirmation of org-account distribution, API/MCP availability, limits, caching → ADR-003",
+          "estimate_days": 1.0,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E02.S2.T2",
+          "title": "Spike: call Mobbin with the org account from a minimal server-side MCP tool",
+          "estimate_days": 0.5,
+          "deps": [
+            "E02.S2.T1"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E02.S4",
+      "title": "We know how users sign in, brainstorm, and trust the installer",
+      "epic": "E02",
+      "sprint": "S0",
+      "wave": 2,
+      "estimate_days": 2.5,
+      "chain_after_days": 66.5,
+      "critical": false,
+      "depends_on": [
+        "E01.S1.T1"
+      ],
+      "zones": [],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E02.S4.T1",
+          "title": "Pathfinder auth discovery with the Pathfinder team: OIDC/OAuth, user identifiers, navigation linking → ADR-006",
+          "estimate_days": 1.0,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E02.S4.T2",
+          "title": "Miro: board-per-team via API from a template, editing without accounts, plan/cost → ADR-007",
+          "estimate_days": 1.0,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E02.S4.T3",
+          "title": "Order the Apple Developer (notarisation) and Windows code-signing certificates",
+          "estimate_days": 0.5,
+          "deps": [],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E03.S1",
+      "title": "We know Pathfinder's brand",
+      "epic": "E03",
+      "sprint": "S0",
+      "wave": 2,
+      "estimate_days": 2.5,
+      "chain_after_days": 72.0,
+      "critical": true,
+      "depends_on": [
+        "E01.S1.T1"
+      ],
+      "zones": [
+        "docs-brand"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E03.S1.T1",
+          "title": "Pathfinder branding guides discovery (agent task): an agent fetches pathfinder.faithtech.com (and faithtech.com) and collects the branding guidelines",
+          "estimate_days": 1.0,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E03.S1.T2",
+          "title": "Review with FaithTech: official logo files and usage rights, confirm or correct the tokens, agree the lockup (\"PathCreators · FaithTech\")",
+          "estimate_days": 0.5,
+          "deps": [
+            "E03.S1.T1"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E03.S1.T3",
+          "title": "Voice & copy guide for new builders (plain language, purpose framing, error-message patterns) for web and CLI",
+          "estimate_days": 1.0,
+          "deps": [
+            "E03.S1.T1"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E02.S3",
+      "title": "We know a team can get a repo and a live app",
+      "epic": "E02",
+      "sprint": "S1",
+      "wave": 3,
+      "estimate_days": 4.5,
+      "chain_after_days": 46.0,
+      "critical": false,
+      "depends_on": [
+        "E01.S2"
+      ],
+      "zones": [],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E02.S3.T1",
+          "title": "GitHub App spike: template repo creation, invite by username, accept webhook, collaborator limits → ADR-004",
+          "estimate_days": 1.5,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E02.S3.T2",
+          "title": "Cluster + DB spike: namespace with quota + network policy, GitHub Actions deploy, wildcard TLS, per-team DB, cost per team → ADR-005",
+          "estimate_days": 3.0,
+          "deps": [
+            "E02.S3.T1"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E03.S2",
+      "title": "A participant sees a branded, accessible PathCreators shell",
+      "epic": "E03",
+      "sprint": "S1",
+      "wave": 3,
+      "estimate_days": 5.5,
+      "chain_after_days": 69.5,
+      "critical": true,
+      "depends_on": [
+        "E01.S1",
+        "E03.S1"
+      ],
+      "zones": [
+        "fe-shell",
+        "fe-components"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E03.S2.T1",
+          "title": "Tokens → Tailwind theme + CSS variables (light/dark), fonts, favicon",
+          "estimate_days": 1.0,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E03.S2.T2",
+          "title": "Themed component library (shadcn/ui) with a component gallery page",
+          "estimate_days": 3.0,
+          "deps": [
+            "E03.S2.T1"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E03.S2.T3",
+          "title": "App shell: header with Pathfinder link + lockup, responsive layout, skip links, focus styles; axe check in CI",
+          "estimate_days": 1.5,
+          "deps": [
+            "E03.S2.T2"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E14.S3",
+      "title": "We see problems before teams do",
+      "epic": "E14",
+      "sprint": "S6",
+      "wave": 3,
+      "estimate_days": 2.0,
+      "chain_after_days": 9.5,
+      "critical": false,
+      "depends_on": [
+        "E01.S2"
+      ],
+      "zones": [
+        "helm-platform",
+        "infra-tf"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E14.S3.T1",
+          "title": "Metrics, dashboards, Sentry, uptime checks, SLO alerts",
+          "estimate_days": 2.0,
+          "deps": [],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E02.S5",
+      "title": "Go / no-go on the architecture (M0)",
+      "epic": "E02",
+      "sprint": "S1",
+      "wave": 4,
+      "estimate_days": 0.5,
+      "chain_after_days": 0.5,
+      "critical": false,
+      "depends_on": [
+        "E02.S1",
+        "E02.S2",
+        "E02.S3",
+        "E02.S4"
+      ],
+      "zones": [
+        "docs-requirements"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E02.S5.T1",
+          "title": "M0 review: go/no-go, update requirements-v2 (decisions, assumptions, risks)",
+          "estimate_days": 0.5,
+          "deps": [],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E04.S1",
+      "title": "I sign in with my Pathfinder account",
+      "epic": "E04",
+      "sprint": "S1",
+      "wave": 4,
+      "estimate_days": 4.0,
+      "chain_after_days": 64.0,
+      "critical": true,
+      "depends_on": [
+        "E01.S1",
+        "E02.S4",
+        "E03.S2"
+      ],
+      "zones": [
+        "be-auth",
+        "fe-shell"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E04.S1.T1",
+          "title": "OIDC sign-in via Authlib, server-side sessions, logout; dev-only local login",
+          "estimate_days": 2.0,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E04.S1.T2",
+          "title": "User/role model and permission guards (participant, builder, leader, event manager, admin)",
+          "estimate_days": 1.5,
+          "deps": [
+            "E04.S1.T1"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E04.S1.T3",
+          "title": "Frontend: sign-in/out, current user, role-aware navigation",
+          "estimate_days": 0.5,
+          "deps": [
+            "E04.S1.T2"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E04.S2",
+      "title": "An event manager sets up an event",
+      "epic": "E04",
+      "sprint": "S1",
+      "wave": 5,
+      "estimate_days": 5.0,
+      "chain_after_days": 60.0,
+      "critical": true,
+      "depends_on": [
+        "E04.S1"
+      ],
+      "zones": [
+        "domain-events",
+        "be-audit",
+        "fe-events"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E04.S2.T1",
+          "title": "Event model, migration and API with validation",
+          "estimate_days": 1.5,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E04.S2.T2",
+          "title": "Audit log service + hooks (first used by event actions)",
+          "estimate_days": 1.0,
+          "deps": [
+            "E04.S2.T1"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E04.S2.T3",
+          "title": "Capacity estimate and warning against configured upstream capacity",
+          "estimate_days": 1.0,
+          "deps": [
+            "E04.S2.T1"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E04.S2.T4",
+          "title": "Frontend: event list, create/edit form, capacity warning",
+          "estimate_days": 1.5,
+          "deps": [
+            "E04.S2.T1"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E04.S3",
+      "title": "A leader forms a team and invites members",
+      "epic": "E04",
+      "sprint": "S1",
+      "wave": 6,
+      "estimate_days": 7.5,
+      "chain_after_days": 55.0,
+      "critical": true,
+      "depends_on": [
+        "E04.S2"
+      ],
+      "zones": [
+        "domain-teams",
+        "be-email",
+        "fe-team-page-shell"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E04.S3.T1",
+          "title": "Team and Membership models + registration API with the one-team-per-event rule",
+          "estimate_days": 1.0,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E04.S3.T2",
+          "title": "Email service behind an SMTP interface, templates, Mailpit locally",
+          "estimate_days": 1.5,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E04.S3.T3",
+          "title": "Invites (email + join link) with max size; join flow API",
+          "estimate_days": 1.5,
+          "deps": [
+            "E04.S3.T1",
+            "E04.S3.T2"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E04.S3.T4",
+          "title": "Participant/builder flag with edit rules; leadership transfer; withdrawal",
+          "estimate_days": 1.5,
+          "deps": [
+            "E04.S3.T3"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E04.S3.T5",
+          "title": "Frontend: register team, join flow, member management, basic team page",
+          "estimate_days": 2.0,
+          "deps": [
+            "E04.S3.T3"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E05.S1",
+      "title": "I complete my intake",
+      "epic": "E05",
+      "sprint": "S2",
+      "wave": 7,
+      "estimate_days": 3.0,
+      "chain_after_days": 34.5,
+      "critical": false,
+      "depends_on": [
+        "E04.S3"
+      ],
+      "zones": [
+        "domain-intake",
+        "fe-intake"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E05.S1.T1",
+          "title": "Intake model + API (member intake, team project summary)",
+          "estimate_days": 1.0,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E05.S1.T2",
+          "title": "Frontend: intake wizard (multi-step, save-as-you-go)",
+          "estimate_days": 2.0,
+          "deps": [
+            "E05.S1.T1"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E05.S4",
+      "title": "The event manager approves teams",
+      "epic": "E05",
+      "sprint": "S2",
+      "wave": 7,
+      "estimate_days": 1.5,
+      "chain_after_days": 47.5,
+      "critical": true,
+      "depends_on": [
+        "E04.S3"
+      ],
+      "zones": [
+        "domain-teams",
+        "fe-events"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E05.S4.T1",
+          "title": "Approval API (manual + auto-approve setting) emitting `team.approved`",
+          "estimate_days": 1.0,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E05.S4.T2",
+          "title": "Frontend: approve/reject on the event's team list",
+          "estimate_days": 0.5,
+          "deps": [
+            "E05.S4.T1"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E05.S2",
+      "title": "I give my GitHub username",
+      "epic": "E05",
+      "sprint": "S2",
+      "wave": 8,
+      "estimate_days": 1.5,
+      "chain_after_days": 31.5,
+      "critical": false,
+      "depends_on": [
+        "E05.S1"
+      ],
+      "zones": [
+        "domain-intake",
+        "fe-intake",
+        "int-github"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E05.S2.T1",
+          "title": "GitHub username validation via the GitHub API; store username + user ID; rename handling",
+          "estimate_days": 1.0,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E05.S2.T2",
+          "title": "Frontend: GitHub step in the wizard with help copy from the voice guide",
+          "estimate_days": 0.5,
+          "deps": [
+            "E05.S2.T1"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E06.S1",
+      "title": "A builder signs in from the terminal",
+      "epic": "E06",
+      "sprint": "S2",
+      "wave": 8,
+      "estimate_days": 7.0,
+      "chain_after_days": 46.0,
+      "critical": true,
+      "depends_on": [
+        "E05.S4"
+      ],
+      "zones": [
+        "be-device-auth",
+        "cli-core"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E06.S1.T1",
+          "title": "BuilderToken model; device authorization endpoints (RFC 8628); browser approval page",
+          "estimate_days": 2.5,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E06.S1.T2",
+          "title": "Creator `login` / `whoami` / `token`, keychain storage (go-keyring)",
+          "estimate_days": 2.0,
+          "deps": [
+            "E06.S1.T1"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E06.S1.T3",
+          "title": "Bootstrap one-liners (`sh`, PowerShell) + download endpoint with checksums",
+          "estimate_days": 1.5,
+          "deps": [
+            "E06.S1.T2"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E06.S1.T4",
+          "title": "Frontend: \"Install / connect Claude Code\" section on the team page, per OS",
+          "estimate_days": 1.0,
+          "deps": [
+            "E06.S1.T3"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E07.S1",
+      "title": "An approved team gets its environment automatically",
+      "epic": "E07",
+      "sprint": "S3",
+      "wave": 8,
+      "estimate_days": 11.5,
+      "chain_after_days": 41.5,
+      "critical": false,
+      "depends_on": [
+        "E01.S2",
+        "E02.S3",
+        "E05.S4"
+      ],
+      "zones": [
+        "orchestrator-core",
+        "int-k8s",
+        "helm-team"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E07.S1.T1",
+          "title": "TeamEnvironment state machine (§6.2) + reconciler framework on Procrastinate",
+          "estimate_days": 1.5,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E07.S1.T2",
+          "title": "Team namespace Helm chart: ResourceQuota, LimitRange, default-deny NetworkPolicy, deploy ServiceAccount + RBAC",
+          "estimate_days": 2.0,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E07.S1.T3",
+          "title": "Namespace reconciler (Kubernetes client)",
+          "estimate_days": 2.0,
+          "deps": [
+            "E07.S1.T1",
+            "E07.S1.T2"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E07.S1.T4",
+          "title": "Team database reconciler (DB + role + size limit + namespace Secret)",
+          "estimate_days": 2.0,
+          "deps": [
+            "E07.S1.T1"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E07.S1.T5",
+          "title": "Retries, failure isolation, alerts; console status + retry / re-provision actions",
+          "estimate_days": 2.0,
+          "deps": [
+            "E07.S1.T3",
+            "E07.S1.T4"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E07.S1.T6",
+          "title": "Integration tests on k3d + local Postgres (multi-team, failure injection, isolation)",
+          "estimate_days": 2.0,
+          "deps": [
+            "E07.S1.T5"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E05.S3",
+      "title": "The event manager knows who is coming",
+      "epic": "E05",
+      "sprint": "S2",
+      "wave": 9,
+      "estimate_days": 4.0,
+      "chain_after_days": 18.0,
+      "critical": false,
+      "depends_on": [
+        "E05.S2"
+      ],
+      "zones": [
+        "be-jobs",
+        "fe-console-shell"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E05.S3.T1",
+          "title": "Background jobs: Procrastinate worker entrypoint, retries with backoff, periodic tasks",
+          "estimate_days": 1.0,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E05.S3.T2",
+          "title": "Intake summary API",
+          "estimate_days": 0.5,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E05.S3.T3",
+          "title": "Frontend: event intake summary (the first console screen)",
+          "estimate_days": 1.5,
+          "deps": [
+            "E05.S3.T2"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E05.S3.T4",
+          "title": "Reminder job (T-7 / T-2, configurable)",
+          "estimate_days": 1.0,
+          "deps": [
+            "E05.S3.T1"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E06.S2",
+      "title": "Claude Code works through PathCreators",
+      "epic": "E06",
+      "sprint": "S2",
+      "wave": 9,
+      "estimate_days": 9.5,
+      "chain_after_days": 39.0,
+      "critical": true,
+      "depends_on": [
+        "E01.S2",
+        "E02.S1",
+        "E06.S1"
+      ],
+      "zones": [
+        "be-credentials",
+        "gateway-core",
+        "gateway-proxy",
+        "gateway-providers"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E06.S2.T1",
+          "title": "Encrypted org-credential store (envelope encryption, AES-GCM) + write-only admin API/screen",
+          "estimate_days": 2.0,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E06.S2.T2",
+          "title": "Gateway service: separate entrypoint, Redis, access-check pipeline (token → builder → team approved)",
+          "estimate_days": 2.0,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E06.S2.T3",
+          "title": "Gateway proxy with a provider-adapter interface; first adapter: Anthropic API key pool (SSE passthrough, header handling, model allow-list/mapping)",
+          "estimate_days": 3.0,
+          "deps": [
+            "E06.S2.T1",
+            "E06.S2.T2"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E06.S2.T4",
+          "title": "`creator setup`: install/verify Claude Code and write its settings (base URL, `apiKeyHelper` → `creator token`)",
+          "estimate_days": 2.0,
+          "deps": [
+            "E06.S2.T3"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E06.S2.T5",
+          "title": "No-content-logging guarantee with tests",
+          "estimate_days": 0.5,
+          "deps": [
+            "E06.S2.T3"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E07.S2",
+      "title": "The leader creates the repository and everyone is invited",
+      "epic": "E07",
+      "sprint": "S4",
+      "wave": 9,
+      "estimate_days": 8.0,
+      "chain_after_days": 30.0,
+      "critical": false,
+      "depends_on": [
+        "E02.S3",
+        "E05.S2",
+        "E07.S1"
+      ],
+      "zones": [
+        "orchestrator-core",
+        "int-github",
+        "template-repo"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E07.S2.T1",
+          "title": "GitHub App on the FaithTech org: permissions, installation, webhook endpoint with signature verification",
+          "estimate_days": 1.0,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E07.S2.T2",
+          "title": "Starter template repo v1: skill-friendly structure, Dockerfile, beginner README",
+          "estimate_days": 1.5,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E07.S2.T3",
+          "title": "Create-repository API + job: template, secrets/variables, invites, state → Ready",
+          "estimate_days": 2.0,
+          "deps": [
+            "E07.S2.T1",
+            "E07.S2.T2"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E07.S2.T4",
+          "title": "Precondition listing + automatic back-fill invites",
+          "estimate_days": 1.0,
+          "deps": [
+            "E07.S2.T3"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E07.S2.T5",
+          "title": "Invite status via webhooks (+ polling fallback) and resend",
+          "estimate_days": 1.0,
+          "deps": [
+            "E07.S2.T3"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E07.S2.T6",
+          "title": "Frontend: Create repository button, name suggestion, invite list with resend",
+          "estimate_days": 1.5,
+          "deps": [
+            "E07.S2.T3",
+            "E07.S2.T5"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E08.S1",
+      "title": "Each team has its own board",
+      "epic": "E08",
+      "sprint": "S4",
+      "wave": 9,
+      "estimate_days": 2.5,
+      "chain_after_days": 14.0,
+      "critical": false,
+      "depends_on": [
+        "E02.S4",
+        "E07.S1"
+      ],
+      "zones": [],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E08.S1.T1",
+          "title": "Miro integration per ADR-007: board-per-team reconciler from a template, sharing settings",
+          "estimate_days": 2.0,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E08.S1.T2",
+          "title": "Embed the board on the team page",
+          "estimate_days": 0.5,
+          "deps": [
+            "E08.S1.T1"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E06.S3",
+      "title": "Each team uses its fair share",
+      "epic": "E06",
+      "sprint": "S3",
+      "wave": 10,
+      "estimate_days": 6.5,
+      "chain_after_days": 29.5,
+      "critical": true,
+      "depends_on": [
+        "E06.S2"
+      ],
+      "zones": [
+        "gateway-core",
+        "gateway-proxy",
+        "gateway-metering",
+        "be-pricing"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E06.S3.T1",
+          "title": "Usage metering from (streamed) responses + model price table",
+          "estimate_days": 2.0,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E06.S3.T2",
+          "title": "Quota reconciler on `team.approved` (event defaults)",
+          "estimate_days": 0.5,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E06.S3.T3",
+          "title": "Per-team quotas, token-bucket rate limits, upstream load spreading",
+          "estimate_days": 2.0,
+          "deps": [
+            "E06.S3.T1"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E06.S3.T4",
+          "title": "Error mapping into messages Claude Code shows (quota, suspended, closed)",
+          "estimate_days": 1.0,
+          "deps": [
+            "E06.S3.T3"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E06.S3.T5",
+          "title": "Quota API + team page bar + `creator status`",
+          "estimate_days": 1.0,
+          "deps": [
+            "E06.S3.T3"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E06.S5",
+      "title": "My setup is safe, repeatable and reversible",
+      "epic": "E06",
+      "sprint": "S3",
+      "wave": 10,
+      "estimate_days": 4.0,
+      "chain_after_days": 27.0,
+      "critical": false,
+      "depends_on": [
+        "E06.S2"
+      ],
+      "zones": [
+        "cli-core"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E06.S5.T1",
+          "title": "Plan/preview of changes; `sign-out` and `uninstall`",
+          "estimate_days": 1.5,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E06.S5.T2",
+          "title": "Idempotent re-run / repair mode",
+          "estimate_days": 1.0,
+          "deps": [
+            "E06.S5.T1"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E06.S5.T3",
+          "title": "`doctor` command (extended by later stories for repo and MCP checks)",
+          "estimate_days": 1.5,
+          "deps": [
+            "E06.S5.T2"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E07.S4",
+      "title": "A push puts our app live",
+      "epic": "E07",
+      "sprint": "S4",
+      "wave": 10,
+      "estimate_days": 4.5,
+      "chain_after_days": 22.0,
+      "critical": false,
+      "depends_on": [
+        "E07.S2"
+      ],
+      "zones": [
+        "template-repo",
+        "helm-team"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E07.S4.T1",
+          "title": "Template deploy workflow: build, push, deploy, report status to PathCreators",
+          "estimate_days": 3.0,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E07.S4.T2",
+          "title": "Per-team ingress + TLS host in the namespace chart",
+          "estimate_days": 0.5,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E07.S4.T3",
+          "title": "Deployment records + status/URL on the team page",
+          "estimate_days": 1.0,
+          "deps": [
+            "E07.S4.T1"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E07.S6",
+      "title": "Repo access follows team membership",
+      "epic": "E07",
+      "sprint": "S4",
+      "wave": 10,
+      "estimate_days": 1.5,
+      "chain_after_days": 14.0,
+      "critical": false,
+      "depends_on": [
+        "E07.S2"
+      ],
+      "zones": [
+        "int-github"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E07.S6.T1",
+          "title": "Membership sync job (join / leave / username change)",
+          "estimate_days": 1.5,
+          "deps": [],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E14.S5",
+      "title": "Personal data is handled responsibly",
+      "epic": "E14",
+      "sprint": "S6",
+      "wave": 10,
+      "estimate_days": 1.0,
+      "chain_after_days": 8.5,
+      "critical": false,
+      "depends_on": [
+        "E05.S3"
+      ],
+      "zones": [],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E14.S5.T1",
+          "title": "Retention jobs + export/delete",
+          "estimate_days": 1.0,
+          "deps": [],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E06.S4",
+      "title": "Access follows the event window",
+      "epic": "E06",
+      "sprint": "S3",
+      "wave": 11,
+      "estimate_days": 2.5,
+      "chain_after_days": 16.5,
+      "critical": false,
+      "depends_on": [
+        "E06.S3"
+      ],
+      "zones": [
+        "gateway-core",
+        "domain-events",
+        "fe-events"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E06.S4.T1",
+          "title": "Window checks in the access pipeline with event-driven cache invalidation",
+          "estimate_days": 1.0,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E06.S4.T2",
+          "title": "Close-early / extend window API + controls on the event screen",
+          "estimate_days": 0.5,
+          "deps": [
+            "E06.S4.T1"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E06.S4.T3",
+          "title": "Suspend/restore API + buttons (builder, team)",
+          "estimate_days": 1.0,
+          "deps": [
+            "E06.S4.T1"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E06.S6",
+      "title": "Builders work in Creator, the branded terminal",
+      "epic": "E06",
+      "sprint": "S3",
+      "wave": 11,
+      "estimate_days": 7.5,
+      "chain_after_days": 23.0,
+      "critical": true,
+      "depends_on": [
+        "E02.S1",
+        "E06.S3",
+        "E06.S5"
+      ],
+      "zones": [
+        "cli-core",
+        "creator-plugin"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E06.S6.T1",
+          "title": "`creator` launcher: banner, pre-flight checks with auto-fix, launch Claude Code in the team repo",
+          "estimate_days": 2.0,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E06.S6.T2",
+          "title": "FaithTech Claude Code plugin: packaging + versioning, output style, session hooks (welcome, purpose reminder)",
+          "estimate_days": 2.0,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E06.S6.T3",
+          "title": "Status line command (team · budget · window), backed by a cached PathCreators API",
+          "estimate_days": 1.0,
+          "deps": [
+            "E06.S6.T2"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E06.S6.T4",
+          "title": "Plugin commands `/status` and `/help-me`",
+          "estimate_days": 1.0,
+          "deps": [
+            "E06.S6.T2"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E06.S6.T5",
+          "title": "`creator update`, event version pinning, plain-`claude` parity check",
+          "estimate_days": 1.0,
+          "deps": [
+            "E06.S6.T1",
+            "E06.S6.T2"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E06.S6.T6",
+          "title": "Attribution and terms checklist (CRT-07), privacy note for session metadata (CRT-09)",
+          "estimate_days": 0.5,
+          "deps": [
+            "E06.S6.T1"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E06.S7",
+      "title": "Each request goes to the best available provider",
+      "epic": "E06",
+      "sprint": "S4",
+      "wave": 11,
+      "estimate_days": 11.0,
+      "chain_after_days": 21.5,
+      "critical": false,
+      "depends_on": [
+        "E02.S1",
+        "E06.S3"
+      ],
+      "zones": [
+        "gateway-proxy",
+        "gateway-providers",
+        "gateway-metering",
+        "be-pricing"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E06.S7.T1",
+          "title": "Upstream + RoutingPolicy model and admin API (write-only credentials)",
+          "estimate_days": 1.5,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E06.S7.T2",
+          "title": "Router: tiers, load spreading, health checks, retry-with-failover",
+          "estimate_days": 2.5,
+          "deps": [
+            "E06.S7.T1"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E06.S7.T3",
+          "title": "Cloud-provider Claude adapter (Bedrock / Vertex)",
+          "estimate_days": 1.5,
+          "deps": [
+            "E06.S7.T2"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E06.S7.T4",
+          "title": "Translation adapter for other providers (Anthropic Messages ⇄ provider API, streaming, tool use) + capability tagging",
+          "estimate_days": 3.0,
+          "deps": [
+            "E06.S7.T2"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E06.S7.T5",
+          "title": "Per-upstream metering and price tables",
+          "estimate_days": 1.0,
+          "deps": [
+            "E06.S7.T2"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E06.S7.T6",
+          "title": "Fault-injection and capability test suite (scripted Claude Code task per provider)",
+          "estimate_days": 1.5,
+          "deps": [
+            "E06.S7.T3",
+            "E06.S7.T4"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E07.S3",
+      "title": "I get the team repo on my laptop",
+      "epic": "E07",
+      "sprint": "S4",
+      "wave": 11,
+      "estimate_days": 2.5,
+      "chain_after_days": 14.0,
+      "critical": false,
+      "depends_on": [
+        "E06.S5",
+        "E07.S2"
+      ],
+      "zones": [],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E07.S3.T1",
+          "title": "CLI GitHub step: invite check + guidance, git auth, clone; `doctor` repo checks",
+          "estimate_days": 2.0,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E07.S3.T2",
+          "title": "Team page: invite and clone items in the builder's steps",
+          "estimate_days": 0.5,
+          "deps": [
+            "E07.S3.T1"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E07.S5",
+      "title": "Our app uses its own database",
+      "epic": "E07",
+      "sprint": "S4",
+      "wave": 11,
+      "estimate_days": 2.0,
+      "chain_after_days": 17.5,
+      "critical": false,
+      "depends_on": [
+        "E07.S4"
+      ],
+      "zones": [
+        "template-repo"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E07.S5.T1",
+          "title": "Template: local Postgres compose, migration convention, pipeline migration step, DB secret wiring",
+          "estimate_days": 1.5,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E07.S5.T2",
+          "title": "DB size monitoring + console flag",
+          "estimate_days": 0.5,
+          "deps": [],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E10.S1",
+      "title": "I ask Claude for design inspiration",
+      "epic": "E10",
+      "sprint": "S5",
+      "wave": 11,
+      "estimate_days": 7.0,
+      "chain_after_days": 21.0,
+      "critical": false,
+      "depends_on": [
+        "E02.S2",
+        "E06.S3",
+        "E06.S5"
+      ],
+      "zones": [
+        "gateway-core",
+        "gateway-metering"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E10.S1.T1",
+          "title": "MCP server (official SDK, Streamable HTTP) in the gateway with builder-token auth",
+          "estimate_days": 1.5,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E10.S1.T2",
+          "title": "Mobbin tools via the org account (ADR-003)",
+          "estimate_days": 3.0,
+          "deps": [
+            "E10.S1.T1"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E10.S1.T3",
+          "title": "Design quotas, window checks, metering",
+          "estimate_days": 1.0,
+          "deps": [
+            "E10.S1.T2"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E10.S1.T4",
+          "title": "Licence guardrails (aggregate limits, caching rules)",
+          "estimate_days": 0.5,
+          "deps": [
+            "E10.S1.T2"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E10.S1.T5",
+          "title": "Creator registers MCP servers (`claude mcp add`) + `doctor` check",
+          "estimate_days": 1.0,
+          "deps": [
+            "E10.S1.T1"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E11.S2",
+      "title": "I can get help when I'm stuck",
+      "epic": "E11",
+      "sprint": "S5",
+      "wave": 11,
+      "estimate_days": 2.0,
+      "chain_after_days": 9.5,
+      "critical": false,
+      "depends_on": [
+        "E06.S5"
+      ],
+      "zones": [
+        "fe-console-shell"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E11.S2.T1",
+          "title": "Help request API + Get help UI + `doctor --send`",
+          "estimate_days": 1.0,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E11.S2.T2",
+          "title": "Console help inbox (assign, status)",
+          "estimate_days": 1.0,
+          "deps": [
+            "E11.S2.T1"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E12.S1",
+      "title": "I see every team's readiness and usage",
+      "epic": "E12",
+      "sprint": "S5",
+      "wave": 11,
+      "estimate_days": 3.0,
+      "chain_after_days": 14.0,
+      "critical": false,
+      "depends_on": [
+        "E05.S3",
+        "E06.S3",
+        "E07.S4"
+      ],
+      "zones": [
+        "fe-console-shell"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E12.S1.T1",
+          "title": "Overview API with aggregated per-team status (performance-tested at 50 teams)",
+          "estimate_days": 1.5,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E12.S1.T2",
+          "title": "Frontend overview table with filters",
+          "estimate_days": 1.5,
+          "deps": [
+            "E12.S1.T1"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E13.S3",
+      "title": "No team exceeds its budget",
+      "epic": "E13",
+      "sprint": "S5",
+      "wave": 11,
+      "estimate_days": 2.5,
+      "chain_after_days": 2.5,
+      "critical": false,
+      "depends_on": [
+        "E06.S3",
+        "E07.S1"
+      ],
+      "zones": [
+        "domain-events",
+        "fe-events"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E13.S3.T1",
+          "title": "Cost model + event-setup validation",
+          "estimate_days": 1.0,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E13.S3.T2",
+          "title": "Spend estimates per team/event on the console",
+          "estimate_days": 1.5,
+          "deps": [
+            "E13.S3.T1"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E09.S1",
+      "title": "A new builder is guided by the FaithTech skill",
+      "epic": "E09",
+      "sprint": "S4",
+      "wave": 12,
+      "estimate_days": 7.0,
+      "chain_after_days": 15.5,
+      "critical": true,
+      "depends_on": [
+        "E03.S1",
+        "E06.S6"
+      ],
+      "zones": [
+        "skill",
+        "creator-plugin"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E09.S1.T1",
+          "title": "Skill outline and pedagogy (new vs. experienced builders), agreed with FaithTech",
+          "estimate_days": 1.5,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E09.S1.T2",
+          "title": "Write SKILL.md and supporting files",
+          "estimate_days": 3.0,
+          "deps": [
+            "E09.S1.T1"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E09.S1.T3",
+          "title": "Environment-specific guidance aligned with the template, pipeline and DB",
+          "estimate_days": 1.0,
+          "deps": [
+            "E09.S1.T2",
+            "E07.S5"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E09.S1.T4",
+          "title": "Versioning: skill bundled in the FaithTech plugin at the event's pinned version, installed by Creator, + `doctor` check",
+          "estimate_days": 1.5,
+          "deps": [
+            "E09.S1.T2"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E10.S2",
+      "title": "Claude knows my team's environment",
+      "epic": "E10",
+      "sprint": "S5",
+      "wave": 12,
+      "estimate_days": 3.5,
+      "chain_after_days": 14.0,
+      "critical": false,
+      "depends_on": [
+        "E07.S4",
+        "E10.S1"
+      ],
+      "zones": [
+        "int-k8s",
+        "int-github"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E10.S2.T1",
+          "title": "Log and build-output retrieval (cluster + GitHub) with per-team scoping",
+          "estimate_days": 1.0,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E10.S2.T2",
+          "title": "PathCreators MCP tools: profile, app URL, deploy status, logs",
+          "estimate_days": 2.5,
+          "deps": [
+            "E10.S2.T1"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E10.S4",
+      "title": "Creator commands for inspiration and shipping",
+      "epic": "E10",
+      "sprint": "S5",
+      "wave": 12,
+      "estimate_days": 3.0,
+      "chain_after_days": 3.0,
+      "critical": false,
+      "depends_on": [
+        "E06.S6",
+        "E07.S4",
+        "E10.S1"
+      ],
+      "zones": [
+        "creator-plugin"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E10.S4.T1",
+          "title": "`/inspire` command (design gateway)",
+          "estimate_days": 1.0,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E10.S4.T2",
+          "title": "`/ship` command (commit, push, follow deploy, explain failures)",
+          "estimate_days": 1.5,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E10.S4.T3",
+          "title": "Status line: last deploy + app URL",
+          "estimate_days": 0.5,
+          "deps": [],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E11.S1",
+      "title": "My team page tells me what to do next",
+      "epic": "E11",
+      "sprint": "S5",
+      "wave": 12,
+      "estimate_days": 4.0,
+      "chain_after_days": 11.5,
+      "critical": false,
+      "depends_on": [
+        "E07.S3",
+        "E07.S4",
+        "E08.S1"
+      ],
+      "zones": [
+        "fe-team-page-shell"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E11.S1.T1",
+          "title": "Team page consolidation and layout across all sections",
+          "estimate_days": 1.5,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E11.S1.T2",
+          "title": "Readiness checklist with live status",
+          "estimate_days": 1.0,
+          "deps": [
+            "E11.S1.T1"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E11.S1.T3",
+          "title": "Quick-start content (purpose of each tool) to the voice guide",
+          "estimate_days": 1.5,
+          "deps": [],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E12.S2",
+      "title": "I can act on any team",
+      "epic": "E12",
+      "sprint": "S5",
+      "wave": 12,
+      "estimate_days": 3.0,
+      "chain_after_days": 3.0,
+      "critical": false,
+      "depends_on": [
+        "E04.S2",
+        "E12.S1"
+      ],
+      "zones": [
+        "fe-console-shell"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E12.S2.T1",
+          "title": "Per-team action bar with confirmations (reusing story APIs)",
+          "estimate_days": 2.0,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E12.S2.T2",
+          "title": "Audit log viewer",
+          "estimate_days": 1.0,
+          "deps": [],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E12.S3",
+      "title": "Problems reach me before teams notice",
+      "epic": "E12",
+      "sprint": "S6",
+      "wave": 12,
+      "estimate_days": 2.5,
+      "chain_after_days": 11.0,
+      "critical": false,
+      "depends_on": [
+        "E06.S3",
+        "E12.S1"
+      ],
+      "zones": [],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E12.S3.T1",
+          "title": "Alert rules + delivery (email, chat webhook)",
+          "estimate_days": 1.5,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E12.S3.T2",
+          "title": "Builder-token anomaly detection + console flag",
+          "estimate_days": 1.0,
+          "deps": [],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E12.S4",
+      "title": "Admins manage providers, models, prices and credentials",
+      "epic": "E12",
+      "sprint": "S6",
+      "wave": 12,
+      "estimate_days": 2.5,
+      "chain_after_days": 9.0,
+      "critical": false,
+      "depends_on": [
+        "E06.S7"
+      ],
+      "zones": [
+        "be-credentials",
+        "be-pricing",
+        "gateway-providers"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E12.S4.T1",
+          "title": "Admin screens: upstream pool, routing policies, models, prices, capacity, credential rotation",
+          "estimate_days": 2.5,
+          "deps": [],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E13.S1",
+      "title": "Access ends when the event ends",
+      "epic": "E13",
+      "sprint": "S5",
+      "wave": 12,
+      "estimate_days": 1.5,
+      "chain_after_days": 14.0,
+      "critical": false,
+      "depends_on": [
+        "E04.S3",
+        "E06.S4"
+      ],
+      "zones": [
+        "gateway-core"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E13.S1.T1",
+          "title": "Close job: gateway cut-off (AI + design), token revocation",
+          "estimate_days": 1.0,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E13.S1.T2",
+          "title": "Close reminders (T-24 h, T-1 h)",
+          "estimate_days": 0.5,
+          "deps": [],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E14.S2",
+      "title": "The gateway stays fast under event load",
+      "epic": "E14",
+      "sprint": "S6",
+      "wave": 12,
+      "estimate_days": 3.0,
+      "chain_after_days": 10.5,
+      "critical": false,
+      "depends_on": [
+        "E06.S4",
+        "E06.S7"
+      ],
+      "zones": [
+        "helm-platform",
+        "gateway-proxy"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E14.S2.T1",
+          "title": "Gateway HA: replicas, PDB, readiness gates, graceful draining",
+          "estimate_days": 1.0,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E14.S2.T2",
+          "title": "k6 load test + tuning",
+          "estimate_days": 2.0,
+          "deps": [
+            "E14.S2.T1"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E14.S4",
+      "title": "Creator is trusted on every supported OS",
+      "epic": "E14",
+      "sprint": "S6",
+      "wave": 12,
+      "estimate_days": 5.0,
+      "chain_after_days": 12.5,
+      "critical": false,
+      "depends_on": [
+        "E02.S4",
+        "E06.S6"
+      ],
+      "zones": [
+        "ci"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E14.S4.T1",
+          "title": "Release pipeline with signing and notarisation",
+          "estimate_days": 2.0,
+          "deps": [
+            "E02.S4.T3"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E14.S4.T2",
+          "title": "Device test matrix and fixes",
+          "estimate_days": 2.0,
+          "deps": [
+            "E14.S4.T1"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E14.S4.T3",
+          "title": "Scheduled compatibility smoke test: Creator + plugin vs. the latest Claude Code release",
+          "estimate_days": 1.0,
+          "deps": [
+            "E14.S4.T1"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E09.S2",
+      "title": "The skill is proven and approved",
+      "epic": "E09",
+      "sprint": "S6",
+      "wave": 13,
+      "estimate_days": 2.0,
+      "chain_after_days": 8.5,
+      "critical": true,
+      "depends_on": [
+        "E09.S1"
+      ],
+      "zones": [
+        "skill"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E09.S2.T1",
+          "title": "Dry runs with a new and an experienced builder; revise",
+          "estimate_days": 1.5,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E09.S2.T2",
+          "title": "FaithTech content review and approval",
+          "estimate_days": 0.5,
+          "deps": [
+            "E09.S2.T1"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E10.S3",
+      "title": "Participants browse inspiration on the team page (Should)",
+      "epic": "E10",
+      "sprint": "S7",
+      "wave": 13,
+      "estimate_days": 2.0,
+      "chain_after_days": 2.0,
+      "critical": false,
+      "depends_on": [
+        "E10.S1",
+        "E11.S1"
+      ],
+      "zones": [],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E10.S3.T1",
+          "title": "Team-page inspiration search through the design gateway",
+          "estimate_days": 2.0,
+          "deps": [],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E11.S3",
+      "title": "Everyone can use it",
+      "epic": "E11",
+      "sprint": "S6",
+      "wave": 13,
+      "estimate_days": 1.0,
+      "chain_after_days": 7.5,
+      "critical": false,
+      "depends_on": [
+        "E11.S1",
+        "E11.S2"
+      ],
+      "zones": [
+        "fe-shell",
+        "fe-components",
+        "fe-team-page-shell",
+        "fe-intake",
+        "fe-events",
+        "fe-console-shell"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E11.S3.T1",
+          "title": "Accessibility audit and fixes on key flows",
+          "estimate_days": 1.0,
+          "deps": [],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E13.S2",
+      "title": "Team work is kept or retired per policy",
+      "epic": "E13",
+      "sprint": "S6",
+      "wave": 13,
+      "estimate_days": 4.0,
+      "chain_after_days": 12.5,
+      "critical": false,
+      "depends_on": [
+        "E07.S5",
+        "E07.S6",
+        "E13.S1"
+      ],
+      "zones": [
+        "orchestrator-core",
+        "int-github"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E13.S2.T1",
+          "title": "Close policy engine (repo, app, DB timers and actions)",
+          "estimate_days": 3.0,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E13.S2.T2",
+          "title": "Close report",
+          "estimate_days": 1.0,
+          "deps": [
+            "E13.S2.T1"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E14.S1",
+      "title": "Teams can't reach each other",
+      "epic": "E14",
+      "sprint": "S6",
+      "wave": 13,
+      "estimate_days": 3.0,
+      "chain_after_days": 10.5,
+      "critical": false,
+      "depends_on": [
+        "E07.S6",
+        "E10.S2"
+      ],
+      "zones": [],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E14.S1.T1",
+          "title": "Threat model and security review",
+          "estimate_days": 1.5,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E14.S1.T2",
+          "title": "Isolation test suite",
+          "estimate_days": 1.5,
+          "deps": [
+            "E14.S1.T1"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E14.S6",
+      "title": "Pre-pilot adversarial review",
+      "epic": "E14",
+      "sprint": "S6",
+      "wave": 14,
+      "estimate_days": 1.0,
+      "chain_after_days": 7.5,
+      "critical": false,
+      "depends_on": [
+        "E14.S1",
+        "E14.S2",
+        "E14.S3",
+        "E14.S4",
+        "E14.S5"
+      ],
+      "zones": [],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E14.S6.T1",
+          "title": "Adversarial review and fixes",
+          "estimate_days": 1.0,
+          "deps": [],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E15.S1",
+      "title": "Event staff can run an event from the runbook",
+      "epic": "E15",
+      "sprint": "S6",
+      "wave": 14,
+      "estimate_days": 2.0,
+      "chain_after_days": 8.5,
+      "critical": false,
+      "depends_on": [
+        "E12.S3",
+        "E13.S2"
+      ],
+      "zones": [
+        "docs-runbook"
+      ],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E15.S1.T1",
+          "title": "Write the runbook",
+          "estimate_days": 1.5,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E15.S1.T2",
+          "title": "Staging rehearsal",
+          "estimate_days": 0.5,
+          "deps": [
+            "E15.S1.T1"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E15.S2",
+      "title": "A real team completes the full journey",
+      "epic": "E15",
+      "sprint": "S7",
+      "wave": 15,
+      "estimate_days": 5.5,
+      "chain_after_days": 6.5,
+      "critical": true,
+      "depends_on": [
+        "E09.S2",
+        "E11.S3",
+        "E12.S4",
+        "E14.S6",
+        "E15.S1"
+      ],
+      "zones": [],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E15.S2.T1",
+          "title": "Pilot plan: recruit a team, schedule, measures, observers",
+          "estimate_days": 0.5,
+          "deps": [],
+          "status": "todo"
+        },
+        {
+          "id": "E15.S2.T2",
+          "title": "Run the pilot",
+          "estimate_days": 2.0,
+          "deps": [
+            "E15.S2.T1"
+          ],
+          "status": "todo"
+        },
+        {
+          "id": "E15.S2.T3",
+          "title": "Retro, fix list, ship fixes",
+          "estimate_days": 3.0,
+          "deps": [
+            "E15.S2.T2"
+          ],
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "E15.S3",
+      "title": "We launch",
+      "epic": "E15",
+      "sprint": "S7",
+      "wave": 16,
+      "estimate_days": 1.0,
+      "chain_after_days": 1.0,
+      "critical": true,
+      "depends_on": [
+        "E15.S2"
+      ],
+      "zones": [],
+      "status": "todo",
+      "tasks": [
+        {
+          "id": "E15.S3.T1",
+          "title": "Launch readiness checklist and go-live",
+          "estimate_days": 1.0,
+          "deps": [],
+          "status": "todo"
+        }
+      ]
+    }
+  ],
+  "zones": {
+    "root": {
+      "type": "exclusive",
+      "paths": "`justfile`, `docker-compose.yml`, `README.md`, `.gitignore`, `pyproject` / `package.json` / `go.mod` roots",
+      "rule": "Created by E01.S1. Later stories only add dependencies, under the dependency-file protocol below."
+    },
+    "be-core": {
+      "type": "exclusive",
+      "paths": "`backend/src/pathcreators/{app.py,settings.py,db/base.py}`",
+      "rule": "App factory and base settings. Features register through extension points instead."
+    },
+    "be-auth": {
+      "type": "exclusive",
+      "paths": "`backend/src/pathcreators/security/auth/**`, `.../domain/users/**`",
+      "rule": "Sign-in, sessions, roles"
+    },
+    "be-audit": {
+      "type": "exclusive",
+      "paths": "`backend/src/pathcreators/domain/audit/**`",
+      "rule": "Audit service. Other code only calls it."
+    },
+    "be-email": {
+      "type": "exclusive",
+      "paths": "`backend/src/pathcreators/integrations/email/*.py`",
+      "rule": "Mail transport. Templates are per-file (private)."
+    },
+    "be-jobs": {
+      "type": "exclusive",
+      "paths": "`backend/src/pathcreators/jobs/**`",
+      "rule": "Worker entrypoint and job framework. Jobs themselves are private."
+    },
+    "be-device-auth": {
+      "type": "exclusive",
+      "paths": "`backend/src/pathcreators/security/device/**`",
+      "rule": "Builder tokens and device flow"
+    },
+    "be-credentials": {
+      "type": "exclusive",
+      "paths": "`backend/src/pathcreators/security/credentials/**`",
+      "rule": "Encrypted org-credential store"
+    },
+    "be-pricing": {
+      "type": "exclusive",
+      "paths": "`backend/src/pathcreators/domain/pricing/**`",
+      "rule": "Model price table, cost maths"
+    },
+    "domain-events": {
+      "type": "exclusive",
+      "paths": "`backend/src/pathcreators/domain/events/**`, `.../api/events/**`",
+      "rule": "The Event entity and its API"
+    },
+    "domain-teams": {
+      "type": "exclusive",
+      "paths": "`backend/src/pathcreators/domain/teams/**`, `.../api/teams/**`",
+      "rule": "Team, Membership, approval"
+    },
+    "domain-intake": {
+      "type": "exclusive",
+      "paths": "`backend/src/pathcreators/domain/intake/**`, `.../api/intake/**`",
+      "rule": "Intake entity and API"
+    },
+    "gateway-core": {
+      "type": "exclusive",
+      "paths": "`backend/src/pathcreators/gateway/{access,quota,window}/**`",
+      "rule": "Access-check pipeline, quotas, windows (shared by the AI and design gateways)"
+    },
+    "gateway-proxy": {
+      "type": "exclusive",
+      "paths": "`backend/src/pathcreators/gateway/proxy/**`",
+      "rule": "Anthropic streaming proxy"
+    },
+    "gateway-providers": {
+      "type": "exclusive",
+      "paths": "`backend/src/pathcreators/gateway/providers/**`, `.../domain/upstreams/**`",
+      "rule": "Upstream pool, routing policy, provider adapters, translation"
+    },
+    "gateway-metering": {
+      "type": "exclusive",
+      "paths": "`backend/src/pathcreators/gateway/metering/**`",
+      "rule": "Usage records"
+    },
+    "orchestrator-core": {
+      "type": "exclusive",
+      "paths": "`backend/src/pathcreators/orchestrator/{state,framework}/**`",
+      "rule": "State machine and reconciler framework. Reconcilers are private files."
+    },
+    "int-github": {
+      "type": "exclusive",
+      "paths": "`backend/src/pathcreators/integrations/github/**`",
+      "rule": "GitHub App client"
+    },
+    "int-k8s": {
+      "type": "exclusive",
+      "paths": "`backend/src/pathcreators/integrations/kubernetes/**`",
+      "rule": "Kubernetes client"
+    },
+    "fe-shell": {
+      "type": "exclusive",
+      "paths": "`frontend/src/app/**`, `frontend/src/theme/**`",
+      "rule": "App shell, router root, theme"
+    },
+    "fe-components": {
+      "type": "exclusive",
+      "paths": "`frontend/src/components/**`",
+      "rule": "Shared design-system components. Feature-only components stay in the feature folder."
+    },
+    "fe-events": {
+      "type": "exclusive",
+      "paths": "`frontend/src/features/events/**`",
+      "rule": "Event screens"
+    },
+    "fe-intake": {
+      "type": "exclusive",
+      "paths": "`frontend/src/features/intake/**`",
+      "rule": "Intake wizard"
+    },
+    "fe-team-page-shell": {
+      "type": "exclusive",
+      "paths": "`frontend/src/features/team-page/{TeamPage.tsx,layout/**,registry.ts}`",
+      "rule": "Team page frame. Sections in `team-page/sections/<name>.tsx` are private."
+    },
+    "fe-console-shell": {
+      "type": "exclusive",
+      "paths": "`frontend/src/features/console/{Console.tsx,layout/**,overview/**,registry.ts}`",
+      "rule": "Console frame and overview. Panels in `console/panels/<name>.tsx` are private."
+    },
+    "cli-core": {
+      "type": "exclusive",
+      "paths": "`cli/cmd/root.go`, `cli/internal/{config,keychain,setup/framework,launch}/**`",
+      "rule": "Creator root command, default launch, config, setup framework. Steps and checks are private files."
+    },
+    "creator-plugin": {
+      "type": "exclusive",
+      "paths": "`creator-plugin/**`",
+      "rule": "FaithTech Claude Code plugin: commands, status line, output style, hooks, bundled skill"
+    },
+    "ci": {
+      "type": "exclusive",
+      "paths": "`.github/workflows/**`",
+      "rule": "Platform CI/CD workflows"
+    },
+    "infra-tf": {
+      "type": "exclusive",
+      "paths": "`infra/terraform/**`",
+      "rule": "Infrastructure as code"
+    },
+    "helm-platform": {
+      "type": "exclusive",
+      "paths": "`infra/helm/pathcreators/**`",
+      "rule": "Platform chart"
+    },
+    "helm-team": {
+      "type": "exclusive",
+      "paths": "`infra/helm/team-namespace/**`",
+      "rule": "Team namespace chart"
+    },
+    "template-repo": {
+      "type": "exclusive",
+      "paths": "`templates/team-repo/**`",
+      "rule": "Starter repo for teams"
+    },
+    "skill": {
+      "type": "exclusive",
+      "paths": "`skill/faithtech/**`",
+      "rule": "FaithTech skill"
+    },
+    "docs-requirements": {
+      "type": "exclusive",
+      "paths": "`docs/requirements-v2.md`",
+      "rule": "Requirements doc"
+    },
+    "docs-brand": {
+      "type": "exclusive",
+      "paths": "`docs/brand/**`",
+      "rule": "Brand guide and tokens"
+    },
+    "docs-runbook": {
+      "type": "exclusive",
+      "paths": "`docs/runbook/**`",
+      "rule": "Event manager runbook"
+    },
+    "db-migrations": {
+      "type": "serial-merge",
+      "paths": "`backend/src/pathcreators/db/migrations/versions/**`",
+      "rule": "Any story may add a migration. The merge queue lands one at a time, and the agent re-points `down_revision` to the current head on rebase. CI fails on multiple heads."
+    },
+    "api-client": {
+      "type": "derived",
+      "paths": "`frontend/src/api/generated/**`",
+      "rule": "Never edited by hand. Regenerated from OpenAPI after rebase. On conflict, take either side and regenerate."
+    },
+    "dependency-files": {
+      "type": "serial-merge",
+      "paths": "`backend/uv.lock`, `frontend/pnpm-lock.yaml`, `cli/go.sum`",
+      "rule": "On conflict, keep main's lockfile, re-add your dependency and re-lock."
+    },
+    "secrets-manifest": {
+      "type": "serial-merge",
+      "paths": "`config/secrets.manifest.yaml`",
+      "rule": "Append-only entries. On conflict, keep both."
+    },
+    "plan-status": {
+      "type": "orchestrator-only",
+      "paths": "`docs/plan/epics/**`, `docs/plan/index.md`, `docs/plan/dependencies.*`",
+      "rule": "**Agents never edit these.** Only the orchestrator changes task status on `main`."
+    }
+  },
+  "conflicts": [
+    {
+      "a": "E05.S3",
+      "b": "E11.S2",
+      "zones": [
+        "fe-console-shell"
+      ]
+    },
+    {
+      "a": "E05.S3",
+      "b": "E11.S3",
+      "zones": [
+        "fe-console-shell"
+      ]
+    },
+    {
+      "a": "E06.S4",
+      "b": "E10.S1",
+      "zones": [
+        "gateway-core"
+      ]
+    },
+    {
+      "a": "E06.S4",
+      "b": "E11.S3",
+      "zones": [
+        "fe-events"
+      ]
+    },
+    {
+      "a": "E06.S4",
+      "b": "E13.S3",
+      "zones": [
+        "domain-events",
+        "fe-events"
+      ]
+    },
+    {
+      "a": "E06.S7",
+      "b": "E10.S1",
+      "zones": [
+        "gateway-metering"
+      ]
+    },
+    {
+      "a": "E07.S6",
+      "b": "E10.S2",
+      "zones": [
+        "int-github"
+      ]
+    },
+    {
+      "a": "E09.S1",
+      "b": "E10.S4",
+      "zones": [
+        "creator-plugin"
+      ]
+    },
+    {
+      "a": "E10.S1",
+      "b": "E13.S1",
+      "zones": [
+        "gateway-core"
+      ]
+    },
+    {
+      "a": "E10.S2",
+      "b": "E13.S2",
+      "zones": [
+        "int-github"
+      ]
+    },
+    {
+      "a": "E11.S2",
+      "b": "E12.S1",
+      "zones": [
+        "fe-console-shell"
+      ]
+    },
+    {
+      "a": "E11.S2",
+      "b": "E12.S2",
+      "zones": [
+        "fe-console-shell"
+      ]
+    },
+    {
+      "a": "E11.S3",
+      "b": "E12.S1",
+      "zones": [
+        "fe-console-shell"
+      ]
+    },
+    {
+      "a": "E11.S3",
+      "b": "E12.S2",
+      "zones": [
+        "fe-console-shell"
+      ]
+    },
+    {
+      "a": "E11.S3",
+      "b": "E13.S3",
+      "zones": [
+        "fe-events"
+      ]
+    },
+    {
+      "a": "E14.S2",
+      "b": "E14.S3",
+      "zones": [
+        "helm-platform"
+      ]
+    }
+  ],
+  "critical_path": [
+    "E01.S1",
+    "E03.S1",
+    "E03.S2",
+    "E04.S1",
+    "E04.S2",
+    "E04.S3",
+    "E05.S4",
+    "E06.S1",
+    "E06.S2",
+    "E06.S3",
+    "E06.S6",
+    "E09.S1",
+    "E09.S2",
+    "E15.S2",
+    "E15.S3"
+  ]
+}
