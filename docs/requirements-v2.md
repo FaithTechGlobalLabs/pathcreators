@@ -10,7 +10,7 @@
 
 > **Changes in 2.4 (owner decisions, 2026-11-28, [ADR-010](./adr/ADR-010-internal-use-upstreams-and-accounts.md)):**
 > - **Internal use only.** PathCreators serves the owner's own people and is not distributed. On that basis the owner approved: an upstream pool of **Anthropic API keys plus other LLM server providers** (no Claude subscription seats, ever), and the **shared Mobbin account** behind the design gateway. The vendor emails are optional, not blocking.
-> - **Own accounts.** PathCreators has its own accounts and sign-in (email magic link with a one-time code, [ADR-006](./adr/ADR-006-pathfinder-auth.md)) behind an identity-provider interface. It does not depend on Pathfinder auth. A-7 is reduced to navigation linking.
+> - **Own accounts.** PathCreators has its own accounts and sign-in (email magic link with a one-time code, [ADR-006](./adr/ADR-006-own-sign-in.md)) behind an identity-provider interface. It does not depend on Pathfinder auth. A-7 is reduced to navigation linking.
 >
 > **Changes in 2.3:**
 > - **Upstream provider pool.** The AI gateway is no longer tied to one Claude subscription. Behind it sits a **pool of upstreams**: an **Anthropic API key pool**, Claude through cloud providers (Bedrock / Vertex), and **other LLM providers** (through a translation layer). A per-event routing policy and failover choose between them (C-12, GW-12 … GW-15, D-01).
