@@ -119,21 +119,21 @@
         "infra-tf",
         "helm-platform"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E01.S2.T1",
           "title": "PathCreators CI (GitHub Actions): lint, type-check, tests, gitleaks, pip-audit / pnpm audit / govulncheck",
           "estimate_days": 1.5,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E01.S2.T2",
           "title": "Environment definitions (local / staging / production), config matrix and domains (D-13 default)",
           "estimate_days": 0.5,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E01.S2.T3",
@@ -409,14 +409,14 @@
         "fe-shell",
         "fe-components"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E03.S2.T1",
           "title": "Tokens → Tailwind theme + CSS variables (light/dark), fonts, favicon",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E03.S2.T2",
