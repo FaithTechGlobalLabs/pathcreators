@@ -119,48 +119,60 @@ Send from a FaithTech address. Replace `[brackets]`. Each draft lists what we ne
 
 ### 3.3 Pathfinder team: sign-in for PathCreators (E02.S4.T1 → ADR-006)
 
+> **Read first (from E02.S4 passive discovery, 2026-11-28):** Pathfinder signs in with **Supabase Auth (email + password)**, the site is built with Lovable, and `https://pathfinder.faithtech.com/.well-known/openid-configuration` returns 404. So **there is no OIDC provider today**. Supabase stores the session per browser, so a Pathfinder login won't carry over to a PathCreators sub-domain on its own. Pathfinder already has a "Team Miro Board" feature (edge function `create-miro-board`), see §3.4. Details: `docs/adr/ADR-006-pathfinder-auth.md` (branch `story/E02.S4-auth-miro-signing`). **Plan impact:** E04.S1 (critical path) builds sign-in behind an identity-provider interface. If there's no committed answer by the S0 demo, it ships the magic-link fallback first.
+
 **To:** the Pathfinder product/engineering lead at FaithTech
-**Subject:** PathCreators sign-in with Pathfinder accounts — can we be an OIDC client?
+**Subject:** PathCreators sign-in with Pathfinder accounts — how can we connect to your Supabase auth?
 
 > Hi [name],
 >
-> We're building PathCreators, the build-night toolbox, as a sub-service of Pathfinder. We'd like people to sign in with their **Pathfinder account** rather than create a new one, and for PathCreators to feel like part of the Pathfinder ecosystem. A few questions:
+> We're building PathCreators, the build-night toolbox, as a sub-service of Pathfinder, and we'd like people to sign in with their **Pathfinder account** rather than create a new one. From the public site we can see Pathfinder uses Supabase Auth with email and password, and doesn't currently expose an OIDC provider. A few questions so we can pick the right integration:
 >
-> 1. **Identity provider.** What does Pathfinder use for sign-in (e.g. Auth0, Clerk, Firebase, Cognito, Supabase, Keycloak, custom)?
-> 2. **OIDC/OAuth.** Can PathCreators be registered as an **OIDC client** (authorization code + PKCE) of that provider? If yes: issuer URL, how we get a client ID/secret for staging and production, and the allowed redirect URIs process (`https://staging.pathcreators.faithtech.com/...`, `https://pathcreators.faithtech.com/...`).
-> 3. **User identifier and claims.** Which stable user ID should we key on, and which claims are available (email, email-verified, name, avatar, roles such as "event manager" or "admin")?
-> 4. **Device sign-in.** Builders also sign in from the terminal through a browser device flow issued by PathCreators. Is it fine that this hands off to the Pathfinder login in the browser?
-> 5. **Navigation.** Could Pathfinder's navigation link to `pathcreators.faithtech.com`, and is there anything (header, footer, styles) we should reuse so it feels like one product?
-> 6. **Constraints.** Anything about hosting, data, privacy or domains we should know?
+> 1. **Providers.** Which sign-in methods are enabled in the Supabase project besides email and password (Google, magic link, others)?
+> 2. **Pathfinder as an OAuth/OIDC provider.** Would you be willing to turn Pathfinder into an OAuth/OIDC provider (Supabase now has an OAuth-server option, or a small edge function) with PathCreators registered as a client? If so, who would set it up, and what issuer, endpoints and scopes would we use?
+> 3. **Token hand-off instead.** If not, could Pathfinder issue a short-lived signed token or code that PathCreators verifies with a public key (JWKS)? Which signing keys does the project use (asymmetric JWT signing keys or the legacy shared secret)?
+> 4. **User identifier.** Is the Supabase user id stable, so we can key on it? Is email verified at sign-up, and can users change it?
+> 5. **Roles and teams.** Which roles or attributes could we receive (e.g. event manager, admin)? Is Pathfinder the source of truth for team membership, or would PathCreators own teams?
+> 6. **Redirects and domains.** We'd use `staging.pathcreators.faithtech.com` and `pathcreators.faithtech.com`. Which redirect URIs need allowing, and who does it?
+> 7. **Navigation.** Where could Pathfinder link to PathCreators, and who would add it? Do you want a link back?
+> 8. **Stack plans.** Will Pathfinder stay on Lovable and Supabase for the next six months?
+> 9. **Data sharing.** What's your policy on sharing user data (name, email) with another FaithTech service?
+> 10. **Testing.** Is there a staging project or test account we could use?
 >
-> If OIDC isn't available, our fallback is PathCreators' own email magic-link accounts, linked to Pathfinder later. We'd rather not.
+> If none of this is practical soon, our fallback is PathCreators' own email magic-link accounts, linked to Pathfinder later. We'd rather share sign-in properly.
 >
 > Thanks,
 > [name]
 
-**What we need back:** IdP name, OIDC yes/no with issuer and client registration process, the user ID and claims, navigation linking. → ADR-006.
+**What we need back:** willingness to be an OIDC provider (Q2) or issue a verifiable token (Q3), the user id and claims, redirect URIs, navigation link. → ADR-006.
 
 ### 3.4 Miro: a board per team, editable without accounts (E02.S4.T2 → ADR-007)
 
-**To:** FaithTech's Miro workspace admin (internally first), then Miro sales/support for anything they can't answer
-**Subject:** A Miro board per build-night team — plan and settings check
+> **Read first (from E02.S4):** Pathfinder already creates a Miro board per team: its public bundle calls an edge function `create-miro-board` and shows a "Team Miro Board" panel. So a FaithTech Miro app and template probably already exist, and **reusing it is the cheapest option**. Ask the Pathfinder team (they may answer with §3.3) and FaithTech's Miro admin. Miro's Free plan allows only 3 editable boards. Miro lists a 30% non-profit discount. Details: `docs/adr/ADR-007-miro-boards.md`. A one-hour check on a test team settles the rest: copy a board, set it to "anyone with the link can edit", edit it in a private window, embed it.
+
+**To:** FaithTech's Miro workspace admin, cc the Pathfinder lead (for Q3)
+**Subject:** A Miro board per build-night team — can PathCreators reuse Pathfinder's setup?
 
 > Hi [name],
 >
-> For FaithTech build nights we'd like every team to get its own Miro board, created automatically from a FaithTech template and embedded on the team's PathCreators page, without each participant needing a Miro account. Can you help confirm:
+> For FaithTech build nights we'd like every team to get its own Miro board, created automatically from a FaithTech template and embedded on the team's PathCreators page, without each participant needing a Miro account. We noticed Pathfinder already creates team boards, so we'd like to reuse what exists. Can you help with:
 >
-> 1. **Plan.** Which Miro plan does FaithTech have, and does it allow creating boards through the **REST API** (copying a template board) with a FaithTech-owned app?
-> 2. **Editing without accounts.** Can boards be shared as "anyone with the link can edit" and edited by people who aren't signed in to Miro (or as free visitors)? Does the workspace's sharing policy allow it?
-> 3. **Embedding.** Can those boards be embedded (Live Embed / iframe) on our page and edited inside the embed?
-> 4. **Limits and cost.** Board-count limits on our plan, API rate limits, and any cost per board or per visitor. Is there a non-profit plan?
-> 5. **After the event.** Can we transfer a board to a team member's own Miro account, or export it?
+> 1. **Plan and owner.** Which Miro plan is FaithTech on, who owns the account, and who can install an app?
+> 2. **Template.** Is the board embedded on the FaithTech website public and editable? Which board should be the team template?
+> 3. **Pathfinder's integration.** Whose Miro account, app and token does Pathfinder's `create-miro-board` use? Which template and sharing level? May PathCreators reuse or call it?
+> 4. **Editing without accounts.** On our plan, does "anyone with the link can edit" let people with no Miro account edit, including inside an embed? Is the organisation setting that blocks public sharing turned off?
+> 5. **Limits.** Limits on boards, visitors and concurrent editors, and what happens to old boards after an event?
+> 6. **API.** Does copying a board via the API work with our app token, where do copies land (team/project), and what's the real rate limit?
+> 7. **Cost.** Do we qualify for Miro's non-profit pricing? If we must upgrade, which plan and how many seats?
+> 8. **After the event.** How can we hand a board to the team: export, ownership transfer or a copy?
+> 9. **Safety.** With anonymous editing on, can we stop people deleting boards or frames?
 >
 > If per-team boards need paid seats, our fallback is one shared board with a frame per team.
 >
 > Thanks,
 > [name]
 
-**What we need back:** plan name, API board creation yes/no, anonymous editing yes/no, embedding, limits/cost, handover. → ADR-007.
+**What we need back:** plan and owner, whether we can reuse Pathfinder's `create-miro-board`, anonymous editing yes/no (incl. embed), limits/cost, handover. → ADR-007.
 
 ### 3.5 Code-signing certificates: request to order (E02.S4.T3)
 
@@ -177,12 +189,20 @@ Send from a FaithTech address. Replace `[brackets]`. Each draft lists what we ne
 > 2. **Windows:** choose one: (a) **Azure Trusted Signing / Artifact Signing** (Microsoft's managed service, a monthly fee, needs identity validation of the organisation), or (b) an **OV or EV code-signing certificate** from a CA (keys must live on a hardware token or cloud HSM). The PathCreators team recommends checking (a) first.
 > 3. Tell us when each is ready. We'll explain how to hand the signing credentials over securely (they go into the CI secret store, never email).
 >
-> A step-by-step guide with costs and options will be in `docs/vendor/code-signing.md` in the PathCreators repo. Until the certificates arrive, the pilot ships checksum-verified unsigned builds.
+> A step-by-step guide with costs and options is in `docs/vendor/code-signing.md` in the PathCreators repo. Until the certificates arrive, the pilot ships checksum-verified unsigned builds.
 >
 > Thanks,
 > [name]
 
-**Decision needed:** approve the spend, pick the Windows option, name who holds the credentials.
+**Decisions the human must make first** (from `docs/vendor/code-signing.md` §0, branch `story/E02.S4-auth-miro-signing`):
+
+1. Which **legal entity** signs? It must be a registered entity, not a brand name.
+2. Who is the **Apple Account Holder**? They need legal authority to bind FaithTech, and a role mailbox on the FaithTech domain.
+3. Apply for Apple's **non-profit fee waiver**, or pay US$99/year?
+4. **Windows route:** Azure Artifact Signing (eligible countries only; needs a paid Azure subscription and a Microsoft Entra tenant; identity validation 1–30 business days) or an **OV certificate** from a CA (hardware token or the CA's cloud signing; valid at most 460 days). Recommendation: Artifact Signing or OV, not EV.
+5. Does FaithTech already have a **D-U-N-S number**, an **Azure subscription** and an **Entra tenant**?
+6. Approved **budget**, who **holds the credentials**, and who owns **renewals**?
+7. Is the interim plan acceptable: **checksum-verified unsigned builds** for the pilot?
 
 ### 3.6 FaithTech brand review (H7, E03.S1.T2)
 
@@ -196,3 +216,4 @@ The brand discovery agent is preparing a ready-to-send review pack at `docs/bran
 - Tell the orchestrator when a secret has been placed in `./.secrets/`, by **file name only**.
 - The questions in section 3 are refined as the research stories report back. Changelog:
   - 2026-11-28: §3.2 Mobbin rewritten after E02.S2 found that Mobbin's Terms forbid account sharing; it now asks for a licence/exception.
+  - 2026-11-28: §3.3 Pathfinder rewritten after E02.S4 found Supabase email/password auth and no OIDC; §3.4 Miro now asks to reuse Pathfinder's existing `create-miro-board`; §3.5 lists the certificate decisions.
