@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 import structlog
 import uvicorn
 from fastapi import FastAPI
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from pathcreators import __version__
 from pathcreators.api import discover_routers
@@ -15,7 +16,7 @@ from pathcreators.db.session import Database
 from pathcreators.db.settings import DatabaseSettings
 from pathcreators.observability.logging import configure_logging
 from pathcreators.observability.request_id import RequestContextMiddleware
-from pathcreators.settings import Settings, get_settings
+from pathcreators.settings import Settings, check_deployment, get_settings
 
 log = structlog.get_logger(__name__)
 
@@ -25,6 +26,7 @@ def create_app(
 ) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level, json=settings.json_logs)
+    check_deployment(settings)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -50,6 +52,11 @@ def create_app(
     )
     app.state.settings = settings
     app.add_middleware(RequestContextMiddleware)
+    if settings.trusted_proxies:
+        # Outermost, so every layer (logs, rate limits) sees the real client address.
+        # X-Forwarded-For is honoured only from these proxies; the app is the single
+        # source of this trust, so uvicorn runs with proxy headers off (see run()).
+        app.add_middleware(ProxyHeadersMiddleware, trusted_hosts=settings.trusted_proxies)
 
     for name, router in discover_routers():
         app.include_router(router)
@@ -67,4 +74,6 @@ def run() -> None:
         port=settings.api_port,
         log_config=None,
         access_log=False,
+        # The app trusts X-Forwarded-For only from trusted_proxy_cidrs (create_app).
+        proxy_headers=False,
     )

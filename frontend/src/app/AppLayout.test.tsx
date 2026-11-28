@@ -4,9 +4,9 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { axePage } from '../test/axe'
-import { healthyResponse, stubFetch } from '../test/utils'
 import { THEME_STORAGE_KEY } from '../theme/theme'
 import { AppLayout, MAIN_CONTENT_ID, PATHFINDER_URL } from './AppLayout'
+import { callTo, CSRF, signedIn, signedOut, stubApi } from './auth/testing'
 
 function renderShell(path = '/') {
   const router = createMemoryRouter(
@@ -24,6 +24,8 @@ function renderShell(path = '/') {
         children: [
           { index: true, element: <h1>Home page</h1> },
           { path: 'events', element: <h1>Events page</h1> },
+          { path: 'account', element: <h1>Account page</h1> },
+          { path: 'sign-in', element: <h1>Sign-in page</h1> },
         ],
       },
     ],
@@ -33,7 +35,7 @@ function renderShell(path = '/') {
 }
 
 beforeEach(() => {
-  stubFetch(healthyResponse)
+  stubApi(signedOut)
 })
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -118,6 +120,54 @@ describe('<AppLayout> (the shell)', () => {
     await act(() => router.navigate(1))
     expect(screen.getByRole('heading', { name: 'Events page' })).toBeInTheDocument()
     expect(menu).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('offers sign-in when nobody is signed in, coming back to this page', async () => {
+    renderShell('/events')
+    const link = await screen.findByRole('link', { name: 'Sign in' })
+    expect(link).toHaveAttribute('href', '/sign-in?next=%2Fevents')
+  })
+
+  it('shows who is signed in, with their role, linking to their account', async () => {
+    stubApi(signedIn({ roles: ['event-manager', 'participant'] }))
+    renderShell()
+    const me = await screen.findByTestId('current-user')
+    expect(me).toHaveTextContent('Maya Cohen')
+    expect(me).toHaveTextContent('Event manager')
+    expect(me).toHaveAttribute('href', '/account')
+    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
+  })
+
+  it('signs out with the CSRF token and goes to the sign-in page', async () => {
+    const api = stubApi(signedIn(), { 'POST /api/auth/sign-out': () => ({ body: signedOut }) })
+    const { router } = renderShell()
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByRole('heading', { name: 'Sign-in page' })).toBeInTheDocument()
+    expect(router.state.location.state).toEqual({ signedOut: true })
+    expect(callTo(api, '/api/auth/sign-out').headers.get('X-CSRF-Token')).toBe(CSRF)
+  })
+
+  it('says so after a sign-in replaced a different account', async () => {
+    stubApi(signedIn())
+    const { router, container } = renderShell()
+    await act(() =>
+      router.navigate('/events', { state: { accountSwitch: { from: 'Maya Cohen', to: 'Sam' } } }),
+    )
+    expect(screen.getByText(/You switched accounts/)).toHaveTextContent(
+      "You switched accounts: you're now signed in as Sam, not Maya Cohen.",
+    )
+    expect(await axePage(container)).toHaveNoViolations()
+    await act(() => router.navigate('/'))
+    expect(screen.queryByText(/You switched accounts/)).not.toBeInTheDocument()
+  })
+
+  it('has no axe violations when signed in', async () => {
+    stubApi(signedIn())
+    const { container } = renderShell()
+    await screen.findByTestId('current-user')
+    expect(await axePage(container)).toHaveNoViolations()
+    await userEvent.click(screen.getByRole('button', { name: 'Menu' }))
+    expect(await axePage(container)).toHaveNoViolations()
   })
 
   it('has no axe violations (closed and open menu)', async () => {

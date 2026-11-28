@@ -1,11 +1,16 @@
+import { QueryClientContext, QueryClientProvider } from '@tanstack/react-query'
 import { ArrowUpRightIcon, MenuIcon, XIcon } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 
 import { cn } from '../components/cn'
+import { Alert, AlertDescription, AlertTitle } from '../components/ui/alert'
 import { Button } from '../components/ui/button'
 import { focusRing } from '../components/ui/styles'
 import { ThemeProvider } from '../theme/ThemeProvider'
+import { visibleTo } from './auth/roles'
+import { createQueryClient, useCurrentUser } from './auth/session'
+import { UserMenu } from './auth/UserMenu'
 import { navItems, type NavItem } from './nav'
 import { ThemeToggle } from './ThemeToggle'
 import { Wordmark } from './Wordmark'
@@ -28,16 +33,31 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
       : 'text-muted-foreground hover:bg-muted hover:text-foreground',
   )
 
-/** The app shell: theme, skip link, header with navigation, and the page in <main>. */
+/**
+ * The app shell: theme, skip link, header with navigation and the signed-in person, and the
+ * page in <main>. Nav items with `roles` are shown only to people with one of those roles
+ * (the router also closes their pages, see `auth/guards.tsx`).
+ */
 export function AppLayout({ items = navItems }: { items?: NavItem[] }) {
   return (
-    <ThemeProvider>
-      <Shell items={items} />
-    </ThemeProvider>
+    <ShellQueryProvider>
+      <ThemeProvider>
+        <Shell items={items} />
+      </ThemeProvider>
+    </ShellQueryProvider>
   )
 }
 
-function Shell({ items }: { items: NavItem[] }) {
+/** The shell needs a query client for the session; use the app's, or bring one. */
+function ShellQueryProvider({ children }: { children: ReactNode }) {
+  const outer = useContext(QueryClientContext)
+  const [own] = useState(() => (outer ? null : createQueryClient()))
+  if (!own) return children
+  return <QueryClientProvider client={own}>{children}</QueryClientProvider>
+}
+
+function Shell({ items: allItems }: { items: NavItem[] }) {
+  const items = visibleTo(allItems, useCurrentUser())
   const [menuOpen, setMenuOpen] = useState(false)
   // Close the phone menu whenever the location changes, including browser back/forward.
   const location = useLocation()
@@ -116,6 +136,9 @@ function Shell({ items }: { items: NavItem[] }) {
               Pathfinder
               <ArrowUpRightIcon className="size-4" aria-hidden="true" />
             </a>
+            <div className="border-t pt-2 md:border-t-0 md:pt-0">
+              <UserMenu onNavigate={closeMenu} />
+            </div>
           </div>
 
           <div className="ml-auto flex items-center gap-1 md:ml-0">
@@ -143,8 +166,33 @@ function Shell({ items }: { items: NavItem[] }) {
         tabIndex={-1}
         className="mx-auto w-full max-w-page flex-1 px-4 py-8 outline-none sm:px-(--page-padding)"
       >
+        <AccountSwitchNotice />
         <Outlet />
       </main>
     </div>
+  )
+}
+
+interface AccountSwitchState {
+  accountSwitch?: { from: string; to: string }
+}
+
+/**
+ * After a sign-in that replaced a different account in this browser, say so plainly: a
+ * sign-in link someone else sent could otherwise put you in their account unnoticed.
+ */
+function AccountSwitchNotice() {
+  const location = useLocation()
+  const change = (location.state as AccountSwitchState | null)?.accountSwitch
+  if (!change) return null
+  return (
+    <Alert variant="info" className="mb-6">
+      <AlertTitle>
+        You switched accounts: you're now signed in as {change.to}, not {change.from}.
+      </AlertTitle>
+      <AlertDescription>
+        If you didn't mean to, sign out and sign in again with your own email.
+      </AlertDescription>
+    </Alert>
   )
 }

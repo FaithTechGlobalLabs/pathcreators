@@ -1,0 +1,13 @@
+Your PathCreators sign-in code is:
+
+    {{ code }}
+
+Type it on the sign-in page. Or open this link to sign in on this device:
+
+{{ link }}
+
+The code and the link work once, for the next {{ minutes }} minutes.
+
+Didn't ask to sign in? You can ignore this email. Nobody can sign in without the code or the link.
+
+PathCreators, from FaithTech

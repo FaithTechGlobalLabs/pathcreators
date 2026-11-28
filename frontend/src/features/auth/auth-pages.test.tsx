@@ -1,0 +1,296 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { applyRouteGuards } from '../../app/auth/guards'
+import {
+  callTo,
+  CSRF,
+  problem,
+  signedIn,
+  signedOut,
+  stubApi,
+  type Reply,
+} from '../../app/auth/testing'
+import { axePage } from '../../test/axe'
+import { routes } from './routes'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  window.history.replaceState(null, '', '/')
+})
+
+function renderAt(path: string, state?: unknown) {
+  const router = createMemoryRouter(
+    [
+      ...applyRouteGuards(routes, []),
+      { index: true, element: <h1>Home page</h1> },
+      { path: 'teams/:id', element: <h1>Team page</h1> },
+    ],
+    {
+      initialEntries: [
+        {
+          pathname: path.split('?')[0],
+          search: path.split('?')[1] ? `?${path.split('?')[1]}` : '',
+          state,
+        },
+      ],
+    },
+  )
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const view = render(
+    <QueryClientProvider client={client}>
+      <main>
+        <RouterProvider router={router} />
+      </main>
+    </QueryClientProvider>,
+  )
+  return { router, client, ...view }
+}
+
+const signInOk = (): Reply => ({ body: { ...signedIn(), next: null } })
+
+describe('sign-in page', () => {
+  it('email, then "check your email", then the code signs you in and takes you back', async () => {
+    const api = stubApi(signedOut, {
+      'POST /api/auth/sign-in': () => ({ status: 202, body: { status: 'check_email' } }),
+      'POST /api/auth/sign-in/code': signInOk,
+    })
+    const { router, container } = renderAt('/sign-in?next=/teams/7')
+    expect(await screen.findByRole('heading', { name: 'Sign in to PathCreators' })).toBeVisible()
+    expect(await axePage(container)).toHaveNoViolations()
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Email address' }), 'maya@example.org')
+    await userEvent.click(screen.getByRole('button', { name: 'Email me a code' }))
+
+    expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeVisible()
+    expect(screen.getByText('maya@example.org')).toBeInTheDocument()
+    const code = screen.getByRole('textbox', { name: '6-digit code' })
+    expect(code).toHaveFocus()
+    expect(code).toHaveAttribute('autocomplete', 'one-time-code')
+    expect(code).toHaveAttribute('inputmode', 'numeric')
+    expect(await axePage(container)).toHaveNoViolations()
+    expect(callTo(api, '/api/auth/sign-in').body).toEqual({
+      email: 'maya@example.org',
+      next: '/teams/7',
+    })
+    expect(callTo(api, '/api/auth/sign-in').headers.get('X-CSRF-Token')).toBe(CSRF)
+
+    await userEvent.type(code, '123 456')
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByRole('heading', { name: 'Team page' })).toBeVisible()
+    expect(router.state.location.pathname).toBe('/teams/7')
+    expect(callTo(api, '/api/auth/sign-in/code').body).toEqual({
+      email: 'maya@example.org',
+      code: '123456',
+    })
+  })
+
+  it('explains a wrong code next to the field and keeps what was typed', async () => {
+    stubApi(signedOut, {
+      'POST /api/auth/sign-in': () => ({ status: 202, body: { status: 'check_email' } }),
+      'POST /api/auth/sign-in/code': () => problem(400, 'invalid_code'),
+    })
+    const { container } = renderAt('/sign-in')
+    await userEvent.type(
+      await screen.findByRole('textbox', { name: 'Email address' }),
+      'maya@example.org{Enter}',
+    )
+    const code = await screen.findByRole('textbox', { name: '6-digit code' })
+    await userEvent.type(code, '000000{Enter}')
+    expect(await screen.findByText(/That code didn't work/)).toBeVisible()
+    expect(code).toHaveAttribute('aria-invalid', 'true')
+    expect(code).toHaveValue('000000')
+    expect(await axePage(container)).toHaveNoViolations()
+  })
+
+  it('checks the email and the code before asking the API', async () => {
+    const api = stubApi(signedOut, {
+      'POST /api/auth/sign-in': () => ({ status: 202, body: { status: 'check_email' } }),
+    })
+    renderAt('/sign-in')
+    await userEvent.click(await screen.findByRole('button', { name: 'Email me a code' }))
+    expect(screen.getByText(/like maya@example.org/)).toBeVisible()
+    expect(callTo(api, '/api/auth/sign-in').count).toBe(0)
+
+    await userEvent.type(screen.getByRole('textbox', { name: /Email address/ }), 'm@x.org{Enter}')
+    await userEvent.type(await screen.findByRole('textbox', { name: /6-digit code/ }), '12{Enter}')
+    expect(screen.getByText('Enter the 6 digits from the email.')).toBeVisible()
+  })
+
+  it('sends a new email, or goes back to change the address', async () => {
+    const api = stubApi(signedOut, {
+      'POST /api/auth/sign-in': () => ({ status: 202, body: { status: 'check_email' } }),
+    })
+    renderAt('/sign-in')
+    await userEvent.type(
+      await screen.findByRole('textbox', { name: 'Email address' }),
+      'maya@example.org{Enter}',
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Send a new email' }))
+    expect(await screen.findByText('We sent a new email.')).toBeVisible()
+    expect(callTo(api, '/api/auth/sign-in').count).toBe(2)
+    await userEvent.click(screen.getByRole('button', { name: 'Use a different email' }))
+    expect(screen.getByRole('heading', { name: 'Sign in to PathCreators' })).toBeVisible()
+  })
+
+  it('says when this network has tried too often', async () => {
+    stubApi(signedOut, { 'POST /api/auth/sign-in': () => problem(429, 'rate_limited') })
+    renderAt('/sign-in')
+    await userEvent.type(
+      await screen.findByRole('textbox', { name: 'Email address' }),
+      'maya@example.org{Enter}',
+    )
+    expect(await screen.findByText(/Too many tries from this network/)).toBeVisible()
+  })
+
+  it('confirms a sign-out', async () => {
+    stubApi(signedOut)
+    renderAt('/sign-in', { signedOut: true })
+    expect(await screen.findByText("You've signed out.")).toBeVisible()
+  })
+
+  it('shows the developer sign-in only when the API offers it', async () => {
+    stubApi(signedOut)
+    const first = renderAt('/sign-in')
+    await screen.findByRole('heading', { name: 'Sign in to PathCreators' })
+    expect(screen.queryByText('Developer sign-in')).not.toBeInTheDocument()
+    first.unmount()
+
+    const api = stubApi({ ...signedOut, dev_login: true }, { 'POST /api/auth/dev-login': signInOk })
+    const { container } = renderAt('/sign-in')
+    expect(await screen.findByText('Developer sign-in')).toBeVisible()
+    expect(await axePage(container)).toHaveNoViolations()
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in without email' }))
+    expect(await screen.findByRole('heading', { name: 'Home page' })).toBeVisible()
+    expect(callTo(api, '/api/auth/dev-login').body).toEqual({ email: 'dev@example.org' })
+  })
+
+  it('tells signed-in people they are already signed in', async () => {
+    stubApi(signedIn())
+    renderAt('/sign-in')
+    expect(await screen.findByRole('heading', { name: "You're signed in" })).toBeVisible()
+  })
+})
+
+describe('link confirm page', () => {
+  it('signs in only after the button press, and wipes the token from the address bar', async () => {
+    window.history.replaceState(null, '', '/sign-in/link#token=abcdefghijklmnopqrstuvwxyz012345')
+    const api = stubApi(signedOut, {
+      'POST /api/auth/sign-in/link/preview': () => ({ body: { email_hint: 'm***@example.org' } }),
+      'POST /api/auth/sign-in/link': () => ({ body: { ...signedIn(), next: '/teams/7' } }),
+    })
+    const { container } = renderAt('/sign-in/link')
+    const button = await screen.findByRole('button', { name: 'Sign in' })
+    // Before the button: which address the link signs in as, masked.
+    expect(screen.getByTestId('link-email')).toHaveTextContent('m***@example.org')
+    expect(callTo(api, '/api/auth/sign-in/link/preview').body).toEqual({
+      token: 'abcdefghijklmnopqrstuvwxyz012345',
+    })
+    expect(window.location.hash).toBe('')
+    expect(callTo(api, '/api/auth/sign-in/link').count).toBe(0) // opening is not signing in
+    expect(document.head.querySelector('meta[name="referrer"]')).toHaveAttribute(
+      'content',
+      'no-referrer',
+    )
+    expect(await axePage(container)).toHaveNoViolations()
+
+    await userEvent.click(button)
+    expect(await screen.findByRole('heading', { name: 'Team page' })).toBeVisible()
+    expect(callTo(api, '/api/auth/sign-in/link').body).toEqual({
+      token: 'abcdefghijklmnopqrstuvwxyz012345',
+    })
+  })
+
+  it('explains an expired or used link and offers a new email', async () => {
+    window.history.replaceState(null, '', '/sign-in/link#token=abcdefghijklmnopqrstuvwxyz012345')
+    stubApi(signedOut, {
+      'POST /api/auth/sign-in/link/preview': () => ({ body: { email_hint: 'm***@example.org' } }),
+      'POST /api/auth/sign-in/link': () => problem(400, 'invalid_link'),
+    })
+    const { container } = renderAt('/sign-in/link')
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This sign-in link has expired or was already used.',
+    )
+    expect(screen.getByRole('link', { name: 'Ask for a new sign-in email' })).toHaveAttribute(
+      'href',
+      '/sign-in',
+    )
+    expect(await axePage(container)).toHaveNoViolations()
+  })
+
+  it('explains a used link before offering the button', async () => {
+    window.history.replaceState(null, '', '/sign-in/link#token=abcdefghijklmnopqrstuvwxyz012345')
+    stubApi(signedOut, {
+      'POST /api/auth/sign-in/link/preview': () => problem(400, 'invalid_link'),
+    })
+    renderAt('/sign-in/link')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This sign-in link has expired or was already used.',
+    )
+    expect(screen.queryByRole('button', { name: 'Sign in' })).not.toBeInTheDocument()
+  })
+
+  it('warns that it will switch accounts when someone else is signed in', async () => {
+    window.history.replaceState(null, '', '/sign-in/link#token=abcdefghijklmnopqrstuvwxyz012345')
+    stubApi(signedIn(), {
+      'POST /api/auth/sign-in/link/preview': () => ({ body: { email_hint: 'm***@example.org' } }),
+      'POST /api/auth/sign-in/link': () => ({
+        body: {
+          ...signedIn({ display_name: 'Mallory' }),
+          next: null,
+          switched_from: 'Maya Cohen',
+        },
+      }),
+    })
+    const { router, container } = renderAt('/sign-in/link')
+    expect(await screen.findByText(/You're signed in as/)).toHaveTextContent(
+      "You're signed in as Maya Cohen now. Signing in switches this browser",
+    )
+    expect(await axePage(container)).toHaveNoViolations()
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await screen.findByRole('heading', { name: 'Home page' })
+    expect(router.state.location.state).toEqual({
+      accountSwitch: { from: 'Maya Cohen', to: 'Mallory' },
+    })
+  })
+
+  it('explains a link that lost its token', async () => {
+    stubApi(signedOut)
+    renderAt('/sign-in/link')
+    expect(await screen.findByRole('alert')).toHaveTextContent('This sign-in link is incomplete.')
+  })
+})
+
+describe('account page', () => {
+  it('needs sign-in', async () => {
+    stubApi(signedOut)
+    renderAt('/account')
+    expect(await screen.findByRole('heading', { name: 'Sign in to PathCreators' })).toBeVisible()
+  })
+
+  it('shows your name, email and roles, and saves a new name', async () => {
+    const api = stubApi(signedIn({ roles: ['event-manager', 'participant'] }), {
+      'PATCH /api/auth/me': () => ({ body: { ...signedIn().user, display_name: 'Maya C.' } }),
+    })
+    const { container } = renderAt('/account')
+    expect(await screen.findByRole('heading', { name: 'Your account' })).toBeVisible()
+    expect(screen.getByTestId('account-name')).toHaveTextContent('Maya Cohen')
+    expect(screen.getByText('maya@example.org')).toBeVisible()
+    expect(screen.getByRole('list', { name: 'Your roles' })).toHaveTextContent(
+      'Event managerParticipant',
+    )
+    expect(await axePage(container)).toHaveNoViolations()
+
+    const name = screen.getByRole('textbox', { name: /Your name/ })
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Maya C.')
+    await userEvent.click(screen.getByRole('button', { name: 'Save name' }))
+    expect(await screen.findByText('Saved.')).toBeVisible()
+    expect(callTo(api, '/api/auth/me').body).toEqual({ display_name: 'Maya C.' })
+    expect(callTo(api, '/api/auth/me').headers.get('X-CSRF-Token')).toBe(CSRF)
+  })
+})

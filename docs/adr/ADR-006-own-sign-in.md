@@ -64,6 +64,47 @@ The `creator` device flow (OAuth 2.0 Device Authorization Grant, RFC 8628) **rid
 - SMTP credentials (`smtp_password`, plus host/user as configuration) for a transactional provider behind the existing SMTP interface.
 - **Deliverability:** send from a domain we control with **SPF and DKIM** (and a DMARC policy), through a **transactional email provider**, not a shared mailbox. Monitor bounces and complaints. Plain, short email; the code is in the subject or first line so it shows in notifications. Provider choice is open (implementation plan §3, Email).
 
+## Implementation notes and accepted risks (E04.S1, review follow-up)
+
+How E04.S1 built the rules above, where it refines them:
+
+- **The link token rides in the URL fragment** (`/sign-in/link#token=…`), not the query
+  string, so it never reaches a server log or a `Referer` header. The confirm page first shows
+  the masked address the link signs in as (`b***@example.org`, via a non-consuming preview),
+  and says so when it would replace a different signed-in account. After such a switch the
+  app shows a notice. This blunts login CSRF (someone sending you *their* link).
+- **Targeted lockout mitigation.** Limits are keyed so the owner's own requests keep working:
+  - emails: 5 per address **per IP** per hour, and 20 per address from anywhere (inbox-flood
+    cap); a new email only replaces earlier ones **from the same IP**, so other people's
+    requests can't cancel yours;
+  - codes: 5 attempts per address per IP and 20 per address per hour, across emails; each
+    email's *code* stops after 10 wrong tries from anywhere, but **its link keeps working**
+    (256-bit token, not guessable), and signing in closes every open email for the address.
+  This replaces "5 wrong codes invalidate the request" and "a new request invalidates earlier
+  ones" from the decision above.
+- **Redis down:** staging and production fail closed (sign-in answers 503 "try again in a
+  minute"); local and test fail open. Code guesses stay capped per email in Postgres either way.
+- **Client IP:** only proxies in `trusted_proxy_cidrs` may set `X-Forwarded-For`; staging and
+  production refuse to start without it.
+
+### Accepted risks
+
+- **Distributed email exhaustion.** An attacker with 20+ IPs can use up an address's 20
+  emails per hour; the owner gets no *new* email until the window passes. Emails already
+  delivered keep working (only same-IP requests replace them). Impact: up to an hour's delay
+  for one person. If it happens: block the source IPs at the ingress and tune the limits
+  (they are configuration).
+- **Distributed code exhaustion.** An attacker with several IPs can use up an address's 20
+  code attempts per hour, so codes stop working for the owner for that hour. The link in the
+  email still signs them in. Impact: the owner must use the link on the device that should be
+  signed in.
+- **Brute force odds.** With up to 5 open emails per address compared per guess and each
+  email's code capped at 10 wrong tries, an attacker gets at most 20 guesses per address per
+  hour, each matching at most 5 of 10^6 codes: about 10^-4 per address per hour.
+- **Inbox flooding.** Up to 20 sign-in emails per address per hour can be triggered by others.
+- **Shared networks.** Per-IP limits (60 sign-in requests, 100 code/link attempts per hour)
+  are shared by everyone behind one NAT, e.g. a build-night venue. Values are configuration.
+
 ## Alternatives
 
 - **Pathfinder OIDC.** Rejected by the owner: Pathfinder has no OIDC provider, and it would add an external dependency. It may be added later as a second `IdentityProvider` adapter.

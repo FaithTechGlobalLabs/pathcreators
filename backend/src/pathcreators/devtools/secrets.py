@@ -259,6 +259,7 @@ GENERATORS: dict[str, Callable[[dict[str, str]], str]] = {
     "session_secret": _token(48),
     "credentials_master_key": _master_key,
     "builder_token_pepper": _token(32),
+    "magic_link_secret": _token(48),
 }
 
 SECRETS_README = """\

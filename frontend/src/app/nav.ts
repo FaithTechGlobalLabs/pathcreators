@@ -23,8 +23,8 @@ export interface NavItem {
   /** Active only on an exact match (use for `/`). */
   end?: boolean
   /**
-   * Who should see the item, e.g. `['event-manager']`. A hint for later: until sign-in and
-   * roles land (E04), every item is shown. Omit for items everyone sees.
+   * Who may see the item, e.g. `['event-manager']` (admins see everything). The page it points
+   * at is closed to everyone else too (`auth/guards.tsx`). Omit for items everyone sees.
    */
   roles?: readonly string[]
 }

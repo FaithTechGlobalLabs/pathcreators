@@ -1,9 +1,14 @@
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { AppLayout } from './AppLayout'
+import { signedIn, signedOut, stubApi } from './auth/testing'
 import { collectNavItems, navItems, type NavItem } from './nav'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 describe('nav registry (src/features/*/nav.ts)', () => {
   it('discovers nav items from feature folders, in order', () => {
@@ -53,7 +58,8 @@ describe('nav registry (src/features/*/nav.ts)', () => {
     expect(nav.getByRole('link', { name: 'Home' })).not.toHaveClass('font-semibold')
   })
 
-  it('shows the discovered items by default', () => {
+  it('shows the discovered items to whoever their `roles` allow', async () => {
+    stubApi(signedIn({ roles: ['event-manager', 'participant'] }))
     render(
       <MemoryRouter>
         <AppLayout />
@@ -61,6 +67,47 @@ describe('nav registry (src/features/*/nav.ts)', () => {
     )
     const nav = within(screen.getByRole('navigation', { name: 'Main' }))
     expect(nav.getByRole('link', { name: 'Status' })).toHaveAttribute('href', '/')
-    expect(nav.getByRole('link', { name: 'Console' })).toHaveAttribute('href', '/console')
+    expect(await nav.findByRole('link', { name: 'Console' })).toHaveAttribute('href', '/console')
+  })
+
+  it('hides items with `roles` from people without them', async () => {
+    for (const session of [signedOut, signedIn()]) {
+      stubApi(session)
+      const { unmount } = render(
+        <MemoryRouter>
+          <AppLayout
+            items={[
+              { id: 'home', label: 'Home', to: '/', order: 0, end: true },
+              {
+                id: 'console',
+                label: 'Console',
+                to: '/console',
+                order: 50,
+                roles: ['event-manager'],
+              },
+            ]}
+          />
+        </MemoryRouter>,
+      )
+      const banner = within(screen.getByRole('banner'))
+      // Wait until the session has loaded: the header then shows "Sign in" or the user.
+      await banner.findByText(session.authenticated ? 'Maya Cohen' : 'Sign in')
+      const nav = within(screen.getByRole('navigation', { name: 'Main' }))
+      expect(nav.getByRole('link', { name: 'Home' })).toBeInTheDocument()
+      expect(nav.queryByRole('link', { name: 'Console' })).not.toBeInTheDocument()
+      unmount()
+    }
+  })
+
+  it('admins see every item', async () => {
+    stubApi(signedIn({ roles: ['admin', 'event-manager', 'participant'] }))
+    render(
+      <MemoryRouter>
+        <AppLayout
+          items={[{ id: 'x', label: 'Budgets', to: '/budgets', order: 1, roles: ['finance'] }]}
+        />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('link', { name: 'Budgets' })).toBeInTheDocument()
   })
 })

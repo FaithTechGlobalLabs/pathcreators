@@ -1,0 +1,86 @@
+"""Users, their sign-in identities and their granted roles (ADR-006, requirements §3).
+
+A user is a PathCreators UUID. Email is an attribute, never the key: the
+``(issuer, subject)`` pair lives in ``user_identities`` so another identity provider can
+link to the same user later.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    String,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from pathcreators.db.base import Base, Timestamps, UUIDPrimaryKey
+
+EMAIL_MAX_LENGTH = 320
+DISPLAY_NAME_MAX_LENGTH = 100
+
+
+class User(UUIDPrimaryKey, Timestamps, Base):
+    __tablename__ = "users"
+
+    email: Mapped[str] = mapped_column(String(EMAIL_MAX_LENGTH))
+    """The address we write to: the most recently verified one."""
+    display_name: Mapped[str] = mapped_column(String(DISPLAY_NAME_MAX_LENGTH))
+    last_sign_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    disabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    """A disabled user cannot sign in, and their sessions stop working."""
+
+    identities: Mapped[list[UserIdentity]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", lazy="raise"
+    )
+
+
+class UserIdentity(UUIDPrimaryKey, Timestamps, Base):
+    __tablename__ = "user_identities"
+    __table_args__ = (UniqueConstraint("issuer", "subject"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    issuer: Mapped[str] = mapped_column(String(100))
+    """Who vouches for the identity, e.g. ``pathcreators:email``."""
+    subject: Mapped[str] = mapped_column(String(EMAIL_MAX_LENGTH))
+    """The issuer's stable id for the person (the normalised email for the email provider)."""
+    email: Mapped[str] = mapped_column(String(EMAIL_MAX_LENGTH))
+    email_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    """False only for an account an admin created ahead of the person's first sign-in."""
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    user: Mapped[User] = relationship(back_populates="identities", lazy="raise")
+
+
+class RoleGrant(UUIDPrimaryKey, Base):
+    """A granted role: ``admin`` (platform-wide) or ``event-manager`` (platform or one event).
+
+    ``event_id`` has no foreign key yet: the events table arrives with E04.S2, which should
+    add it. NULL means "every event".
+    """
+
+    __tablename__ = "role_grants"
+    __table_args__ = (
+        UniqueConstraint("user_id", "role", "event_id", postgresql_nulls_not_distinct=True),
+        CheckConstraint("role IN ('admin', 'event-manager')", name="grantable_role"),
+        CheckConstraint("role <> 'admin' OR event_id IS NULL", name="admin_is_platform_wide"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    role: Mapped[str] = mapped_column(String(32))
+    event_id: Mapped[uuid.UUID | None] = mapped_column()
+    granted_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    granted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

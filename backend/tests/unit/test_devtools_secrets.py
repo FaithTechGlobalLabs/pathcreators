@@ -48,10 +48,13 @@ def test_no_pathfinder_oidc_secrets(manifest: tool.Manifest) -> None:
     assert not {n for n in manifest.names if "oidc" in n or n.startswith("pathfinder_")}
 
 
-def test_magic_link_secret_is_not_required_yet(manifest: tool.Manifest, tmp_path: Path) -> None:
+def test_magic_link_secret_is_generated_locally(manifest: tool.Manifest, tmp_path: Path) -> None:
+    # E04.S1 uses it: required everywhere, and `just init-secrets` creates a dev value.
+    assert tool.check(manifest, tmp_path).findings  # sanity: the folder starts empty
     tool.init(manifest, tmp_path)
     statuses = {f.name: f.status for f in tool.check(manifest, tmp_path).findings}
-    assert statuses["magic_link_secret"] is tool.Status.OPTIONAL_MISSING
+    assert statuses["magic_link_secret"] is tool.Status.OK
+    assert len((tmp_path / "magic_link_secret").read_text().strip()) >= 32
 
 
 def test_repo_manifest_holds_no_values() -> None:

@@ -1,6 +1,8 @@
 import { createBrowserRouter, type RouteObject } from 'react-router'
 
 import { AppLayout } from './AppLayout'
+import { applyRouteGuards } from './auth/guards'
+import { navItems } from './nav'
 import { NotFound } from './NotFound'
 import { collectFeatureRoutes, type FeatureRoutesModule } from './routes'
 
@@ -15,7 +17,10 @@ export function buildRoutes(
     {
       path: '/',
       element: <AppLayout />,
-      children: [...collectFeatureRoutes(modules), { path: '*', element: <NotFound /> }],
+      children: [
+        ...applyRouteGuards(collectFeatureRoutes(modules), navItems),
+        { path: '*', element: <NotFound /> },
+      ],
     },
   ]
 }

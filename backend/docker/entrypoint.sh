@@ -24,8 +24,10 @@ has_module() {
 role=${1:-api}
 case "$role" in
   api)
+    # Proxy headers are trusted only inside the app (trusted_proxy_cidrs, falling back to
+    # FORWARDED_ALLOW_IPS), so uvicorn itself must not rewrite the client address.
     exec uvicorn pathcreators.app:create_app --factory --host 0.0.0.0 --port "$port" \
-      --proxy-headers --forwarded-allow-ips "$forwarded_allow_ips" --no-access-log
+      --no-proxy-headers --no-access-log
     ;;
   gateway)
     if has_module pathcreators.gateway.app; then

@@ -27,11 +27,13 @@ Sources, highest priority first: constructor arguments, environment variables
 
 from __future__ import annotations
 
+import ipaddress
 import os
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, ClassVar, overload
 
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import (
     BaseSettings,
     PydanticBaseSettingsSource,
@@ -136,11 +138,69 @@ class Settings(ModuleSettings):
     api_host: str = "127.0.0.1"
     api_port: int = 58000
 
+    trusted_proxy_cidrs: str | None = None
+    """Comma-separated CIDRs of the reverse proxies (ingress) in front of the API, e.g.
+    ``10.244.0.0/16``. Only connections from these may set ``X-Forwarded-For``, so per-IP
+    limits see the real client. Required in staging and production (the app is the single
+    place proxy headers are trusted; run uvicorn without ``--forwarded-allow-ips='*'``).
+    Falls back to ``FORWARDED_ALLOW_IPS``, which the Helm chart sets. ``*`` is refused."""
+
+    redis_url: SecretStr | None = None
+    """Redis for counters and rate limits (secret file ``redis_url``). Required outside
+    local/test."""
+
+    @model_validator(mode="before")
+    @classmethod
+    def _forwarded_allow_ips_fallback(cls, data: Any) -> Any:
+        # The Helm chart already sets FORWARDED_ALLOW_IPS (uvicorn's name) from
+        # trustedProxyCIDRs; read it when PATHCREATORS_TRUSTED_PROXY_CIDRS isn't set.
+        fallback = os.environ.get("FORWARDED_ALLOW_IPS")
+        if isinstance(data, dict) and fallback and not data.get("trusted_proxy_cidrs"):
+            return {**data, "trusted_proxy_cidrs": fallback}
+        return data
+
+    @field_validator("trusted_proxy_cidrs")
+    @classmethod
+    def _valid_cidrs(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        for cidr in (c.strip() for c in value.split(",")):
+            ipaddress.ip_network(cidr, strict=False)  # raises ValueError on a typo
+        return value
+
+    @property
+    def trusted_proxies(self) -> list[str]:
+        return [c.strip() for c in (self.trusted_proxy_cidrs or "").split(",") if c.strip()]
+
     @property
     def json_logs(self) -> bool:
         if self.log_json is not None:
             return self.log_json
         return self.environment not in (Environment.LOCAL, Environment.TEST)
+
+
+class DeploymentConfigError(RuntimeError):
+    """Core settings are unsafe for where the process runs. The API refuses to start."""
+
+
+def check_deployment(settings: Settings) -> None:
+    """Refuse to start a misconfigured deployment.
+
+    * In a container on Kubernetes, ``PATHCREATORS_ENVIRONMENT`` must be set explicitly: the
+      ``local`` default would switch on development behaviour in a real cluster.
+    * Staging and production must say which proxies they trust (``trusted_proxy_cidrs``).
+    """
+    if "environment" not in settings.model_fields_set and os.environ.get("KUBERNETES_SERVICE_HOST"):
+        raise DeploymentConfigError(
+            "Set PATHCREATORS_ENVIRONMENT (staging or production): running on Kubernetes "
+            "without it would default to local"
+        )
+    deployed = settings.environment in (Environment.STAGING, Environment.PRODUCTION)
+    if deployed and not settings.trusted_proxies:
+        raise DeploymentConfigError(
+            f"trusted_proxy_cidrs is required in {settings.environment.value} "
+            "(PATHCREATORS_TRUSTED_PROXY_CIDRS, the ingress pod or load-balancer range)"
+        )
 
 
 class _SettingsCache:

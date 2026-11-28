@@ -15,10 +15,39 @@ export const healthy = {
   database: { status: 'connected', schema_revision: 'e2e', latency_ms: 1 },
 }
 
-/** Answer /api/health so the shell renders without an API, and save the theme to start in. */
-export async function preparePage(page: Page, theme: Theme, { mockApi = true } = {}) {
+/** A signed-in event manager, so role-gated pages (the console) render without an API. */
+export const eventManagerSession = {
+  authenticated: true,
+  user: {
+    id: 'e2e-user',
+    email: 'sam@example.org',
+    display_name: 'Sam Event',
+    roles: ['event-manager', 'participant'],
+    event_roles: [],
+  },
+  csrf_token: 'e2e-csrf',
+  dev_login: false,
+}
+
+export const signedOutSession = {
+  authenticated: false,
+  user: null,
+  csrf_token: 'e2e-csrf',
+  dev_login: false,
+}
+
+/**
+ * Answer /api/health and /api/auth/session so the shell renders without an API, and save the
+ * theme to start in. The session defaults to a signed-in event manager.
+ */
+export async function preparePage(
+  page: Page,
+  theme: Theme,
+  { mockApi = true, session = eventManagerSession }: { mockApi?: boolean; session?: object } = {},
+) {
   if (mockApi) {
     await page.route('**/api/health', (route) => route.fulfill({ json: healthy }))
+    await page.route('**/api/auth/session', (route) => route.fulfill({ json: session }))
   }
   await page.addInitScript(
     ([key, value]) => {
