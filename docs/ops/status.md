@@ -34,13 +34,16 @@ See [`../plan/index.md`](../plan/index.md) for the live numbers.
 | E02.S3 Repo + app spike | `d26504f` | scripts can't hit the shared cluster, Service-based isolation bypass blocked, ADR claims corrected, collision-free names, webhook redelivery, DB ownership |
 | E02.S5 **M0: GO** | `bc1f09d` | decided by the orchestrator ([ADR-013](../adr/ADR-013-m0-go-no-go.md)); ADR-002, ADR-008 and ADR-009 accepted |
 
-**Running:**
+**Running (resume point, 2026-11-29):**
 
-| Story | State |
-| --- | --- |
-| E04.S3 Teams + invites ⭐ | building |
-| E06.S2 AI gateway | building T1/T3/T5; T2 and T4 wait on E06.S1 and E05.S4 |
-| E14.S3 Observability | fixing review findings, plus the chart settings E04.S1 and E04.S2 need. **Until it merges, `just deploy-local-staging` from main fails**, because the API refuses to start without the E04 settings. |
+Merged since the last update: E14.S3, E04.S3, E05.S1, E05.S4, E06.S2 (partial: T1/T3/T5), E05.S2, E07.S1.
+
+| Story | Worktree / branch | State | Next action |
+| --- | --- | --- | --- |
+| E06.S1 ⭐ terminal sign-in | `pc-worktrees/E06.S1` | Fixing review findings: PowerShell `Md` blocker, RSA-3072 replaces Ed25519, token expiry follows the window | Re-review if needed, CI, merge. Then resume the E06.S2 builder for T2 (wire `builder_token_verifier`) and T4 (`creator setup`). |
+| E07.S2 create repository | `pc-worktrees/E07.S2` | **Built, not yet reviewed** | Independent review (REVIEW_BRIEF.md), fix, merge |
+| E08.S1 Miro boards | `pc-worktrees/E08.S1` | Fixing review findings: frame mode admin-only, archive_failed, retry lookups, rotate | CI, merge. At merge, add `optional_in: [staging, production]` to `miro_access_token` in the manifest. |
+| E05.S3 worker + intake summary | `pc-worktrees/E05.S3` | Building: Procrastinate worker, outbox dispatch, orchestrator host, worker chart, the outbox IntegrityError fix | Review, merge |
 
 ## Decisions taken by the orchestrator
 
