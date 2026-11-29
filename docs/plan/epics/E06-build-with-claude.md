@@ -64,11 +64,11 @@ Plan change 2026-11-29: the gateway core starts in parallel. T2 waits on E06.S1.
 
 **Tasks**
 
-- [~] **E06.S2.T1** Encrypted org-credential store (envelope encryption, AES-GCM) + write-only admin API/screen · 2d · deps: —
-- [ ] **E06.S2.T2** Gateway service: separate entrypoint, Redis, access-check pipeline (token → builder → team approved) · 2d · deps: E06.S1.T1, E05.S4.T1
-- [ ] **E06.S2.T3** Gateway proxy with a provider-adapter interface; first adapter: Anthropic API key pool (SSE passthrough, header handling, model allow-list/mapping); tested with a stub access check until T2 · 3d · deps: E06.S2.T1
+- [x] **E06.S2.T1** Encrypted org-credential store (envelope encryption, AES-GCM) + write-only admin API/screen · 2d · deps: —
+- [~] **E06.S2.T2** Gateway service: separate entrypoint, Redis, access-check pipeline (token → builder → team approved) · 2d · deps: E06.S1.T1, E05.S4.T1
+- [x] **E06.S2.T3** Gateway proxy with a provider-adapter interface; first adapter: Anthropic API key pool (SSE passthrough, header handling, model allow-list/mapping); tested with a stub access check until T2 · 3d · deps: E06.S2.T1
 - [ ] **E06.S2.T4** `creator setup`: install/verify Claude Code and write its settings (base URL, `apiKeyHelper` → `creator token`) · 2d · deps: E06.S2.T3, E06.S1.T2
-- [ ] **E06.S2.T5** No-content-logging guarantee with tests · 0.5d · deps: E06.S2.T3
+- [x] **E06.S2.T5** No-content-logging guarantee with tests · 0.5d · deps: E06.S2.T3
 
 ### E06.S3 — Each team uses its fair share
 

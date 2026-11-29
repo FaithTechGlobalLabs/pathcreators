@@ -978,7 +978,7 @@
           "title": "Encrypted org-credential store (envelope encryption, AES-GCM) + write-only admin API/screen",
           "estimate_days": 2.0,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E06.S2.T2",
@@ -988,7 +988,7 @@
             "E06.S1.T1",
             "E05.S4.T1"
           ],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E06.S2.T3",
@@ -997,7 +997,7 @@
           "deps": [
             "E06.S2.T1"
           ],
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "E06.S2.T4",
@@ -1016,7 +1016,7 @@
           "deps": [
             "E06.S2.T3"
           ],
-          "status": "todo"
+          "status": "done"
         }
       ]
     },
