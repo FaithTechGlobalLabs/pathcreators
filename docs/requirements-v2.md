@@ -104,7 +104,7 @@ Every tool in the Toolbox must pass three tests: **Access** (a team is in within
 | M-5 | Requests accepted from a team (AI or design gateway) outside its event window or above its quota | 0 |
 | M-6 | Upstream capacity used vs. available during the event (distribution efficiency) | Tracked. Target set after the pilot. |
 | M-7 | Teams exceeding their spend cap | 0 |
-| M-8 | Teams with a repository created and all members invited before build time starts | 100% |
+| M-8 | Teams with a repository created and every member who gave a GitHub username invited before build time starts (participants without a GitHub account are not counted; orchestrator decision, E15.S2) | 100% |
 | M-9 | Team hosting resources (repos, pods, databases) handled per the close policy (D-10) | 100%, within 24 h of close |
 
 ## 3. Users and roles
