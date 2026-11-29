@@ -7,7 +7,7 @@ client, webhooks replayed into the API).
 The story demo is ``test_demo_pending_invite_accept_clone_and_doctor``: the real ``creator``
 binary in a sandboxed home folder against the API and the AI gateway run as processes, the
 fake GitHub's git server for the repository, and a local git credential helper standing in
-for the builder's GitHub sign-in. Ports come from this story's block (59560-59579).
+for the builder's GitHub sign-in. Ports are chosen at runtime (``tests/ports.py``).
 
     cd backend && uv run pytest tests/db/test_creator_repository.py -v -s
 """
@@ -20,10 +20,8 @@ import os
 import re
 import secrets
 import shutil
-import socket
 import subprocess
 import sys
-import time
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from contextlib import contextmanager
@@ -66,12 +64,12 @@ from tests.db.test_team_repository import (  # noqa: F401 - pytest fixtures
 )
 from tests.db.test_teams_api import People, _db, send
 from tests.fakes.github import FakeGitHub
+from tests.ports import free_ports, wait_for_port
 
 REPO = Path(__file__).resolve().parents[3]
 BACKEND = REPO / "backend"
 GO = shutil.which("go")
 GIT = shutil.which("git")
-PORTS = range(59560, 59580)
 URL = "/api/creator/repository"
 
 
@@ -223,37 +221,11 @@ async def test_the_team_page_lets_a_member_resend_only_their_own(world: World) -
 # --- the story demo: the real creator, the real API and gateway, the fake GitHub's git ----------
 
 
-def free_ports(count: int) -> list[int]:
-    found = []
-    for port in PORTS:
-        with socket.socket() as s:
-            try:
-                s.bind(("127.0.0.1", port))
-            except OSError:
-                continue
-        found.append(port)
-        if len(found) == count:
-            return found
-    raise RuntimeError("no free ports in 59560-59579")
-
-
-def wait_for_port(port: int, proc: subprocess.Popen[bytes], log: Path) -> None:
-    deadline = time.monotonic() + 45
-    while time.monotonic() < deadline:
-        if proc.poll() is not None:
-            raise RuntimeError(f"process for port {port} exited:\n{log.read_text()[-3000:]}")
-        with socket.socket() as s:
-            if s.connect_ex(("127.0.0.1", port)) == 0:
-                return
-        time.sleep(0.2)
-    raise RuntimeError(f"nothing listening on {port}:\n{log.read_text()[-3000:]}")
-
-
 @contextmanager
 def servers(
     run: Path, secrets_dir: Path, github: FakeGitHub, app_database_url: str
 ) -> Iterator[str]:
-    """The API and the AI gateway as processes on this story's ports; yields the API URL."""
+    """The API and the AI gateway as processes on free ports; yields the API URL."""
     api_port, gw_port = free_ports(2)
     github.write_secrets(secrets_dir)  # the GitHub App's credentials, as the platform reads them
     env = {
@@ -289,7 +261,7 @@ def servers(
                     argv, cwd=BACKEND, env=env, stdout=out, stderr=subprocess.STDOUT
                 )
             procs.append(proc)
-            wait_for_port(port, proc, log)
+            wait_for_port(port, proc, log, timeout=45)
         yield f"http://127.0.0.1:{api_port}"
     finally:
         for proc in procs:

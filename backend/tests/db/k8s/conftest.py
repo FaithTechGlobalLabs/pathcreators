@@ -18,7 +18,7 @@ Everything this creates is scoped to the run and removed afterwards, even on fai
   short-lived token, never as cluster-admin (the probes and checks use the admin kubeconfig);
 * team databases and roles ``pc_e07s1_…`` on the stand-in (which is deleted with its
   namespace);
-* a port-forward tunnel on 127.0.0.1:59261 (this story's port block).
+* a port-forward tunnel on a free 127.0.0.1 port chosen at runtime.
 
 The scripts refuse a kubeconfig whose server isn't the shared cluster's API port (59020).
 """
@@ -56,7 +56,6 @@ from pathcreators.integrations.kubernetes.team_namespace import (
 
 KUBECONFIG = os.environ.get("PATHCREATORS_TEST_KUBECONFIG")
 API_PORT = os.environ.get("PC_STAGING_API_PORT", "59020")
-FORWARD_PORT = int(os.environ.get("PC_E07S1_TEAMS_DB_PORT", "59261"))
 PREFIX = "pc-e07s1-"
 RUN_LABEL_KEY = "pathcreators.io/test-run"
 RUN_LABEL = "pc-e07s1"
@@ -109,9 +108,11 @@ class PodTunnel:
     """127.0.0.1:``local`` -> ``pod``:``port``, one Kubernetes port-forward stream per TCP
     connection. (``kubectl port-forward`` exits as soon as one forwarded connection is
     reset, which Postgres does on every TLS disconnect, taking all other connections with
-    it.)"""
+    it.) ``local`` defaults to a free port the kernel picks; ``.port`` is the one bound."""
 
-    def __init__(self, kubeconfig: str, namespace: str, pod: str, port: int, local: int) -> None:
+    def __init__(
+        self, kubeconfig: str, namespace: str, pod: str, port: int, local: int = 0
+    ) -> None:
         from kubernetes import client, config
         from kubernetes.stream import portforward
 
@@ -136,6 +137,7 @@ class PodTunnel:
             daemon_threads = True
 
         self._server = Server(("127.0.0.1", local), Handler)
+        self.port: int = self._server.server_address[1]
         threading.Thread(target=self._server.serve_forever, daemon=True).start()
 
     def close(self) -> None:
@@ -262,8 +264,8 @@ def cluster(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Cluster]:
         ca_file = tmp_path_factory.mktemp("teams-db") / "ca.crt"
         ca_file.write_bytes(base64.b64decode(ca_b64))
 
-        forward = PodTunnel(str(KUBECONFIG), DB_NS, "teams-postgres-0", 5432, FORWARD_PORT)
-        _wait_port(FORWARD_PORT)
+        forward = PodTunnel(str(KUBECONFIG), DB_NS, "teams-postgres-0", 5432)
+        _wait_port(forward.port)
 
         ns_settings = TeamNamespaceSettings(
             team_namespace_extra_labels={RUN_LABEL_KEY: RUN_LABEL},
@@ -328,7 +330,7 @@ def cluster(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Cluster]:
             orchestrator_kubeconfig=str(sa_kubeconfig),
             namespace_settings=ns_settings,
             admin_url=(
-                f"postgresql://teams_admin:{password}@127.0.0.1:{FORWARD_PORT}/postgres"
+                f"postgresql://teams_admin:{password}@127.0.0.1:{forward.port}/postgres"
                 f"?sslmode=verify-full&sslrootcert={ca_file}"
             ),
             ca_file=str(ca_file),

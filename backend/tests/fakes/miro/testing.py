@@ -4,7 +4,7 @@
     boards = fake.team_boards()         # TeamBoards whose MiroClient talks to the fake app
     set_team_boards(boards)             # what outbox subscribers will use
 
-    with running_fake_miro(port=59411) as fake:   # a real HTTP server on 127.0.0.1
+    with running_fake_miro() as fake:   # a real HTTP server on 127.0.0.1, on a free port
         fake.api_url
 
 The token is generated per run; nothing is read from or written to ``.secrets/``.
@@ -12,7 +12,6 @@ The token is generated per run; nothing is read from or written to ``.secrets/``
 
 from __future__ import annotations
 
-import socket
 import threading
 import time
 from collections.abc import Awaitable, Callable, Iterator
@@ -27,6 +26,7 @@ from fastapi import FastAPI
 from pathcreators.integrations.miro import MiroClient, MiroSettings, TeamBoards
 from tests.fakes.miro.server import create_app
 from tests.fakes.miro.state import Board, FakeMiroState, Fault
+from tests.ports import bound_socket
 
 IN_PROCESS_URL = "http://fake-miro.invalid"
 
@@ -101,22 +101,16 @@ class FakeMiro:
         return [b for b in self.state.boards.values() if b.copied_from == self.template.id]
 
 
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        port: int = s.getsockname()[1]
-        return port
-
-
 @contextmanager
 def running_fake_miro(port: int | None = None) -> Iterator[FakeMiro]:
     """Serve the fake Miro on 127.0.0.1 in a thread (the local dev stack, scripted demos)."""
-    port = port or free_port()
+    sock = bound_socket(port or 0)  # port 0: a free one, held from here on
+    port = sock.getsockname()[1]
     fake = FakeMiro.create(f"http://127.0.0.1:{port}")
     server = uvicorn.Server(
         uvicorn.Config(fake.app, host="127.0.0.1", port=port, log_level="warning", lifespan="off")
     )
-    thread = threading.Thread(target=server.run, daemon=True)
+    thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
     thread.start()
     deadline = time.time() + 10
     while not server.started:

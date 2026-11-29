@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import socket
-
 import httpx2 as httpx
 import pytest
 from asgi_lifespan import LifespanManager
@@ -13,6 +11,7 @@ from pathcreators.db.settings import DatabaseSettings
 from pathcreators.gateway.app import GatewayConfigError, check_gateway_deployment, create_app
 from pathcreators.settings import Environment, Settings, get_settings
 from tests.gateway.conftest import msg_body
+from tests.ports import free_port
 
 
 async def test_defaults_without_database_fail_closed() -> None:
@@ -68,11 +67,11 @@ def test_entrypoint_module_exists() -> None:
 async def test_the_gateway_process_serves_its_metrics(monkeypatch: pytest.MonkeyPatch) -> None:
     """With PATHCREATORS_METRICS_PORT set (the chart sets 9100 for every backend role), the
     gateway starts the metrics server, and Prometheus finds the gateway series there
-    (monitoring.scrape includes gateway). Bound to 127.0.0.1 here, on this story's ports."""
+    (monitoring.scrape includes gateway). Bound to 127.0.0.1 here, on a free port."""
     from pathcreators.observability import metrics, setup
     from tests.gateway.conftest import gateway
 
-    port = next(p for p in range(59230, 59240) if _free(p))
+    port = free_port()
     started: list[int] = []
 
     def local_only(p: int, addr: str = "0.0.0.0") -> bool:  # noqa: S104 - the default we replace
@@ -92,15 +91,6 @@ async def test_the_gateway_process_serves_its_metrics(monkeypatch: pytest.Monkey
         in text
     )
     assert 'component="gateway"' in text  # the platform HTTP metrics, labelled gateway
-
-
-def _free(port: int) -> bool:
-    with socket.socket() as s:
-        try:
-            s.bind(("127.0.0.1", port))
-        except OSError:
-            return False
-    return True
 
 
 def test_tokens_unchecked_locally_fail_closed_and_staging_refuses() -> None:

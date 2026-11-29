@@ -56,7 +56,6 @@ API_PORT = os.environ.get("PC_STAGING_API_PORT", "59020")
 HTTPS_PORT = int(os.environ.get("PC_STAGING_HTTPS_PORT", "59023"))
 REGISTRY_PORT = int(os.environ.get("PC_STAGING_REGISTRY_PORT", "59021"))
 CLUSTER = os.environ.get("PC_STAGING_CLUSTER", "pc-e01s2")
-API_SERVER_PORT = int(os.environ.get("PC_E07S4_API_PORT", "59431"))
 PREFIX = "pc-e07s4-"
 RUN_LABEL_KEY = "pathcreators.io/test-run"
 RUN_LABEL = "pc-e07s4"

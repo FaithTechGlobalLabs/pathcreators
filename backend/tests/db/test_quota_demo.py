@@ -12,7 +12,7 @@ API) and the browser steps are done over HTTP with the dev sign-in (local only).
 Sealed like ``test_creator_demo.py``: throwaway HOME / config dirs, Creator's file store,
 ``HTTP(S)_PROXY`` at an egress trap that must stay empty, fake keys generated per run.
 
-Skipped without ``go`` or ``claude``. Ports come from this story's block (59500-59519).
+Skipped without ``go`` or ``claude``. Ports are chosen at runtime (``tests/ports.py``).
 
     cd backend && uv run pytest tests/db/test_quota_demo.py -v -s
 """
@@ -26,7 +26,6 @@ import os
 import re
 import secrets
 import shutil
-import socket
 import subprocess
 import sys
 import time
@@ -46,12 +45,12 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from pathcreators.domain.users.identity import EMAIL_ISSUER, VerifiedIdentity
 from pathcreators.domain.users.roles import Role
 from pathcreators.domain.users.service import get_or_create_user, grant_role
+from tests.ports import free_ports, wait_for_port
 
 REPO = Path(__file__).resolve().parents[3]
 BACKEND = REPO / "backend"
 GO = shutil.which("go")
 CLAUDE = os.environ.get("PC_CLAUDE_BIN") or shutil.which("claude")
-PORTS = range(59500, 59520)
 TAG = uuid.uuid4().hex[:6]  # unique names: other tests share the database
 POOL_KEY_NAME = f"anthropic-pool-{TAG}"  # a credential name, not a key
 UPSTREAM = f"anthropic-quota-{TAG}"
@@ -60,32 +59,6 @@ pytestmark = pytest.mark.skipif(
     GO is None or CLAUDE is None or bool(os.environ.get("PC_SKIP_CLAUDE_CLI")),
     reason="needs go (to build creator) and the Claude Code CLI",
 )
-
-
-def free_ports(count: int) -> list[int]:
-    found = []
-    for port in PORTS:
-        with socket.socket() as s:
-            try:
-                s.bind(("127.0.0.1", port))
-            except OSError:
-                continue
-        found.append(port)
-        if len(found) == count:
-            return found
-    raise RuntimeError("no free ports left in 59500-59519")
-
-
-def wait_for_port(port: int, proc: subprocess.Popen[bytes], log: Path) -> None:
-    deadline = time.monotonic() + 30
-    while time.monotonic() < deadline:
-        if proc.poll() is not None:
-            raise RuntimeError(f"process on {port} exited:\n{log.read_text()[-3000:]}")
-        with socket.socket() as s:
-            if s.connect_ex(("127.0.0.1", port)) == 0:
-                return
-        time.sleep(0.1)
-    raise RuntimeError(f"nothing listening on {port}")
 
 
 @pytest.fixture(scope="module")

@@ -8,14 +8,13 @@ stay empty), the task checked on disk. A weak model that never calls a tool fail
 one whose streams break.
 
 Skipped when ``claude`` is not installed (CI); ``PC_SKIP_CLAUDE_CLI=1`` skips too. The trap port
-comes from this story's block (59660-59699).
+is chosen at runtime (``tests/ports.py``).
 """
 
 from __future__ import annotations
 
 import os
 import shutil
-import socket
 import subprocess
 import sys
 from collections.abc import Iterator
@@ -25,10 +24,10 @@ import pytest
 
 from pathcreators.gateway.providers.captest import CapabilityResult, run_capability_test
 from tests.gateway.routing_support import World, make_world
+from tests.ports import free_port, wait_for_port
 
 BACKEND = Path(__file__).resolve().parents[2]
 CLAUDE = os.environ.get("PC_CLAUDE_BIN") or shutil.which("claude")
-PORTS = range(59670, 59680)
 
 pytestmark = pytest.mark.skipif(
     CLAUDE is None or bool(os.environ.get("PC_SKIP_CLAUDE_CLI")),
@@ -36,22 +35,11 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def _free_port() -> int:
-    for port in PORTS:
-        with socket.socket() as s:
-            try:
-                s.bind(("127.0.0.1", port))
-            except OSError:
-                continue
-            return port
-    raise RuntimeError("no free port left in 59670-59679")
-
-
 @pytest.fixture(scope="module")
 def trap(tmp_path_factory: pytest.TempPathFactory) -> Iterator[tuple[dict[str, str], Path]]:
     log = tmp_path_factory.mktemp("trap") / "trap.jsonl"
     log.touch()
-    port = _free_port()
+    port = free_port()
     proc = subprocess.Popen(  # noqa: S603 - our own argv
         [
             sys.executable,
@@ -74,13 +62,7 @@ def trap(tmp_path_factory: pytest.TempPathFactory) -> Iterator[tuple[dict[str, s
         "no_proxy": "127.0.0.1,localhost",
     }
     try:
-        for _ in range(100):
-            with socket.socket() as s:
-                if s.connect_ex(("127.0.0.1", port)) == 0:
-                    break
-            import time
-
-            time.sleep(0.05)
+        wait_for_port(port, proc, timeout=10)
         yield env, log
     finally:
         proc.terminate()

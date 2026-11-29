@@ -7,7 +7,7 @@ itself and the prompt succeeds.
 Sealed like ``test_claude_code_cli.py``: a clean environment, a throwaway HOME and
 CLAUDE_CONFIG_DIR per builder, ``HTTP(S)_PROXY`` at an egress trap that must stay empty, and
 only fake keys and tokens generated per run. Skipped without ``claude`` (or with
-``PC_SKIP_CLAUDE_CLI=1``). Ports come from this story's block (59490-59499).
+``PC_SKIP_CLAUDE_CLI=1``). Ports are chosen at runtime (``tests/ports.py``).
 """
 
 from __future__ import annotations
@@ -27,32 +27,15 @@ import httpx2 as httpx
 import pytest
 
 from tests.gateway.fakes.quota_gateway import SITUATIONS
-from tests.gateway.test_claude_code_cli import _wait_for
+from tests.ports import free_ports, wait_for_port
 
 BACKEND = Path(__file__).resolve().parents[2]
 CLAUDE = os.environ.get("PC_CLAUDE_BIN") or shutil.which("claude")
-PORT_RANGE = range(59490, 59500)
 
 pytestmark = pytest.mark.skipif(
     CLAUDE is None or bool(os.environ.get("PC_SKIP_CLAUDE_CLI")),
     reason="the Claude Code CLI is not installed (or PC_SKIP_CLAUDE_CLI is set)",
 )
-
-
-def _free_ports(count: int) -> list[int]:
-    import socket
-
-    found: list[int] = []
-    for port in PORT_RANGE:
-        with socket.socket() as s:
-            try:
-                s.bind(("127.0.0.1", port))
-            except OSError:
-                continue
-        found.append(port)
-        if len(found) == count:
-            return found
-    raise RuntimeError("no free ports left in 59490-59499")
 
 
 @dataclass
@@ -114,7 +97,7 @@ def matrix(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Matrix]:
     (run / "pool_key").write_text(key)
     tokens = {s: "pcb_" + secrets.token_urlsafe(18) for s in SITUATIONS}
     (run / "tokens.json").write_text(json.dumps(tokens))
-    gateway, retrying, upstream, trap = _free_ports(4)
+    gateway, retrying, upstream, trap = free_ports(4)
     m = Matrix(
         run=run,
         gateway=gateway,
@@ -158,7 +141,7 @@ def matrix(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Matrix]:
                     stderr=subprocess.STDOUT,
                 )  # fmt: skip
             procs.append(proc)
-            _wait_for(port, proc, log)
+            wait_for_port(port, proc, log, timeout=20)
         yield m
     finally:
         for proc in procs:

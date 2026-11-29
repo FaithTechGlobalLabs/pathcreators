@@ -47,7 +47,6 @@ from pathcreators.settings import get_settings
 from pathcreators.team_repos.models import TeamRepository
 from tests.db._auth_support import AuthHarness
 from tests.db.deploy.conftest import (
-    API_SERVER_PORT,
     CLUSTER,
     GATEWAY_NS,
     HTTPS_PORT,
@@ -59,6 +58,7 @@ from tests.db.deploy.conftest import (
 )
 from tests.db.test_teams_api import People, _db, auth, make_event, people, register, send
 from tests.fakes.actions import FakeActionsOidc, RunClaims, WorkflowRun, run_workflow
+from tests.ports import bound_socket
 
 __all__ = ["auth", "people"]
 
@@ -265,14 +265,16 @@ async def test_demo_a_push_puts_our_app_live(
     monkeypatch.setenv("PATHCREATORS_GITHUB_ORG", ORG)
     get_settings.cache_clear()
     set_verifier(None)
+    sock = bound_socket()  # a free port, held from here on
+    api_port = sock.getsockname()[1]
     server = uvicorn.Server(
         uvicorn.Config(
-            auth.asgi, host="127.0.0.1", port=API_SERVER_PORT, lifespan="off", log_level="warning"
+            auth.asgi, host="127.0.0.1", port=api_port, lifespan="off", log_level="warning"
         )
     )
-    serving = asyncio.get_running_loop().create_task(server.serve())
+    serving = asyncio.get_running_loop().create_task(server.serve(sockets=[sock]))
     try:
-        await _demo(cluster, auth, people, tmp_path, oidc)
+        await _demo(cluster, auth, people, tmp_path, oidc, f"http://127.0.0.1:{api_port}")
     finally:
         server.should_exit = True
         await serving
@@ -281,7 +283,12 @@ async def test_demo_a_push_puts_our_app_live(
 
 
 async def _demo(
-    cluster: Cluster, auth: AuthHarness, people: People, tmp_path: Path, oidc: FakeActionsOidc
+    cluster: Cluster,
+    auth: AuthHarness,
+    people: People,
+    tmp_path: Path,
+    oidc: FakeActionsOidc,
+    api_url: str,
 ) -> None:
     # --- an approved team with its namespace and its repository --------------------------------
     event_id = uuid.UUID(await make_event(auth, name=EVENT_NAME))
@@ -393,7 +400,7 @@ async def _demo(
         "PC_TEAM": "lumen",
         "PC_NAMESPACE": names.namespace,
         "PC_APP_HOST": host,
-        "PC_API_URL": f"http://127.0.0.1:{API_SERVER_PORT}",
+        "PC_API_URL": api_url,
     }
     repo = tmp_path / "repo"
     shutil.copytree(TEMPLATE, repo)

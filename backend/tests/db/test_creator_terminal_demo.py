@@ -16,7 +16,8 @@ store, ``HTTP(S)_PROXY`` at an egress trap that must stay empty, fake keys gener
 Claude Code runs in print mode (``-p``), which is what automation can drive; the interactive
 TUI uses the same settings, plugin and status line command.
 
-Skipped without ``go``, ``claude``, ``git`` or ``openssl``. Ports: 59620-59639 (E06.S6 block).
+Skipped without ``go``, ``claude``, ``git`` or ``openssl``. Ports are chosen at runtime
+(``tests/ports.py``).
 
     cd backend && uv run pytest tests/db/test_creator_terminal_demo.py -v -s
 """
@@ -31,7 +32,6 @@ import os
 import re
 import secrets
 import shutil
-import socket
 import subprocess
 import sys
 import time
@@ -50,6 +50,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from pathcreators.domain.users.identity import EMAIL_ISSUER, VerifiedIdentity
 from pathcreators.domain.users.service import get_or_create_user
 from pathcreators.gateway.quota.provision import ensure_team_quota
+from tests.ports import free_ports, wait_for_port
 
 REPO = Path(__file__).resolve().parents[3]
 BACKEND = REPO / "backend"
@@ -57,7 +58,6 @@ GO = shutil.which("go")
 GIT = shutil.which("git")
 OPENSSL = shutil.which("openssl")
 CLAUDE = os.environ.get("PC_CLAUDE_BIN") or shutil.which("claude")
-PORTS = range(59620, 59640)
 TAG = uuid.uuid4().hex[:6]
 POOL_KEY_NAME = f"anthropic-pool-{TAG}"  # a credential name, not a key
 UPSTREAM = f"anthropic-crt-{TAG}"
@@ -68,32 +68,6 @@ pytestmark = pytest.mark.skipif(
     not (GO and GIT and OPENSSL and CLAUDE) or bool(os.environ.get("PC_SKIP_CLAUDE_CLI")),
     reason="needs go, git, openssl and the Claude Code CLI",
 )
-
-
-def free_ports(count: int) -> list[int]:
-    found = []
-    for port in PORTS:
-        with socket.socket() as s:
-            try:
-                s.bind(("127.0.0.1", port))
-            except OSError:
-                continue
-        found.append(port)
-        if len(found) == count:
-            return found
-    raise RuntimeError("no free ports in 59620-59639")
-
-
-def wait_for_port(port: int, proc: subprocess.Popen[bytes], log: Path) -> None:
-    deadline = time.monotonic() + 30
-    while time.monotonic() < deadline:
-        if proc.poll() is not None:
-            raise RuntimeError(f"process for port {port} exited:\n{log.read_text()[-3000:]}")
-        with socket.socket() as s:
-            if s.connect_ex(("127.0.0.1", port)) == 0:
-                return
-        time.sleep(0.2)
-    raise RuntimeError(f"nothing listening on {port}:\n{log.read_text()[-3000:]}")
 
 
 def fingerprint(value: str) -> str:

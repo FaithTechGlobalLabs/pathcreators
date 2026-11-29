@@ -32,6 +32,7 @@ from tests.fakes.github.gitstore import GitStore
 from tests.fakes.github.hooks import Delivery, WebhookSender
 from tests.fakes.github.server import create_app
 from tests.fakes.github.state import FakeGitHubState, Fault, Limits, User
+from tests.ports import bound_socket
 
 # The permissions ADR-004 asks for. Tests run the client with exactly these.
 APP_PERMISSIONS = {
@@ -108,13 +109,6 @@ class FakeGitHub:
                 f.write(value)
 
 
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        port: int = s.getsockname()[1]
-        return port
-
-
 def generate_app_key() -> tuple[str, str]:
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     private = key.private_bytes(
@@ -169,13 +163,15 @@ def seed(
 
 
 @contextmanager
-def serving(app: ASGIApp, port: int | None = None) -> Iterator[str]:
-    """Serve an ASGI app on 127.0.0.1 in a thread; yields its base URL."""
-    port = port or free_port()
+def serving(app: ASGIApp, sock: socket.socket | None = None) -> Iterator[str]:
+    """Serve an ASGI app on 127.0.0.1 in a thread, on ``sock`` (default: a free port the
+    kernel picks); yields its base URL."""
+    sock = sock or bound_socket()
+    port = sock.getsockname()[1]
     server = uvicorn.Server(
         uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning", lifespan="off")
     )
-    thread = threading.Thread(target=server.run, daemon=True)
+    thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
     thread.start()
     deadline = time.time() + 10
     while not server.started:
@@ -201,8 +197,8 @@ def running_fake_github(
     port: int | None = None,
     webhook_secret: str | None = None,
 ) -> Iterator[FakeGitHub]:
-    port = port or free_port()
-    root_url = f"http://127.0.0.1:{port}"
+    sock = bound_socket(port or 0)  # port 0: a free one, held from here on
+    root_url = f"http://127.0.0.1:{sock.getsockname()[1]}"
     private_pem, public_pem = generate_app_key()
     webhook_secret = webhook_secret or secrets.token_hex(20)
     state = FakeGitHubState(limits)
@@ -221,7 +217,7 @@ def running_fake_github(
         app_id=100_000 + secrets.randbelow(900_000),
     )
     app = create_app(state, store, root_url)
-    with serving(app, port):
+    with serving(app, sock):
         app_id = state.app.id if state.app else 0
         yield FakeGitHub(
             state,

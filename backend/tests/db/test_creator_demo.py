@@ -12,7 +12,7 @@ builder token in Creator's file store (never the real keyring); HTTP(S)_PROXY po
 egress trap that must stay empty; fake keys generated per run. Not isolated in a network
 namespace (the proxy variables are the seal; see test_claude_code_cli.py).
 
-Skipped without ``go`` or ``claude``. Ports come from this story's block (59220-59239).
+Skipped without ``go`` or ``claude``. Ports are chosen at runtime (``tests/ports.py``).
 
     cd backend && uv run pytest tests/db/test_creator_demo.py -v -s
 """
@@ -27,7 +27,6 @@ import os
 import re
 import secrets
 import shutil
-import socket
 import subprocess
 import sys
 import time
@@ -45,12 +44,12 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from pathcreators.domain.users.identity import EMAIL_ISSUER, VerifiedIdentity
 from pathcreators.domain.users.service import get_or_create_user
 from pathcreators.gateway.quota.provision import ensure_team_quota
+from tests.ports import free_ports, wait_for_port
 
 REPO = Path(__file__).resolve().parents[3]
 BACKEND = REPO / "backend"
 GO = shutil.which("go")
 CLAUDE = os.environ.get("PC_CLAUDE_BIN") or shutil.which("claude")
-PORTS = range(59220, 59240)
 TAG = uuid.uuid4().hex[:6]  # unique names: other tests share the database
 POOL_KEY_NAME = f"anthropic-pool-{TAG}"  # the stored credential's name, not a key
 UPSTREAM = f"anthropic-{TAG}"
@@ -59,32 +58,6 @@ pytestmark = pytest.mark.skipif(
     GO is None or CLAUDE is None or bool(os.environ.get("PC_SKIP_CLAUDE_CLI")),
     reason="needs go (to build creator) and the Claude Code CLI",
 )
-
-
-def free_ports(count: int) -> list[int]:
-    found = []
-    for port in PORTS:
-        with socket.socket() as s:
-            try:
-                s.bind(("127.0.0.1", port))
-            except OSError:
-                continue
-        found.append(port)
-        if len(found) == count:
-            return found
-    raise RuntimeError("no free ports in 59220-59239")
-
-
-def wait_for_port(port: int, proc: subprocess.Popen[bytes], log: Path) -> None:
-    deadline = time.monotonic() + 30
-    while time.monotonic() < deadline:
-        if proc.poll() is not None:
-            raise RuntimeError(f"process for port {port} exited:\n{log.read_text()[-3000:]}")
-        with socket.socket() as s:
-            if s.connect_ex(("127.0.0.1", port)) == 0:
-                return
-        time.sleep(0.2)
-    raise RuntimeError(f"nothing listening on {port}:\n{log.read_text()[-3000:]}")
 
 
 def fingerprint(value: str) -> str:

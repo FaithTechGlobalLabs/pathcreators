@@ -21,7 +21,7 @@ afterwards, even on failure:
   listeners policy's ConfigMap ``pc-e07s5-team-orchestrator-listeners``;
 * images ``pc-e07s5/…`` in the local Docker image store (and in the k3d registry, if it allows
   deletes);
-* a tunnel to the stand-in on 127.0.0.1:59601 (this story's port block).
+* a tunnel to the stand-in on a free 127.0.0.1 port chosen at runtime.
 
 The orchestrator's parts run as ServiceAccount ``pc-e07s5-system/pc-e07s5-orchestrator`` with
 a short-lived token; the workflow has nothing but the namespace's deploy kubeconfig. The admin
@@ -60,7 +60,6 @@ API_PORT = os.environ.get("PC_STAGING_API_PORT", "59020")
 HTTPS_PORT = int(os.environ.get("PC_STAGING_HTTPS_PORT", "59023"))
 REGISTRY_PORT = int(os.environ.get("PC_STAGING_REGISTRY_PORT", "59021"))
 CLUSTER = os.environ.get("PC_STAGING_CLUSTER", "pc-e01s2")
-FORWARD_PORT = int(os.environ.get("PC_E07S5_TEAMS_DB_PORT", "59601"))
 PREFIX = "pc-e07s5-"
 RUN_LABEL_KEY = "pathcreators.io/test-run"
 RUN_LABEL = "pc-e07s5"
@@ -266,8 +265,8 @@ def cluster(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Cluster]:
                 ).stdout
             )
         )
-        forward = PodTunnel(str(KUBECONFIG), DB_NS, "teams-postgres-0", 5432, FORWARD_PORT)
-        _wait_port(FORWARD_PORT)
+        forward = PodTunnel(str(KUBECONFIG), DB_NS, "teams-postgres-0", 5432)
+        _wait_port(forward.port)
 
         settings = TeamNamespaceSettings(
             team_namespace_extra_labels={RUN_LABEL_KEY: RUN_LABEL},
@@ -340,7 +339,7 @@ def cluster(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Cluster]:
             apps_domain=apps[2:],
             local_ca_file=local_ca,
             admin_url=(
-                f"postgresql://teams_admin:{password}@127.0.0.1:{FORWARD_PORT}/postgres"
+                f"postgresql://teams_admin:{password}@127.0.0.1:{forward.port}/postgres"
                 f"?sslmode=verify-full&sslrootcert={db_ca}"
             ),
             db_ca_file=str(db_ca),

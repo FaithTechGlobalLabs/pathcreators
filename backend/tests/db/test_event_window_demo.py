@@ -15,7 +15,7 @@ it. Each prompt alternates replicas.
 
 Sealed like ``test_quota_demo.py``: throwaway HOME / config dirs, ``HTTP(S)_PROXY`` at an
 egress trap that must stay empty, fake keys generated per run. Skipped without ``claude``.
-Ports come from this story's block (59700-59719).
+Ports are chosen at runtime (``tests/ports.py``).
 
     cd backend && uv run pytest tests/db/test_event_window_demo.py -v -s
 """
@@ -28,7 +28,6 @@ import json
 import os
 import secrets
 import shutil
-import socket
 import subprocess
 import sys
 import time
@@ -47,10 +46,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from pathcreators.domain.users.identity import EMAIL_ISSUER, VerifiedIdentity
 from pathcreators.domain.users.roles import Role
 from pathcreators.domain.users.service import get_or_create_user, grant_role
+from tests.ports import free_ports, wait_for_port
 
 BACKEND = Path(__file__).resolve().parents[2]
 CLAUDE = os.environ.get("PC_CLAUDE_BIN") or shutil.which("claude")
-PORTS = range(59700, 59720)
 TAG = uuid.uuid4().hex[:6]
 POOL_KEY_NAME = f"anthropic-pool-{TAG}"  # a credential name, not a key
 UPSTREAM = f"anthropic-window-{TAG}"
@@ -65,32 +64,6 @@ pytestmark = pytest.mark.skipif(
 CLOSED = "PathCreators: event closed. The build window for Build Night Beirut has ended"
 BUILDER_PAUSED = "PathCreators: your AI access is paused by the event team."
 TEAM_PAUSED = "PathCreators: your team's AI access is paused by the event team."
-
-
-def free_ports(count: int) -> list[int]:
-    found = []
-    for port in PORTS:
-        with socket.socket() as s:
-            try:
-                s.bind(("127.0.0.1", port))
-            except OSError:
-                continue
-        found.append(port)
-        if len(found) == count:
-            return found
-    raise RuntimeError("no free ports left in 59700-59719")
-
-
-def wait_for_port(port: int, proc: subprocess.Popen[bytes], log: Path) -> None:
-    deadline = time.monotonic() + 30
-    while time.monotonic() < deadline:
-        if proc.poll() is not None:
-            raise RuntimeError(f"process on {port} exited:\n{log.read_text()[-3000:]}")
-        with socket.socket() as s:
-            if s.connect_ex(("127.0.0.1", port)) == 0:
-                return
-        time.sleep(0.1)
-    raise RuntimeError(f"nothing listening on {port}")
 
 
 @pytest.fixture(scope="module")

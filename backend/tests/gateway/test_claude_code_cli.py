@@ -16,7 +16,7 @@ namespace (``unshare -n`` / a container with ``--network none`` plus the loopbac
 would close that gap. Not done here (review note, accepted for now).
 
 Skipped when ``claude`` is not installed (CI); set ``PC_CLAUDE_BIN`` to pick a binary, or
-``PC_SKIP_CLAUDE_CLI=1`` to skip. Ports come from this story's block (59210-59239).
+``PC_SKIP_CLAUDE_CLI=1`` to skip. Ports are chosen at runtime (``tests/ports.py``).
 """
 
 from __future__ import annotations
@@ -25,10 +25,8 @@ import json
 import os
 import secrets
 import shutil
-import socket
 import subprocess
 import sys
-import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -36,40 +34,15 @@ from typing import Any
 
 import pytest
 
+from tests.ports import free_ports, wait_for_port
+
 BACKEND = Path(__file__).resolve().parents[2]
 CLAUDE = os.environ.get("PC_CLAUDE_BIN") or shutil.which("claude")
-PORT_RANGE = range(59210, 59240)
 
 pytestmark = pytest.mark.skipif(
     CLAUDE is None or bool(os.environ.get("PC_SKIP_CLAUDE_CLI")),
     reason="the Claude Code CLI is not installed (or PC_SKIP_CLAUDE_CLI is set)",
 )
-
-
-def _free_ports(count: int) -> list[int]:
-    found: list[int] = []
-    for port in PORT_RANGE:
-        with socket.socket() as s:
-            try:
-                s.bind(("127.0.0.1", port))
-            except OSError:
-                continue
-        found.append(port)
-        if len(found) == count:
-            return found
-    raise RuntimeError("no free ports left in 59210-59239")
-
-
-def _wait_for(port: int, proc: subprocess.Popen[bytes], log: Path) -> None:
-    deadline = time.monotonic() + 20
-    while time.monotonic() < deadline:
-        if proc.poll() is not None:
-            raise RuntimeError(f"process on {port} exited:\n{log.read_text()[-2000:]}")
-        with socket.socket() as s:
-            if s.connect_ex(("127.0.0.1", port)) == 0:
-                return
-        time.sleep(0.1)
-    raise RuntimeError(f"nothing listening on {port}")
 
 
 @dataclass
@@ -125,7 +98,7 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Stack]:
     helper.chmod(0o700)
     (run / "claude-config" / "settings.json").write_text(json.dumps({"apiKeyHelper": str(helper)}))
 
-    gateway_port, upstream_port, trap_port = _free_ports(3)
+    gateway_port, upstream_port, trap_port = free_ports(3)
     logs = run / "logs"
     stack = Stack(
         run=run,
@@ -185,7 +158,7 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Stack]:
                     argv, cwd=BACKEND, env=env, stdout=out, stderr=subprocess.STDOUT
                 )
             procs.append(proc)
-            _wait_for(port, proc, log)
+            wait_for_port(port, proc, log, timeout=20)
         yield stack
     finally:
         for proc in procs:
