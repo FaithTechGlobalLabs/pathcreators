@@ -1960,21 +1960,21 @@
       "zones": [
         "fe-console-shell"
       ],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E12.S2.T1",
           "title": "Per-team action bar with confirmations (reusing story APIs)",
           "estimate_days": 2.0,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E12.S2.T2",
           "title": "Audit log viewer",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "todo"
+          "status": "done"
         }
       ]
     },

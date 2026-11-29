@@ -56,8 +56,8 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [~] **E12.S2.T1** Per-team action bar with confirmations (reusing story APIs) · 2d · deps: —
-- [ ] **E12.S2.T2** Audit log viewer · 1d · deps: —
+- [x] **E12.S2.T1** Per-team action bar with confirmations (reusing story APIs) · 2d · deps: —
+- [x] **E12.S2.T2** Audit log viewer · 1d · deps: —
 
 ### E12.S3 — Problems reach me before teams notice
 
