@@ -176,3 +176,7 @@ The App needs Administration (write) on **every** repository of the org it is in
 - GitHub REST description: <https://github.com/github/rest-api-description> (the source of githubkit's models)
 - GitHub docs: "Add a repository collaborator", "Rate limits for the REST API", "Best practices for using the REST API", "Authenticating as a GitHub App", "Validating webhook deliveries", "Handling webhook deliveries", "About per-user pricing", "About billing for GitHub Actions"
 - ADR-005: the deploy identity whose kubeconfig becomes `PC_KUBECONFIG`
+
+## Amendment (2026-11-29)
+
+The App also needs **Actions: read (E10.S2)**, so that Claude and the team page can show the failed step's log after a deploy fails. See go-live G-34.

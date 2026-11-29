@@ -1838,14 +1838,14 @@
         "int-k8s",
         "int-github"
       ],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E10.S2.T1",
           "title": "Log and build-output retrieval (cluster + GitHub) with per-team scoping",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E10.S2.T2",
@@ -1854,7 +1854,7 @@
           "deps": [
             "E10.S2.T1"
           ],
-          "status": "doing"
+          "status": "done"
         }
       ]
     },
