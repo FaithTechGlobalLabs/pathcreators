@@ -58,6 +58,7 @@ from pathcreators.security.auth.dependencies import (
 )
 from pathcreators.security.auth.roles import Principal
 from pathcreators.settings import get_settings
+from pathcreators.spend.service import event_summaries, event_summary
 
 router = APIRouter(prefix="/api/events", tags=["events"])
 
@@ -100,8 +101,9 @@ def managed_event_ids(principal: Principal) -> set[uuid.UUID] | None:
 async def read_events(user: CurrentUser, db: Db) -> list[EventOut]:
     events = await list_events(db, within=managed_event_ids(user))
     capacity = await capacity_of_events(db, events)
+    spend = await event_summaries(db, events)
     now = _now()
-    return [EventOut.of(e, now=now, capacity=capacity[e.id]) for e in events]
+    return [EventOut.of(e, now=now, capacity=capacity[e.id], spend=spend[e.id]) for e in events]
 
 
 @router.get("/defaults", summary="What a new event starts with", response_model=EventDefaultsOut)
@@ -152,14 +154,20 @@ async def create(body: EventIn, user: Creator, db: Db) -> EventOut:
     except EventValidationError as error:
         raise _invalid(error) from None
     capacity = await capacity_of(db, event)
+    spend = await event_summary(db, event)
     await db.commit()
-    return EventOut.of(event, now=now, capacity=capacity)
+    return EventOut.of(event, now=now, capacity=capacity, spend=spend)
 
 
 @router.get("/{event_id}", summary="One event, with its capacity estimate", response_model=EventOut)
 async def read_event(event_id: uuid.UUID, user: Manager, db: Db) -> EventOut:
     event = await _event_or_404(db, event_id)
-    return EventOut.of(event, now=_now(), capacity=await capacity_of(db, event))
+    return EventOut.of(
+        event,
+        now=_now(),
+        capacity=await capacity_of(db, event),
+        spend=await event_summary(db, event),
+    )
 
 
 @router.patch("/{event_id}", summary="Change an event", response_model=EventOut)
@@ -181,9 +189,10 @@ async def change_event(
     except EventValidationError as error:
         raise _invalid(error) from None
     capacity = await capacity_of(db, event)
+    spend = await event_summary(db, event)
     await db.commit()
     background.add_task(outbox.after_commit, database)  # event.updated (E06.S3 quotas)
-    return EventOut.of(event, now=now, capacity=capacity)
+    return EventOut.of(event, now=now, capacity=capacity, spend=spend)
 
 
 @router.get(

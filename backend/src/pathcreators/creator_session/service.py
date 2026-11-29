@@ -34,6 +34,7 @@ from pathcreators.gateway.quota.models import AI, TeamQuota
 from pathcreators.gateway.quota.views import usage_view
 from pathcreators.orchestrator.state.models import TeamEnvironment
 from pathcreators.security.device.models import BuilderToken
+from pathcreators.spend.costs import max_ai_budgets_micros
 from pathcreators.team_repos.models import TeamRepository
 
 SUMMARY_MAX = 280
@@ -117,7 +118,8 @@ async def session_status(
         )
     ).one()
     app_url, deploy_status, finished_at = deploy
-    usage = usage_view(team, event, quota)
+    caps = await max_ai_budgets_micros(db, event, [team.id])  # what the gateway enforces (E13.S3)
+    usage = usage_view(team, event, quota, ai_cap_micros=caps[team.id])
     channel = f"{base_url}/api/creator/plugin/download"
     return CreatorSessionOut(
         builder_name=name,

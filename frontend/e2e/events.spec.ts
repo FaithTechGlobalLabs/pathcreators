@@ -60,6 +60,25 @@ const event = {
   status: 'upcoming',
   locked_fields: [],
   capacity: capacityOver,
+  // E13.S3: a team's fixed costs from set-up to teardown, and the AI budget the cap leaves.
+  spend: {
+    window_hours: 5.5,
+    hosting_hours: 413.5,
+    database_hours: 797.5,
+    fixed_per_team: {
+      hosting_usd: 4.5996,
+      database_usd: 3.4179,
+      ci_usd: 0.96,
+      design_usd: 0,
+      total_usd: 8.9775,
+    },
+    ai_budget_per_team_usd: 41.0225,
+    min_ai_budget_usd: 1,
+    minimum_cap_usd: 10,
+    within_cap: true,
+    prices_frozen: false,
+    estimate: true,
+  },
   created_at: '2030-01-01T00:00:00Z',
   updated_at: '2030-01-01T00:00:00Z',
 }

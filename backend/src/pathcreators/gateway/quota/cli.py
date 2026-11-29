@@ -6,7 +6,8 @@
     uv run python -m pathcreators.gateway.quota set <team_id> --budget-usd 25 \\
         [--tokens N] [--requests N] [--rate-per-minute N] [--burst N] [--max-concurrent N]
 
-A change is audited (``quota.changed``) and reaches every gateway replica within
+A budget above the event's spend cap minus the team's fixed costs is refused (E13.S3). A
+change is audited (``quota.changed``) and reaches every gateway replica within
 ``quota_cache_seconds`` (10 s). Usage so far is kept: lowering a budget below it pauses the
 team's AI at once.
 """
@@ -23,10 +24,12 @@ from decimal import Decimal, InvalidOperation
 from pathcreators.db.session import Database
 from pathcreators.db.settings import DatabaseSettings
 from pathcreators.domain import audit
+from pathcreators.domain.events.models import Event
 from pathcreators.domain.pricing.prices import MICROS_PER_USD
 from pathcreators.domain.teams.models import Team
 from pathcreators.gateway.quota.provision import ai_quota_of, ensure_team_quota
 from pathcreators.gateway.quota.views import team_usage
+from pathcreators.spend.costs import max_ai_budget_micros
 
 ACTOR = audit.Actor.system("cli")
 FIELDS = {
@@ -77,6 +80,15 @@ async def _run(args: argparse.Namespace) -> int:
                 changes: dict[str, int] = {}
                 if args.budget_usd is not None:
                     changes["budget_micros"] = int(args.budget_usd * MICROS_PER_USD)
+                    event = await db.get(Event, team.event_id)
+                    most = await max_ai_budget_micros(db, event, team.id) if event else 0
+                    if changes["budget_micros"] > most:  # E13.S3: the cap minus fixed costs
+                        most_usd = most / MICROS_PER_USD
+                        _out(
+                            f"The most AI budget this team can have is ${most_usd:,.2f}: the"
+                            " event's spend cap minus its hosting, database and build costs."
+                        )
+                        return 2
                 for flag, column in FIELDS.items():
                     value = getattr(args, flag)
                     if value is not None:

@@ -35,6 +35,7 @@ from pathcreators.domain.events.models import Event
 from pathcreators.domain.teams.models import Team
 from pathcreators.domain.users.roles import Role
 from pathcreators.domain.users.service import find_user_by_email, grant_role
+from pathcreators.spend.costs import max_ai_budget_micros
 from tests.db._auth_support import AuthHarness, auth_harness
 from tests.db.test_teams_api import People, send
 
@@ -191,10 +192,16 @@ async def test_one_team_s_columns(auth: AuthHarness, people: People) -> None:
         "failed": 0,
     }
     assert team["onboarding"] == {"onboarded": 4, "builders": 4}
+    # The demo gives every team the whole cap as its budget; the gateway clamps it to the cap
+    # minus the team's fixed costs (E13.S3), and the overview measures against that.
+    async with database(auth).session() as db:
+        demo_event = await db.get(Event, event.event_id)
+        assert demo_event is not None
+        enforced = min(50_000_000, await max_ai_budget_micros(db, demo_event, event.team_ids[0]))
     assert team["ai"]["status"] == "ok"
-    assert team["ai"]["percent_used"] == 10
+    assert team["ai"]["percent_used"] == 5_000_000 * 100 // enforced
     assert team["ai"]["used_usd"] == 5.0
-    assert team["ai"]["budget_usd"] == 50.0
+    assert team["ai"]["budget_usd"] == round(enforced / 1_000_000, 4)
     assert team["ai"]["spend_cap_usd"] == 50
     assert team["design"] is None
     assert team["last_deploy"]["status"] == "succeeded"

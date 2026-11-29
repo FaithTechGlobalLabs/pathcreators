@@ -22,6 +22,7 @@ from pathcreators.domain.events.schemas import EventOut, WindowCloseIn, WindowEx
 from pathcreators.domain.events.service import capacity_of
 from pathcreators.domain.events.window import WindowError, close_early, extend
 from pathcreators.security.auth.dependencies import Db
+from pathcreators.spend.service import event_summary
 
 router = APIRouter()
 
@@ -62,9 +63,10 @@ async def close_window(
     except WindowError as error:
         raise _refused(error) from None
     capacity = await capacity_of(db, event)
+    spend = await event_summary(db, event)
     await db.commit()
     background.add_task(outbox.after_commit, database)  # event.updated → gateways
-    return EventOut.of(event, now=now, capacity=capacity)
+    return EventOut.of(event, now=now, capacity=capacity, spend=spend)
 
 
 @router.post(
@@ -87,6 +89,7 @@ async def extend_window(
     except WindowError as error:
         raise _refused(error) from None
     capacity = await capacity_of(db, event)
+    spend = await event_summary(db, event)
     await db.commit()
     background.add_task(outbox.after_commit, database)
-    return EventOut.of(event, now=now, capacity=capacity)
+    return EventOut.of(event, now=now, capacity=capacity, spend=spend)

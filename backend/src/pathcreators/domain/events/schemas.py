@@ -23,6 +23,7 @@ from pathcreators.domain.events.validation import EventDraft, api_field
 from pathcreators.domain.events.window import REASON_MAX_LENGTH, latest_close
 from pathcreators.integrations.miro.settings import MiroSettings
 from pathcreators.settings import get_settings
+from pathcreators.spend.schemas import EventSpendSummaryOut
 
 MiroMode = Literal["board_per_team", "frame_per_team"]
 MIRO_MODE_HELP = (
@@ -240,11 +241,22 @@ class EventOut(BaseModel):
         description="Fields that can't change any more because AI access has opened"
     )
     capacity: CapacityOut
+    spend: EventSpendSummaryOut = Field(
+        description="COST-01: a team's fixed costs for the AI access window (estimates) and "
+        "the AI budget the spend cap leaves"
+    )
     created_at: datetime
     updated_at: datetime
 
     @classmethod
-    def of(cls, event: Event, *, now: datetime, capacity: CapacityEstimate) -> EventOut:
+    def of(
+        cls,
+        event: Event,
+        *,
+        now: datetime,
+        capacity: CapacityEstimate,
+        spend: EventSpendSummaryOut,
+    ) -> EventOut:
         return cls(
             id=event.id,
             name=event.name,
@@ -271,6 +283,7 @@ class EventOut(BaseModel):
             status=status_of(event, now),
             locked_fields=[api_field(f) for f in locked_fields(event, now)],
             capacity=CapacityOut.of(capacity),
+            spend=spend,
             created_at=event.created_at,
             updated_at=event.updated_at,
         )

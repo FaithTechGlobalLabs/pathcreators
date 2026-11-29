@@ -71,6 +71,7 @@ from pathcreators.orchestrator.state.models import (
     TeamEnvironmentPart,
 )
 from pathcreators.security.device.models import BuilderToken
+from pathcreators.spend.costs import max_ai_budgets_micros
 from pathcreators.team_repos.models import (
     CollaboratorStatus,
     TeamRepoCollaborator,
@@ -259,8 +260,10 @@ def team_rows(event_id: uuid.UUID, now: datetime) -> Select[Any]:
     )
 
 
-def _ai(team: Team, event: Event, quota: TeamQuota | None) -> OverviewAIUsageOut:
-    view = usage_view(team, event, quota)
+def _ai(
+    team: Team, event: Event, quota: TeamQuota | None, ai_cap_micros: int | None
+) -> OverviewAIUsageOut:
+    view = usage_view(team, event, quota, ai_cap_micros=ai_cap_micros)
     return OverviewAIUsageOut(
         status=view.status,
         percent_used=view.percent_used,
@@ -279,6 +282,7 @@ def team_overview(
     window_open: bool,
     default_db_limit_mb: int,
     design: OverviewAIUsageOut | None = None,
+    ai_cap_micros: int | None = None,
 ) -> TeamOverviewOut:
     team: Team = row.Team
     env: TeamEnvironment | None = row.TeamEnvironment
@@ -312,7 +316,7 @@ def team_overview(
         failed=row.failed or 0,
     )
     onboarding = OverviewOnboardingOut(onboarded=row.onboarded or 0, builders=mix.builders)
-    ai = _ai(team, event, row.TeamQuota)
+    ai = _ai(team, event, row.TeamQuota, ai_cap_micros)
     last_deploy = (
         OverviewDeployOut(
             status=row.status,
@@ -399,6 +403,8 @@ async def event_overview(
     window_open = event.window_opens_at <= now < event.window_closes_at
     rows = (await db.execute(team_rows(event.id, now))).all()
     designs = await design_usage(db, event, [row.Team for row in rows])
+    # E13.S3: usage is measured against what the gateway enforces (the cap minus fixed costs).
+    ai_caps = await max_ai_budgets_micros(db, event, [row.Team.id for row in rows])
     teams = sorted(
         (
             team_overview(
@@ -408,6 +414,7 @@ async def event_overview(
                 window_open=window_open,
                 default_db_limit_mb=default_db_limit_mb,
                 design=designs.get(row.Team.id),
+                ai_cap_micros=ai_caps.get(row.Team.id),
             )
             for row in rows
         ),

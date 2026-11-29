@@ -40,6 +40,7 @@ from pathcreators.domain.events.validation import (
     clean_name,
     validate,
 )
+from pathcreators.spend.costs import spend_problem
 
 DRAFT_FIELDS: tuple[str, ...] = tuple(f.name for f in dataclasses.fields(EventDraft))
 
@@ -49,6 +50,11 @@ EDITABLE_AFTER_OPEN: frozenset[str] = frozenset(
 """Fields that can still change once AI access has opened."""
 
 LOCKED_AFTER_OPEN: tuple[str, ...] = tuple(f for f in DRAFT_FIELDS if f not in EDITABLE_AFTER_OPEN)
+
+SPEND_FIELDS: frozenset[str] = frozenset(
+    {"spend_cap_usd", "window_opens_at", "window_closes_at", "quota_design_requests"}
+)
+"""Fields a team's fixed costs or the cap depend on (COST-01, ``pathcreators/spend``)."""
 
 
 class EventStatus(StrEnum):
@@ -162,12 +168,32 @@ async def _slug_may_follow_name(db: AsyncSession, event: Event, now: datetime) -
     return not handed_out
 
 
+async def _check_spend(
+    db: AsyncSession,
+    draft: EventDraft,
+    problems: dict[str, str],
+    *,
+    event_id: uuid.UUID | None = None,
+    previous: EventDraft | None = None,
+) -> None:
+    """COST-01: the spend cap must cover a team's fixed costs from set-up to teardown plus the
+    minimum AI budget; what is left is its AI budget. Checked once the rest is valid, and on a
+    change only when the cap, the window or the design quota moves, so a later price rise never
+    blocks an unrelated edit (the console flags the event instead). A change that doesn't make
+    an over-cap event worse (a higher cap, a shorter window) is allowed."""
+    problem = await spend_problem(db, draft, event_id=event_id, previous=previous)
+    if problem:
+        problems["spend_cap_usd"] = problem
+
+
 async def create_event(
     db: AsyncSession, draft: EventDraft, *, actor_id: uuid.UUID, now: datetime
 ) -> Event:
     """Check ``draft`` and add the event. Raises ``EventValidationError``. Does not commit."""
     draft = dataclasses.replace(draft, name=clean_name(draft.name))
     problems = validate(draft, now)
+    if not problems:
+        await _check_spend(db, draft, problems)
     if problems:
         raise EventValidationError(problems)
     event = Event(
@@ -226,6 +252,8 @@ async def update_event(
     if locked:
         raise EventLockedError(locked)
     problems = validate(merged, now, previous=current)
+    if not problems and SPEND_FIELDS.intersection(changed):
+        await _check_spend(db, merged, problems, event_id=event.id, previous=current)
     if problems:
         raise EventValidationError(problems)
     for name, (_, new) in changed.items():

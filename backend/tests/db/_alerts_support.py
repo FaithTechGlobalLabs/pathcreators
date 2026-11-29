@@ -96,11 +96,13 @@ async def live_team(auth: AuthHarness, people: People, clock: Clock) -> LiveTeam
 
 
 async def use_quota(auth: AuthHarness, team_id: uuid.UUID, percent: int) -> None:
-    """Set the team's AI spend to ``percent`` of its budget (as the metering writer would)."""
+    """Set the team's AI spend to ``percent`` of its budget (as the metering writer would),
+    rounded up to the micro-dollar: budgets are the cap minus fixed costs (E13.S3), rarely a
+    round number, and flooring would leave the team a hair under ``percent``."""
     async with database(auth).session() as db:
         result = await db.execute(
             text(
-                "UPDATE team_quotas SET used_micros = budget_micros * :p / 100"
+                "UPDATE team_quotas SET used_micros = (budget_micros * :p + 99) / 100"
                 " WHERE team_id = :t AND service = 'ai'"
             ),
             {"p": percent, "t": team_id},

@@ -39,6 +39,7 @@ from pathcreators.domain.events.service import EventStatus, draft_of, status_of
 from pathcreators.domain.events.validation import validate
 from pathcreators.security.device.settings import DeviceAuthSettings
 from pathcreators.settings import get_settings
+from pathcreators.spend.costs import spend_problem
 
 REASON_MAX_LENGTH = 500
 
@@ -179,6 +180,10 @@ async def extend(
     problems = validate(moved, now, previous=current, latest_close=latest_close(event))
     if "window_closes_at" in problems:
         raise WindowError("invalid_window", problems["window_closes_at"], field="closes_at")
+    # A longer window costs more hosting and CI (COST-01): it must still fit in the cap.
+    over_cap = await spend_problem(db, moved, event_id=event.id, previous=current)
+    if over_cap:
+        raise WindowError("invalid_window", over_cap, field="closes_at")
     previous = event.window_closes_at
     event.window_closes_at = closes_at
     event.window_closed_early_at = None

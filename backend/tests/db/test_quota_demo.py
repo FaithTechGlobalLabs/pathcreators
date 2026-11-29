@@ -34,6 +34,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import httpx2 as httpx
@@ -45,6 +46,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from pathcreators.domain.users.identity import EMAIL_ISSUER, VerifiedIdentity
 from pathcreators.domain.users.roles import Role
 from pathcreators.domain.users.service import get_or_create_user, grant_role
+from pathcreators.spend.costs import fixed_costs_of
+from pathcreators.spend.model import DEFAULT_PRICES, ai_budget_micros
 from tests.ports import free_ports, wait_for_port
 
 REPO = Path(__file__).resolve().parents[3]
@@ -54,6 +57,24 @@ CLAUDE = os.environ.get("PC_CLAUDE_BIN") or shutil.which("claude")
 TAG = uuid.uuid4().hex[:6]  # unique names: other tests share the database
 POOL_KEY_NAME = f"anthropic-pool-{TAG}"  # a credential name, not a key
 UPSTREAM = f"anthropic-quota-{TAG}"
+_WINDOW = datetime(2030, 1, 1, tzinfo=UTC)
+EXPECTED_BUDGET_MICROS = ai_budget_micros(
+    50,
+    fixed_costs_of(
+        SimpleNamespace(
+            window_opens_at=_WINDOW,
+            window_closes_at=_WINDOW + timedelta(hours=5),
+            quota_design_requests=200,
+            spend_cap_usd=50,
+        ),
+        DEFAULT_PRICES,
+    ),
+)
+"""E13.S3: the spend cap (50 USD) minus a team's fixed costs from set-up to teardown, for the
+demo's 5-hour window (the team is approved after set-up starts, so only the window matters)."""
+EXPECTED_BUDGET_TEXT = (
+    f"${round(EXPECTED_BUDGET_MICROS / 1e6, 4):.2f}"  # as `creator status` shows it
+)
 
 pytestmark = pytest.mark.skipif(
     GO is None or CLAUDE is None or bool(os.environ.get("PC_SKIP_CLAUDE_CLI")),
@@ -385,7 +406,7 @@ def status(demo: Demo) -> dict[str, Any]:
 
 def test_demo_tiny_quota_fills_until_claude_says_team_quota_reached(demo: Demo) -> None:
     # 1. The event manager approves the team: the outbox gives it an AI budget from the
-    #    event's defaults (spend cap 50 USD x 0.8).
+    #    event's defaults (spend cap 50 USD minus a team's fixed costs, E13.S3).
     manager, csrf = browser(demo, demo.manager_email)
     try:
         approved = manager.post(f"/api/teams/{demo.team_id}/approve", json={}, headers=csrf)
@@ -398,9 +419,12 @@ def test_demo_tiny_quota_fills_until_claude_says_team_quota_reached(demo: Demo) 
             if budget is not None:
                 break
             time.sleep(0.2)
-        assert budget == 40_000_000
+        assert budget == EXPECTED_BUDGET_MICROS
         page = manager.get(f"/api/ai-usage/teams/{demo.team_id}").json()
-        assert (page["budget_usd"], page["percent_used"]) == (40.0, 0)
+        assert (page["budget_usd"], page["percent_used"]) == (
+            round(EXPECTED_BUDGET_MICROS / 1e6, 4),
+            0,
+        )
     finally:
         manager.close()
 
@@ -408,9 +432,9 @@ def test_demo_tiny_quota_fills_until_claude_says_team_quota_reached(demo: Demo) 
     sign_in(demo)
     assert creator(demo, "setup", "--yes").returncode == 0
     first = creator(demo, "status")
-    assert "AI budget   [....................]   0% used  ($0.00 of $40.00)" in first.stdout, (
+    assert f"AI budget   [....................]   0% used  ($0.00 of {EXPECTED_BUDGET_TEXT})" in (
         first.stdout
-    )
+    ), first.stdout
 
     # 3. One prompt shows what a prompt costs here; then the manager sets the budget tiny:
     #    about three more prompts' worth.

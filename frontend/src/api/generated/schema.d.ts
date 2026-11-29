@@ -1310,6 +1310,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/spend/events/{event_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the event's teams cost: AI so far, and estimates (event managers) */
+        get: operations["read_event_spend_api_spend_events__event_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/spend/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The cost model's prices */
+        get: operations["read_prices_api_spend_prices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/spend/prices/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change one price of the cost model (admins) */
+        put: operations["change_price_api_spend_prices__key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/team-boards/{team_id}": {
         parameters: {
             query?: never;
@@ -2794,6 +2845,8 @@ export interface components {
              * @description The event in team web addresses (<team>.<slug>.apps.<zone>); read-only
              */
             slug: string;
+            /** @description COST-01: a team's fixed costs for the AI access window (estimates) and the AI budget the spend cap leaves */
+            spend: components["schemas"]["EventSpendSummaryOut"];
             /** Spend Cap Usd */
             spend_cap_usd: number;
             /**
@@ -2922,6 +2975,91 @@ export interface components {
             event_id: string;
             /** Recent */
             recent: components["schemas"]["RequestOut"][];
+        };
+        /** EventSpendOut */
+        EventSpendOut: {
+            /**
+             * Budget Line Usd
+             * @description The most the event can cost if every team place is taken: max teams x cap
+             */
+            budget_line_usd: number;
+            /**
+             * Estimate
+             * @description Some prices are still estimates
+             */
+            estimate: boolean;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Max Teams */
+            max_teams: number;
+            /**
+             * Prices
+             * @description The prices this event is costed at
+             */
+            prices: components["schemas"]["SpendPriceOut"][];
+            /** Spend Cap Usd */
+            spend_cap_usd: number;
+            summary: components["schemas"]["EventSpendSummaryOut"];
+            /**
+             * Teams
+             * @description Approved teams, the costliest first
+             */
+            teams: components["schemas"]["TeamSpendOut"][];
+            totals: components["schemas"]["SpendTotalsOut"];
+            /** Window Hours */
+            window_hours: number;
+        };
+        /**
+         * EventSpendSummaryOut
+         * @description COST-01 on every event: what a team costs besides AI, and the AI budget that leaves.
+         */
+        EventSpendSummaryOut: {
+            /**
+             * Ai Budget Per Team Usd
+             * @description The spend cap minus the fixed costs
+             */
+            ai_budget_per_team_usd: number;
+            /**
+             * Database Hours
+             * @description From set-up until the database is deleted (D-10)
+             */
+            database_hours: number;
+            /**
+             * Estimate
+             * @description Some prices are still estimates
+             */
+            estimate: boolean;
+            fixed_per_team: components["schemas"]["SpendFixedCostsOut"];
+            /**
+             * Hosting Hours
+             * @description From set-up until the app is removed (D-10)
+             */
+            hosting_hours: number;
+            /**
+             * Min Ai Budget Usd
+             * @description The least AI budget the cap must leave
+             */
+            min_ai_budget_usd: number;
+            /**
+             * Minimum Cap Usd
+             * @description The smallest spend cap that covers the fixed costs and the minimum AI budget
+             */
+            minimum_cap_usd: number;
+            /**
+             * Prices Frozen
+             * @description AI access has opened and a price changed since: the event keeps the prices it opened with
+             */
+            prices_frozen: boolean;
+            /**
+             * Window Hours
+             * @description How long AI access is open (builds happen then)
+             */
+            window_hours: number;
+            /** Within Cap */
+            within_cap: boolean;
         };
         /**
          * EventStatus
@@ -4557,6 +4695,141 @@ export interface components {
          * @enum {string}
          */
         SkillLevel: "never_built" | "some_experience" | "experienced";
+        /**
+         * SpendEventImpactOut
+         * @description What a price change does to one event whose AI access hasn't opened yet.
+         */
+        SpendEventImpactOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Over Cap
+             * @description Its cap no longer covers a team's fixed costs and the minimum AI budget
+             */
+            over_cap: boolean;
+            /**
+             * Teams
+             * @description Team AI budgets on the event's defaults that change
+             */
+            teams: components["schemas"]["SpendTeamBudgetChangeOut"][];
+        };
+        /**
+         * SpendFixedCostsOut
+         * @description One team's fixed costs from set-up to teardown (estimates).
+         */
+        SpendFixedCostsOut: {
+            /** Ci Usd */
+            ci_usd: number;
+            /** Database Usd */
+            database_usd: number;
+            /** Design Usd */
+            design_usd: number;
+            /** Hosting Usd */
+            hosting_usd: number;
+            /** Total Usd */
+            total_usd: number;
+        };
+        /** SpendPriceChangeOut */
+        SpendPriceChangeOut: {
+            /**
+             * Dry Run
+             * @description True: nothing was saved, this is what would happen
+             */
+            dry_run: boolean;
+            /**
+             * Events
+             * @description Events whose AI access hasn't opened yet: their budgets follow the new price. Open and ended events keep the prices they opened with.
+             */
+            events: components["schemas"]["SpendEventImpactOut"][];
+            /** Events Over Cap */
+            events_over_cap: components["schemas"]["SpendEventImpactOut"][];
+            price: components["schemas"]["SpendPriceOut"];
+        };
+        /** SpendPriceIn */
+        SpendPriceIn: {
+            /**
+             * Confirmed
+             * @description A real price (a quote or an invoice), not an estimate
+             * @default false
+             */
+            confirmed: boolean;
+            /** Note */
+            note?: string | null;
+            /**
+             * Value
+             * @description The new value, in the price's unit (6 decimals)
+             */
+            value: number | string;
+        };
+        /** SpendPriceOut */
+        SpendPriceOut: {
+            /**
+             * Changed
+             * @description Someone set this value (it isn't the default)
+             */
+            changed: boolean;
+            /**
+             * Default
+             * @description The estimated default
+             */
+            default: number;
+            /**
+             * Estimate
+             * @description True unless someone confirmed this is a real price
+             */
+            estimate: boolean;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Note */
+            note?: string | null;
+            /**
+             * Source
+             * @description Where the default comes from
+             */
+            source: string;
+            /** Unit */
+            unit: string;
+            /** Value */
+            value: number;
+        };
+        /** SpendTeamBudgetChangeOut */
+        SpendTeamBudgetChangeOut: {
+            /** Budget From Usd */
+            budget_from_usd: number;
+            /** Budget To Usd */
+            budget_to_usd: number;
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+        };
+        /** SpendTotalsOut */
+        SpendTotalsOut: {
+            /** Ai Usd */
+            ai_usd: number;
+            /** Ceiling Usd */
+            ceiling_usd: number;
+            /** Ci Usd */
+            ci_usd: number;
+            /** Database Usd */
+            database_usd: number;
+            /** Design Usd */
+            design_usd: number | null;
+            /** Hosting Usd */
+            hosting_usd: number;
+            /** Total Usd */
+            total_usd: number;
+        };
         /** StartIn */
         StartIn: {
             /** Email */
@@ -4624,7 +4897,7 @@ export interface components {
             budget_percent_used: number;
             /**
              * Budget Usd
-             * @description The team's AI budget (the lower of its own and the cap)
+             * @description The team's AI budget: the lower of its own and what the spend cap allows after its fixed costs (what the gateway enforces)
              */
             budget_usd: number;
             /**
@@ -5094,6 +5367,63 @@ export interface components {
              * Format: uuid
              */
             team_id: string;
+        };
+        /** TeamSpendOut */
+        TeamSpendOut: {
+            /**
+             * Ai Budget Usd
+             * @description The AI the team can use: the lower of its own budget and the cap minus its fixed costs (what the gateway enforces)
+             */
+            ai_budget_usd: number;
+            /**
+             * Ai Usd
+             * @description AI spend so far (actual, from the gateway's usage)
+             */
+            ai_usd: number;
+            /**
+             * Ceiling Usd
+             * @description The most this team can cost from set-up to teardown: its AI budget plus the estimates
+             */
+            ceiling_usd: number;
+            /**
+             * Ci Usd
+             * @description Estimate: builds while AI access is open, plus set-up
+             */
+            ci_usd: number;
+            /** Database Limit Mb */
+            database_limit_mb: number;
+            /**
+             * Database Usd
+             * @description Estimate from set-up until the database is deleted
+             */
+            database_usd: number;
+            /**
+             * Design Usd
+             * @description Design gateway spend; null until it exists (E10)
+             */
+            design_usd: number | null;
+            /**
+             * Hosting Usd
+             * @description Estimate from set-up until the app is removed
+             */
+            hosting_usd: number;
+            /**
+             * Over Cap
+             * @description Its fixed costs alone are above the spend cap
+             */
+            over_cap: boolean;
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /**
+             * Total Usd
+             * @description AI so far plus the estimates
+             */
+            total_usd: number;
         };
         /**
          * TeamStatus
@@ -8350,6 +8680,114 @@ export interface operations {
             };
             /** @description Too many exports this hour (`too_many_exports`) */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    read_event_spend_api_spend_events__event_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventSpendOut"];
+                };
+            };
+            /** @description Not a manager of this event */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such event */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_prices_api_spend_prices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpendPriceOut"][];
+                };
+            };
+        };
+    };
+    change_price_api_spend_prices__key__put: {
+        parameters: {
+            query?: {
+                /** @description Answer what would change; save nothing */
+                dry_run?: boolean;
+            };
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpendPriceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpendPriceChangeOut"];
+                };
+            };
+            /** @description No such price */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Out of range */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

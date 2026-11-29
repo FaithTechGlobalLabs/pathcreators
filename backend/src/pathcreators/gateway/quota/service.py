@@ -29,7 +29,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from pathcreators.domain.events.models import Event
 from pathcreators.domain.pricing.prices import (
     DEFAULT_PRICE_BOOK,
-    MICROS_PER_USD,
     ModelPrice,
     PriceBook,
     TokenUsage,
@@ -49,6 +48,7 @@ from pathcreators.gateway.quota.store import (
     Verdict,
 )
 from pathcreators.observability.catalog import quota_metrics
+from pathcreators.spend.costs import max_ai_budget_micros
 
 log = structlog.get_logger(__name__)
 
@@ -67,7 +67,8 @@ class TeamQuotaState:
     budget_micros: int
     """The team's own AI budget (``team_quotas.budget_micros``)."""
     spend_cap_micros: int
-    """The event's per-team spend cap, live (``events.spend_cap_usd``)."""
+    """The most AI the event's per-team spend cap allows, live: the cap minus the team's fixed
+    costs (``spend.costs.max_ai_budget_micros``, E13.S3)."""
     token_limit: int
     request_limit: int
     rate_per_minute: int
@@ -143,20 +144,22 @@ class DbQuotaSource(QuotaSource):
         async with self._session() as db:
             row = (
                 await db.execute(
-                    select(TeamQuota, Event.name, Event.spend_cap_usd)
+                    select(TeamQuota, Event)
                     .join(Event, Event.id == TeamQuota.event_id)
                     .where(TeamQuota.team_id == team_id, TeamQuota.service == AI)
                 )
             ).one_or_none()
+            # E13.S3: AI may use the cap minus the team's fixed costs, never the whole cap.
+            cap = await max_ai_budget_micros(db, row[1], team_id) if row is not None else 0
         state = None
         if row is not None:
-            quota, event_name, cap_usd = row
+            quota, event = row
             state = TeamQuotaState(
                 team_id=quota.team_id,
                 event_id=quota.event_id,
-                event_name=event_name,
+                event_name=event.name,
                 budget_micros=quota.budget_micros,
-                spend_cap_micros=cap_usd * MICROS_PER_USD,
+                spend_cap_micros=cap,
                 token_limit=quota.token_limit,
                 request_limit=quota.request_limit,
                 rate_per_minute=quota.rate_per_minute,

@@ -11,7 +11,8 @@ worker's sweep. It is idempotent and re-checks state:
 Defaults, from the event (``default_quotas``, ``spend_cap_usd``) and ``QuotaSettings``:
 
 ====================  ==============================================================
-``budget_micros``     spend cap x ``quota_ai_budget_share_of_cap`` (0.8), in micro-dollars
+``budget_micros``     spend cap minus the team's fixed costs, never below its usage (E13.S3,
+                      ``spend.costs``), in micro-dollars
 ``token_limit``       the event's ``quota_ai_tokens``
 ``request_limit``     the event's ``quota_ai_requests``
 rate, burst, cap      ``quota_rate_per_minute``, ``quota_burst``, ``quota_max_concurrent``
@@ -27,15 +28,16 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from pathcreators.domain.events.models import Event
-from pathcreators.domain.pricing.prices import MICROS_PER_USD
 from pathcreators.domain.teams.models import Team, TeamStatus
 from pathcreators.gateway.quota.models import AI, USD_MICROS, TeamQuota
 from pathcreators.gateway.quota.settings import QuotaSettings
 from pathcreators.settings import get_settings
+from pathcreators.spend.costs import apply_ai_budgets, team_ai_budget_micros
 
 
-def default_budget_micros(spend_cap_usd: int, settings: QuotaSettings) -> int:
-    return int(spend_cap_usd * MICROS_PER_USD * settings.quota_ai_budget_share_of_cap)
+async def default_budget_micros(db: AsyncSession, event: Event, team_id: uuid.UUID) -> int:
+    """The AI budget a team starts from: the cap minus its own fixed costs (E13.S3, COST-01)."""
+    return await team_ai_budget_micros(db, event, team_id)
 
 
 async def ai_quota_of(db: AsyncSession, team_id: uuid.UUID) -> TeamQuota | None:
@@ -67,7 +69,7 @@ async def ensure_team_quota(
         "event_id": event.id,
         "service": AI,
         "unit": USD_MICROS,
-        "budget_micros": default_budget_micros(event.spend_cap_usd, settings),
+        "budget_micros": await default_budget_micros(db, event, team.id),
         "token_limit": event.quota_ai_tokens,
         "request_limit": event.quota_ai_requests,
         "rate_per_minute": settings.quota_rate_per_minute,
@@ -115,10 +117,11 @@ async def rederive_event_quotas(
             TeamQuota.source == "event_defaults",
         )
         .values(
-            budget_micros=default_budget_micros(event.spend_cap_usd, settings),
             token_limit=event.quota_ai_tokens,
             request_limit=event.quota_ai_requests,
         )
         .returning(TeamQuota.id)
     )
-    return len(result.all())
+    changed = len(result.all())
+    await apply_ai_budgets(db, event)  # per team (its own fixed costs), never below its usage
+    return changed

@@ -2248,6 +2248,10 @@
             "title": "Slug",
             "type": "string"
           },
+          "spend": {
+            "$ref": "#/components/schemas/EventSpendSummaryOut",
+            "description": "COST-01: a team's fixed costs for the AI access window (estimates) and the AI budget the spend cap leaves"
+          },
           "spend_cap_usd": {
             "title": "Spend Cap Usd",
             "type": "integer"
@@ -2321,6 +2325,7 @@
           "status",
           "locked_fields",
           "capacity",
+          "spend",
           "created_at",
           "updated_at"
         ],
@@ -2596,6 +2601,139 @@
           "recent"
         ],
         "title": "EventRoutingUsageOut",
+        "type": "object"
+      },
+      "EventSpendOut": {
+        "properties": {
+          "budget_line_usd": {
+            "description": "The most the event can cost if every team place is taken: max teams x cap",
+            "title": "Budget Line Usd",
+            "type": "integer"
+          },
+          "estimate": {
+            "description": "Some prices are still estimates",
+            "title": "Estimate",
+            "type": "boolean"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "max_teams": {
+            "title": "Max Teams",
+            "type": "integer"
+          },
+          "prices": {
+            "description": "The prices this event is costed at",
+            "items": {
+              "$ref": "#/components/schemas/SpendPriceOut"
+            },
+            "title": "Prices",
+            "type": "array"
+          },
+          "spend_cap_usd": {
+            "title": "Spend Cap Usd",
+            "type": "integer"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/EventSpendSummaryOut"
+          },
+          "teams": {
+            "description": "Approved teams, the costliest first",
+            "items": {
+              "$ref": "#/components/schemas/TeamSpendOut"
+            },
+            "title": "Teams",
+            "type": "array"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/SpendTotalsOut"
+          },
+          "window_hours": {
+            "title": "Window Hours",
+            "type": "number"
+          }
+        },
+        "required": [
+          "event_id",
+          "spend_cap_usd",
+          "window_hours",
+          "max_teams",
+          "budget_line_usd",
+          "teams",
+          "totals",
+          "summary",
+          "estimate",
+          "prices"
+        ],
+        "title": "EventSpendOut",
+        "type": "object"
+      },
+      "EventSpendSummaryOut": {
+        "description": "COST-01 on every event: what a team costs besides AI, and the AI budget that leaves.",
+        "properties": {
+          "ai_budget_per_team_usd": {
+            "description": "The spend cap minus the fixed costs",
+            "title": "Ai Budget Per Team Usd",
+            "type": "number"
+          },
+          "database_hours": {
+            "description": "From set-up until the database is deleted (D-10)",
+            "title": "Database Hours",
+            "type": "number"
+          },
+          "estimate": {
+            "description": "Some prices are still estimates",
+            "title": "Estimate",
+            "type": "boolean"
+          },
+          "fixed_per_team": {
+            "$ref": "#/components/schemas/SpendFixedCostsOut"
+          },
+          "hosting_hours": {
+            "description": "From set-up until the app is removed (D-10)",
+            "title": "Hosting Hours",
+            "type": "number"
+          },
+          "min_ai_budget_usd": {
+            "description": "The least AI budget the cap must leave",
+            "title": "Min Ai Budget Usd",
+            "type": "integer"
+          },
+          "minimum_cap_usd": {
+            "description": "The smallest spend cap that covers the fixed costs and the minimum AI budget",
+            "title": "Minimum Cap Usd",
+            "type": "integer"
+          },
+          "prices_frozen": {
+            "description": "AI access has opened and a price changed since: the event keeps the prices it opened with",
+            "title": "Prices Frozen",
+            "type": "boolean"
+          },
+          "window_hours": {
+            "description": "How long AI access is open (builds happen then)",
+            "title": "Window Hours",
+            "type": "number"
+          },
+          "within_cap": {
+            "title": "Within Cap",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "window_hours",
+          "hosting_hours",
+          "database_hours",
+          "fixed_per_team",
+          "ai_budget_per_team_usd",
+          "min_ai_budget_usd",
+          "minimum_cap_usd",
+          "within_cap",
+          "prices_frozen",
+          "estimate"
+        ],
+        "title": "EventSpendSummaryOut",
         "type": "object"
       },
       "EventStatus": {
@@ -6599,6 +6737,293 @@
         "title": "SkillLevel",
         "type": "string"
       },
+      "SpendEventImpactOut": {
+        "description": "What a price change does to one event whose AI access hasn't opened yet.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "over_cap": {
+            "description": "Its cap no longer covers a team's fixed costs and the minimum AI budget",
+            "title": "Over Cap",
+            "type": "boolean"
+          },
+          "teams": {
+            "description": "Team AI budgets on the event's defaults that change",
+            "items": {
+              "$ref": "#/components/schemas/SpendTeamBudgetChangeOut"
+            },
+            "title": "Teams",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "over_cap",
+          "teams"
+        ],
+        "title": "SpendEventImpactOut",
+        "type": "object"
+      },
+      "SpendFixedCostsOut": {
+        "description": "One team's fixed costs from set-up to teardown (estimates).",
+        "properties": {
+          "ci_usd": {
+            "title": "Ci Usd",
+            "type": "number"
+          },
+          "database_usd": {
+            "title": "Database Usd",
+            "type": "number"
+          },
+          "design_usd": {
+            "title": "Design Usd",
+            "type": "number"
+          },
+          "hosting_usd": {
+            "title": "Hosting Usd",
+            "type": "number"
+          },
+          "total_usd": {
+            "title": "Total Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "hosting_usd",
+          "database_usd",
+          "ci_usd",
+          "design_usd",
+          "total_usd"
+        ],
+        "title": "SpendFixedCostsOut",
+        "type": "object"
+      },
+      "SpendPriceChangeOut": {
+        "properties": {
+          "dry_run": {
+            "description": "True: nothing was saved, this is what would happen",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "events": {
+            "description": "Events whose AI access hasn't opened yet: their budgets follow the new price. Open and ended events keep the prices they opened with.",
+            "items": {
+              "$ref": "#/components/schemas/SpendEventImpactOut"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "events_over_cap": {
+            "items": {
+              "$ref": "#/components/schemas/SpendEventImpactOut"
+            },
+            "title": "Events Over Cap",
+            "type": "array"
+          },
+          "price": {
+            "$ref": "#/components/schemas/SpendPriceOut"
+          }
+        },
+        "required": [
+          "price",
+          "dry_run",
+          "events",
+          "events_over_cap"
+        ],
+        "title": "SpendPriceChangeOut",
+        "type": "object"
+      },
+      "SpendPriceIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "default": false,
+            "description": "A real price (a quote or an invoice), not an estimate",
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "The new value, in the price's unit (6 decimals)",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "SpendPriceIn",
+        "type": "object"
+      },
+      "SpendPriceOut": {
+        "properties": {
+          "changed": {
+            "description": "Someone set this value (it isn't the default)",
+            "title": "Changed",
+            "type": "boolean"
+          },
+          "default": {
+            "description": "The estimated default",
+            "title": "Default",
+            "type": "number"
+          },
+          "estimate": {
+            "description": "True unless someone confirmed this is a real price",
+            "title": "Estimate",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "source": {
+            "description": "Where the default comes from",
+            "title": "Source",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "unit",
+          "value",
+          "default",
+          "estimate",
+          "changed",
+          "source"
+        ],
+        "title": "SpendPriceOut",
+        "type": "object"
+      },
+      "SpendTeamBudgetChangeOut": {
+        "properties": {
+          "budget_from_usd": {
+            "title": "Budget From Usd",
+            "type": "number"
+          },
+          "budget_to_usd": {
+            "title": "Budget To Usd",
+            "type": "number"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "team_name",
+          "budget_from_usd",
+          "budget_to_usd"
+        ],
+        "title": "SpendTeamBudgetChangeOut",
+        "type": "object"
+      },
+      "SpendTotalsOut": {
+        "properties": {
+          "ai_usd": {
+            "title": "Ai Usd",
+            "type": "number"
+          },
+          "ceiling_usd": {
+            "title": "Ceiling Usd",
+            "type": "number"
+          },
+          "ci_usd": {
+            "title": "Ci Usd",
+            "type": "number"
+          },
+          "database_usd": {
+            "title": "Database Usd",
+            "type": "number"
+          },
+          "design_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Design Usd"
+          },
+          "hosting_usd": {
+            "title": "Hosting Usd",
+            "type": "number"
+          },
+          "total_usd": {
+            "title": "Total Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "ai_usd",
+          "design_usd",
+          "hosting_usd",
+          "database_usd",
+          "ci_usd",
+          "total_usd",
+          "ceiling_usd"
+        ],
+        "title": "SpendTotalsOut",
+        "type": "object"
+      },
       "StartIn": {
         "properties": {
           "email": {
@@ -6744,7 +7169,7 @@
             "type": "integer"
           },
           "budget_usd": {
-            "description": "The team's AI budget (the lower of its own and the cap)",
+            "description": "The team's AI budget: the lower of its own and what the spend cap allows after its fixed costs (what the gateway enforces)",
             "title": "Budget Usd",
             "type": "number"
           },
@@ -7832,6 +8257,91 @@
           "resends_per_day"
         ],
         "title": "TeamRepositoryOut",
+        "type": "object"
+      },
+      "TeamSpendOut": {
+        "properties": {
+          "ai_budget_usd": {
+            "description": "The AI the team can use: the lower of its own budget and the cap minus its fixed costs (what the gateway enforces)",
+            "title": "Ai Budget Usd",
+            "type": "number"
+          },
+          "ai_usd": {
+            "description": "AI spend so far (actual, from the gateway's usage)",
+            "title": "Ai Usd",
+            "type": "number"
+          },
+          "ceiling_usd": {
+            "description": "The most this team can cost from set-up to teardown: its AI budget plus the estimates",
+            "title": "Ceiling Usd",
+            "type": "number"
+          },
+          "ci_usd": {
+            "description": "Estimate: builds while AI access is open, plus set-up",
+            "title": "Ci Usd",
+            "type": "number"
+          },
+          "database_limit_mb": {
+            "title": "Database Limit Mb",
+            "type": "integer"
+          },
+          "database_usd": {
+            "description": "Estimate from set-up until the database is deleted",
+            "title": "Database Usd",
+            "type": "number"
+          },
+          "design_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Design gateway spend; null until it exists (E10)",
+            "title": "Design Usd"
+          },
+          "hosting_usd": {
+            "description": "Estimate from set-up until the app is removed",
+            "title": "Hosting Usd",
+            "type": "number"
+          },
+          "over_cap": {
+            "description": "Its fixed costs alone are above the spend cap",
+            "title": "Over Cap",
+            "type": "boolean"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          },
+          "total_usd": {
+            "description": "AI so far plus the estimates",
+            "title": "Total Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "team_id",
+          "team_name",
+          "ai_usd",
+          "ai_budget_usd",
+          "design_usd",
+          "hosting_usd",
+          "database_usd",
+          "ci_usd",
+          "total_usd",
+          "ceiling_usd",
+          "database_limit_mb",
+          "over_cap"
+        ],
+        "title": "TeamSpendOut",
         "type": "object"
       },
       "TeamStatus": {
@@ -12578,6 +13088,140 @@
         "summary": "Download your personal data as JSON",
         "tags": [
           "privacy"
+        ]
+      }
+    },
+    "/api/spend/events/{event_id}": {
+      "get": {
+        "operationId": "read_event_spend_api_spend_events__event_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventSpendOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Not a manager of this event"
+          },
+          "404": {
+            "description": "No such event"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "What the event's teams cost: AI so far, and estimates (event managers)",
+        "tags": [
+          "spend"
+        ]
+      }
+    },
+    "/api/spend/prices": {
+      "get": {
+        "operationId": "read_prices_api_spend_prices_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SpendPriceOut"
+                  },
+                  "title": "Response Read Prices Api Spend Prices Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "The cost model's prices",
+        "tags": [
+          "spend"
+        ]
+      }
+    },
+    "/api/spend/prices/{key}": {
+      "put": {
+        "operationId": "change_price_api_spend_prices__key__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Answer what would change; save nothing",
+            "in": "query",
+            "name": "dry_run",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Answer what would change; save nothing",
+              "title": "Dry Run",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpendPriceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendPriceChangeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such price"
+          },
+          "422": {
+            "description": "Out of range"
+          }
+        },
+        "summary": "Change one price of the cost model (admins)",
+        "tags": [
+          "spend"
         ]
       }
     },

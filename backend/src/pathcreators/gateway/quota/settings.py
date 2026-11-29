@@ -12,10 +12,6 @@ from pathcreators.settings import ModuleSettings
 
 
 class QuotaSettings(ModuleSettings):
-    quota_ai_budget_share_of_cap: float = Field(default=0.8, gt=0, le=1)
-    """The AI budget a team starts with, as a share of the event's per-team spend cap (D-06:
-    the quota is cost, the cap is money). The rest of the cap is left for hosting, the team
-    database and CI (COST-01); E13.S3 replaces this with "cap minus fixed costs"."""
     quota_rate_per_minute: int = Field(default=120, ge=1)
     """Requests per minute a team's token bucket refills by (all its builders together)."""
     quota_burst: int = Field(default=60, ge=1)

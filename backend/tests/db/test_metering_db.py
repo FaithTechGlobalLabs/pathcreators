@@ -39,6 +39,7 @@ from pathcreators.gateway.quota.jobs import ensure_missing_quotas
 from pathcreators.gateway.quota.models import TeamQuota
 from pathcreators.gateway.quota.provision import ai_quota_of, ensure_team_quota
 from pathcreators.settings import get_settings
+from pathcreators.spend.costs import max_ai_budget_micros
 from tests.db._auth_support import AuthHarness
 from tests.db.test_device_flow import Clock, approved_team, auth, clock, sign_in_creator
 from tests.db.test_team_approval import manager_of, team_with_builder
@@ -49,6 +50,20 @@ from tests.gateway.fakes import anthropic_upstream
 __all__ = ["auth", "clock", "people"]
 
 STRANGER = "stranger@example.org"
+
+
+async def budget_for(auth: AuthHarness, team_id: str) -> int:
+    """E13.S3: the AI budget is the spend cap minus the team's fixed costs from set-up to
+    teardown (``spend.costs``), worked out the same way."""
+    from pathcreators.domain.events.models import Event
+    from pathcreators.domain.teams.models import Team
+
+    async with database_of(auth).session() as db:
+        team = await db.get(Team, uuid.UUID(team_id))
+        assert team is not None
+        event = await db.get(Event, team.event_id)
+        assert event is not None
+        return await max_ai_budget_micros(db, event, team.id)
 
 
 def database_of(auth: AuthHarness) -> Database:
@@ -105,14 +120,20 @@ async def test_approval_creates_the_team_quota_from_the_event_defaults(
     auth: AuthHarness, people: People
 ) -> None:
     """T2: ``team.approved`` → the outbox subscriber → a quota from the event's defaults
-    (spend cap 50 USD x 0.8 = 40 USD; 1000 tokens and 100 requests from default_quotas)."""
+    (spend cap 50 USD minus the fixed costs, E13.S3; 1000 tokens and 100 requests from
+    default_quotas)."""
     event_id, team_id = await team_with_builder(auth, people)
     assert await quota_row(auth, team_id) is None, "pending teams get no quota"
     sam = await manager_of(auth, people, event_id)
     await ok(sam, "POST", f"/api/teams/{team_id}/approve", {})
     quota = await quota_row(auth, team_id)
     assert quota is not None
-    assert (quota.budget_micros, quota.unit, quota.service) == (40_000_000, "usd_micros", "ai")
+    assert (quota.budget_micros, quota.unit, quota.service) == (
+        await budget_for(auth, team_id),
+        "usd_micros",
+        "ai",
+    )
+    assert 30_000_000 < quota.budget_micros < 50_000_000
     assert (quota.token_limit, quota.request_limit) == (1000, 100)
     assert (quota.rate_per_minute, quota.burst, quota.max_concurrent) == (120, 60, 12)
     assert quota.source == "event_defaults"
@@ -206,7 +227,7 @@ async def test_usage_reaches_the_database_the_team_page_and_creator_status(
             mine = await ok(daniel, "GET", f"/api/ai-usage/teams/{team_id}")
             assert mine["status"] == "ok"
             assert mine["used_usd"] == round(quota.used_micros / 1e6, 4)
-            assert mine["budget_usd"] == 40.0
+            assert mine["budget_usd"] == round(quota.budget_micros / 1e6, 4)
             assert mine["requests_used"] == 2
             assert mine["requests_limit"] == 100
             assert mine["message"].startswith("Your team has used")
@@ -456,7 +477,11 @@ async def test_event_default_changes_reach_quotas_on_the_defaults_only(
     )
     quota = await quota_row(auth, team_id)
     assert quota is not None
-    assert (quota.budget_micros, quota.token_limit, quota.request_limit) == (80_000_000, 5000, 100)
+    assert (quota.budget_micros, quota.token_limit, quota.request_limit) == (
+        await budget_for(auth, team_id),
+        5000,
+        100,
+    )
 
     async with database_of(auth).session() as db:
         await db.execute(

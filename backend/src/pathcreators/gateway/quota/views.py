@@ -24,6 +24,7 @@ from pathcreators.domain.events.models import Event
 from pathcreators.domain.pricing.prices import MICROS_PER_USD
 from pathcreators.domain.teams.models import Team
 from pathcreators.gateway.quota.models import AI, TeamQuota
+from pathcreators.spend.costs import max_ai_budgets_micros
 
 NEAR_LIMIT_PERCENT = 80
 
@@ -43,7 +44,10 @@ class TeamAIUsageOut(BaseModel):
     limiting: Limiting | None = Field(description="Which limit percent_used is about")
     budget_percent_used: int = Field(ge=0, le=100, description="Share of the AI budget used")
     used_usd: float = Field(description="AI spend so far, US dollars")
-    budget_usd: float = Field(description="The team's AI budget (the lower of its own and the cap)")
+    budget_usd: float = Field(
+        description="The team's AI budget: the lower of its own and what the spend cap allows "
+        "after its fixed costs (what the gateway enforces)"
+    )
     spend_cap_usd: int = Field(description="The event's spend cap per team")
     tokens_used: int
     tokens_limit: int
@@ -66,8 +70,13 @@ def _percent(used: int, limit: int) -> float:
     return used * 100 / limit
 
 
-def usage_view(team: Team, event: Event, quota: TeamQuota | None) -> TeamAIUsageOut:
-    cap_micros = event.spend_cap_usd * MICROS_PER_USD
+def usage_view(
+    team: Team, event: Event, quota: TeamQuota | None, *, ai_cap_micros: int | None = None
+) -> TeamAIUsageOut:
+    """``ai_cap_micros``: the most AI the cap allows this team, as the gateway enforces it (the
+    cap minus its fixed costs, ``spend.costs.max_ai_budget_micros``, E13.S3). Without it, the
+    whole cap (only for callers that can't read it)."""
+    cap_micros = event.spend_cap_usd * MICROS_PER_USD if ai_cap_micros is None else ai_cap_micros
     if quota is None:
         return TeamAIUsageOut(
             team_id=team.id,
@@ -155,7 +164,8 @@ async def team_usage(db: AsyncSession, team: Team) -> TeamAIUsageOut:
             select(TeamQuota).where(TeamQuota.team_id == team.id, TeamQuota.service == AI)
         )
     ).scalar_one_or_none()
-    return usage_view(team, event, quota)
+    caps = await max_ai_budgets_micros(db, event, [team.id])
+    return usage_view(team, event, quota, ai_cap_micros=caps[team.id])
 
 
 async def event_usage(db: AsyncSession, event: Event) -> EventAIUsageOut:
@@ -167,6 +177,9 @@ async def event_usage(db: AsyncSession, event: Event) -> EventAIUsageOut:
             .order_by(Team.name)
         )
     ).all()
-    views = [usage_view(team, event, quota) for team, quota in rows]
+    caps = await max_ai_budgets_micros(db, event, [team.id for team, _ in rows])
+    views = [
+        usage_view(team, event, quota, ai_cap_micros=caps.get(team.id)) for team, quota in rows
+    ]
     views.sort(key=lambda v: (-v.percent_used, v.team_name))
     return EventAIUsageOut(event_id=event.id, teams=views)

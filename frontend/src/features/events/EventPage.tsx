@@ -9,6 +9,7 @@ import { EventStatusBadge } from './EventStatusBadge'
 import { EventTeams } from './EventTeams'
 import { formatDateTime, formatNumber } from './format'
 import { linkClass } from './helpers'
+import { SpendSummary } from './SpendSummary'
 import { WindowControls } from './WindowControls'
 
 /** Router state set after a save, so this page can say so (EVT-02: the warning shows on save). */
@@ -133,6 +134,8 @@ function EventDetails({ event, saved }: { event: EventItem; saved?: SavedState['
           </dl>
         </div>
       </div>
+
+      <SpendSummary event={event} />
 
       <WindowControls event={event} />
 

@@ -206,7 +206,7 @@ export function EventForm({
           'spend_cap_usd',
           'Spend cap per team (US dollars)',
           1,
-          'A hard limit on what one team can cost.',
+          "A hard limit on what one team can cost. It pays for the team's hosting, database and builds while AI access is open; what is left is its AI budget.",
         )}
       </fieldset>
 

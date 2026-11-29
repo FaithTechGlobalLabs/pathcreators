@@ -67,6 +67,31 @@ only when the server allows it (`PATHCREATORS_MIRO_MODE_ALLOWED=board_or_frame`)
 may choose it (403 `admins_only`, 409 `frame_mode_off`), and like the times it is locked once AI
 access opens. It applies to boards made after the change. Boards live in `domain/boards/`.
 
+## Spend cap (COST-01, E13.S3)
+
+A team's **fixed costs** follow from what PathCreators provisions for it, not from what it uses,
+over its real lifetime: hosting (its share of a node, from the namespace ResourceQuota) from
+set-up (`spend_provisioning_lead_hours`, 72 h, before AI access opens, or the team's approval if
+earlier) until its app is removed 14 days after the close; its database (the size limit up to the
+120 % hard stop) until it is deleted 30 days after (D-10); builds for each day of AI access plus a
+set-up allowance; and design searches (0 until E10 prices them). The model and its prices live in
+`pathcreators/spend`; prices are data (`spend_prices`, `PUT /api/spend/prices/{key}`, admins),
+each an estimate from ADR-005 / ADR-004 until confirmed.
+
+* Saving an event (create, or a change to the cap, the window or the design quota) answers 422
+  `invalid_event` with `fields.spend_cap_usd` when the cap doesn't cover the fixed costs plus
+  `spend_min_ai_budget_usd` ($1), naming each cost and the lowest cap that works. Extending AI
+  access is checked the same way (422 `invalid_window`, `fields.closes_at`). A change that doesn't
+  make an over-cap event worse is allowed, and other edits are never blocked by a price rise.
+* A team's AI budget is the cap minus *its* fixed costs (`spend.costs.max_ai_budget_micros`:
+  its own database limit and approval time), never lowered below what it used. Quota
+  provisioning starts from it, the quota CLI refuses more, and the gateway clamps to it.
+* A price change re-derives the budgets of events whose AI access hasn't opened; events already
+  open keep the prices they opened with (`spend_event_prices`).
+* Every event answer carries `spend`: the fixed costs per team and their hours, the AI budget,
+  the minimum cap, `within_cap`, `prices_frozen` and `estimate`. The console's breakdown is
+  `GET /api/spend/events/{id}`.
+
 ## Capacity estimate (EVT-02)
 
 Every event answer carries `capacity`: the expected load if every team is full and uses its
