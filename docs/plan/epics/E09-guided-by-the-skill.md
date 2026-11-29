@@ -59,5 +59,5 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [ ] **E09.S2.T1** Dry runs with a new and an experienced builder; revise · 1.5d · deps: —
+- [~] **E09.S2.T1** Dry runs with a new and an experienced builder; revise · 1.5d · deps: —
 - [ ] **E09.S2.T2** FaithTech content review and approval · 0.5d · deps: E09.S2.T1

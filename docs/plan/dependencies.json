@@ -2171,14 +2171,14 @@
       "zones": [
         "skill"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E09.S2.T1",
           "title": "Dry runs with a new and an experienced builder; revise",
           "estimate_days": 1.5,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E09.S2.T2",
@@ -2266,14 +2266,14 @@
         "orchestrator-core",
         "int-github"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E13.S2.T1",
           "title": "Close policy engine (repo, app, DB timers and actions)",
           "estimate_days": 3.0,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E13.S2.T2",
