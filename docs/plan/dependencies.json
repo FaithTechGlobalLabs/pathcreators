@@ -1917,14 +1917,14 @@
       "zones": [
         "fe-team-page-shell"
       ],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E11.S1.T1",
           "title": "Team page consolidation and layout across all sections",
           "estimate_days": 1.5,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E11.S1.T2",
@@ -1933,14 +1933,14 @@
           "deps": [
             "E11.S1.T1"
           ],
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "E11.S1.T3",
           "title": "Quick-start content (purpose of each tool) to the voice guide",
           "estimate_days": 1.5,
           "deps": [],
-          "status": "todo"
+          "status": "done"
         }
       ]
     },
