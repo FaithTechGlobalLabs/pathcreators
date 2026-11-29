@@ -1745,14 +1745,14 @@
         "domain-events",
         "fe-events"
       ],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E13.S3.T1",
           "title": "Cost model + event-setup validation",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E13.S3.T2",
@@ -1761,7 +1761,7 @@
           "deps": [
             "E13.S3.T1"
           ],
-          "status": "todo"
+          "status": "done"
         }
       ]
     },

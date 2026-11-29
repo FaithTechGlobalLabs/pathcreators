@@ -76,5 +76,5 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [~] **E13.S3.T1** Cost model + event-setup validation · 1d · deps: —
-- [ ] **E13.S3.T2** Spend estimates per team/event on the console · 1.5d · deps: E13.S3.T1
+- [x] **E13.S3.T1** Cost model + event-setup validation · 1d · deps: —
+- [x] **E13.S3.T2** Spend estimates per team/event on the console · 1.5d · deps: E13.S3.T1
