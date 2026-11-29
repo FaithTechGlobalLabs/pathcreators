@@ -62,7 +62,7 @@ from pathcreators.gateway.proxy.metrics import (
     gateway_metrics,
     status_class,
 )
-from pathcreators.gateway.proxy.usage import UsageRecord, UsageSink
+from pathcreators.gateway.proxy.usage import InFlightHooks, UsageRecord, UsageSink
 
 log = structlog.get_logger(__name__)
 
@@ -70,6 +70,8 @@ STREAM_HEADERS = {"cache-control": "no-cache", "x-accel-buffering": "no"}
 USAGE_SINK_TIMEOUT_SECONDS = 5.0
 CLOSE_TIMEOUT_SECONDS = 5.0
 CLEANUP_TIMEOUT_SECONDS = 15.0
+CHARS_PER_TOKEN = 4
+HOOK_TIMEOUT_SECONDS = 2.0
 
 
 class GatewayInternalError(RuntimeError):
@@ -97,6 +99,11 @@ class StreamTally:
     cache_read_input_tokens: int = 0
     complete: bool = False
     upstream_error: bool = False
+    final_usage: bool = False
+    """A ``message_delta`` with usage arrived (the API's final count)."""
+    streamed_chars: int = 0
+    """Characters of generated text, tool input and thinking seen in deltas: the basis of an
+    estimate when the stream is cut before the final usage."""
 
     def feed(self, complete: bytes) -> None:
         """Read the events in ``complete`` (bytes that end at an event boundary)."""
@@ -105,19 +112,37 @@ class StreamTally:
                 self.complete = True
             elif event.event == "error":
                 self.upstream_error = True
-            elif event.event in ("message_start", "message_delta"):
+            elif event.event in ("message_start", "message_delta", "content_block_delta"):
                 try:
                     data = event.json()
                 except ValueError:
                     continue  # still forwarded as is; just not metered
-                if isinstance(data, dict):
+                if not isinstance(data, dict):
+                    continue
+                if event.event == "content_block_delta":
+                    self._delta(data)
+                else:
                     self._usage(event.event, data)
+
+    def _delta(self, data: dict[str, object]) -> None:
+        delta = data.get("delta")
+        if isinstance(delta, dict):
+            for key in ("text", "partial_json", "thinking"):
+                value = delta.get(key)
+                if isinstance(value, str):
+                    self.streamed_chars += len(value)
+
+    def estimated_output_tokens(self) -> int:
+        """About four characters per token (no tokenizer on the hot path)."""
+        return -(-self.streamed_chars // CHARS_PER_TOKEN)
 
     def _usage(self, kind: str, data: dict[str, object]) -> None:
         holder = data.get("message") if kind == "message_start" else data
         usage = holder.get("usage") if isinstance(holder, dict) else None
         if not isinstance(usage, dict):
             return
+        if kind == "message_delta":
+            self.final_usage = True
 
         def number(key: str) -> int | None:
             value = usage.get(key)
@@ -143,6 +168,8 @@ class ProxyService:
         usage: UsageSink,
         max_request_bytes: int,
         dispatch_rounds: int = 3,
+        quota_hooks: InFlightHooks | None = None,
+        lease_renew_seconds: float = 30.0,
     ) -> None:
         self.access = access
         self.upstreams = upstreams
@@ -150,6 +177,16 @@ class ProxyService:
         self.usage = usage
         self.max_request_bytes = max_request_bytes
         self.dispatch_rounds = dispatch_rounds
+        self.quota_hooks = quota_hooks
+        self.lease_renew_seconds = lease_renew_seconds
+
+    async def _hook(self, call: Awaitable[None], what: str) -> None:
+        """A quota hook is advisory: bounded in time, and its failure never fails the request."""
+        try:
+            with anyio.move_on_after(HOOK_TIMEOUT_SECONDS):
+                await call
+        except Exception as error:
+            report_internal(error, f"quota {what}")
 
     async def handle(self, request: Request, route: str) -> Response:
         started = time.perf_counter()
@@ -192,7 +229,12 @@ class ProxyService:
         headers = {k.lower(): v for k, v in request.headers.items()}
         try:
             grant = await self.access.authorize(
-                Caller(token=extract_token(headers), now=datetime.now(UTC))
+                Caller(
+                    token=extract_token(headers),
+                    now=datetime.now(UTC),
+                    route=route,
+                    content_length=_declared_length(headers),
+                )
             )
         except AccessDenied as denial:
             usage.outcome = f"denied:{denial.code}"
@@ -201,6 +243,8 @@ class ProxyService:
             )
         usage.builder_id, usage.team_id = grant.builder_id, grant.team_id
         usage.event_id, usage.token_id = grant.event_id, grant.token_id
+        usage.quota_lease = grant.quota_lease
+        usage.quota_reserved_micros = grant.quota_reserved
 
         try:
             raw = await read_limited(request, self.max_request_bytes)
@@ -237,6 +281,17 @@ class ProxyService:
         if decision.model != requested:
             body = {**body, "model": decision.model}
             raw = json.dumps(body, separators=(",", ":")).encode()
+        if self.quota_hooks is not None and usage.quota_lease is not None:
+            max_tokens = body.get("max_tokens")
+            await self._hook(
+                self.quota_hooks.top_up(
+                    usage,
+                    decision.model,
+                    max_tokens if isinstance(max_tokens, int) else 4096,
+                    len(raw),
+                ),
+                "top-up",
+            )
 
         upstream_request = UpstreamRequest(
             path=route, raw=raw, body=body, headers=headers, query=request.url.query
@@ -403,6 +458,7 @@ class ProxyService:
         m = gateway_metrics()
         name = result.upstream.name
         tally = StreamTally()
+        renewed_at = time.monotonic()
         first_byte = True
         error_event: bytes | None = None
         m.active_streams.labels(gateway=GATEWAY).inc()
@@ -419,6 +475,12 @@ class ProxyService:
                     )
                 tally.feed(complete)
                 usage.response_bytes += len(complete)
+                if (
+                    self.quota_hooks is not None
+                    and time.monotonic() - renewed_at >= self.lease_renew_seconds
+                ):
+                    renewed_at = time.monotonic()
+                    await self._hook(self.quota_hooks.renew(usage), "renew")
                 yield complete
             if tally.complete and aligner.pending.strip():
                 yield aligner.pending  # trailing bytes after message_stop: pass them on
@@ -452,6 +514,10 @@ class ProxyService:
             m.active_streams.labels(gateway=GATEWAY).dec()
             usage.input_tokens = tally.input_tokens
             usage.output_tokens = tally.output_tokens
+            if not tally.final_usage and tally.streamed_chars:
+                # Cut (Esc, a dropped upstream) before the final usage: charge an estimate.
+                usage.output_tokens = max(usage.output_tokens, tally.estimated_output_tokens())
+                usage.output_estimated = True
             usage.cache_creation_input_tokens = tally.cache_creation_input_tokens
             usage.cache_read_input_tokens = tally.cache_read_input_tokens
             self._count_tokens(usage)
@@ -514,6 +580,11 @@ class GuardedStreamingResponse(StreamingResponse):
                     if aclose is not None:
                         await aclose()
                     await self._cleanup()
+
+
+def _declared_length(headers: dict[str, str]) -> int | None:
+    value = headers.get("content-length", "")
+    return int(value) if value.isdigit() and len(value) < 12 else None
 
 
 async def _prepend(first: bytes, rest: AsyncIterator[bytes]) -> AsyncIterator[bytes]:

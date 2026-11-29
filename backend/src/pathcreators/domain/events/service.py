@@ -24,6 +24,7 @@ from typing import Any
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from pathcreators import outbox
 from pathcreators.domain import audit
 from pathcreators.domain.events.capacity import (
     CapacityEstimate,
@@ -243,6 +244,14 @@ async def update_event(
         target_id=event.id,
         event_id=event.id,
         details={"changed": diff},
+    )
+    # Features that copied event settings (team AI quotas, E06.S3) re-derive from them.
+    await outbox.emit(
+        db,
+        "event.updated",
+        payload={"event_id": event.id, "changed": sorted(diff)},
+        aggregate=("event", event.id),
+        event_id=event.id,
     )
     await db.flush()
     await db.refresh(event)

@@ -2,8 +2,11 @@
 measured against the real Claude Code CLI (ADR-002 error matrix):
 
 * missing or invalid builder token: **401** ``authentication_error`` (GW-01);
-* policy denials (window, approval, suspension, quota, model not allowed): **429**
+* policy denials (window, approval, suspension, quota, spend cap, model not allowed): **429**
   ``rate_limit_error`` + ``x-should-retry: false``, shown at once, sent once;
+* a team's rate limit or concurrency limit (E06.S3): **429** + ``retry-after``, with
+  ``x-should-retry: true`` by default so Claude Code waits and retries by itself (a burst is
+  smoothed); ``quota_rate_limit_client_retry=false`` shows the message at once instead;
 * no upstream can serve (all tripped, rate-limited or probing; our connection pool full):
   **429** ``capacity_busy`` + ``x-should-retry: false`` + ``retry-after``, with "try again in
   N seconds". Not a retryable 529: Claude Code would retry it about ten times and multiply
@@ -56,6 +59,7 @@ class GatewayError(Exception):
     code: str
     message: str
     retry: bool = False
+    retry_after: int | None = None
 
     @property
     def error_type(self) -> str:
@@ -72,16 +76,15 @@ class GatewayError(Exception):
         }
 
     def response(self) -> JSONResponse:
-        return JSONResponse(
-            self.body(),
-            status_code=self.status,
-            headers={"x-should-retry": "true" if self.retry else "false"},
-        )
+        headers = {"x-should-retry": "true" if self.retry else "false"}
+        if self.retry_after:
+            headers["retry-after"] = str(self.retry_after)
+        return JSONResponse(self.body(), status_code=self.status, headers=headers)
 
     @classmethod
     def from_denial(cls, denial: AccessDenied) -> GatewayError:
         status = 401 if denial.kind is DenialKind.AUTH else 429
-        return cls(status, denial.code, denial.message)
+        return cls(status, denial.code, denial.message, denial.retry, denial.retry_after)
 
 
 def stream_error_event(message: str) -> bytes:

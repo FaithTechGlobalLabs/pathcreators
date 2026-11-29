@@ -1,7 +1,8 @@
 """Per-request metadata (GW-05, GW-10): who, when, sizes, model, upstream, outcome, tokens.
 
 ``UsageRecord`` has no field that could hold content. ``LogUsageSink`` writes one log line
-per request; E06.S3 (metering) registers a sink that stores records and prices them.
+per request; the gateway wraps it in ``gateway.metering.MeteringSink``, which prices each
+record, settles the team's quota and stores it in batches (E06.S3).
 """
 
 from __future__ import annotations
@@ -40,10 +41,34 @@ class UsageRecord:
     complete: bool = False
     duration_s: float = 0.0
     attempts: list[str] = field(default_factory=list)
+    record_id: uuid.UUID = field(default_factory=uuid.uuid4)
+    """Made when the request arrives: the usage row's idempotency key (a retried database
+    write never counts a request twice)."""
+    quota_lease: str | None = None
+    """The quota step's lease (E06.S3): the metering sink settles it with the real cost."""
+    quota_reserved_micros: int = 0
+    """What the lease reserved: the cap on an estimated charge."""
+    output_estimated: bool = False
+    """The stream was cut before the API's final usage arrived, so ``output_tokens`` is an
+    estimate from the streamed text (about 4 characters per token)."""
+    cost_micros: int = 0
+    """What the request cost, in micro-dollars (D-06), priced by the metering sink."""
+    price_ref: str = ""
+    """Which ``model_prices`` row it was priced at."""
 
 
 class UsageSink(Protocol):
     async def record(self, usage: UsageRecord) -> None: ...
+
+
+class InFlightHooks(Protocol):
+    """Quota calls while a request is in flight (``gateway.quota.service.QuotaHooks``)."""
+
+    async def top_up(
+        self, usage: UsageRecord, model: str, max_tokens: int, request_bytes: int
+    ) -> None: ...
+
+    async def renew(self, usage: UsageRecord) -> None: ...
 
 
 class LogUsageSink:

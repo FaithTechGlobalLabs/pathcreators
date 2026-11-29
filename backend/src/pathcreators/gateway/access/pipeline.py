@@ -11,9 +11,14 @@ Every request runs these steps in order; the first one that refuses ends it:
 4. ``EventWindowStep``: now is inside the event's AI window (``EventWindowSource``; real,
    from the ``events`` table, in ``gateway/window``).
 
-Steps 2-4 are **policy denials**: 429 with ``x-should-retry: false``, because Claude Code shows
-a 429 at once while it retries 401/403 for about four minutes (E02.S1 error matrix). The quota
-check (E06.S3) is another step appended to the list; nothing here changes for it.
+5. ``QuotaStep`` (``gateway/quota``, E06.S3): the team's AI quota, its event's spend cap and
+   its rate limits (GW-02, GW-06). It is the last step, so a request it admits holds a lease
+   (``AccessGrant.quota_lease``) that the metering sink settles with the real cost.
+
+Steps 2-5 are **policy denials**: 429 with ``x-should-retry: false``, because Claude Code shows
+a 429 at once while it retries 401/403 for about four minutes (E02.S1 error matrix). Short,
+self-clearing refusals (rate limit, too many requests at once) carry ``retry_after``, and may
+let Claude Code retry by itself (``retry``).
 
 Messages are what the builder reads inside Claude Code: plain words and one next step.
 """
@@ -36,11 +41,23 @@ class DenialKind(StrEnum):
 
 
 class AccessDenied(Exception):  # noqa: N818 - a refusal, not a malfunction
-    def __init__(self, code: str, message: str, kind: DenialKind = DenialKind.POLICY) -> None:
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        kind: DenialKind = DenialKind.POLICY,
+        *,
+        retry_after: int | None = None,
+        retry: bool = False,
+    ) -> None:
         super().__init__(code)
         self.code = code
         self.message = message
         self.kind = kind
+        self.retry_after = retry_after
+        """Seconds until trying again makes sense (sent as ``retry-after``)."""
+        self.retry = retry
+        """Let the client retry by itself (``x-should-retry: true``)."""
 
 
 MESSAGES = {
@@ -66,6 +83,29 @@ MESSAGES = {
     "access is off. Your code is safe in your team repo.",
     "event_unknown": "PathCreators: we can't find the event your sign-in belongs to. Run "
     "`creator login` again.",
+    # Quota and rate limits (E06.S3, GW-02, GW-06). "team quota reached" is the phrase the
+    # acceptance criterion and the Creator docs use: keep it at the start.
+    "quota_budget": "PathCreators: team quota reached. Your team has used all of its AI "
+    "budget for {event}, so AI access is paused. Your code is safe in your repo. If you "
+    "need more, ask an organiser at the help desk.",
+    "quota_spend_cap": "PathCreators: team quota reached. Your team has reached the spend cap "
+    "for {event}, so AI access is paused. Your code is safe in your repo. If you need more, "
+    "ask an organiser at the help desk.",
+    "quota_tokens": "PathCreators: team quota reached. Your team has used all of its AI tokens "
+    "for {event}, so AI access is paused. If you need more, ask an organiser at the help desk.",
+    "quota_requests": "PathCreators: team quota reached. Your team has used all of its AI "
+    "requests for {event}, so AI access is paused. If you need more, ask an organiser at the "
+    "help desk.",
+    "quota_finishing": "PathCreators: your team is almost out of AI budget and other requests "
+    "are still finishing. Try again in a few seconds.",
+    "rate_limited": "PathCreators: your team is sending AI requests too fast (all builders "
+    "together). Try again in {wait}.",
+    "too_many_at_once": "PathCreators: your team has {count} AI requests running at once, the "
+    "most allowed. Try again in a few seconds.",
+    "quota_not_ready": "PathCreators: your team's AI budget is still being set up. Try again "
+    "in a minute; if this keeps happening, tell an organiser.",
+    "quota_unavailable": "PathCreators: we can't check your team's AI budget right now, so AI "
+    "access is paused for a moment. Try again in a minute.",
 }
 
 
@@ -124,6 +164,10 @@ class Caller:
 
     token: str | None
     now: datetime
+    route: str = "/v1/messages"
+    """``/v1/messages/count_tokens`` is checked but never counted against a quota."""
+    content_length: int | None = None
+    """The declared body size, for the quota step's admission reservation."""
 
 
 @dataclass
@@ -148,6 +192,10 @@ class AccessGrant:
     builder_id: uuid.UUID
     team_id: uuid.UUID
     event_id: uuid.UUID
+    quota_lease: str | None = None
+    """The quota step's lease for this request, settled after the response (E06.S3)."""
+    quota_reserved: int = 0
+    """What the lease reserved, in micro-dollars."""
 
 
 class AccessStep(Protocol):
@@ -250,7 +298,13 @@ class AccessPipeline:
             builder_id=claims.builder_id,
             team_id=claims.team_id,
             event_id=claims.event_id,
+            quota_lease=ctx.notes.get("quota_lease"),
+            quota_reserved=int(ctx.notes.get("quota_reserved", "0")),
         )
+
+    def with_step(self, step: AccessStep) -> AccessPipeline:
+        """This pipeline with ``step`` appended (the gateway adds the quota step last)."""
+        return AccessPipeline([*self.steps, step])
 
 
 def standard_pipeline(

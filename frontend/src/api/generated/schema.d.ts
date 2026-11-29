@@ -56,6 +56,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ai-usage/events/{event_id}/teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** AI budget used by every team of an event, closest to its limit first (managers) */
+        get: operations["read_event_usage_api_ai_usage_events__event_id__teams_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai-usage/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your team's AI budget, for `creator status` (builder token) */
+        get: operations["read_my_usage_api_ai_usage_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai-usage/teams/{team_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How much of its AI budget your team has used (team page) */
+        get: operations["read_team_usage_api_ai_usage_teams__team_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/audit": {
         parameters: {
             query?: never;
@@ -1639,6 +1690,16 @@ export interface components {
          * @enum {string}
          */
         EstimateStatus: "ok" | "warning" | "unknown";
+        /** EventAIUsageOut */
+        EventAIUsageOut: {
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Teams */
+            teams: components["schemas"]["TeamAIUsageOut"][];
+        };
         /** EventBriefOut */
         EventBriefOut: {
             /**
@@ -2761,6 +2822,79 @@ export interface components {
          * @enum {string}
          */
         Support: "supported" | "unsupported" | "unknown";
+        /** TeamAIUsageOut */
+        TeamAIUsageOut: {
+            /**
+             * Budget Percent Used
+             * @description Share of the AI budget used
+             */
+            budget_percent_used: number;
+            /**
+             * Budget Usd
+             * @description The team's AI budget (the lower of its own and the cap)
+             */
+            budget_usd: number;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Last Used At */
+            last_used_at: string | null;
+            /**
+             * Limiting
+             * @description Which limit percent_used is about
+             */
+            limiting: ("budget" | "spend_cap" | "tokens" | "requests") | null;
+            /** Max Concurrent */
+            max_concurrent: number;
+            /**
+             * Message
+             * @description One plain sentence for the team page and the CLI
+             */
+            message: string;
+            /**
+             * Percent Used
+             * @description Share of the closest limit used
+             */
+            percent_used: number;
+            /**
+             * Rate Per Minute
+             * @description Requests per minute for the whole team
+             */
+            rate_per_minute: number;
+            /** Requests Limit */
+            requests_limit: number;
+            /** Requests Used */
+            requests_used: number;
+            /**
+             * Spend Cap Usd
+             * @description The event's spend cap per team
+             */
+            spend_cap_usd: number;
+            /**
+             * Status
+             * @description ok; near_limit (80 % or more); reached (AI paused); not_set_up (no quota yet: the team isn't approved, or its quota is being created)
+             * @enum {string}
+             */
+            status: "ok" | "near_limit" | "reached" | "not_set_up";
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /** Tokens Limit */
+            tokens_limit: number;
+            /** Tokens Used */
+            tokens_used: number;
+            /**
+             * Used Usd
+             * @description AI spend so far, US dollars
+             */
+            used_usd: number;
+        };
         /** TeamBoardOut */
         TeamBoardOut: {
             /**
@@ -3336,6 +3470,102 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CredentialOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_event_usage_api_ai_usage_events__event_id__teams_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventAIUsageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_my_usage_api_ai_usage_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamAIUsageOut"];
+                };
+            };
+            /** @description No valid builder token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    read_team_usage_api_ai_usage_teams__team_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamAIUsageOut"];
+                };
+            };
+            /** @description No such team, or you're not on it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

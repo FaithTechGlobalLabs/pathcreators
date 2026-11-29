@@ -6,6 +6,11 @@ event window), then the streaming proxy forwards it to an upstream from the pool
 upstream key taken from the encrypted credential store. Devices never hold upstream keys
 (GW-04); no content is logged (GW-10).
 
+Quotas (E06.S3): the pipeline ends with the quota step (team budget, event spend cap, rate
+limit; live counters in Redis), and the usage sink is ``MeteringSink``: it prices each request,
+settles the team's quota and writes records in batches. See ``gateway/quota`` and
+``gateway/metering``.
+
 Run it locally (it reads ``.secrets/`` like the API)::
 
     cd backend
@@ -22,6 +27,7 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from typing import Any
 
+import anyio
 import httpx2 as httpx
 import structlog
 from fastapi import FastAPI, Request
@@ -32,6 +38,7 @@ from redis.exceptions import RedisError
 from pathcreators import __version__
 from pathcreators.db.session import Database
 from pathcreators.db.settings import DatabaseSettings
+from pathcreators.domain.pricing.service import DbPriceSource, StaticPriceSource
 from pathcreators.domain.upstreams.service import (
     DbUpstreamSource,
     StaticUpstreamSource,
@@ -40,6 +47,9 @@ from pathcreators.domain.upstreams.service import (
 from pathcreators.gateway.access.directory import DbBuilderDirectory, DbTeamDirectory
 from pathcreators.gateway.access.pipeline import AccessPipeline, TokenVerifier, standard_pipeline
 from pathcreators.gateway.access.stub import UnavailableLookups
+from pathcreators.gateway.metering.settings import MeteringSettings
+from pathcreators.gateway.metering.sink import MeteringSink, PriceSource
+from pathcreators.gateway.metering.writer import BufferedUsageWriter
 from pathcreators.gateway.providers.base import (
     AdapterContext,
     AdapterUnavailableError,
@@ -56,6 +66,15 @@ from pathcreators.gateway.proxy.privacy import install_sentry_scrubber
 from pathcreators.gateway.proxy.service import ProxyService
 from pathcreators.gateway.proxy.settings import GatewayProxySettings
 from pathcreators.gateway.proxy.usage import LogUsageSink, UsageSink
+from pathcreators.gateway.quota.service import (
+    DbQuotaSource,
+    QuotaHooks,
+    QuotaSettler,
+    QuotaSource,
+    QuotaStep,
+)
+from pathcreators.gateway.quota.settings import QuotaSettings
+from pathcreators.gateway.quota.store import MemoryQuotaStore, QuotaStore, RedisQuotaStore
 from pathcreators.gateway.window.source import DbEventWindows
 from pathcreators.observability.logging import configure_logging
 from pathcreators.observability.request_id import RequestContextMiddleware
@@ -164,6 +183,9 @@ def create_app(
     redis: Redis | None = None,
     health: HealthStore | None = None,
     database_settings: DatabaseSettings | None = None,
+    quotas: QuotaSource | None = None,
+    quota_store: QuotaStore | None = None,
+    prices: PriceSource | None = None,
 ) -> FastAPI:
     """Build the gateway. Every collaborator can be injected (tests, the local demo); the
     defaults read the database, Redis and the credential store from settings."""
@@ -172,6 +194,9 @@ def create_app(
     check_gateway_deployment(settings)
     provider = get_settings(GatewayProviderSettings)
     proxy = get_settings(GatewayProxySettings)
+    quota_settings = get_settings(QuotaSettings)
+    metering = get_settings(MeteringSettings)
+    deployed = settings.environment in (Environment.STAGING, Environment.PRODUCTION)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -212,8 +237,56 @@ def create_app(
         if pipeline is None:
             pipeline = default_pipeline(settings, database)
 
+        # Quotas: on whenever there is somewhere to read them from (always when deployed).
+        quota_source = quotas
+        if quota_source is None and database is not None:
+            quota_source = DbQuotaSource(
+                database.session, ttl_seconds=quota_settings.quota_cache_seconds
+            )
+        price_source = prices or (
+            DbPriceSource(database.session, ttl_seconds=metering.metering_price_cache_seconds)
+            if database is not None
+            else StaticPriceSource()
+        )
+        if isinstance(price_source, DbPriceSource):
+            with anyio.move_on_after(5):  # the defaults serve until the first load lands
+                await price_source.refresh()
+        settler = None
+        hooks = None
+        if quota_source is not None:
+            counters = quota_store or (
+                RedisQuotaStore(redis_client) if redis_client is not None else MemoryQuotaStore()
+            )
+            pipeline = pipeline.with_step(
+                QuotaStep(
+                    quota_source,
+                    counters,
+                    fail_open=not deployed,
+                    settings=quota_settings,
+                    prices=price_source,
+                )
+            )
+            settler = QuotaSettler(quota_source, counters)
+            hooks = QuotaHooks(counters, price_source, quota_settings)
+        writer = None
+        if database is not None:
+            writer = BufferedUsageWriter(
+                database.session,
+                flush_seconds=metering.metering_flush_seconds,
+                batch_size=metering.metering_batch_size,
+                max_buffer=metering.metering_max_buffer,
+            )
+            await writer.start()
+        sink = MeteringSink(
+            prices=price_source,
+            downstream=usage or LogUsageSink(),
+            settler=settler,
+            writer=writer,
+        )
+
         app.state.database = database
         app.state.redis = redis_client
+        app.state.usage_writer = writer
         app.state.proxy = ProxyService(
             access=pipeline,
             upstreams=LivePool(
@@ -226,9 +299,11 @@ def create_app(
                 require_https=settings.environment in (Environment.STAGING, Environment.PRODUCTION),
             ),
             policies=policies or StaticPolicySource(provider.policy()),
-            usage=usage or LogUsageSink(),
+            usage=sink,
             max_request_bytes=proxy.gateway_max_request_bytes,
             dispatch_rounds=proxy.gateway_dispatch_rounds,
+            quota_hooks=hooks,
+            lease_renew_seconds=quota_settings.quota_lease_renew_seconds,
         )
         log.info(
             "gateway.start",
@@ -237,10 +312,15 @@ def create_app(
             database="configured" if database else "not_configured",
             redis="configured" if redis_client is not None else "not_configured",
             access_steps=pipeline.step_names,
+            usage_records="database" if writer is not None else "log only",
         )
         try:
             yield
         finally:
+            if writer is not None:
+                await writer.stop()  # flush what is left before the database closes
+            if isinstance(price_source, DbPriceSource):
+                await price_source.close()
             await client.aclose()
             if owns_redis and redis_client is not None:
                 await redis_client.aclose()

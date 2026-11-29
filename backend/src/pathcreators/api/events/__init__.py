@@ -12,6 +12,9 @@ Who may do what (the API is the authority; the web app only hides links):
 * **List**: the events you manage. Everyone else gets an empty list.
 
 Rule breaks answer 422 ``invalid_event`` with ``fields``: ``{api_field: message}``.
+
+A change writes ``event.updated`` to the outbox (``{"event_id", "changed": [api fields]}``),
+so features that copied event settings follow (team AI quotas, E06.S3).
 """
 
 from __future__ import annotations
@@ -20,8 +23,10 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 
+from pathcreators import outbox
+from pathcreators.db.session import Database, get_database
 from pathcreators.domain.audit import list_entries
 from pathcreators.domain.audit.schemas import AuditPageOut, page_out
 from pathcreators.domain.events.models import Event
@@ -58,6 +63,7 @@ router = APIRouter(prefix="/api/events", tags=["events"])
 
 Creator = Annotated[Principal, Depends(require_role(Role.EVENT_MANAGER))]
 Manager = Annotated[Principal, Depends(require_event_role(Role.EVENT_MANAGER))]
+Databases = Annotated[Database, Depends(get_database)]
 
 
 def _now() -> datetime:
@@ -170,7 +176,14 @@ async def read_event(event_id: uuid.UUID, user: Manager, db: Db) -> EventOut:
 
 
 @router.patch("/{event_id}", summary="Change an event", response_model=EventOut)
-async def change_event(event_id: uuid.UUID, body: EventPatch, user: Manager, db: Db) -> EventOut:
+async def change_event(
+    event_id: uuid.UUID,
+    body: EventPatch,
+    user: Manager,
+    db: Db,
+    database: Databases,
+    background: BackgroundTasks,
+) -> EventOut:
     event = await _event_or_404(db, event_id, for_update=True)  # held until commit
     _check_miro_mode(user, body.miro_mode, event.miro_mode)
     now = _now()
@@ -182,6 +195,7 @@ async def change_event(event_id: uuid.UUID, body: EventPatch, user: Manager, db:
         raise _invalid(error) from None
     capacity = await capacity_of(db, event)
     await db.commit()
+    background.add_task(outbox.after_commit, database)  # event.updated (E06.S3 quotas)
     return EventOut.of(event, now=now, capacity=capacity)
 
 

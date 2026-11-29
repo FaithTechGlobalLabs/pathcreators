@@ -37,6 +37,7 @@ from pathcreators.settings import get_settings
 from tests.db._events_support import event_times, insert_event
 from tests.gateway.conftest import MemoryUsageSink, events, msg_body
 from tests.gateway.fakes import anthropic_upstream
+from tests.gateway.quota_support import quotas_for
 
 ACTOR = audit.Actor.system("test")
 
@@ -88,17 +89,19 @@ async def test_upstreams_load_from_the_table_and_credentials_in_use_stay(
     sessions: async_sessionmaker[AsyncSession], keyring_file: Path
 ) -> None:
     store = CredentialStore(get_settings(CredentialSettings).keyring())
+    tag = secrets.token_hex(3)  # unique names: other tests share this database
+    anthropic, vertex = f"anthropic-{tag}", f"vertex-{tag}"
     async with sessions() as db:
         credential = await store.create(
             db,
-            name="anthropic-key-1",
+            name=f"anthropic-key-{tag}",
             kind="anthropic_api_key",
             value=SecretStr("sk-test-" + secrets.token_hex(16)),
             actor=ACTOR,
         )
         await register_upstream(
             db,
-            name="anthropic-1",
+            name=anthropic,
             type="anthropic_api",
             base_url="https://api.anthropic.test",
             credential_id=credential.id,
@@ -107,7 +110,7 @@ async def test_upstreams_load_from_the_table_and_credentials_in_use_stay(
         )
         await register_upstream(
             db,
-            name="vertex-1",
+            name=vertex,
             type="cloud_claude",
             base_url="https://vertex.test",
             credential_id=None,
@@ -115,20 +118,22 @@ async def test_upstreams_load_from_the_table_and_credentials_in_use_stay(
             actor=ACTOR,
         )
         await db.commit()
-        assert await set_upstream_enabled(db, "vertex-1", False, actor=ACTOR) is not None
+        assert await set_upstream_enabled(db, vertex, False, actor=ACTOR) is not None
         await db.commit()
 
-    specs = await DbUpstreamSource(sessions).load()
+    specs = [s for s in await DbUpstreamSource(sessions).load() if s.name in (anthropic, vertex)]
     assert [(s.name, s.type.value, s.tier, s.enabled) for s in specs] == [
-        ("anthropic-1", "anthropic_api", 1, True),
-        ("vertex-1", "cloud_claude", 2, False),
+        (anthropic, "anthropic_api", 1, True),
+        (vertex, "cloud_claude", 2, False),
     ]
     assert specs[0].credential_id == credential.id
     assert specs[0].models == ("claude-*",)
 
     async with sessions() as db:
         with pytest.raises(IntegrityError, match="fk_upstreams_credential_id"):
-            await db.execute(text("DELETE FROM org_credentials"))
+            await db.execute(
+                text("DELETE FROM org_credentials WHERE id = :c"), {"c": credential.id}
+            )
         await db.rollback()
 
 
@@ -157,17 +162,21 @@ async def test_upstream_key_goes_from_the_encrypted_store_to_the_upstream(
     least-privilege database role."""
     pool_key = "sk-ant-api03-" + secrets.token_urlsafe(24)
     store = CredentialStore(get_settings(CredentialSettings).keyring())
+    tag = secrets.token_hex(3)
+    name = f"anthropic-{tag}"
     async with sessions() as db:
+        # Only this test's upstream serves (the table is shared with other tests).
+        await db.execute(text("UPDATE upstreams SET enabled = false"))
         credential = await store.create(
             db,
-            name="anthropic-key-1",
+            name=f"anthropic-key-{tag}",
             kind="anthropic_api_key",
             value=SecretStr(pool_key),
             actor=ACTOR,
         )
         await register_upstream(
             db,
-            name="anthropic-1",
+            name=name,
             type="anthropic_api",
             base_url="http://anthropic.test",
             credential_id=credential.id,
@@ -175,7 +184,7 @@ async def test_upstream_key_goes_from_the_encrypted_store_to_the_upstream(
         )
         await db.commit()
 
-    fake = anthropic_upstream.create_app("anthropic-1", pool_key)
+    fake = anthropic_upstream.create_app(name, pool_key)
     token = "pcb_" + secrets.token_urlsafe(16)
     stub = StubAccess.with_one_builder(token)
     usage = MemoryUsageSink()
@@ -183,6 +192,7 @@ async def test_upstream_key_goes_from_the_encrypted_store_to_the_upstream(
         access=standard_pipeline(tokens=stub, builders=stub, teams=stub, windows=stub),
         policies=StaticPolicySource(RoutingPolicy()),
         usage=usage,
+        quotas=quotas_for(stub),  # the stub's team isn't in the database (E06.S3)
         database_settings=DatabaseSettings(database_url=SecretStr(app_database_url)),
         http_client=lambda: httpx.AsyncClient(
             mounts={"http://anthropic.test": httpx.ASGITransport(app=fake)}
@@ -204,4 +214,4 @@ async def test_upstream_key_goes_from_the_encrypted_store_to_the_upstream(
     assert seen["x_api_key_sha256"] == anthropic_upstream.fingerprint(pool_key)
     assert seen["authorization_present"] is False
     assert pool_key not in r.text
-    assert usage.records[-1].upstream == "anthropic-1"
+    assert usage.records[-1].upstream == name

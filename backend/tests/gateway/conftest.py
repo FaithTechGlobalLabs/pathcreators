@@ -24,6 +24,8 @@ from pathcreators.gateway.providers.health import MemoryHealthStore
 from pathcreators.gateway.providers.policy import RoutingPolicy, StaticPolicySource
 from pathcreators.gateway.providers.sse import SSEParser
 from pathcreators.gateway.proxy.usage import LogUsageSink, UsageRecord
+from pathcreators.gateway.quota.service import QuotaSource
+from pathcreators.gateway.quota.store import QuotaStore
 from tests.gateway.fakes import anthropic_upstream
 from tests.gateway.fakes.anthropic_upstream import FakeState
 
@@ -129,6 +131,8 @@ async def gateway(
     access: AccessPipeline | None = None,
     max_request_bytes: int | None = None,
     monkeypatch: pytest.MonkeyPatch | None = None,
+    quotas: Callable[[StubAccess], QuotaSource] | None = None,
+    quota_store: QuotaStore | None = None,
 ) -> AsyncIterator[Harness]:
     if max_request_bytes is not None and monkeypatch is not None:
         monkeypatch.setenv("PATHCREATORS_GATEWAY_MAX_REQUEST_BYTES", str(max_request_bytes))
@@ -158,6 +162,8 @@ async def gateway(
         usage=usage,
         health=health,
         http_client=lambda: httpx.AsyncClient(mounts=mounts, timeout=10),
+        quotas=quotas(stub) if quotas is not None else None,
+        quota_store=quota_store,
     )
     async with LifespanManager(app) as manager:
         transport = httpx.ASGITransport(app=manager.app)

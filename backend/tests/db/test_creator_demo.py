@@ -44,13 +44,16 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from pathcreators.domain.users.identity import EMAIL_ISSUER, VerifiedIdentity
 from pathcreators.domain.users.service import get_or_create_user
+from pathcreators.gateway.quota.provision import ensure_team_quota
 
 REPO = Path(__file__).resolve().parents[3]
 BACKEND = REPO / "backend"
 GO = shutil.which("go")
 CLAUDE = os.environ.get("PC_CLAUDE_BIN") or shutil.which("claude")
 PORTS = range(59220, 59240)
-POOL_KEY_NAME = "-".join(("anthropic", "pool", "1"))  # the stored credential's name, not a key
+TAG = uuid.uuid4().hex[:6]  # unique names: other tests share the database
+POOL_KEY_NAME = f"anthropic-pool-{TAG}"  # the stored credential's name, not a key
+UPSTREAM = f"anthropic-{TAG}"
 
 pytestmark = pytest.mark.skipif(
     GO is None or CLAUDE is None or bool(os.environ.get("PC_SKIP_CLAUDE_CLI")),
@@ -148,6 +151,8 @@ async def _seed(owner_url: str, builder_email: str) -> uuid.UUID:
         await session.commit()
     lead_id, builder_id = ids
     async with engine.begin() as db:
+        # Only this demo's upstream serves: other tests in the session registered theirs.
+        await db.execute(text("UPDATE upstreams SET enabled = false"))
         await db.execute(
             text(
                 "INSERT INTO events (id, name, timezone, starts_at, ends_at, build_starts_at,"
@@ -179,6 +184,10 @@ async def _seed(owner_url: str, builder_email: str) -> uuid.UUID:
                 ),
                 {"t": team_id, "e": event_id, "u": uid, "r": role, "b": builder},
             )
+    async with AsyncSession(engine) as session:
+        # Approval gives a team its AI quota (E06.S3); this seed approves directly.
+        await ensure_team_quota(session, team_id)
+        await session.commit()
     await engine.dispose()
     return team_id
 
@@ -227,7 +236,7 @@ def demo(
     for argv in (
         [*py, "pathcreators.security.credentials", "put", POOL_KEY_NAME,
          "--kind", "anthropic_api_key", "--from-file", str(run / "pool_key")],
-        [*py, "pathcreators.domain.upstreams", "add", "anthropic-1", "--type", "anthropic_api",
+        [*py, "pathcreators.domain.upstreams", "add", UPSTREAM, "--type", "anthropic_api",
          "--base-url", f"http://127.0.0.1:{up_port}", "--credential", POOL_KEY_NAME],
     ):  # fmt: skip
         subprocess.run(argv, cwd=BACKEND, env=server_env, check=True, timeout=60)  # noqa: S603
