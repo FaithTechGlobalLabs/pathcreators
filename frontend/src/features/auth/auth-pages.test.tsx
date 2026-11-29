@@ -15,6 +15,7 @@ import {
   type Reply,
 } from '../../app/auth/testing'
 import { axePage } from '../../test/axe'
+import { signInWithCode, signInWithLink } from './api'
 import { routes } from './routes'
 
 afterEach(() => {
@@ -292,5 +293,19 @@ describe('account page', () => {
     expect(await screen.findByText('Saved.')).toBeVisible()
     expect(callTo(api, '/api/auth/me').body).toEqual({ display_name: 'Maya C.' })
     expect(callTo(api, '/api/auth/me').headers.get('X-CSRF-Token')).toBe(CSRF)
+  })
+})
+
+describe('signing in', () => {
+  it.each([
+    ['code', '/api/auth/sign-in/code', (c: QueryClient) => signInWithCode(c, 'b@example.org', '1')],
+    ['link', '/api/auth/sign-in/link', (c: QueryClient) => signInWithLink(c, 'token')],
+  ])('with a %s drops everything cached for the previous account', async (_, path, signIn) => {
+    stubApi(signedIn(), { [`POST ${path}`]: () => ({ body: signedIn({ id: 'b' }) }) })
+    const client = new QueryClient()
+    client.setQueryData(['intake', 'team-1', 'members'], { needs: 'private' })
+    await signIn(client)
+    expect(client.getQueryData(['intake', 'team-1', 'members'])).toBeUndefined()
+    expect(client.getQueryData(['auth', 'session'])).toEqual(signedIn({ id: 'b' }))
   })
 })

@@ -1,0 +1,91 @@
+# Supported devices for builders (requirements-v2 D-12, NFR-09).
+#
+# This is configuration, not code. To change what the intake offers and flags, edit this file,
+# or copy it and point PATHCREATORS_INTAKE_DEVICES_FILE at your copy. The API checks the file
+# when it first needs it and refuses a broken one with a message that says what is wrong.
+#
+# Each option:
+#   id       Stable. It is saved with each member's intake, so never reuse an id for a
+#            different device. Lower case letters, digits and dashes.
+#   label    What the member picks, in plain words (voice guide).
+#   hint     Optional. One short line under the label, such as how to check.
+#   family   macos | windows | linux | chromeos | tablet | none | unknown. Groups the
+#            device/OS mix on the organisers' summary (INT-04).
+#   support  supported | unsupported | unknown ("we can't promise it works").
+#   message  Required unless supported. What this means for the member and one next step
+#            (voice guide §4). Shown to builders when they pick it.
+#
+# The order here is the order the intake shows.
+options:
+  - id: macos-13-plus
+    label: Mac with macOS 13 (Ventura) or newer
+    hint: "To check: open the Apple menu, then About This Mac."
+    family: macos
+    support: supported
+
+  - id: windows-10-11
+    label: Windows 10 or 11 laptop
+    hint: "To check: open Start, then Settings, System and About."
+    family: windows
+    support: supported
+
+  - id: ubuntu-22-plus
+    label: Ubuntu 22.04 or newer
+    family: linux
+    support: supported
+
+  - id: macos-12-or-older
+    label: Mac with macOS 12 (Monterey) or older
+    family: macos
+    support: unsupported
+    message: >-
+      Creator needs macOS 13 or newer. If your Mac offers an update, install it before the event.
+      If it can't update, ask your event manager about a loan laptop, or pair with a teammate.
+
+  - id: windows-8-or-older
+    label: Windows 8 or older
+    family: windows
+    support: unsupported
+    message: >-
+      Creator needs Windows 10 or 11. Ask your event manager about a loan laptop, or pair with a
+      teammate who has one.
+
+  - id: linux-other
+    label: Another kind of Linux
+    family: linux
+    support: unknown
+    message: >-
+      We test Creator on Ubuntu 22.04 and newer. Other Linux may work, but we can't promise it.
+      Bring a backup plan: pair with a teammate, or ask your event manager about a loan laptop.
+
+  - id: chromebook
+    label: Chromebook
+    family: chromeos
+    support: unsupported
+    message: >-
+      Creator doesn't run on Chromebooks. You can pair with a teammate, ask your event manager
+      about a loan laptop, or join as a participant instead.
+
+  - id: tablet
+    label: Tablet (iPad or Android)
+    family: tablet
+    support: unsupported
+    message: >-
+      Creator doesn't run on tablets. You can pair with a teammate, ask your event manager about
+      a loan laptop, or join as a participant instead.
+
+  - id: no-laptop
+    label: I don't have a laptop I can bring
+    family: none
+    support: unsupported
+    message: >-
+      That's OK. Your event manager can often lend one. They'll see this answer, so they can plan
+      for you. You can also pair with a teammate.
+
+  - id: not-sure
+    label: I'm not sure
+    family: unknown
+    support: unknown
+    message: >-
+      That's fine. Ask someone to help you check which system your laptop runs, then come back
+      and change this answer before the event.

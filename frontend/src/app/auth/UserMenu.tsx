@@ -10,8 +10,8 @@ import { SIGN_IN_PATH, signInPath } from './paths'
 import { primaryRole, roleLabel } from './roles'
 import {
   clearUntilSignOut,
-  SESSION_QUERY_KEY,
   sendJson,
+  startNewSession,
   useSession,
   type SessionState,
 } from './session'
@@ -33,7 +33,8 @@ export function UserMenu({ onNavigate }: { onNavigate?: () => void }) {
       // Leave the page first: a guarded page would otherwise send you to sign in by itself,
       // without the "You've signed out" note.
       await navigate(SIGN_IN_PATH, { state: { signedOut: true } })
-      client.setQueryData(SESSION_QUERY_KEY, signedOut)
+      // Nothing cached for the account that just left may stay in memory.
+      startNewSession(client, signedOut)
     },
   })
 

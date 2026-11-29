@@ -124,13 +124,18 @@ async function csrfToken(client: QueryClient, fresh = false): Promise<string> {
  * Send JSON with the CSRF token, and return the JSON answer. Throws `ApiError`.
  * If the token was stale (the session changed in another tab), it fetches a fresh one and
  * tries once more. Answers that carry a new session (sign-in, sign-out) update the cache.
+ * `newSession` (sign-in): the answer starts a new session, so everything cached for the
+ * previous account is dropped first (`startNewSession`).
  */
 export async function sendJson<T>(
   client: QueryClient,
   method: Method,
   url: string,
   body?: unknown,
-  { updateSession = true }: { updateSession?: boolean } = {},
+  {
+    updateSession = true,
+    newSession = false,
+  }: { updateSession?: boolean; newSession?: boolean } = {},
 ): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     const response = await fetch(url, {
@@ -145,7 +150,10 @@ export async function sendJson<T>(
     })
     if (response.ok) {
       const result = (await response.json()) as T
-      if (updateSession && isSessionState(result)) client.setQueryData(SESSION_QUERY_KEY, result)
+      if (newSession && isSessionState(result)) startNewSession(client, result)
+      else if (updateSession && isSessionState(result)) {
+        client.setQueryData(SESSION_QUERY_KEY, result)
+      }
       return result
     }
     const error = await toApiError(response)
@@ -153,6 +161,15 @@ export async function sendJson<T>(
     if (error.status === 401) void client.invalidateQueries({ queryKey: SESSION_QUERY_KEY })
     throw error
   }
+}
+
+/**
+ * The account in this browser changed (any sign-in, or sign-out): drop every cached answer, so
+ * nothing the previous account could see stays in memory, then keep the new session.
+ */
+export function startNewSession(client: QueryClient, session: SessionState) {
+  client.clear()
+  client.setQueryData(SESSION_QUERY_KEY, session)
 }
 
 /**

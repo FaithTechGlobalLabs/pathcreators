@@ -84,6 +84,24 @@ describe('sendJson', () => {
     expect(client.getQueryData(SESSION_QUERY_KEY)).toEqual(signedIn())
   })
 
+  it('a new session drops everything cached for the previous account', async () => {
+    stubApi(signedIn(), { 'POST /api/auth/sign-in/code': () => ({ body: signedIn({ id: 'b' }) }) })
+    const client = new QueryClient()
+    client.setQueryData(['intake', 'team-1', 'members'], { needs: 'private' })
+    client.setQueryData(SESSION_QUERY_KEY, signedIn({ id: 'a' }))
+    await sendJson(client, 'POST', '/api/auth/sign-in/code', {}, { newSession: true })
+    expect(client.getQueryData(['intake', 'team-1', 'members'])).toBeUndefined()
+    expect(client.getQueryData(SESSION_QUERY_KEY)).toEqual(signedIn({ id: 'b' }))
+  })
+
+  it('an ordinary answer keeps the cache', async () => {
+    stubApi(signedIn(), { 'POST /x': () => ({ body: { ok: true } }) })
+    const client = new QueryClient()
+    client.setQueryData(['teams', 'mine'], [])
+    await sendJson(client, 'POST', '/x')
+    expect(client.getQueryData(['teams', 'mine'])).toEqual([])
+  })
+
   it('fetches a fresh token and retries once when the token was stale', async () => {
     let calls = 0
     const api = stubApi(signedOut, {

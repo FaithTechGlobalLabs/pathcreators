@@ -21,6 +21,76 @@
         "title": "AcceptOut",
         "type": "object"
       },
+      "AnswersOut": {
+        "description": "A member's answers. ``needs`` is sensitive: only the member, the leader (while the team is\nopen) and the event's managers ever receive it.",
+        "properties": {
+          "device": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeviceOptionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "needs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needs"
+          },
+          "needs_hidden": {
+            "default": false,
+            "description": "Support needs were left out because you may not see them now",
+            "title": "Needs Hidden",
+            "type": "boolean"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/IntakeRole"
+            },
+            "title": "Roles",
+            "type": "array"
+          },
+          "skill_level": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SkillLevel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "skill_level",
+          "roles",
+          "device",
+          "needs",
+          "updated_at"
+        ],
+        "title": "AnswersOut",
+        "type": "object"
+      },
       "AuditActorOut": {
         "properties": {
           "name": {
@@ -336,6 +406,87 @@
         ],
         "title": "DatabaseState",
         "type": "string"
+      },
+      "DeviceFamily": {
+        "enum": [
+          "macos",
+          "windows",
+          "linux",
+          "chromeos",
+          "tablet",
+          "none",
+          "unknown"
+        ],
+        "title": "DeviceFamily",
+        "type": "string"
+      },
+      "DeviceOptionOut": {
+        "properties": {
+          "family": {
+            "$ref": "#/components/schemas/DeviceFamily"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it means and what to do, unless supported",
+            "title": "Message"
+          },
+          "support": {
+            "$ref": "#/components/schemas/Support"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "hint",
+          "family",
+          "support",
+          "message"
+        ],
+        "title": "DeviceOptionOut",
+        "type": "object"
+      },
+      "DevicesOut": {
+        "description": "The supported-device matrix (D-12), in the order the intake shows it.",
+        "properties": {
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/DeviceOptionOut"
+            },
+            "title": "Options",
+            "type": "array"
+          }
+        },
+        "required": [
+          "options"
+        ],
+        "title": "DevicesOut",
+        "type": "object"
       },
       "EstimateStatus": {
         "enum": [
@@ -795,6 +946,84 @@
         "title": "HealthResponse",
         "type": "object"
       },
+      "IntakePatch": {
+        "additionalProperties": false,
+        "description": "Save-as-you-go: send only the answers you're changing. ``null`` clears one.",
+        "properties": {
+          "device_os": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Os"
+          },
+          "needs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Up to 1000 characters (checked by the service, which answers `needs_too_long` with plain words)",
+            "title": "Needs"
+          },
+          "roles": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/IntakeRole"
+                },
+                "maxItems": 5,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roles"
+          },
+          "skill_level": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SkillLevel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "IntakePatch",
+        "type": "object"
+      },
+      "IntakeRole": {
+        "description": "INT-01: what someone would like to work on. Several may apply.",
+        "enum": [
+          "design",
+          "front_end",
+          "back_end",
+          "content",
+          "other"
+        ],
+        "title": "IntakeRole",
+        "type": "string"
+      },
+      "IntakeStatus": {
+        "enum": [
+          "not_started",
+          "in_progress",
+          "complete"
+        ],
+        "title": "IntakeStatus",
+        "type": "string"
+      },
       "InviteIn": {
         "additionalProperties": false,
         "properties": {
@@ -1030,6 +1259,50 @@
         "title": "Measure",
         "type": "string"
       },
+      "MemberIntakeOut": {
+        "properties": {
+          "answers": {
+            "$ref": "#/components/schemas/AnswersOut"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "is_builder": {
+            "title": "Is Builder",
+            "type": "boolean"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "role": {
+            "$ref": "#/components/schemas/MemberRole"
+          },
+          "status": {
+            "$ref": "#/components/schemas/IntakeStatus"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "display_name",
+          "role",
+          "is_builder",
+          "status",
+          "missing",
+          "answers"
+        ],
+        "title": "MemberIntakeOut",
+        "type": "object"
+      },
       "MemberOut": {
         "properties": {
           "display_name": {
@@ -1118,6 +1391,96 @@
         "title": "MemberRole",
         "type": "string"
       },
+      "MyIntakeOut": {
+        "properties": {
+          "answers": {
+            "$ref": "#/components/schemas/AnswersOut"
+          },
+          "closed_because": {
+            "anyOf": [
+              {
+                "enum": [
+                  "team_not_open",
+                  "event_started"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why answers can't change, when `editable` is false",
+            "title": "Closed Because"
+          },
+          "editable": {
+            "description": "False once the event has started, or while the team isn't pending or approved",
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "event_name": {
+            "title": "Event Name",
+            "type": "string"
+          },
+          "event_starts_at": {
+            "format": "date-time",
+            "title": "Event Starts At",
+            "type": "string"
+          },
+          "event_timezone": {
+            "title": "Event Timezone",
+            "type": "string"
+          },
+          "is_builder": {
+            "title": "Is Builder",
+            "type": "boolean"
+          },
+          "is_leader": {
+            "title": "Is Leader",
+            "type": "boolean"
+          },
+          "missing": {
+            "description": "Required answers still missing, by field name",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/IntakeStatus"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          },
+          "viewer": {
+            "$ref": "#/components/schemas/Viewer",
+            "description": "`manager` if you also manage this event: you may see everyone's intake"
+          }
+        },
+        "required": [
+          "team_id",
+          "team_name",
+          "event_name",
+          "event_starts_at",
+          "event_timezone",
+          "is_builder",
+          "is_leader",
+          "viewer",
+          "editable",
+          "closed_because",
+          "status",
+          "missing",
+          "answers"
+        ],
+        "title": "MyIntakeOut",
+        "type": "object"
+      },
       "OpenEventOut": {
         "description": "An event still open for registration.",
         "properties": {
@@ -1174,6 +1537,66 @@
           "display_name"
         ],
         "title": "ProfileIn",
+        "type": "object"
+      },
+      "ProjectIn": {
+        "additionalProperties": false,
+        "properties": {
+          "summary": {
+            "description": "Up to 2000 characters (checked by the service, which answers `summary_too_long`). Empty removes the summary",
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "summary"
+        ],
+        "title": "ProjectIn",
+        "type": "object"
+      },
+      "ProjectOut": {
+        "properties": {
+          "can_edit": {
+            "description": "You lead the team and the event hasn't started",
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "team_id",
+          "summary",
+          "updated_at",
+          "can_edit"
+        ],
+        "title": "ProjectOut",
         "type": "object"
       },
       "QuotasIn": {
@@ -1371,6 +1794,16 @@
         "title": "SignedInOut",
         "type": "object"
       },
+      "SkillLevel": {
+        "description": "INT-01: never built / some experience / experienced.",
+        "enum": [
+          "never_built",
+          "some_experience",
+          "experienced"
+        ],
+        "title": "SkillLevel",
+        "type": "string"
+      },
       "StartIn": {
         "properties": {
           "email": {
@@ -1409,6 +1842,44 @@
         "title": "StartOut",
         "type": "object"
       },
+      "StatusCountsOut": {
+        "properties": {
+          "complete": {
+            "title": "Complete",
+            "type": "integer"
+          },
+          "device_flags": {
+            "description": "Members whose device is unsupported or unknown",
+            "title": "Device Flags",
+            "type": "integer"
+          },
+          "in_progress": {
+            "title": "In Progress",
+            "type": "integer"
+          },
+          "not_started": {
+            "title": "Not Started",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "complete",
+          "in_progress",
+          "not_started",
+          "device_flags"
+        ],
+        "title": "StatusCountsOut",
+        "type": "object"
+      },
+      "Support": {
+        "enum": [
+          "supported",
+          "unsupported",
+          "unknown"
+        ],
+        "title": "Support",
+        "type": "string"
+      },
       "TeamIn": {
         "additionalProperties": false,
         "properties": {
@@ -1434,6 +1905,43 @@
           "name"
         ],
         "title": "TeamIn",
+        "type": "object"
+      },
+      "TeamIntakesOut": {
+        "description": "Every member's intake (leader and event managers only).",
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/StatusCountsOut"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberIntakeOut"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "needs_visible": {
+            "description": "False for the leader while the team isn't pending or approved: support needs are then for the event's managers only",
+            "title": "Needs Visible",
+            "type": "boolean"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "viewer": {
+            "$ref": "#/components/schemas/Viewer"
+          }
+        },
+        "required": [
+          "team_id",
+          "viewer",
+          "needs_visible",
+          "members",
+          "counts"
+        ],
+        "title": "TeamIntakesOut",
         "type": "object"
       },
       "TeamOut": {
@@ -1686,6 +2194,16 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "Viewer": {
+        "description": "How the person asking relates to the team.",
+        "enum": [
+          "member",
+          "leader",
+          "manager"
+        ],
+        "title": "Viewer",
+        "type": "string"
       }
     }
   },
@@ -2396,6 +2914,258 @@
         "summary": "API and database health",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/intake/devices": {
+      "get": {
+        "operationId": "read_devices_api_intake_devices_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DevicesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "The devices the intake offers, and which ones Creator supports (D-12)",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/api/intake/teams/{team_id}/me": {
+      "get": {
+        "operationId": "read_my_intake_api_intake_teams__team_id__me_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyIntakeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Your intake on this team",
+        "tags": [
+          "intake"
+        ]
+      },
+      "patch": {
+        "operationId": "save_my_intake_api_intake_teams__team_id__me_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntakePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyIntakeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save some of your intake answers (only the fields you send change)",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/api/intake/teams/{team_id}/members": {
+      "get": {
+        "operationId": "read_team_intakes_api_intake_teams__team_id__members_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamIntakesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Every member's intake, including support needs (leader and event managers)",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/api/intake/teams/{team_id}/project": {
+      "get": {
+        "operationId": "read_project_api_intake_teams__team_id__project_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "What the team plans to build (INT-03)",
+        "tags": [
+          "intake"
+        ]
+      },
+      "put": {
+        "operationId": "write_project_api_intake_teams__team_id__project_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set what the team plans to build (leader). An empty summary removes it",
+        "tags": [
+          "intake"
         ]
       }
     },

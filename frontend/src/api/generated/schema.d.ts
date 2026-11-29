@@ -228,6 +228,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/intake/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The devices the intake offers, and which ones Creator supports (D-12) */
+        get: operations["read_devices_api_intake_devices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/intake/teams/{team_id}/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your intake on this team */
+        get: operations["read_my_intake_api_intake_teams__team_id__me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Save some of your intake answers (only the fields you send change) */
+        patch: operations["save_my_intake_api_intake_teams__team_id__me_patch"];
+        trace?: never;
+    };
+    "/api/intake/teams/{team_id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every member's intake, including support needs (leader and event managers) */
+        get: operations["read_team_intakes_api_intake_teams__team_id__members_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/intake/teams/{team_id}/project": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the team plans to build (INT-03) */
+        get: operations["read_project_api_intake_teams__team_id__project_get"];
+        /** Set what the team plans to build (leader). An empty summary removes it */
+        put: operations["write_project_api_intake_teams__team_id__project_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/teams": {
         parameters: {
             query?: never;
@@ -486,6 +556,27 @@ export interface components {
              */
             team_id: string;
         };
+        /**
+         * AnswersOut
+         * @description A member's answers. ``needs`` is sensitive: only the member, the leader (while the team is
+         *     open) and the event's managers ever receive it.
+         */
+        AnswersOut: {
+            device: components["schemas"]["DeviceOptionOut"] | null;
+            /** Needs */
+            needs: string | null;
+            /**
+             * Needs Hidden
+             * @description Support needs were left out because you may not see them now
+             * @default false
+             */
+            needs_hidden: boolean;
+            /** Roles */
+            roles: components["schemas"]["IntakeRole"][];
+            skill_level: components["schemas"]["SkillLevel"] | null;
+            /** Updated At */
+            updated_at: string | null;
+        };
         /** AuditActorOut */
         AuditActorOut: {
             /**
@@ -615,6 +706,35 @@ export interface components {
          * @enum {string}
          */
         DatabaseState: "connected" | "unavailable" | "not_configured";
+        /**
+         * DeviceFamily
+         * @enum {string}
+         */
+        DeviceFamily: "macos" | "windows" | "linux" | "chromeos" | "tablet" | "none" | "unknown";
+        /** DeviceOptionOut */
+        DeviceOptionOut: {
+            family: components["schemas"]["DeviceFamily"];
+            /** Hint */
+            hint: string | null;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /**
+             * Message
+             * @description What it means and what to do, unless supported
+             */
+            message: string | null;
+            support: components["schemas"]["Support"];
+        };
+        /**
+         * DevicesOut
+         * @description The supported-device matrix (D-12), in the order the intake shows it.
+         */
+        DevicesOut: {
+            /** Options */
+            options: components["schemas"]["DeviceOptionOut"][];
+        };
         /**
          * EstimateStatus
          * @enum {string}
@@ -828,6 +948,33 @@ export interface components {
             /** Version */
             version: string;
         };
+        /**
+         * IntakePatch
+         * @description Save-as-you-go: send only the answers you're changing. ``null`` clears one.
+         */
+        IntakePatch: {
+            /** Device Os */
+            device_os?: string | null;
+            /**
+             * Needs
+             * @description Up to 1000 characters (checked by the service, which answers `needs_too_long` with plain words)
+             */
+            needs?: string | null;
+            /** Roles */
+            roles?: components["schemas"]["IntakeRole"][] | null;
+            skill_level?: components["schemas"]["SkillLevel"] | null;
+        };
+        /**
+         * IntakeRole
+         * @description INT-01: what someone would like to work on. Several may apply.
+         * @enum {string}
+         */
+        IntakeRole: "design" | "front_end" | "back_end" | "content" | "other";
+        /**
+         * IntakeStatus
+         * @enum {string}
+         */
+        IntakeStatus: "not_started" | "in_progress" | "complete";
         /** InviteIn */
         InviteIn: {
             /** Email */
@@ -946,6 +1093,23 @@ export interface components {
          * @enum {string}
          */
         Measure: "tokens_per_hour" | "requests_per_hour" | "concurrent_builders";
+        /** MemberIntakeOut */
+        MemberIntakeOut: {
+            answers: components["schemas"]["AnswersOut"];
+            /** Display Name */
+            display_name: string;
+            /** Is Builder */
+            is_builder: boolean;
+            /** Missing */
+            missing: string[];
+            role: components["schemas"]["MemberRole"];
+            status: components["schemas"]["IntakeStatus"];
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
         /** MemberOut */
         MemberOut: {
             /** Display Name */
@@ -989,6 +1153,48 @@ export interface components {
          * @enum {string}
          */
         MemberRole: "leader" | "member";
+        /** MyIntakeOut */
+        MyIntakeOut: {
+            answers: components["schemas"]["AnswersOut"];
+            /**
+             * Closed Because
+             * @description Why answers can't change, when `editable` is false
+             */
+            closed_because: ("team_not_open" | "event_started") | null;
+            /**
+             * Editable
+             * @description False once the event has started, or while the team isn't pending or approved
+             */
+            editable: boolean;
+            /** Event Name */
+            event_name: string;
+            /**
+             * Event Starts At
+             * Format: date-time
+             */
+            event_starts_at: string;
+            /** Event Timezone */
+            event_timezone: string;
+            /** Is Builder */
+            is_builder: boolean;
+            /** Is Leader */
+            is_leader: boolean;
+            /**
+             * Missing
+             * @description Required answers still missing, by field name
+             */
+            missing: string[];
+            status: components["schemas"]["IntakeStatus"];
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /** @description `manager` if you also manage this event: you may see everyone's intake */
+            viewer: components["schemas"]["Viewer"];
+        };
         /**
          * OpenEventOut
          * @description An event still open for registration.
@@ -1017,6 +1223,31 @@ export interface components {
         ProfileIn: {
             /** Display Name */
             display_name: string;
+        };
+        /** ProjectIn */
+        ProjectIn: {
+            /**
+             * Summary
+             * @description Up to 2000 characters (checked by the service, which answers `summary_too_long`). Empty removes the summary
+             */
+            summary: string;
+        };
+        /** ProjectOut */
+        ProjectOut: {
+            /**
+             * Can Edit
+             * @description You lead the team and the event hasn't started
+             */
+            can_edit: boolean;
+            /** Summary */
+            summary: string | null;
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+            /** Updated At */
+            updated_at: string | null;
         };
         /** QuotasIn */
         QuotasIn: {
@@ -1101,6 +1332,12 @@ export interface components {
             switched_from?: string | null;
             user: components["schemas"]["UserOut"] | null;
         };
+        /**
+         * SkillLevel
+         * @description INT-01: never built / some experience / experienced.
+         * @enum {string}
+         */
+        SkillLevel: "never_built" | "some_experience" | "experienced";
         /** StartIn */
         StartIn: {
             /** Email */
@@ -1117,6 +1354,25 @@ export interface components {
              */
             status: "check_email";
         };
+        /** StatusCountsOut */
+        StatusCountsOut: {
+            /** Complete */
+            complete: number;
+            /**
+             * Device Flags
+             * @description Members whose device is unsupported or unknown
+             */
+            device_flags: number;
+            /** In Progress */
+            in_progress: number;
+            /** Not Started */
+            not_started: number;
+        };
+        /**
+         * Support
+         * @enum {string}
+         */
+        Support: "supported" | "unsupported" | "unknown";
         /** TeamIn */
         TeamIn: {
             /**
@@ -1132,6 +1388,26 @@ export interface components {
             is_builder: boolean;
             /** Name */
             name: string;
+        };
+        /**
+         * TeamIntakesOut
+         * @description Every member's intake (leader and event managers only).
+         */
+        TeamIntakesOut: {
+            counts: components["schemas"]["StatusCountsOut"];
+            /** Members */
+            members: components["schemas"]["MemberIntakeOut"][];
+            /**
+             * Needs Visible
+             * @description False for the leader while the team isn't pending or approved: support needs are then for the event's managers only
+             */
+            needs_visible: boolean;
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+            viewer: components["schemas"]["Viewer"];
         };
         /** TeamOut */
         TeamOut: {
@@ -1253,6 +1529,12 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /**
+         * Viewer
+         * @description How the person asking relates to the team.
+         * @enum {string}
+         */
+        Viewer: "member" | "leader" | "manager";
     };
     responses: never;
     parameters: never;
@@ -1715,6 +1997,189 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    read_devices_api_intake_devices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevicesOut"];
+                };
+            };
+        };
+    };
+    read_my_intake_api_intake_teams__team_id__me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyIntakeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_my_intake_api_intake_teams__team_id__me_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntakePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyIntakeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_team_intakes_api_intake_teams__team_id__members_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamIntakesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_project_api_intake_teams__team_id__project_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    write_project_api_intake_teams__team_id__project_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -9,7 +10,7 @@ import { AppLayout, MAIN_CONTENT_ID, PATHFINDER_URL } from './AppLayout'
 import { UNTIL_SIGN_OUT_PREFIX } from './auth/session'
 import { callTo, CSRF, signedIn, signedOut, stubApi } from './auth/testing'
 
-function renderShell(path = '/') {
+function renderShell(path = '/', client?: QueryClient) {
   const router = createMemoryRouter(
     [
       {
@@ -32,7 +33,11 @@ function renderShell(path = '/') {
     ],
     { initialEntries: [path] },
   )
-  return { router, ...render(<RouterProvider router={router} />) }
+  const app = <RouterProvider router={router} />
+  return {
+    router,
+    ...render(client ? <QueryClientProvider client={client}>{app}</QueryClientProvider> : app),
+  }
 }
 
 beforeEach(() => {
@@ -151,6 +156,19 @@ describe('<AppLayout> (the shell)', () => {
     // What belongs to the signed-in person goes; the theme stays.
     expect(localStorage.getItem(`${UNTIL_SIGN_OUT_PREFIX}pending-invite`)).toBeNull()
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
+  })
+
+  it('signing out drops everything cached for that account', async () => {
+    stubApi(signedIn(), { 'POST /api/auth/sign-out': () => ({ body: signedOut }) })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(['intake', 'team-1', 'members'], { needs: 'private' })
+    renderShell('/', client)
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByRole('heading', { name: 'Sign-in page' })).toBeInTheDocument()
+    await vi.waitFor(() => {
+      expect(client.getQueryData(['intake', 'team-1', 'members'])).toBeUndefined()
+    })
+    expect(client.getQueryData(['auth', 'session'])).toEqual(signedOut)
   })
 
   it('says so after a sign-in replaced a different account', async () => {

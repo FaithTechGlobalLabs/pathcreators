@@ -3,7 +3,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import type { Schemas } from '../../api/client'
 import { ApiError, sendJson, type SessionUser } from '../../app/auth/session'
 
-/** A new session, plus `next` (where the person was going, checked by the API) and
+/** A new session (sign-in clears every cached answer first: `startNewSession`), plus `next` (where the person was going, checked by the API) and
  * `switched_from` (a different account this browser was signed in to just before). */
 export type SignedIn = Schemas['SignedInOut']
 
@@ -28,15 +28,27 @@ export function startSignIn(client: QueryClient, email: string, next: string | n
 }
 
 export function signInWithCode(client: QueryClient, email: string, code: string) {
-  return sendJson<SignedIn>(client, 'POST', '/api/auth/sign-in/code', { email, code })
+  return sendJson<SignedIn>(
+    client,
+    'POST',
+    '/api/auth/sign-in/code',
+    { email, code },
+    { newSession: true },
+  )
 }
 
 export function signInWithLink(client: QueryClient, token: string) {
-  return sendJson<SignedIn>(client, 'POST', '/api/auth/sign-in/link', { token })
+  return sendJson<SignedIn>(
+    client,
+    'POST',
+    '/api/auth/sign-in/link',
+    { token },
+    { newSession: true },
+  )
 }
 
 export function devSignIn(client: QueryClient, email: string) {
-  return sendJson<SignedIn>(client, 'POST', '/api/auth/dev-login', { email })
+  return sendJson<SignedIn>(client, 'POST', '/api/auth/dev-login', { email }, { newSession: true })
 }
 
 export function updateName(client: QueryClient, displayName: string) {
