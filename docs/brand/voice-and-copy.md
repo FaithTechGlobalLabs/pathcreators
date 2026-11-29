@@ -80,9 +80,9 @@ FaithTech's pillars include *"People over products"* and *"Don't take ourselves 
 | --- | --- |
 | Welcome to Build Night Beirut. Tonight your team builds something for the people you care about. | Unleash the power of AI to 10× your Kingdom impact!!! |
 | Your app is live. Take a moment: who will this help? | 🎉🚀 Crushed it! |
-| Creator · powered by Claude Code | Creator, the FaithTech AI (no mention of Claude Code) |
+| Creator · runs Claude Code | Creator, the FaithTech AI (no mention of Claude Code) |
 
-**Attribution (CRT-07).** Always say Creator is *powered by Claude Code*. Never imply Anthropic endorses PathCreators, and never hide that Claude Code runs underneath.
+**Attribution (CRT-07).** Always say Creator is *runs Claude Code* (Anthropic's wording; never "powered by"). Never imply Anthropic endorses PathCreators, and never hide that Claude Code runs underneath.
 
 ---
 
@@ -192,7 +192,7 @@ Then, only where it helps someone helping you: a short **reference** (`Ref: PC-G
 
 ```text
 $ creator setup
-PathCreators · Creator  —  powered by Claude Code
+PathCreators · Creator  —  runs Claude Code
 
 Here's what setup will do on this computer:
   • sign you in with your Pathfinder account (in your browser)
@@ -310,7 +310,7 @@ Remove PathCreators? [y/N]
 ╭─ PathCreators · Creator ─────────────────────────────╮
 │ Team Lamplight · 2 h 50 m left · AI budget 34% used  │
 │ "Thought → Build."  What are we making today?        │
-╰───────────────────────────── powered by Claude Code ─╯
+╰───────────────────────────── runs Claude Code ─╯
 ```
 
 **The pair-builder's habits** (output style and skill; they adjust with the builder's level from intake):
@@ -369,6 +369,6 @@ Before merging any user-facing text:
 - [ ] Buttons verb-first; links say where they go?
 - [ ] Words from the "avoid" list (§3) replaced?
 - [ ] Faith language only where it fits naturally (welcome, purpose, closing)?
-- [ ] "powered by Claude Code" present wherever Creator is branded?
+- [ ] "runs Claude Code" present wherever Creator is branded?
 - [ ] Strings translatable (no concatenation, named placeholders, plural keys)?
 - [ ] CLI lines are 80 columns or fewer, commands on their own line, status not shown by colour alone?

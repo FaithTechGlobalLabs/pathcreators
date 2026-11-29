@@ -48,7 +48,7 @@ Please send, if they exist:
 - [ ] **Fonts:** does FaithTech's licence for **Noi Grotesk** (Pathfinder's heading font) cover another FaithTech web app at `pathcreators.faithtech.com`? If not, we'll use **Plus Jakarta Sans**, the free fallback Pathfinder already lists, and Inter for body text (free).
 - [ ] **Photos:** may we use the community photo on the Pathfinder sign-in page (`community-hack-nyc-hero`)? Is there a FaithTech photo library we can draw from? We won't use stock or AI-generated people.
 - [ ] **Create Cycle diagram and phase colours** (Lament, Discern, Build, Steward) may be reused to mark phases in PathCreators.
-- [ ] **Co-branding with Claude Code:** Creator's terminal banner must say "powered by Claude Code" (Anthropic's terms). Is FaithTech comfortable with that line next to the FaithTech mark?
+- [ ] **Co-branding with Claude Code:** Creator's terminal banner must say "runs Claude Code" (Anthropic's terms). Is FaithTech comfortable with that line next to the FaithTech mark?
 
 ## 3. Tokens to confirm
 
@@ -130,7 +130,7 @@ PathCreators brand review: reply from: ____________   date: ________
 [ ] 2. Noi Grotesk licence covers PathCreators   /  [ ] use Plus Jakarta Sans instead
 [ ] 2. Photos: may use ______________________  /  [ ] none, we'll supply later
 [ ] 2. Create Cycle colours/diagram may be reused
-[ ] 2. "powered by Claude Code" next to the FaithTech mark is OK
+[ ] 2. "runs Claude Code" next to the FaithTech mark is OK
 [ ] 3. Token table checked (corrections: ___________________________)
 [ ] 3. Accessibility adjustments accepted
 [ ] 4. Lockup choice:  A  /  B  /  C  /  A+C  /  other: __________
