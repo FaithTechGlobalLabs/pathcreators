@@ -79,10 +79,10 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [~] **E05.S3.T1** Background jobs: Procrastinate worker entrypoint, retries with backoff, periodic tasks · 1d · deps: —
-- [ ] **E05.S3.T2** Intake summary API · 0.5d · deps: —
-- [ ] **E05.S3.T3** Frontend: event intake summary (the first console screen) · 1.5d · deps: E05.S3.T2
-- [ ] **E05.S3.T4** Reminder job (T-7 / T-2, configurable) · 1d · deps: E05.S3.T1
+- [x] **E05.S3.T1** Background jobs: Procrastinate worker entrypoint, retries with backoff, periodic tasks · 1d · deps: —
+- [x] **E05.S3.T2** Intake summary API · 0.5d · deps: —
+- [x] **E05.S3.T3** Frontend: event intake summary (the first console screen) · 1.5d · deps: E05.S3.T2
+- [x] **E05.S3.T4** Reminder job (T-7 / T-2, configurable) · 1d · deps: E05.S3.T1
 
 ### E05.S4 — The event manager approves teams
 

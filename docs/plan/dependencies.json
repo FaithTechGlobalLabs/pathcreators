@@ -916,21 +916,21 @@
         "fe-console-shell",
         "be-outbox"
       ],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E05.S3.T1",
           "title": "Background jobs: Procrastinate worker entrypoint, retries with backoff, periodic tasks",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E05.S3.T2",
           "title": "Intake summary API",
           "estimate_days": 0.5,
           "deps": [],
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "E05.S3.T3",
@@ -939,7 +939,7 @@
           "deps": [
             "E05.S3.T2"
           ],
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "E05.S3.T4",
@@ -948,7 +948,7 @@
           "deps": [
             "E05.S3.T1"
           ],
-          "status": "todo"
+          "status": "done"
         }
       ]
     },

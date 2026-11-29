@@ -272,8 +272,8 @@ flowchart LR
   classDef done fill:#2a9d8f,stroke:#1d6b62,color:#fff
   classDef run fill:#9ad1ff,stroke:#2c6ea3,color:#0f1b2d
   class E01_S1,E03_S1,E03_S2,E04_S1,E04_S2,E04_S3,E05_S4,E06_S1,E06_S2,E06_S3,E06_S6,E09_S1,E09_S2,E15_S2,E15_S3 crit
-  class E01_S1,E01_S2,E02_S1,E02_S2,E02_S3,E02_S4,E02_S5,E03_S1,E03_S2,E04_S1,E04_S2,E04_S3,E05_S1,E05_S2,E05_S4,E06_S1,E07_S1,E07_S2,E08_S1,E14_S3 done
-  class E05_S3,E06_S2,E07_S4,E07_S6 run
+  class E01_S1,E01_S2,E02_S1,E02_S2,E02_S3,E02_S4,E02_S5,E03_S1,E03_S2,E04_S1,E04_S2,E04_S3,E05_S1,E05_S2,E05_S3,E05_S4,E06_S1,E07_S1,E07_S2,E08_S1,E14_S3 done
+  class E06_S2,E07_S4,E07_S6 run
 ```
 
 ### Epic dependency overview
@@ -459,7 +459,7 @@ These pairs are independent by dependency, so they *could* be dispatched togethe
 | [E05.S2](./epics/E05-teams-arrive-prepared.md) I give my GitHub username | S2 | 8 | E05.S1 | domain-intake, fe-intake, int-github | 1.5 | 31.5 | done |
 | [E06.S2](./epics/E06-build-with-claude.md) Claude Code works through PathCreators | S2 | 9 | E01.S2, E02.S1 | be-credentials, gateway-core, gateway-proxy, gateway-providers | 9.5 | 39 | running |
 | [E07.S2](./epics/E07-teams-ship-their-app.md) The leader creates the repository and e… | S4 | 9 | E02.S3, E05.S2, E07.S1 | orchestrator-core, int-github, template-repo | 8 | 30 | done |
-| [E05.S3](./epics/E05-teams-arrive-prepared.md) The event manager knows who is coming | S2 | 9 | E05.S2 | be-jobs, fe-console-shell, be-outbox | 4 | 18 | running |
+| [E05.S3](./epics/E05-teams-arrive-prepared.md) The event manager knows who is coming | S2 | 9 | E05.S2 | be-jobs, fe-console-shell, be-outbox | 4 | 18 | done |
 | [E08.S1](./epics/E08-brainstorm-together.md) Each team has its own board | S4 | 9 | E02.S4, E07.S1 | — | 2.5 | 14 | done |
 | [E06.S3](./epics/E06-build-with-claude.md) Each team uses its fair share | S3 | 10 | E06.S2 | gateway-core, gateway-proxy, gateway-metering, be-pricing | 6.5 | 29.5 | todo |
 | [E06.S5](./epics/E06-build-with-claude.md) My setup is safe, repeatable and revers… | S3 | 10 | E06.S2 | cli-core | 4 | 27 | todo |
