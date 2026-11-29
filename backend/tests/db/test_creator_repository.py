@@ -292,7 +292,18 @@ class Laptop:
             timeout=300,
         )
         claude = self.bin / "claude"
-        claude.write_text('#!/bin/sh\n[ "$1" = --version ] && echo "2.1.332 (Claude Code)"\n')
+        # --version, and "claude mcp add-json / remove --scope user" for the design MCP step
+        # (E10.S1): the one server setup adds is kept in .claude.json (shell built-ins only: the
+        # sandbox PATH has no rm).
+        claude.write_text(
+            "#!/bin/sh\n"
+            '[ "$1" = --version ] && echo "2.1.332 (Claude Code)" && exit 0\n'
+            'cfg="${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json"\n'
+            '[ "$1 $2" = "mcp add-json" ] && printf \'{"mcpServers":{"%s":%s}}\\n\' "$5" "$6"'
+            ' > "$cfg" && exit 0\n'
+            '[ "$1 $2" = "mcp remove" ] && printf "{}\\n" > "$cfg" && exit 0\n'
+            "exit 1\n"
+        )
         claude.chmod(0o755)
         # Only what Creator needs: no GitHub CLI, Credential Manager or SSH from this machine.
         for tool in ("git", "sh", "cat"):
@@ -478,8 +489,13 @@ async def test_demo_pending_invite_accept_clone_and_doctor(
         assert code == 0, report
         for check in ("github-invite", "repo-access", "repo-clone", "repo-branch"):
             assert checks[check] == "ok", (check, report)
-        assert report["overall"] == "ok", report
-        assert "All checks passed." in laptop.creator_cmd("doctor").stdout
+        # The one warning: this local gateway serves the built-in fake Mobbin (no key), and
+        # doctor says so (E10.S1); everything else is green.
+        warned = {c["id"]: c["message"] for c in report["checks"] if c["status"] == "warn"}
+        assert set(warned) == {"design-gateway"}, report
+        assert "made-up examples" in warned["design-gateway"]
+        assert not [c for c in report["checks"] if c["status"] == "fail"], report
+        assert "Design inspiration (Mobbin)" in laptop.creator_cmd("doctor").stdout
 
         # Setup again changes nothing; undo forgets the clone but keeps every file.
         again = laptop.creator_cmd("setup", "--yes")

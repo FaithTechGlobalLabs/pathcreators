@@ -28,13 +28,15 @@ from sqlalchemy import (
     Integer,
     SmallInteger,
     String,
+    UniqueConstraint,
     false,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 import pathcreators.domain.teams.models  # noqa: F401  (teams and events tables)
-from pathcreators.db.base import Base
+from pathcreators.db.base import Base, UUIDPrimaryKey
 
 MODEL_MAX_LENGTH = 100
 
@@ -80,3 +82,35 @@ class AIUsageRecord(Base):
     duration_ms: Mapped[int] = mapped_column(Integer)
     attempts: Mapped[list[str]] = mapped_column(JSONB)
     """Upstream attempts, e.g. ``["key-a:5xx", "key-b:ok"]`` (names and reasons only)."""
+
+
+class DesignUsage(UUIDPrimaryKey, Base):
+    """Design gateway usage (E10.S1, DES-04): **counts only**, one row per team, builder and
+    tool. No query, no result and no image is ever stored (DES-07, Mobbin terms cl. 3.2);
+    there is no column that could hold one (``tests/design_gateway/test_licence.py``).
+
+    Written in batches by the gateway (``design.py``). ``requests`` are searches Mobbin
+    served (they count against the team's design quota); ``failed`` ones Mobbin didn't serve
+    (given back to the quota); ``refused`` ones the gateway turned away (quota or rate
+    limit). A deleted builder's counts stay with the team (``ON DELETE SET NULL``); 30 days
+    after the event the ``design.usage`` retention policy clears ``builder_id`` too.
+    """
+
+    __tablename__ = "design_usage"
+    __table_args__ = (
+        UniqueConstraint("team_id", "builder_id", "tool"),
+        Index("ix_design_usage_event_id", "event_id"),
+    )
+
+    event_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"))
+    team_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"))
+    builder_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    tool: Mapped[str] = mapped_column(String(32))
+    requests: Mapped[int] = mapped_column(BigInteger, default=0, server_default=text("0"))
+    failed: Mapped[int] = mapped_column(BigInteger, default=0, server_default=text("0"))
+    refused: Mapped[int] = mapped_column(BigInteger, default=0, server_default=text("0"))
+    results: Mapped[int] = mapped_column(BigInteger, default=0, server_default=text("0"))
+    first_used_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_used_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

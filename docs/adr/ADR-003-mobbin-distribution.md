@@ -46,6 +46,11 @@ C. **Fallback (requirements §14):** drop the design gateway and link teams to M
 - Needs a Team or Enterprise plan and a workspace API key. That costs money (per seat), so buying it is a human decision.
 - Credential lives server-side only (DES-01); never in tool results or logs.
 - Design quota per team must sum below 60 req/min; load estimate (EVT-02) must include Mobbin.
+- *Implementation note (E10.S1):* the design gateway enforces the workspace limit itself, in
+  Redis across replicas: `design_org_requests_per_minute`, **default 50**, ten under Mobbin's
+  hard 60/60 s, because our rolling window and Mobbin's need not line up and people using the
+  account directly share the same 60. Each team also has a rate (`design_team_requests_per_minute`,
+  default 10), and a Mobbin 429 pauses every team until its `Retry-After`.
 - No caching or persistence of Mobbin results or images (DES-07) unless Mobbin permits.
 - The spike's live call is BLOCKED only on that credential. Everything else (terms, approval) is settled.
 

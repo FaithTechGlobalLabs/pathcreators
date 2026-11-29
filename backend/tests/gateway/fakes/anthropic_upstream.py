@@ -44,6 +44,18 @@ def fingerprint(value: str | None) -> str | None:
     return hashlib.sha256(value.encode()).hexdigest()[:16] if value else None
 
 
+def _tool_result_text(content: Any) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "\n".join(
+            str(b.get("text", ""))
+            for b in content
+            if isinstance(b, dict) and b.get("type") == "text"
+        )
+    return ""
+
+
 def conversation_from_messages(body: dict[str, Any]) -> Conversation:
     conv = Conversation()
     conv.tool_names = {t.get("name", "") for t in body.get("tools", []) or []}
@@ -56,6 +68,9 @@ def conversation_from_messages(body: dict[str, Any]) -> Conversation:
             prev_user_text = False
             continue
         n_results = sum(1 for b in blocks if b.get("type") == "tool_result")
+        for block in blocks:
+            if block.get("type") == "tool_result":
+                conv.last_tool_result = _tool_result_text(block.get("content"))
         if not n_results and any("cut off mid-stream" in t for t in texts):
             prev_user_text = False  # Claude Code's resume prompt: same turn, replay the step
             continue
@@ -147,6 +162,7 @@ def create_app(
                 "stream": bool(body.get("stream")),
                 "n_messages": len(body.get("messages", [])),
                 "reply_tool": step.tool.name if step.tool else None,
+                "tools": sorted(t.get("name", "") for t in body.get("tools", []) or []),
                 **_seen(request),
             },
             raw,

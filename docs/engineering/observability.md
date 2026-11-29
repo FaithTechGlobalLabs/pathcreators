@@ -70,15 +70,15 @@ The dashboards and alerts already query these names. The later stories that emit
 | `pathcreators_job_runs_total` | job_name, outcome (succeeded, failed) | `track_job` (E05.S3 worker) | Jobs dashboard, `PathCreatorsJobFailing` |
 | `pathcreators_job_duration_seconds`, `pathcreators_job_last_success_timestamp_seconds` | job_name | `track_job` | Jobs dashboard |
 | `pathcreators_job_queue_depth` | queue | job runner (E05.S3), every 15 s | Jobs dashboard |
-| `pathcreators_gateway_requests_total` | gateway (ai, design), route, status_class (2xx, 4xx, 5xx, denied) | **E06**, E12 | Gateway dashboard, `PathCreatorsGatewayErrors` |
+| `pathcreators_gateway_requests_total` | gateway (ai, design), route, status_class (2xx, 4xx, 5xx, denied) | **E06**, **E10** (design: route is the tool, search_screens or search_flows) | Gateway dashboard, `PathCreatorsGatewayErrors` |
 | `pathcreators_gateway_request_duration_seconds` | gateway, route | E06, E12 | Gateway dashboard |
 | `pathcreators_gateway_time_to_first_token_seconds` | gateway | E06 (NFR-06) | Gateway dashboard, `PathCreatorsGatewayFirstTokenSlow` |
 | `pathcreators_gateway_active_streams` | gateway | E06 | Gateway dashboard |
 | `pathcreators_gateway_upstream_requests_total` | gateway, upstream, outcome (ok, error, throttled) | E06, E12 | `PathCreatorsUpstreamErrors` |
-| `pathcreators_gateway_upstream_errors_total` | gateway, upstream, reason (timeout, connect, 5xx, 429, invalid_response) | E06, E12 | Gateway dashboard, `PathCreatorsUpstreamErrors` |
+| `pathcreators_gateway_upstream_errors_total` | gateway, upstream, reason (timeout, connect, 5xx, 429, invalid_response; the design gateway adds 4xx, auth (Mobbin 401/403) and not_configured) | E06, **E10** | Gateway dashboard, `PathCreatorsUpstreamErrors` |
 | `pathcreators_gateway_upstream_capacity_used_ratio` | upstream | E06 (pool, GW-*), E12 | Gateway dashboard, `PathCreatorsUpstreamCapacityHigh` |
 | `pathcreators_gateway_tokens_total` | gateway, model, direction (input, output) | E06 | Gateway dashboard |
-| `pathcreators_team_quota_used_ratio` | event, team, quota (ai_cost, design_requests) | **E06** (AI cost), **E13** (spend caps, design) | Gateway dashboard, `PathCreatorsTeamQuotaHigh` (≥ 0.8), `PathCreatorsTeamQuotaExhausted` (≥ 1.0) |
+| `pathcreators_team_quota_used_ratio` | event, team, quota (ai_cost, design_requests) | **E06** (AI cost), **E10** (design_requests), **E13** (spend caps) | Gateway dashboard, `PathCreatorsTeamQuotaHigh` (≥ 0.8), `PathCreatorsTeamQuotaExhausted` (≥ 1.0) |
 | `pathcreators_provisioning_runs_total` | step, outcome (succeeded, retried, failed) | E05/E07 | Jobs dashboard |
 | `pathcreators_provisioning_failures_total` | step | E05/E07 (after the PROV-02 retries) | Jobs dashboard, `PathCreatorsProvisioningFailed` |
 

@@ -27,6 +27,7 @@ dependencies = [
     "pyjwt[crypto]>=2.10",
     "botocore>=1.40",
     "google-auth>=2.40",
+    "mcp>=1.26,<2",
 ]
 
 [project.scripts]

@@ -31,6 +31,7 @@ from pathcreators.console_overview.design import set_design_usage_provider
 from pathcreators.console_overview.schemas import OverviewAIUsageOut
 from pathcreators.db.session import Database
 from pathcreators.db.settings import DatabaseSettings
+from pathcreators.design_gateway.usage import overview_provider
 from pathcreators.domain.events.models import Event
 from pathcreators.domain.teams.models import Team
 from pathcreators.domain.users.roles import Role
@@ -203,7 +204,9 @@ async def test_one_team_s_columns(auth: AuthHarness, people: People) -> None:
     assert team["ai"]["used_usd"] == 5.0
     assert team["ai"]["budget_usd"] == round(enforced / 1_000_000, 4)
     assert team["ai"]["spend_cap_usd"] == 50
-    assert team["design"] is None
+    # The design gateway's provider (E10.S1, api/design_usage.py): no searches yet.
+    assert team["design"]["status"] == "ok"
+    assert (team["design"]["percent_used"], team["design"]["limiting"]) == (0, "requests")
     assert team["last_deploy"]["status"] == "succeeded"
     assert team["deployed_ok"] is True
     assert team["help"]["open"] == 1
@@ -349,7 +352,9 @@ async def test_design_usage_comes_from_a_registered_provider(
 ) -> None:
     event = await seeded(auth, teams=2)
     sam = await manager_of(auth, people, event.event_id)
-    assert all(t["design"] is None for t in (await overview(sam, event.event_id))["teams"])
+    # The design gateway registers its provider when the API starts (E10.S1).
+    shown = [t["design"] for t in (await overview(sam, event.event_id))["teams"]]
+    assert all(d is not None and d["limiting"] == "requests" for d in shown)
     calls: list[int] = []
 
     async def provider(
@@ -370,7 +375,7 @@ async def test_design_usage_comes_from_a_registered_provider(
     try:
         body = await overview(sam, event.event_id)
     finally:
-        set_design_usage_provider(None)
+        set_design_usage_provider(overview_provider)
     assert calls == [2]  # once per event, with every team
     designs = [t["design"] for t in body["teams"]]
     assert sorted(d["percent_used"] if d else 0 for d in designs) == [0, 25]

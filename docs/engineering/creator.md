@@ -159,6 +159,43 @@ Parity is checked three ways:
 - **Claude Code settings**: the gateway and the helper;
 - the demo test runs plain `claude` and checks the gateway, the plugin and the skill.
 
+### Design inspiration MCP server (E10.S1, INS-05)
+
+The setup step `design-mcp` (order 35, after sign-in) registers the design gateway with Claude
+Code's own command, in user scope so plain `claude` gets it in every folder:
+
+```sh
+claude mcp add-json --scope user pathcreators-design \
+  '{"type":"http","url":"<gateway>/design/mcp","headersHelper":"<creator> mcp-headers"}'
+```
+
+`claude mcp add --transport http` can only store fixed headers, which would put the builder
+token in `~/.claude.json` in plain text. `add-json` registers the same HTTP server with a
+`headersHelper`: Claude Code runs the hidden `creator mcp-headers` on connect, which prints
+`{"Authorization": "Bearer <token>"}` from the keychain. The URL is the AI gateway the server
+names (checked like `claude-settings`) plus `/design/mcp`. No Mobbin credential reaches the
+device (DES-01).
+
+`creator mcp-headers` hands the token only to the design gateway. Claude Code tells a
+headersHelper which server it is connecting to in `CLAUDE_CODE_MCP_SERVER_URL` (and
+`CLAUDE_CODE_MCP_SERVER_NAME`); this was read from Claude Code 2.1.332's own headersHelper call,
+not assumed. The helper prints nothing, and exits 1 with a message on stderr, unless that URL is
+the design server setup registered (its record), or, with no record, the gateway the server names
+plus `/design/mcp`. So another MCP server that reuses the helper never gets the token. What this
+doesn't stop: a program already running as the builder can set the variable itself, but such a
+program could equally run `creator token`, so the check adds no new exposure.
+
+The step records what it did (`setup-state.json`, entry `design-mcp`); undo runs `claude mcp
+remove` and puts back a server of the builder's own under that name, unless it changed since.
+`creator uninstall` without a record removes the entry only if it runs a creator's
+`mcp-headers`. `creator doctor` → **Design inspiration (Mobbin)** checks the registration and
+asks `GET <gateway>/design/status` (the access checks plus searches left; spends nothing,
+never calls Mobbin).
+
+Tools appear in Claude Code as `mcp__pathcreators-design__search_screens` and
+`mcp__pathcreators-design__search_flows`. The demo test is
+`backend/tests/design_gateway/test_claude_code_design.py`.
+
 ## `creator update` (CRT-06, INS-09)
 
 It replaces the creator program with the release the server serves, through E06.S1's signed

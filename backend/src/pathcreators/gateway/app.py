@@ -6,6 +6,11 @@ event window), then the streaming proxy forwards it to an upstream from the pool
 upstream key taken from the encrypted credential store. Devices never hold upstream keys
 (GW-04); no content is logged (GW-10).
 
+Design gateway (E10.S1): ``/design/mcp`` is a hosted MCP server (official SDK, Streamable
+HTTP) for Mobbin inspiration with the organisation account. It runs the same access checks
+(the pipeline before the AI quota step) and its own design quota and licence limits; see
+``design_gateway/``.
+
 Quotas (E06.S3): the pipeline ends with the quota step (team budget, event spend cap, rate
 limit; live counters in Redis), and the usage sink is ``MeteringSink``: it prices each request,
 settles the team's quota and writes records in batches. See ``gateway/quota`` and
@@ -33,7 +38,7 @@ client networks per builder token, E12.S3).
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from importlib import import_module
 from types import ModuleType
 from typing import Any
@@ -49,6 +54,7 @@ from redis.exceptions import RedisError
 from pathcreators import __version__
 from pathcreators.db.session import Database
 from pathcreators.db.settings import DatabaseSettings
+from pathcreators.design_gateway import wiring as design_wiring
 from pathcreators.discovery import walk_modules
 from pathcreators.domain.pricing.service import DbPriceSource, StaticPriceSource
 from pathcreators.domain.upstreams.service import (
@@ -235,6 +241,7 @@ def create_app(
     quota_store: QuotaStore | None = None,
     prices: PriceSource | None = None,
     routing_version: RoutingVersion | None = None,
+    design: design_wiring.DesignOverrides | None = None,
 ) -> FastAPI:
     """Build the gateway. Every collaborator can be injected (tests, the local demo); the
     defaults read the database, Redis and the credential store from settings."""
@@ -249,15 +256,25 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        # One exit stack: whatever started is stopped in reverse order, also when start-up
+        # fails half way (a crash must not leave the prober or a writer running).
+        async with AsyncExitStack() as stack:
+            stack.callback(log.info, "gateway.stop")
+            await _started(app, stack)
+            yield
+
+    async def _started(app: FastAPI, stack: AsyncExitStack) -> None:
         database = Database.from_settings(database_settings or get_settings(DatabaseSettings))
+        if database is not None:
+            stack.push_async_callback(database.dispose)
         client = http_client() if http_client else _http_client(provider)
+        stack.push_async_callback(client.aclose)
         redis_client = redis
-        owns_redis = False
         if redis_client is None and settings.redis_url is not None:
             redis_client = Redis.from_url(
                 settings.redis_url.get_secret_value(), socket_timeout=1, socket_connect_timeout=1
             )
-            owns_redis = True
+            stack.push_async_callback(redis_client.aclose)  # ours to close
         store: HealthStore = health or (
             RedisHealthStore(redis_client) if redis_client is not None else MemoryHealthStore()
         )
@@ -302,6 +319,8 @@ def create_app(
         pipeline = access
         if pipeline is None:
             pipeline = default_pipeline(settings, database)
+        # The design gateway shares these checks (and their caches), not the AI quota step.
+        design_access = pipeline
 
         # Quotas: on whenever there is somewhere to read them from (always when deployed).
         quota_source = quotas
@@ -315,6 +334,7 @@ def create_app(
             else StaticPriceSource()
         )
         if isinstance(price_source, DbPriceSource):
+            stack.push_async_callback(price_source.close)
             with anyio.move_on_after(5):  # the defaults serve until the first load lands
                 await price_source.refresh()
         settler = None
@@ -343,6 +363,7 @@ def create_app(
                 max_buffer=metering.metering_max_buffer,
             )
             await writer.start()
+            stack.push_async_callback(writer.stop)  # flush what is left before the database
         sink = MeteringSink(
             prices=price_source,
             downstream=usage or LogUsageSink(),
@@ -355,6 +376,7 @@ def create_app(
         if redis_client is not None:
             listener = AccessCacheListener.for_pipeline(redis_client, pipeline)
             await listener.start()
+            stack.push_async_callback(listener.stop)
         app.state.access_listener = listener
 
         app.state.database = database
@@ -374,6 +396,19 @@ def create_app(
         )
         prober = HealthProber(live_pool, interval_seconds=provider.gateway_health_probe_seconds)
         prober.start()
+        stack.push_async_callback(prober.stop)
+        # Never stops the AI gateway: a design configuration error disables design only.
+        await stack.enter_async_context(
+            design_wiring.running(
+                app,
+                settings=settings,
+                access=design_access,
+                database=database,
+                redis=redis_client,
+                trust_env=provider.gateway_upstream_trust_env,
+                overrides=design,
+            )
+        )
         app.state.proxy = ProxyService(
             access=pipeline,
             upstreams=live_pool,
@@ -393,22 +428,6 @@ def create_app(
             access_steps=pipeline.step_names,
             usage_records="database" if writer is not None else "log only",
         )
-        try:
-            yield
-        finally:
-            await prober.stop()
-            if writer is not None:
-                await writer.stop()  # flush what is left before the database closes
-            if isinstance(price_source, DbPriceSource):
-                await price_source.close()
-            await client.aclose()
-            if listener is not None:
-                await listener.stop()
-            if owns_redis and redis_client is not None:
-                await redis_client.aclose()
-            if database is not None:
-                await database.dispose()
-            log.info("gateway.stop")
 
     app = FastAPI(
         title="PathCreators AI gateway",
@@ -451,6 +470,7 @@ def create_app(
 
     app.add_api_route("/v1/messages", messages, methods=["POST"])
     app.add_api_route("/v1/messages/count_tokens", count_tokens, methods=["POST"])
+    design_wiring.install_routes(app)
 
     @app.api_route("/{rest:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
     async def not_served(rest: str) -> JSONResponse:

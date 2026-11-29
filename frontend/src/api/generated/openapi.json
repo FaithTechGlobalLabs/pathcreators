@@ -2023,6 +2023,28 @@
         "title": "EventDefaultsOut",
         "type": "object"
       },
+      "EventDesignUsageOut": {
+        "properties": {
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/TeamDesignUsageOut"
+            },
+            "title": "Teams",
+            "type": "array"
+          }
+        },
+        "required": [
+          "event_id",
+          "teams"
+        ],
+        "title": "EventDesignUsageOut",
+        "type": "object"
+      },
       "EventIn": {
         "additionalProperties": false,
         "description": "A new event. Times need a time zone (ISO 8601 with an offset, e.g. ``\u2026T18:00:00Z``).",
@@ -7575,6 +7597,86 @@
         "title": "TeamDeploymentsOut",
         "type": "object"
       },
+      "TeamDesignUsageOut": {
+        "properties": {
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "message": {
+            "description": "One plain sentence for the team page and the CLI",
+            "title": "Message",
+            "type": "string"
+          },
+          "percent_used": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Percent Used",
+            "type": "integer"
+          },
+          "searches_limit": {
+            "description": "Design searches per team for the event (EVT-01)",
+            "title": "Searches Limit",
+            "type": "integer"
+          },
+          "searches_refused": {
+            "description": "Searches turned away by the quota or a limit",
+            "title": "Searches Refused",
+            "type": "integer"
+          },
+          "searches_used": {
+            "title": "Searches Used",
+            "type": "integer"
+          },
+          "status": {
+            "description": "ok; near_limit (80 % or more); reached (design searches paused); not_set_up (the team isn't approved)",
+            "enum": [
+              "ok",
+              "near_limit",
+              "reached",
+              "not_set_up"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "team_name",
+          "event_id",
+          "status",
+          "percent_used",
+          "searches_used",
+          "searches_limit",
+          "searches_refused",
+          "last_used_at",
+          "message"
+        ],
+        "title": "TeamDesignUsageOut",
+        "type": "object"
+      },
       "TeamEnvironmentOut": {
         "properties": {
           "database_name": {
@@ -11540,6 +11642,95 @@
         "summary": "Team Deployments",
         "tags": [
           "deployments"
+        ]
+      }
+    },
+    "/api/design-usage/events/{event_id}/teams": {
+      "get": {
+        "operationId": "read_event_design_usage_api_design_usage_events__event_id__teams_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventDesignUsageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Design searches used by every team of an event, most used first (managers)",
+        "tags": [
+          "design-usage"
+        ]
+      }
+    },
+    "/api/design-usage/teams/{team_id}": {
+      "get": {
+        "operationId": "read_team_design_usage_api_design_usage_teams__team_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamDesignUsageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such team, or you're not on it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "How many design searches your team has used (team page)",
+        "tags": [
+          "design-usage"
         ]
       }
     },

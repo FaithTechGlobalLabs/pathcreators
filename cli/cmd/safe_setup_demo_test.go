@@ -139,7 +139,14 @@ func newSandbox(t *testing.T, server string) *sandbox {
 			t.Fatal(err)
 		}
 	}
-	fakeClaude := "#!/bin/sh\n[ \"$1\" = --version ] && echo '2.1.332 (Claude Code)'\n"
+	// --version, and "claude mcp add-json / remove --scope user" for the design gateway step
+	// (one server is all setup adds, so the fake keeps just that one in .claude.json; like
+	// Claude Code, remove leaves the file, with no servers).
+	fakeClaude := "#!/bin/sh\n[ \"$1\" = --version ] && echo '2.1.332 (Claude Code)' && exit 0\n" +
+		"cfg=\"${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json\"\n" +
+		"[ \"$1 $2\" = \"mcp add-json\" ] && printf '{\"mcpServers\":{\"%s\":%s}}\\n' \"$5\" \"$6\" > \"$cfg\" && exit 0\n" +
+		"[ \"$1 $2\" = \"mcp remove\" ] && printf '{\"mcpServers\":{}}\\n' > \"$cfg\" && exit 0\n" +
+		"exit 1\n"
 	if err := os.WriteFile(filepath.Join(tools, "claude"), []byte(fakeClaude), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -365,6 +372,14 @@ func TestDemoBreakDoctorRepairUninstall(t *testing.T) {
 	}
 	delete(after, ".claude/settings.json")
 	delete(before, ".claude/settings.json")
+	// Claude Code's own state file stays (the real one keeps far more in it), without
+	// PathCreators' design server.
+	if state, ok := after[".claude/.claude.json"]; ok {
+		if got := compactJSON(t, []byte(state)); got != `{"mcpServers":{}}` {
+			t.Errorf("Claude Code's MCP servers after uninstall: %s", got)
+		}
+		delete(after, ".claude/.claude.json")
+	}
 	var diff []string
 	for path := range after {
 		if _, ok := before[path]; !ok {

@@ -828,6 +828,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/design-usage/events/{event_id}/teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Design searches used by every team of an event, most used first (managers) */
+        get: operations["read_event_design_usage_api_design_usage_events__event_id__teams_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/design-usage/teams/{team_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many design searches your team has used (team page) */
+        get: operations["read_team_design_usage_api_design_usage_teams__team_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/event-close/teams/{team_id}/window": {
         parameters: {
             query?: never;
@@ -2695,6 +2729,16 @@ export interface components {
              * @description IANA zone new events start with
              */
             timezone: string;
+        };
+        /** EventDesignUsageOut */
+        EventDesignUsageOut: {
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Teams */
+            teams: components["schemas"]["TeamDesignUsageOut"][];
         };
         /**
          * EventIn
@@ -5090,6 +5134,48 @@ export interface components {
              * Format: uuid
              */
             team_id: string;
+        };
+        /** TeamDesignUsageOut */
+        TeamDesignUsageOut: {
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Last Used At */
+            last_used_at: string | null;
+            /**
+             * Message
+             * @description One plain sentence for the team page and the CLI
+             */
+            message: string;
+            /** Percent Used */
+            percent_used: number;
+            /**
+             * Searches Limit
+             * @description Design searches per team for the event (EVT-01)
+             */
+            searches_limit: number;
+            /**
+             * Searches Refused
+             * @description Searches turned away by the quota or a limit
+             */
+            searches_refused: number;
+            /** Searches Used */
+            searches_used: number;
+            /**
+             * Status
+             * @description ok; near_limit (80 % or more); reached (design searches paused); not_set_up (the team isn't approved)
+             * @enum {string}
+             */
+            status: "ok" | "near_limit" | "reached" | "not_set_up";
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
         };
         /** TeamEnvironmentOut */
         TeamEnvironmentOut: {
@@ -7552,6 +7638,75 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TeamDeploymentsOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_event_design_usage_api_design_usage_events__event_id__teams_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventDesignUsageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_team_design_usage_api_design_usage_teams__team_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamDesignUsageOut"];
+                };
+            };
+            /** @description No such team, or you're not on it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
