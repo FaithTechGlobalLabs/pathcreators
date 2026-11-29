@@ -913,7 +913,8 @@
       ],
       "zones": [
         "be-jobs",
-        "fe-console-shell"
+        "fe-console-shell",
+        "be-outbox"
       ],
       "status": "todo",
       "tasks": [
@@ -2479,6 +2480,11 @@
       "type": "exclusive",
       "paths": "`backend/src/pathcreators/integrations/email/*.py`",
       "rule": "Mail transport. Templates are per-file (private)."
+    },
+    "be-outbox": {
+      "type": "exclusive",
+      "paths": "`backend/src/pathcreators/outbox/**`",
+      "rule": "Domain-event outbox and subscriber registry (created by E05.S4). Subscribers are private `<feature>/subscribers.py` files."
     },
     "be-jobs": {
       "type": "exclusive",

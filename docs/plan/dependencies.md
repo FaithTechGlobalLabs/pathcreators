@@ -404,6 +404,7 @@ These pairs are independent by dependency, so they *could* be dispatched togethe
 | `be-device-auth` | E06.S1 |
 | `be-email` | E04.S1 |
 | `be-jobs` | E05.S3 |
+| `be-outbox` | E05.S3 |
 | `be-pricing` | E06.S3 → E06.S7 → E12.S4 |
 | `ci` | E01.S2 → E14.S4 |
 | `cli-core` | E01.S1 → E06.S1 → E06.S5 → E06.S6 |
@@ -458,7 +459,7 @@ These pairs are independent by dependency, so they *could* be dispatched togethe
 | [E05.S2](./epics/E05-teams-arrive-prepared.md) I give my GitHub username | S2 | 8 | E05.S1 | domain-intake, fe-intake, int-github | 1.5 | 31.5 | todo |
 | [E06.S2](./epics/E06-build-with-claude.md) Claude Code works through PathCreators | S2 | 9 | E01.S2, E02.S1 | be-credentials, gateway-core, gateway-proxy, gateway-providers | 9.5 | 39 | running |
 | [E07.S2](./epics/E07-teams-ship-their-app.md) The leader creates the repository and e… | S4 | 9 | E02.S3, E05.S2, E07.S1 | orchestrator-core, int-github, template-repo | 8 | 30 | todo |
-| [E05.S3](./epics/E05-teams-arrive-prepared.md) The event manager knows who is coming | S2 | 9 | E05.S2 | be-jobs, fe-console-shell | 4 | 18 | todo |
+| [E05.S3](./epics/E05-teams-arrive-prepared.md) The event manager knows who is coming | S2 | 9 | E05.S2 | be-jobs, fe-console-shell, be-outbox | 4 | 18 | todo |
 | [E08.S1](./epics/E08-brainstorm-together.md) Each team has its own board | S4 | 9 | E02.S4, E07.S1 | — | 2.5 | 14 | todo |
 | [E06.S3](./epics/E06-build-with-claude.md) Each team uses its fair share | S3 | 10 | E06.S2 | gateway-core, gateway-proxy, gateway-metering, be-pricing | 6.5 | 29.5 | todo |
 | [E06.S5](./epics/E06-build-with-claude.md) My setup is safe, repeatable and revers… | S3 | 10 | E06.S2 | cli-core | 4 | 27 | todo |
