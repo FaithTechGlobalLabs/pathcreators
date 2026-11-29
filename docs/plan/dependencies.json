@@ -2125,7 +2125,7 @@
       "zones": [
         "ci"
       ],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E14.S4.T1",
@@ -2134,7 +2134,7 @@
           "deps": [
             "E02.S4.T3"
           ],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E14.S4.T2",
@@ -2143,7 +2143,7 @@
           "deps": [
             "E14.S4.T1"
           ],
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "E14.S4.T3",
@@ -2152,7 +2152,7 @@
           "deps": [
             "E14.S4.T1"
           ],
-          "status": "todo"
+          "status": "done"
         }
       ]
     },
