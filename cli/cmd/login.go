@@ -94,6 +94,7 @@ func runLogin(ctx context.Context, out, errOut io.Writer, server string, noBrows
 	previous, _, prevErr := acct.vault.Load(acct.server)
 	cred := signin.FromToken(acct.server, tok, nowFunc())
 	kind, err := acct.vault.Save(cred)
+	forgetSessionCache() // the team status cached for the last sign-in isn't this one's (E06.S6)
 	if err != nil {
 		// Don't leave a working token nobody holds.
 		_ = acct.client.Logout(context.WithoutCancel(ctx), tok.AccessToken)

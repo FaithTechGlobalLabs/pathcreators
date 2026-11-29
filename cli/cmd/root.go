@@ -20,27 +20,40 @@ import (
 func newRootCmd() *cobra.Command {
 	root := &cobra.Command{
 		Use:   "creator",
-		Short: "Creator gets your computer ready to build with PathCreators",
-		Long: `Creator is the PathCreators helper for builders.
+		Short: "Creator: build with your PathCreators team (runs Claude Code)",
+		Long: `Creator is the PathCreators helper for builders. It runs Claude Code.
 
-It gets your computer ready, checks that everything works,
-and helps you start building with Claude Code.
+Type "creator" on its own to start building: it shows your team, the time
+left tonight and your AI budget, checks that everything is ready (and fixes
+what it can), then opens Claude Code in your team's code folder with the
+FaithTech settings. Arguments after "--" go to Claude Code, for example
+  creator -- --continue
 
 Start with:
+  creator             start building (opens Claude Code)
   creator login       connect this computer to your PathCreators team
   creator setup       get your computer ready (run it again to repair)
   creator doctor      check that everything works
   creator whoami      see who you are signed in as
   creator sign-out    sign this computer out, keeping the setup
-  creator uninstall   remove PathCreators from this computer`,
+  creator update      get the latest Creator
+  creator uninstall   remove PathCreators from this computer
+
+Inside Claude Code, type /team-status to see your AI budget and time left,
+and /help-me to reach a person on the event team.`,
 		Version:       version.Get().String(),
 		SilenceUsage:  true,
 		SilenceErrors: true,
-		Args:          cobra.NoArgs,
-		// For now, running "creator" on its own shows help. A later story
-		// makes it start Claude Code with FaithTech settings.
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			return cmd.Help()
+		// "creator" on its own starts Claude Code (E06.S6); anything after "--" is for
+		// Claude Code. Without "--", stray words are a mistyped command.
+		Args: func(cmd *cobra.Command, args []string) error {
+			if cmd.ArgsLenAtDash() == 0 {
+				return nil
+			}
+			return cobra.NoArgs(cmd, args)
+		},
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return runLaunch(cmd, args)
 		},
 	}
 	root.SetVersionTemplate("{{.Version}}\n")

@@ -41,6 +41,7 @@ To remove PathCreators from this computer completely, run "creator uninstall".`,
 					fmt.Fprintln(errOut, "It is removed from this computer anyway, and ends by itself when the event closes.")
 				}
 			}
+			forgetSessionCache() // the cached team status goes with the sign-in (E06.S6)
 			if err := acct.vault.Delete(acct.server); err != nil {
 				return fmt.Errorf("couldn't remove the saved sign-in: %w", err)
 			}

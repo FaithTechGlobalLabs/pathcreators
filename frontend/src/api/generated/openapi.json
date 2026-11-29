@@ -785,6 +785,109 @@
         "title": "CreatorRepositoryOut",
         "type": "object"
       },
+      "CreatorSessionOut": {
+        "properties": {
+          "ai": {
+            "$ref": "#/components/schemas/SessionAIOut"
+          },
+          "ai_access": {
+            "description": "An approved team's builder: the gateways let them in",
+            "title": "Ai Access",
+            "type": "boolean"
+          },
+          "builder_name": {
+            "title": "Builder Name",
+            "type": "string"
+          },
+          "deploy": {
+            "$ref": "#/components/schemas/SessionDeployOut"
+          },
+          "event": {
+            "$ref": "#/components/schemas/SessionEventOut"
+          },
+          "max_age_seconds": {
+            "title": "Max Age Seconds",
+            "type": "integer"
+          },
+          "plugin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionPluginOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The FaithTech plugin pinned for the event"
+          },
+          "project_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Summary"
+          },
+          "repository": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionRepositoryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "server_time": {
+            "format": "date-time",
+            "title": "Server Time",
+            "type": "string"
+          },
+          "skill_level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the intake: never_built, some_experience, experienced",
+            "title": "Skill Level"
+          },
+          "team": {
+            "$ref": "#/components/schemas/SessionTeamOut"
+          },
+          "team_page_url": {
+            "title": "Team Page Url",
+            "type": "string"
+          },
+          "window": {
+            "$ref": "#/components/schemas/SessionWindowOut"
+          }
+        },
+        "required": [
+          "builder_name",
+          "team",
+          "event",
+          "window",
+          "ai_access",
+          "ai",
+          "skill_level",
+          "project_summary",
+          "repository",
+          "deploy",
+          "team_page_url",
+          "plugin",
+          "server_time",
+          "max_age_seconds"
+        ],
+        "title": "CreatorSessionOut",
+        "type": "object"
+      },
       "CredentialIn": {
         "additionalProperties": false,
         "description": "A new credential. ``value`` is write-only: it is sealed and never sent back.",
@@ -4922,6 +5025,52 @@
         "title": "PersonOut",
         "type": "object"
       },
+      "PluginReleaseOut": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sha256"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "PluginReleaseOut",
+        "type": "object"
+      },
       "PolicyIn": {
         "additionalProperties": false,
         "properties": {
@@ -5567,6 +5716,125 @@
         "title": "Service",
         "type": "string"
       },
+      "SessionAIOut": {
+        "properties": {
+          "budget_percent_used": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Budget Percent Used",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "percent_used": {
+            "description": "Share of the closest limit used",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Percent Used",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "near_limit",
+              "reached",
+              "not_set_up"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "percent_used",
+          "budget_percent_used",
+          "message"
+        ],
+        "title": "SessionAIOut",
+        "type": "object"
+      },
+      "SessionDeployOut": {
+        "properties": {
+          "app_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Url"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "state": {
+            "enum": [
+              "live",
+              "deploying",
+              "failed",
+              "never_deployed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "app_url",
+          "finished_at"
+        ],
+        "title": "SessionDeployOut",
+        "type": "object"
+      },
+      "SessionEventOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "window_closes_at": {
+            "format": "date-time",
+            "title": "Window Closes At",
+            "type": "string"
+          },
+          "window_opens_at": {
+            "format": "date-time",
+            "title": "Window Opens At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "timezone",
+          "window_opens_at",
+          "window_closes_at"
+        ],
+        "title": "SessionEventOut",
+        "type": "object"
+      },
       "SessionOut": {
         "properties": {
           "authenticated": {
@@ -5601,6 +5869,143 @@
           "dev_login"
         ],
         "title": "SessionOut",
+        "type": "object"
+      },
+      "SessionPluginOut": {
+        "properties": {
+          "checksums_url": {
+            "title": "Checksums Url",
+            "type": "string"
+          },
+          "event_pinned": {
+            "description": "The event pins this version: Creator installs it even if it is older than the one it has (otherwise it never goes back to an older plugin)",
+            "title": "Event Pinned",
+            "type": "boolean"
+          },
+          "file": {
+            "title": "File",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "signature_url": {
+            "title": "Signature Url",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "event_pinned",
+          "file",
+          "sha256",
+          "url",
+          "checksums_url",
+          "signature_url"
+        ],
+        "title": "SessionPluginOut",
+        "type": "object"
+      },
+      "SessionRepositoryOut": {
+        "properties": {
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "name",
+          "full_name",
+          "url"
+        ],
+        "title": "SessionRepositoryOut",
+        "type": "object"
+      },
+      "SessionTeamOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status"
+        ],
+        "title": "SessionTeamOut",
+        "type": "object"
+      },
+      "SessionWindowOut": {
+        "properties": {
+          "opens_in_seconds": {
+            "description": "Until it opens (0 once it has)",
+            "minimum": 0.0,
+            "title": "Opens In Seconds",
+            "type": "integer"
+          },
+          "seconds_left": {
+            "description": "Until the window closes (0 once it has)",
+            "minimum": 0.0,
+            "title": "Seconds Left",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "not_open",
+              "open",
+              "closed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "seconds_left",
+          "opens_in_seconds"
+        ],
+        "title": "SessionWindowOut",
         "type": "object"
       },
       "SignedInOut": {
@@ -9059,6 +9464,65 @@
         ]
       }
     },
+    "/api/creator/plugin": {
+      "get": {
+        "operationId": "plugin_release_api_creator_plugin_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginReleaseOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "The FaithTech plugin for new installs",
+        "tags": [
+          "creator"
+        ]
+      }
+    },
+    "/api/creator/plugin/download/{name}": {
+      "get": {
+        "operationId": "plugin_download_api_creator_plugin_download__name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not part of the plugin channel"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "A FaithTech plugin bundle, or the channel's signed checksums",
+        "tags": [
+          "creator"
+        ]
+      }
+    },
     "/api/creator/release": {
       "get": {
         "operationId": "release_info_api_creator_release_get",
@@ -9123,6 +9587,30 @@
           }
         },
         "summary": "Send this builder a fresh GitHub invitation (`creator repo resend-invite`)",
+        "tags": [
+          "creator"
+        ]
+      }
+    },
+    "/api/creator/session": {
+      "get": {
+        "operationId": "read_session_api_creator_session_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatorSessionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No valid builder token"
+          }
+        },
+        "summary": "Your team, window, AI budget and pinned plugin, for Creator (builder token)",
         "tags": [
           "creator"
         ]

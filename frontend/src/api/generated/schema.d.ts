@@ -520,6 +520,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/creator/plugin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The FaithTech plugin for new installs */
+        get: operations["plugin_release_api_creator_plugin_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/creator/plugin/download/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A FaithTech plugin bundle, or the channel's signed checksums */
+        get: operations["plugin_download_api_creator_plugin_download__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/creator/release": {
         parameters: {
             query?: never;
@@ -565,6 +599,23 @@ export interface paths {
         put?: never;
         /** Send this builder a fresh GitHub invitation (`creator repo resend-invite`) */
         post: operations["resend_my_invite_api_creator_repository_resend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/creator/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your team, window, AI budget and pinned plugin, for Creator (builder token) */
+        get: operations["read_session_api_creator_session_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1871,6 +1922,40 @@ export interface components {
              * Format: uuid
              */
             team_id: string;
+        };
+        /** CreatorSessionOut */
+        CreatorSessionOut: {
+            ai: components["schemas"]["SessionAIOut"];
+            /**
+             * Ai Access
+             * @description An approved team's builder: the gateways let them in
+             */
+            ai_access: boolean;
+            /** Builder Name */
+            builder_name: string;
+            deploy: components["schemas"]["SessionDeployOut"];
+            event: components["schemas"]["SessionEventOut"];
+            /** Max Age Seconds */
+            max_age_seconds: number;
+            /** @description The FaithTech plugin pinned for the event */
+            plugin: components["schemas"]["SessionPluginOut"] | null;
+            /** Project Summary */
+            project_summary: string | null;
+            repository: components["schemas"]["SessionRepositoryOut"] | null;
+            /**
+             * Server Time
+             * Format: date-time
+             */
+            server_time: string;
+            /**
+             * Skill Level
+             * @description From the intake: never_built, some_experience, experienced
+             */
+            skill_level: string | null;
+            team: components["schemas"]["SessionTeamOut"];
+            /** Team Page Url */
+            team_page_url: string;
+            window: components["schemas"]["SessionWindowOut"];
         };
         /**
          * CredentialIn
@@ -3681,6 +3766,17 @@ export interface components {
              */
             user_id: string;
         };
+        /** PluginReleaseOut */
+        PluginReleaseOut: {
+            /** Available */
+            available: boolean;
+            /** File */
+            file?: string | null;
+            /** Sha256 */
+            sha256?: string | null;
+            /** Version */
+            version?: string | null;
+        };
         /** PolicyIn */
         PolicyIn: {
             /** Allowed Models */
@@ -3911,6 +4007,57 @@ export interface components {
          * @enum {string}
          */
         Service: "ai" | "design";
+        /** SessionAIOut */
+        SessionAIOut: {
+            /** Budget Percent Used */
+            budget_percent_used: number;
+            /** Message */
+            message: string;
+            /**
+             * Percent Used
+             * @description Share of the closest limit used
+             */
+            percent_used: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "near_limit" | "reached" | "not_set_up";
+        };
+        /** SessionDeployOut */
+        SessionDeployOut: {
+            /** App Url */
+            app_url: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "live" | "deploying" | "failed" | "never_deployed";
+        };
+        /** SessionEventOut */
+        SessionEventOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Timezone */
+            timezone: string;
+            /**
+             * Window Closes At
+             * Format: date-time
+             */
+            window_closes_at: string;
+            /**
+             * Window Opens At
+             * Format: date-time
+             */
+            window_opens_at: string;
+        };
         /** SessionOut */
         SessionOut: {
             /** Authenticated */
@@ -3926,6 +4073,65 @@ export interface components {
              */
             dev_login: boolean;
             user: components["schemas"]["UserOut"] | null;
+        };
+        /** SessionPluginOut */
+        SessionPluginOut: {
+            /** Checksums Url */
+            checksums_url: string;
+            /**
+             * Event Pinned
+             * @description The event pins this version: Creator installs it even if it is older than the one it has (otherwise it never goes back to an older plugin)
+             */
+            event_pinned: boolean;
+            /** File */
+            file: string;
+            /** Sha256 */
+            sha256: string;
+            /** Signature Url */
+            signature_url: string;
+            /** Url */
+            url: string;
+            /** Version */
+            version: string;
+        };
+        /** SessionRepositoryOut */
+        SessionRepositoryOut: {
+            /** Full Name */
+            full_name: string | null;
+            /** Name */
+            name: string;
+            /** Url */
+            url: string | null;
+        };
+        /** SessionTeamOut */
+        SessionTeamOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Status */
+            status: string;
+        };
+        /** SessionWindowOut */
+        SessionWindowOut: {
+            /**
+             * Opens In Seconds
+             * @description Until it opens (0 once it has)
+             */
+            opens_in_seconds: number;
+            /**
+             * Seconds Left
+             * @description Until the window closes (0 once it has)
+             */
+            seconds_left: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "not_open" | "open" | "closed";
         };
         /** SignedInOut */
         SignedInOut: {
@@ -5921,6 +6127,62 @@ export interface operations {
             };
         };
     };
+    plugin_release_api_creator_plugin_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginReleaseOut"];
+                };
+            };
+        };
+    };
+    plugin_download_api_creator_plugin_download__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not part of the plugin channel */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     release_info_api_creator_release_get: {
         parameters: {
             query?: never;
@@ -5984,6 +6246,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreatorRepositoryOut"];
+                };
+            };
+            /** @description No valid builder token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    read_session_api_creator_session_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatorSessionOut"];
                 };
             };
             /** @description No valid builder token */

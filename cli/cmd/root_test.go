@@ -13,12 +13,19 @@ func TestRootListsRegisteredSubcommands(t *testing.T) {
 		t.Fatalf("root has %d subcommands, %d registered", len(root.Commands()), len(factories))
 	}
 
-	code, out, _ := execute(t)
+	code, out, _ := execute(t, "--help")
 	if code != 0 {
 		t.Fatalf("exit code = %d, want 0", code)
 	}
 	for _, f := range factories {
-		name := f().Name()
+		c := f()
+		name := c.Name()
+		if c.Hidden {
+			if strings.Contains(out, "\n  "+name+" ") {
+				t.Errorf("hidden command %q (Claude Code runs it) should not be listed", name)
+			}
+			continue
+		}
 		if !strings.Contains(out, name) {
 			t.Errorf("help output does not list %q:\n%s", name, out)
 		}

@@ -1,0 +1,11 @@
+{
+  "name": "faithtech",
+  "displayName": "FaithTech PathCreators",
+  "version": "1.0.0",
+  "description": "The FaithTech voice, welcome, purpose reminders and team commands (/team-status, /help-me) for PathCreators build nights. Creator runs Claude Code; this plugin only adds to it.",
+  "author": {
+    "name": "FaithTech PathCreators"
+  },
+  "license": "UNLICENSED",
+  "keywords": ["faithtech", "pathcreators", "hackathon"]
+}

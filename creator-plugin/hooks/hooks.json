@@ -1,0 +1,21 @@
+{
+  "description": "FaithTech PathCreators: welcome and purpose reminder at the start, a gentle purpose and time reminder while building, and the session's end time for support (no prompts or code are recorded). Each hook runs Creator, which reads its cached team status (at most one request a minute).",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [{ "type": "command", "command": "creator hook session-start", "timeout": 10 }]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [{ "type": "command", "command": "creator hook prompt", "timeout": 10 }]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [{ "type": "command", "command": "creator hook session-end", "timeout": 10 }]
+      }
+    ]
+  }
+}

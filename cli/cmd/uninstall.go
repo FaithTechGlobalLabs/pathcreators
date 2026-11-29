@@ -154,6 +154,8 @@ func runUninstall(cmd *cobra.Command, dryRun, yes, removeClaude bool) error {
 		}
 	}
 
+	forgetSessionCache() // E06.S6: the cached team status (its folder goes in step 3 too)
+
 	// 2. Setup's changes, from its records, with a fallback for damaged records.
 	if _, err := framework.RemoveAll(ctx, steps, framework.Options{Out: out}); err != nil {
 		failed = append(failed, "some of setup's changes (the messages above say which)")

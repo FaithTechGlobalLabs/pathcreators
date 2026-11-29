@@ -16,6 +16,8 @@
 # Then start the API with the settings this prints (cli/release/README.md has the production
 # steps).
 #
+# The signing key's public half is built into creator (release.SigningKey).
+#
 # Environment: CREATOR_DEFAULT_SERVER (the address built into creator), CREATOR_SIGNING_KEY (a
 # PEM private key; CREATOR_SIGNING_KEY_PASSWORD_FILE if it is encrypted), CREATOR_RELEASE_KEY_DIR,
 # CREATOR_RELEASE_BUILDER=goreleaser|go (go: plain cross-compiles, if GoReleaser is missing),
@@ -48,6 +50,10 @@ fi
 public_pem=$(mktemp)
 trap 'rm -f "$public_pem"' EXIT
 openssl pkey -in "$signing_key" "${passin[@]+"${passin[@]}"}" -pubout -out "$public_pem"
+# Built into creator (release.SigningKey): "creator update" and the FaithTech plugin check
+# downloads against it, and refuse without it (E06.S6).
+public_key=$(openssl pkey -pubin -in "$public_pem" -outform DER | openssl base64 -A)
+export CREATOR_SIGNING_PUBLIC_KEY=$public_key
 
 case $builder in
   goreleaser)
@@ -70,7 +76,7 @@ case $builder in
       [ "$os" = windows ] && ext=.exe
       mkdir -p "dist/creator_${os}_${arch}_go"
       CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath \
-        -ldflags "-s -w -X $pkg/version.Version=$version -X $pkg/config.DefaultServer=$CREATOR_DEFAULT_SERVER" \
+        -ldflags "-s -w -X $pkg/version.Version=$version -X $pkg/config.DefaultServer=$CREATOR_DEFAULT_SERVER -X $pkg/release.SigningKey=$CREATOR_SIGNING_PUBLIC_KEY" \
         -o "dist/creator_${os}_${arch}_go/creator$ext" .
     done
     ;;
@@ -103,7 +109,6 @@ openssl dgst -sha256 -sign "$signing_key" "${passin[@]+"${passin[@]}"}" -out "$o
 openssl dgst -sha256 -verify "$public_pem" -signature "$out/SHA256SUMS.sig" "$out/SHA256SUMS" >/dev/null
 cp release/install.sh release/install.ps1 "$out/"
 
-public_key=$(openssl pkey -pubin -in "$public_pem" -outform DER | openssl base64 -A)
 echo ""
 echo "Creator $version: signed release in $out"
 echo "Start the API with:"

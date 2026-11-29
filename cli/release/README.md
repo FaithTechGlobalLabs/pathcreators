@@ -19,6 +19,14 @@ signature with its own crypto (OpenSSL / LibreSSL, .NET); the scripts contain no
   (`openssl dgst -sha256 -sign`).
 * the bare binaries `creator_<os>_<arch>[.exe]`, the archives, `install.sh`, `install.ps1`.
 
+## The key built into Creator
+
+`build-local.sh` builds the signing key's public half into creator
+(`-X …/internal/release.SigningKey=<base64 DER>`; GoReleaser reads `CREATOR_SIGNING_PUBLIC_KEY`).
+`creator update` and the FaithTech plugin download check against it, and refuse without it
+except on a development build or a server on this computer (E06.S6,
+`docs/engineering/creator.md`).
+
 ## What the installers check
 
 1. The signature on `SHA256SUMS`, against the public key the server pinned into the script

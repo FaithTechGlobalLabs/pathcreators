@@ -17,6 +17,10 @@ env:
   # The PathCreators address built into Creator (config.DefaultServer). Release builds
   # set CREATOR_DEFAULT_SERVER to the production address; local builds use the dev stack.
   - CREATOR_DEFAULT_SERVER={{ if index .Env "CREATOR_DEFAULT_SERVER" }}{{ .Env.CREATOR_DEFAULT_SERVER }}{{ else }}http://127.0.0.1:58173{{ end }}
+  # The release public key built into Creator (release.SigningKey, base64 DER), which
+  # "creator update" and the FaithTech plugin check downloads against. Without it a release
+  # binary refuses to install anything (E06.S6). build-local.sh sets it from the signing key.
+  - CREATOR_SIGNING_PUBLIC_KEY={{ if index .Env "CREATOR_SIGNING_PUBLIC_KEY" }}{{ .Env.CREATOR_SIGNING_PUBLIC_KEY }}{{ end }}
 
 before:
   hooks:
@@ -39,6 +43,7 @@ builds:
       - -X github.com/faithtech/pathcreators/cli/internal/version.Commit={{ .ShortCommit }}
       - -X github.com/faithtech/pathcreators/cli/internal/version.Date={{ .Date }}
       - -X github.com/faithtech/pathcreators/cli/internal/config.DefaultServer={{ .Env.CREATOR_DEFAULT_SERVER }}
+      - -X github.com/faithtech/pathcreators/cli/internal/release.SigningKey={{ .Env.CREATOR_SIGNING_PUBLIC_KEY }}
     mod_timestamp: "{{ .CommitTimestamp }}"
 
 archives:
