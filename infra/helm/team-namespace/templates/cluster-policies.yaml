@@ -1,0 +1,123 @@
+{{- if eq (include "team.mode" .) "cluster" }}
+{{- $pods := printf "%spods" .Values.policies.prefix }}
+{{- $services := printf "%sservices" .Values.policies.prefix }}
+{{- $scope := printf "%sorchestrator-scope" .Values.policies.prefix }}
+{{- $sel := .Values.policies.namespaceSelector }}
+# Team workloads run on the tainted teams node pool, never next to the platform, and get no
+# Kubernetes API token.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ $pods }}
+  labels:
+    {{- include "team.labels" . | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        {{- toYaml $sel | nindent 8 }}
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+      - apiGroups: [apps]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [deployments, statefulsets, replicasets, daemonsets]
+  variables:
+    - name: podSpec
+      expression: "object.kind == 'Pod' ? object.spec : object.spec.template.spec"
+  validations:
+    - expression: {{ printf "has(variables.podSpec.nodeSelector) && 'pathcreators.io/pool' in variables.podSpec.nodeSelector && variables.podSpec.nodeSelector['pathcreators.io/pool'] == '%s'" .Values.pool | quote }}
+      message: {{ printf "Team apps run on the %s node pool. Keep \"nodeSelector: pathcreators.io/pool: %s\" and its toleration from the starter template's deploy/k8s/app.yaml." .Values.pool .Values.pool | quote }}
+      reason: Forbidden
+    - expression: "!has(variables.podSpec.automountServiceAccountToken) || !variables.podSpec.automountServiceAccountToken"
+      message: "Team apps get no Kubernetes API token: remove \"automountServiceAccountToken: true\"."
+      reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ $pods }}
+  labels:
+    {{- include "team.labels" . | nindent 4 }}
+spec:
+  policyName: {{ $pods }}
+  validationActions: [Deny]
+---
+# No Service may lead out of the namespace: an ExternalName Service would make the shared
+# Envoy (which reaches every namespace) proxy the team's URL to any name the team picks, and
+# spec.externalIPs captures traffic for arbitrary addresses cluster-wide (CVE-2020-8554).
+# Admission applies even to cluster-admin.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ $services }}
+  labels:
+    {{- include "team.labels" . | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        {{- toYaml $sel | nindent 8 }}
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [services]
+  validations:
+    - expression: "!has(object.spec.type) || object.spec.type != 'ExternalName'"
+      message: "Services of type ExternalName are not allowed in team namespaces."
+      reason: Forbidden
+    - expression: "!has(object.spec.externalIPs) || size(object.spec.externalIPs) == 0"
+      message: "Services with externalIPs are not allowed in team namespaces."
+      reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ $services }}
+  labels:
+    {{- include "team.labels" . | nindent 4 }}
+spec:
+  policyName: {{ $services }}
+  validationActions: [Deny]
+---
+# The orchestrator's ServiceAccount writes only in team namespaces. It may create a namespace
+# only with the team labels, never relabel another namespace into one, and may create
+# RoleBindings (its only namespaced write outside its team-admin binding) nowhere else.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ $scope }}
+  labels:
+    {{- include "team.labels" . | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["*"]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE, DELETE]
+        resources: ["*/*"]  # every resource and subresource
+  matchConditions:
+    - name: orchestrator
+      expression: {{ printf "request.userInfo.username == 'system:serviceaccount:%s:%s'" .Values.orchestrator.namespace .Values.orchestrator.serviceAccount | quote }}
+  validations:
+    - expression: {{ printf "request.resource.resource == 'namespaces' ? ((request.operation == 'CREATE' || %s) && (request.operation == 'DELETE' || %s)) : (namespaceObject != null && %s)" (include "team.labelsMatch" (dict "var" "oldObject" "labels" $sel)) (include "team.labelsMatch" (dict "var" "object" "labels" $sel)) (include "team.labelsMatch" (dict "var" "namespaceObject" "labels" $sel)) | quote }}
+      message: "The orchestrator may only change team namespaces."
+      reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ $scope }}
+  labels:
+    {{- include "team.labels" . | nindent 4 }}
+spec:
+  policyName: {{ $scope }}
+  validationActions: [Deny]
+{{- end }}

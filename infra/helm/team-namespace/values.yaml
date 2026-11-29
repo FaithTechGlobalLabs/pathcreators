@@ -1,0 +1,88 @@
+# Team namespace template (ADR-005). Sizes are configuration (NFR-07).
+#
+#   mode: team     one team's namespace and everything in it (needs team.*)
+#   mode: cluster  once per cluster: the admission policies for team namespaces and for the
+#                  orchestrator, and the least-privilege RBAC (team-deploy, team-admin,
+#                  orchestrator ClusterRoles) that team namespaces bind to
+#
+# The orchestrator does not run Helm: it renders the same objects in code and applies them
+# with server-side apply. Keep both in step: backend/tests/unit/orchestrator/test_team_namespace.py
+# fails if they differ. Every key here has a PATHCREATORS_TEAM_NAMESPACE_* setting.
+mode: team
+
+# Recorded as app.kubernetes.io/managed-by, the label the orchestrator prunes by.
+managedBy: pathcreators-orchestrator
+
+team:
+  namespace: ""   # e.g. team-bn1-lumen-<team id hex>, from the platform DB (never a slug alone)
+  teamId: ""      # the team's UUID
+  eventId: ""     # the event's UUID
+  database: ""    # the team's database (and role) on the teams server
+
+quota:
+  requests.cpu: 500m
+  requests.memory: 512Mi
+  limits.cpu: "2"
+  limits.memory: 1Gi
+  pods: "4"
+  services: "2"
+  services.loadbalancers: "0"
+  services.nodeports: "0"
+  persistentvolumeclaims: "0"
+  configmaps: "10"
+  secrets: "6"
+  count/deployments.apps: "2"
+
+container:
+  defaultRequest: { cpu: 50m, memory: 128Mi }
+  defaultLimit: { cpu: 500m, memory: 256Mi }
+  max: { cpu: "1", memory: 512Mi }
+
+# Only the shared Envoy proxies may connect in (ADR-012).
+gateway:
+  namespace: envoy-gateway-system
+  podLabels: { pathcreators.io/role: gateway-proxy }
+
+dns:
+  namespace: kube-system
+  podLabels: { k8s-app: kube-dns }
+
+# The teams database server. On DigitalOcean set cidr to its private address (/32) and port
+# 25060; otherwise the in-cluster stand-in is selected by namespace and pod labels.
+teamsDb:
+  cidr: ""
+  namespace: pathcreators-teams-db
+  podLabels: { app.kubernetes.io/name: teams-postgres }
+  port: 5432
+
+# Public internet on these ports, never these ranges (other teams, platform, nodes/kubelet,
+# Kubernetes API, VPC, CGNAT, cloud metadata). On DigitalOcean add the cluster API endpoint's
+# public address as a /32.
+internet:
+  ports: [443, 80]
+  except:
+    - 10.0.0.0/8
+    - 172.16.0.0/12
+    - 192.168.0.0/16
+    - 100.64.0.0/10
+    - 169.254.0.0/16
+
+# Team workloads must select this node pool (admission policy "pods").
+pool: teams
+
+# Extra labels on the team namespace (integration tests mark theirs to scope the policies).
+extraLabels: {}
+
+policies:
+  prefix: pathcreators-team-
+  namespaceSelector: { pathcreators.io/kind: team }
+
+# ClusterRoles <prefix>team-deploy, <prefix>team-admin and <prefix>orchestrator.
+rbac:
+  prefix: pathcreators-
+
+# The orchestrator's ServiceAccount (the worker's): bound in every team namespace (team-admin),
+# cluster-wide to <prefix>orchestrator, and the subject of the orchestrator-scope policy.
+orchestrator:
+  serviceAccount: pathcreators-worker
+  namespace: pathcreators-system

@@ -1,0 +1,56 @@
+{{- if eq (include "team.mode" .) "team" }}
+{{- $ns := include "team.ns" . }}
+# The team's namespace (HOST-01): labelled with event and team, open to the shared Gateway's
+# apps listener (ADR-012), Pod Security "restricted". Never the pathcreators.io/monitoring
+# label, so a team can't add scrape targets, alerts or dashboards.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ $ns }}
+  labels:
+    {{- include "team.labels" . | nindent 4 }}
+    pathcreators.io/kind: team
+    pathcreators.io/event: {{ required "team.eventId is required" .Values.team.eventId | quote }}
+    pathcreators.io/team: {{ required "team.teamId is required" .Values.team.teamId | quote }}
+    pathcreators.io/team-routes: allowed
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    {{- with .Values.extraLabels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  annotations:
+    # The platform's mapping to the team's database: only the platform writes it.
+    pathcreators.io/db: {{ required "team.database is required" .Values.team.database | quote }}
+---
+# Fixed small limits (D-07). No LoadBalancer or NodePort Services: the only way in is the
+# shared Gateway. No volumes: state lives in the team database.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: team
+  namespace: {{ $ns }}
+  labels:
+    {{- include "team.labels" . | nindent 4 }}
+spec:
+  hard:
+    {{- range $k, $v := .Values.quota }}
+    {{ $k }}: {{ $v | quote }}
+    {{- end }}
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: team
+  namespace: {{ $ns }}
+  labels:
+    {{- include "team.labels" . | nindent 4 }}
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        {{- toYaml .Values.container.defaultRequest | nindent 8 }}
+      default:
+        {{- toYaml .Values.container.defaultLimit | nindent 8 }}
+      max:
+        {{- toYaml .Values.container.max | nindent 8 }}
+{{- end }}

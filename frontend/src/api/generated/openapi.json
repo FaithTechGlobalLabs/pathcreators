@@ -541,6 +541,98 @@
         "title": "DatabaseHealth",
         "type": "object"
       },
+      "DatabaseSizeOut": {
+        "properties": {
+          "bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bytes"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "cleanup_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cleanup Until"
+          },
+          "limit_mb": {
+            "title": "Limit Mb",
+            "type": "integer"
+          },
+          "maintenance_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maintenance Error"
+          },
+          "maintenance_pending": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maintenance Pending"
+          },
+          "state": {
+            "$ref": "#/components/schemas/DatabaseSizeState"
+          }
+        },
+        "required": [
+          "state",
+          "bytes",
+          "limit_mb",
+          "checked_at",
+          "cleanup_until",
+          "maintenance_pending",
+          "maintenance_error"
+        ],
+        "title": "DatabaseSizeOut",
+        "type": "object"
+      },
+      "DatabaseSizeState": {
+        "description": "What the size job last did to the team's database (ADR-005, DATA-03).",
+        "enum": [
+          "unknown",
+          "ok",
+          "near_limit",
+          "read_only",
+          "stopped",
+          "cleanup"
+        ],
+        "title": "DatabaseSizeState",
+        "type": "string"
+      },
       "DatabaseState": {
         "enum": [
           "connected",
@@ -650,6 +742,22 @@
         ],
         "title": "DevicesOut",
         "type": "object"
+      },
+      "EnvState": {
+        "enum": [
+          "approved",
+          "provisioning",
+          "awaiting_repo",
+          "creating_repo",
+          "ready",
+          "active",
+          "closed",
+          "archived",
+          "failed",
+          "removing"
+        ],
+        "title": "EnvState",
+        "type": "string"
       },
       "EstimateStatus": {
         "enum": [
@@ -1692,6 +1800,26 @@
         "title": "LinkPreviewOut",
         "type": "object"
       },
+      "MaintenanceIn": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "cleanup",
+              "compact",
+              "end",
+              "check"
+            ],
+            "title": "Action",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "MaintenanceIn",
+        "type": "object"
+      },
       "Measure": {
         "enum": [
           "tokens_per_hour",
@@ -2013,6 +2141,101 @@
         "title": "OpenEventOut",
         "type": "object"
       },
+      "PartOut": {
+        "properties": {
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "details": {
+            "additionalProperties": true,
+            "title": "Details",
+            "type": "object"
+          },
+          "last_attempt_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Attempt At"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "next_attempt_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Attempt At"
+          },
+          "part": {
+            "title": "Part",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PartState"
+          },
+          "succeeded_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Succeeded At"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "part",
+          "title",
+          "state",
+          "attempts",
+          "next_attempt_at",
+          "last_attempt_at",
+          "succeeded_at",
+          "last_error",
+          "details"
+        ],
+        "title": "PartOut",
+        "type": "object"
+      },
+      "PartState": {
+        "enum": [
+          "pending",
+          "in_progress",
+          "retrying",
+          "succeeded",
+          "failed"
+        ],
+        "title": "PartState",
+        "type": "string"
+      },
       "ProfileIn": {
         "properties": {
           "display_name": {
@@ -2175,6 +2398,24 @@
           }
         },
         "title": "QuotasPatch",
+        "type": "object"
+      },
+      "RetryIn": {
+        "additionalProperties": false,
+        "properties": {
+          "part": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part"
+          }
+        },
+        "title": "RetryIn",
         "type": "object"
       },
       "Service": {
@@ -2367,6 +2608,127 @@
         ],
         "title": "Support",
         "type": "string"
+      },
+      "TeamEnvironmentOut": {
+        "properties": {
+          "database_name": {
+            "title": "Database Name",
+            "type": "string"
+          },
+          "database_size": {
+            "$ref": "#/components/schemas/DatabaseSizeOut"
+          },
+          "db_secret_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Db Secret Ref"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "namespace": {
+            "title": "Namespace",
+            "type": "string"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/PartOut"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "state": {
+            "$ref": "#/components/schemas/EnvState"
+          },
+          "state_label": {
+            "title": "State Label",
+            "type": "string"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "team_name",
+          "event_id",
+          "state",
+          "state_label",
+          "namespace",
+          "database_name",
+          "db_secret_ref",
+          "last_error",
+          "updated_at",
+          "parts",
+          "database_size"
+        ],
+        "title": "TeamEnvironmentOut",
+        "type": "object"
+      },
+      "TeamEnvironmentsOut": {
+        "properties": {
+          "approved_without_environment": {
+            "items": {
+              "$ref": "#/components/schemas/WaitingTeamOut"
+            },
+            "title": "Approved Without Environment",
+            "type": "array"
+          },
+          "environments": {
+            "items": {
+              "$ref": "#/components/schemas/TeamEnvironmentOut"
+            },
+            "title": "Environments",
+            "type": "array"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "provisioning_enabled": {
+            "title": "Provisioning Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "event_id",
+          "provisioning_enabled",
+          "environments",
+          "approved_without_environment"
+        ],
+        "title": "TeamEnvironmentsOut",
+        "type": "object"
       },
       "TeamIn": {
         "additionalProperties": false,
@@ -2724,6 +3086,25 @@
         ],
         "title": "Viewer",
         "type": "string"
+      },
+      "WaitingTeamOut": {
+        "properties": {
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "team_name"
+        ],
+        "title": "WaitingTeamOut",
+        "type": "object"
       }
     }
   },
@@ -3824,6 +4205,258 @@
         "summary": "Set what the team plans to build (leader). An empty summary removes it",
         "tags": [
           "intake"
+        ]
+      }
+    },
+    "/api/team-environments/events/{event_id}": {
+      "get": {
+        "operationId": "list_environments_api_team_environments_events__event_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamEnvironmentsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Environments",
+        "tags": [
+          "team-environments"
+        ]
+      }
+    },
+    "/api/team-environments/teams/{team_id}/database/maintenance": {
+      "post": {
+        "description": "Queued for the worker (``compact`` may take minutes); the answer shows it pending.",
+        "operationId": "database_maintenance_api_team_environments_teams__team_id__database_maintenance_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaintenanceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamEnvironmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Database Maintenance",
+        "tags": [
+          "team-environments"
+        ]
+      }
+    },
+    "/api/team-environments/teams/{team_id}/parts/{part}/reprovision": {
+      "post": {
+        "operationId": "reprovision_api_team_environments_teams__team_id__parts__part__reprovision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "part",
+            "required": true,
+            "schema": {
+              "title": "Part",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamEnvironmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reprovision",
+        "tags": [
+          "team-environments"
+        ]
+      }
+    },
+    "/api/team-environments/teams/{team_id}/provision": {
+      "post": {
+        "operationId": "provision_api_team_environments_teams__team_id__provision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamEnvironmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Provision",
+        "tags": [
+          "team-environments"
+        ]
+      }
+    },
+    "/api/team-environments/teams/{team_id}/retry": {
+      "post": {
+        "operationId": "retry_api_team_environments_teams__team_id__retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RetryIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamEnvironmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retry",
+        "tags": [
+          "team-environments"
         ]
       }
     },

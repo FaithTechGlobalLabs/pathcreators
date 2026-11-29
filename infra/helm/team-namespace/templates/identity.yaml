@@ -1,0 +1,50 @@
+{{- if eq (include "team.mode" .) "team" }}
+{{- $ns := include "team.ns" . }}
+# Pods get no Kubernetes API token: neither ServiceAccount mounts one (and the "pods" policy
+# refuses a pod that asks for one).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: default
+  namespace: {{ $ns }}
+  labels:
+    {{- include "team.labels" . | nindent 4 }}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: deploy
+  namespace: {{ $ns }}
+  labels:
+    {{- include "team.labels" . | nindent 4 }}
+automountServiceAccountToken: false
+---
+# The orchestrator's rights in this namespace only (created first, by POST).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: pathcreators-orchestrator
+  namespace: {{ $ns }}
+  labels:
+    {{- include "team.labels" . | nindent 4 }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Values.orchestrator.serviceAccount }}
+    namespace: {{ .Values.orchestrator.namespace }}
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: {{ printf "%steam-admin" .Values.rbac.prefix }} }
+---
+# The deploy identity (HOST-04), used only by the team repo's workflow: ClusterRole
+# team-deploy, bound here only. No Secrets through the API, no exec, no RBAC, routes, quotas
+# or policies, nothing in any other namespace.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: deploy
+  namespace: {{ $ns }}
+  labels:
+    {{- include "team.labels" . | nindent 4 }}
+subjects:
+  - { kind: ServiceAccount, name: deploy, namespace: {{ $ns }} }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: {{ printf "%steam-deploy" .Values.rbac.prefix }} }
+{{- end }}

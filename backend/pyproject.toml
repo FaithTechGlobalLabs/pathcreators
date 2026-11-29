@@ -12,6 +12,7 @@ dependencies = [
     "githubkit[auth-app]>=0.14.7,<0.15",
     "httpx2>=2.16.2",
     "jinja2>=3.1",
+    "kubernetes>=33",
     "prometheus-client>=0.26.0",
     "pydantic-settings>=2.16.3",
     "pyyaml>=6.0.4",
@@ -66,7 +67,7 @@ mypy_path = "src"
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["testcontainers.*"]
+module = ["testcontainers.*", "asyncpg.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
@@ -77,5 +78,6 @@ asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
 markers = [
   "db: needs a real Postgres (testcontainers, or PATHCREATORS_TEST_DATABASE_URL)",
+  "k8s: needs the shared k3d staging cluster (PATHCREATORS_TEST_KUBECONFIG); skipped otherwise",
 ]
 filterwarnings = ["error"]

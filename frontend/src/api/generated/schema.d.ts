@@ -350,6 +350,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/team-environments/events/{event_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Environments */
+        get: operations["list_environments_api_team_environments_events__event_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/team-environments/teams/{team_id}/database/maintenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Database Maintenance
+         * @description Queued for the worker (``compact`` may take minutes); the answer shows it pending.
+         */
+        post: operations["database_maintenance_api_team_environments_teams__team_id__database_maintenance_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/team-environments/teams/{team_id}/parts/{part}/reprovision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reprovision */
+        post: operations["reprovision_api_team_environments_teams__team_id__parts__part__reprovision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/team-environments/teams/{team_id}/provision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Provision */
+        post: operations["provision_api_team_environments_teams__team_id__provision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/team-environments/teams/{team_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry */
+        post: operations["retry_api_team_environments_teams__team_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/teams": {
         parameters: {
             query?: never;
@@ -893,6 +981,28 @@ export interface components {
             schema_revision?: string | null;
             status: components["schemas"]["DatabaseState"];
         };
+        /** DatabaseSizeOut */
+        DatabaseSizeOut: {
+            /** Bytes */
+            bytes: number | null;
+            /** Checked At */
+            checked_at: string | null;
+            /** Cleanup Until */
+            cleanup_until: string | null;
+            /** Limit Mb */
+            limit_mb: number;
+            /** Maintenance Error */
+            maintenance_error: string | null;
+            /** Maintenance Pending */
+            maintenance_pending: string | null;
+            state: components["schemas"]["DatabaseSizeState"];
+        };
+        /**
+         * DatabaseSizeState
+         * @description What the size job last did to the team's database (ADR-005, DATA-03).
+         * @enum {string}
+         */
+        DatabaseSizeState: "unknown" | "ok" | "near_limit" | "read_only" | "stopped" | "cleanup";
         /**
          * DatabaseState
          * @enum {string}
@@ -935,6 +1045,11 @@ export interface components {
             /** Options */
             options: components["schemas"]["DeviceOptionOut"][];
         };
+        /**
+         * EnvState
+         * @enum {string}
+         */
+        EnvState: "approved" | "provisioning" | "awaiting_repo" | "creating_repo" | "ready" | "active" | "closed" | "archived" | "failed" | "removing";
         /**
          * EstimateStatus
          * @enum {string}
@@ -1409,6 +1524,14 @@ export interface components {
              */
             email_hint: string;
         };
+        /** MaintenanceIn */
+        MaintenanceIn: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "cleanup" | "compact" | "end" | "check";
+        };
         /**
          * Measure
          * @enum {string}
@@ -1558,6 +1681,33 @@ export interface components {
              */
             teams: number;
         };
+        /** PartOut */
+        PartOut: {
+            /** Attempts */
+            attempts: number;
+            /** Details */
+            details: {
+                [key: string]: unknown;
+            };
+            /** Last Attempt At */
+            last_attempt_at: string | null;
+            /** Last Error */
+            last_error: string | null;
+            /** Next Attempt At */
+            next_attempt_at: string | null;
+            /** Part */
+            part: string;
+            state: components["schemas"]["PartState"];
+            /** Succeeded At */
+            succeeded_at: string | null;
+            /** Title */
+            title: string;
+        };
+        /**
+         * PartState
+         * @enum {string}
+         */
+        PartState: "pending" | "in_progress" | "retrying" | "succeeded" | "failed";
         /** ProfileIn */
         ProfileIn: {
             /** Display Name */
@@ -1623,6 +1773,11 @@ export interface components {
             ai_tokens?: number | null;
             /** Design Requests */
             design_requests?: number | null;
+        };
+        /** RetryIn */
+        RetryIn: {
+            /** Part */
+            part?: string | null;
         };
         /**
          * Service
@@ -1712,6 +1867,54 @@ export interface components {
          * @enum {string}
          */
         Support: "supported" | "unsupported" | "unknown";
+        /** TeamEnvironmentOut */
+        TeamEnvironmentOut: {
+            /** Database Name */
+            database_name: string;
+            database_size: components["schemas"]["DatabaseSizeOut"];
+            /** Db Secret Ref */
+            db_secret_ref: string | null;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Last Error */
+            last_error: string | null;
+            /** Namespace */
+            namespace: string;
+            /** Parts */
+            parts: components["schemas"]["PartOut"][];
+            state: components["schemas"]["EnvState"];
+            /** State Label */
+            state_label: string;
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** TeamEnvironmentsOut */
+        TeamEnvironmentsOut: {
+            /** Approved Without Environment */
+            approved_without_environment: components["schemas"]["WaitingTeamOut"][];
+            /** Environments */
+            environments: components["schemas"]["TeamEnvironmentOut"][];
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Provisioning Enabled */
+            provisioning_enabled: boolean;
+        };
         /** TeamIn */
         TeamIn: {
             /**
@@ -1889,6 +2092,16 @@ export interface components {
          * @enum {string}
          */
         Viewer: "member" | "leader" | "manager";
+        /** WaitingTeamOut */
+        WaitingTeamOut: {
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -2633,6 +2846,170 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_environments_api_team_environments_events__event_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamEnvironmentsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    database_maintenance_api_team_environments_teams__team_id__database_maintenance_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaintenanceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamEnvironmentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reprovision_api_team_environments_teams__team_id__parts__part__reprovision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+                part: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamEnvironmentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    provision_api_team_environments_teams__team_id__provision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamEnvironmentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_api_team_environments_teams__team_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RetryIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamEnvironmentOut"];
                 };
             };
             /** @description Validation Error */

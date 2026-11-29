@@ -1,0 +1,12 @@
+apiVersion: v2
+name: team-namespace
+description: >-
+  One PathCreators team's namespace (quota, limits, default-deny network policies, deploy
+  identity), or with mode=cluster the cluster-wide team admission policies. The orchestrator
+  renders the same objects in code (pathcreators.integrations.kubernetes.team_namespace); a
+  backend test keeps the two equal.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.30.0-0"
+home: https://pathcreators.faithtech.com

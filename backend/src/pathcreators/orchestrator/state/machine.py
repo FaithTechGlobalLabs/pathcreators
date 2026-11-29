@@ -1,0 +1,164 @@
+"""The TeamEnvironment state machine (requirements-v2 §6.2).
+
+::
+
+    [*] --> Approved: team approved
+    Approved --> Provisioning: orchestrator starts
+    Provisioning --> AwaitingRepo: namespace + DB + quotas created
+    Provisioning --> Failed: any step fails
+    AwaitingRepo --> CreatingRepo: leader clicks "Create repository"
+    CreatingRepo --> Ready: repo created, pipeline wired, members invited
+    CreatingRepo --> Failed: GitHub step fails
+    Failed --> Provisioning: retry (auto or manual)
+    Ready --> Active: event window opens
+    Active --> Closed: event window ends (gateway access off)
+    Closed --> Archived: close policy applied (D-10)
+
+Extension (E07.S1, coordinator decision): a team that is **withdrawn or rejected before the
+event** gives its environment back. ``Removing`` is entered from any pre-event state; when the
+namespace and database are gone the row is deleted (the audit log keeps the history). If the
+team is approved again while it is being removed, it goes back to ``Approved`` and is
+provisioned again. After the event starts (``Active`` onwards) teardown is the close policy's
+job (E13), never this.
+
+    Approved/Provisioning/AwaitingRepo/CreatingRepo/Ready/Failed --> Removing
+    Removing --> Approved: approved again mid-removal
+
+The environment's state is the summary a person reads. Each *part* (namespace, database,
+later quotas and repo) has its own state underneath (``PartState``), so the console can show
+which part is stuck and retry or re-provision just that one (PROV-01, PROV-03).
+
+``transition`` is the only way the orchestrator changes ``TeamEnvironment.state``; anything
+else is a programming error and raises ``InvalidTransitionError``.
+"""
+
+from __future__ import annotations
+
+from enum import StrEnum
+
+
+class EnvState(StrEnum):
+    APPROVED = "approved"
+    PROVISIONING = "provisioning"
+    AWAITING_REPO = "awaiting_repo"
+    CREATING_REPO = "creating_repo"
+    READY = "ready"
+    ACTIVE = "active"
+    CLOSED = "closed"
+    ARCHIVED = "archived"
+    FAILED = "failed"
+    REMOVING = "removing"
+
+
+_R = EnvState.REMOVING
+TRANSITIONS: dict[EnvState, frozenset[EnvState]] = {
+    EnvState.APPROVED: frozenset({EnvState.PROVISIONING, _R}),
+    EnvState.PROVISIONING: frozenset({EnvState.AWAITING_REPO, EnvState.FAILED, _R}),
+    EnvState.AWAITING_REPO: frozenset({EnvState.CREATING_REPO, _R}),
+    EnvState.CREATING_REPO: frozenset({EnvState.READY, EnvState.FAILED, _R}),
+    EnvState.FAILED: frozenset({EnvState.PROVISIONING, _R}),
+    EnvState.READY: frozenset({EnvState.ACTIVE, _R}),
+    EnvState.ACTIVE: frozenset({EnvState.CLOSED}),
+    EnvState.CLOSED: frozenset({EnvState.ARCHIVED}),
+    EnvState.ARCHIVED: frozenset(),
+    EnvState.REMOVING: frozenset({EnvState.APPROVED}),
+}
+
+REMOVABLE_STATES: frozenset[EnvState] = frozenset(s for s, t in TRANSITIONS.items() if _R in t)
+"""Pre-event states from which a withdrawn or rejected team's environment is removed."""
+
+PROVISIONED_STATES: frozenset[EnvState] = frozenset(
+    {
+        EnvState.AWAITING_REPO,
+        EnvState.CREATING_REPO,
+        EnvState.READY,
+        EnvState.ACTIVE,
+    }
+)
+"""States in which every provisioning part has succeeded at least once. Re-provisioning a
+single part here leaves the environment's state alone (the diagram has no way back), and the
+part's own state shows the progress."""
+
+STATE_LABELS: dict[EnvState, str] = {
+    EnvState.APPROVED: "Approved",
+    EnvState.PROVISIONING: "Setting up",
+    EnvState.AWAITING_REPO: "Waiting for the repository",
+    EnvState.CREATING_REPO: "Creating the repository",
+    EnvState.READY: "Ready",
+    EnvState.ACTIVE: "Active",
+    EnvState.CLOSED: "Closed",
+    EnvState.ARCHIVED: "Archived",
+    EnvState.FAILED: "Needs attention",
+    EnvState.REMOVING: "Being removed",
+}
+
+
+class PartState(StrEnum):
+    PENDING = "pending"
+    """Not started yet, or queued again (retry, re-provision)."""
+    IN_PROGRESS = "in_progress"
+    RETRYING = "retrying"
+    """The last attempt failed; another one is scheduled (``next_attempt_at``)."""
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+    """Gave up after the automatic retries (PROV-02). Waits for a person."""
+
+
+class InvalidTransitionError(RuntimeError):
+    def __init__(self, current: EnvState, target: EnvState) -> None:
+        super().__init__(f"a team environment cannot go from {current} to {target}")
+        self.current = current
+        self.target = target
+
+
+def can_transition(current: EnvState, target: EnvState) -> bool:
+    return target in TRANSITIONS[current]
+
+
+def check_transition(current: EnvState | str, target: EnvState | str) -> EnvState:
+    """Return ``target`` as an ``EnvState`` if §6.2 allows the move, else raise."""
+    cur, tgt = EnvState(current), EnvState(target)
+    if not can_transition(cur, tgt):
+        raise InvalidTransitionError(cur, tgt)
+    return tgt
+
+
+def summarise(current: EnvState, parts: dict[str, PartState]) -> EnvState:
+    """The state the environment should be in, given its parts, while it is provisioning.
+
+    * every part succeeded: ``AWAITING_REPO`` (the repository is the team's step);
+    * any part gave up: ``FAILED``;
+    * otherwise ``PROVISIONING``.
+
+    Outside ``APPROVED`` / ``PROVISIONING`` / ``FAILED`` the parts don't move the environment
+    (see ``PROVISIONED_STATES``), so ``current`` is returned unchanged.
+    """
+    if current not in (EnvState.APPROVED, EnvState.PROVISIONING, EnvState.FAILED):
+        return current
+    if parts and all(p is PartState.SUCCEEDED for p in parts.values()):
+        return EnvState.AWAITING_REPO
+    if any(p is PartState.FAILED for p in parts.values()):
+        return EnvState.FAILED
+    return EnvState.PROVISIONING
+
+
+def path_to(current: EnvState, target: EnvState) -> list[EnvState]:
+    """The states to pass through from ``current`` to ``target`` (shortest path), or raise.
+
+    Used by the engine so that, for example, an ``APPROVED`` environment whose parts all
+    succeed on the first run is recorded as ``PROVISIONING`` then ``AWAITING_REPO``.
+    """
+    if current == target:
+        return []
+    frontier: list[list[EnvState]] = [[current]]
+    seen = {current}
+    while frontier:
+        path = frontier.pop(0)
+        for nxt in sorted(TRANSITIONS[path[-1]]):
+            if nxt in seen:
+                continue
+            if nxt == target:
+                return [*path[1:], nxt]
+            seen.add(nxt)
+            frontier.append([*path, nxt])
+    raise InvalidTransitionError(current, target)

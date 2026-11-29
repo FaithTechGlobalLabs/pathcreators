@@ -1,0 +1,97 @@
+{{- if eq (include "team.mode" .) "cluster" }}
+{{- $deploy := printf "%steam-deploy" .Values.rbac.prefix }}
+{{- $admin := printf "%steam-admin" .Values.rbac.prefix }}
+{{- $orch := printf "%sorchestrator" .Values.rbac.prefix }}
+# The deploy identity's rights, bound per team namespace (RoleBinding "deploy").
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $deploy }}
+  labels:
+    {{- include "team.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [apps]
+    resources: [deployments/scale]
+    verbs: [get, update, patch]
+  - apiGroups: [apps]
+    resources: [replicasets]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [services, configmaps]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch, delete]
+  - apiGroups: [""]
+    resources: [pods/log, events]
+    verbs: [get, list, watch]
+---
+# The orchestrator's rights inside one team namespace, bound there (RoleBinding
+# "pathcreators-orchestrator"). Only the team's database Secret, only the deploy token.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $admin }}
+  labels:
+    {{- include "team.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: [resourcequotas, limitranges, serviceaccounts]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [networking.k8s.io]
+    resources: [networkpolicies]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [rolebindings]
+    verbs: [get, list, watch, update, patch, delete]
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [create]
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [team-db]
+    verbs: [get, update, patch]
+  - apiGroups: [""]
+    resources: [serviceaccounts/token]
+    resourceNames: [deploy]
+    verbs: [create]
+---
+# Cluster-wide, the orchestrator may only manage namespaces, create RoleBindings and bind the
+# two roles above (the orchestrator-scope policy confines all of it to team namespaces), and
+# read the team policies to check they are installed.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $orch }}
+  labels:
+    {{- include "team.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: [namespaces]
+    verbs: [get, list, watch, create, patch, delete]
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [rolebindings]
+    verbs: [create]
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [clusterroles]
+    resourceNames: [{{ $deploy }}, {{ $admin }}]
+    verbs: [bind]
+  - apiGroups: [admissionregistration.k8s.io]
+    resources: [validatingadmissionpolicies, validatingadmissionpolicybindings]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $orch }}
+  labels:
+    {{- include "team.labels" . | nindent 4 }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Values.orchestrator.serviceAccount }}
+    namespace: {{ .Values.orchestrator.namespace }}
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: {{ $orch }} }
+{{- end }}

@@ -1,0 +1,114 @@
+{{- if eq (include "team.mode" .) "team" }}
+{{- $ns := include "team.ns" . }}
+# Network isolation (HOST-03): deny everything, then allow only what a team app needs.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: {{ $ns }}
+  labels:
+    {{- include "team.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-from-gateway
+  namespace: {{ $ns }}
+  labels:
+    {{- include "team.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.gateway.namespace }}
+          podSelector:
+            matchLabels:
+              {{- toYaml .Values.gateway.podLabels | nindent 14 }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-same-namespace
+  namespace: {{ $ns }}
+  labels:
+    {{- include "team.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress: [{ from: [{ podSelector: {} }] }]
+  egress: [{ to: [{ podSelector: {} }] }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+  namespace: {{ $ns }}
+  labels:
+    {{- include "team.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.dns.namespace }}
+          podSelector:
+            matchLabels:
+              {{- toYaml .Values.dns.podLabels | nindent 14 }}
+      ports: [{ protocol: UDP, port: 53 }, { protocol: TCP, port: 53 }]
+---
+# The teams database server, on its port only.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-teams-db
+  namespace: {{ $ns }}
+  labels:
+    {{- include "team.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        {{- if .Values.teamsDb.cidr }}
+        - ipBlock: { cidr: {{ .Values.teamsDb.cidr }} }
+        {{- else }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.teamsDb.namespace }}
+          podSelector:
+            matchLabels:
+              {{- toYaml .Values.teamsDb.podLabels | nindent 14 }}
+        {{- end }}
+      ports: [{ protocol: TCP, port: {{ .Values.teamsDb.port | int }} }]
+---
+# Public internet on HTTP(S), never private, CGNAT or link-local ranges: no other team, no
+# platform service, no node (kubelet), no VPC, no cloud metadata, no Kubernetes API.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-internet-https
+  namespace: {{ $ns }}
+  labels:
+    {{- include "team.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              {{- toYaml .Values.internet.except | nindent 14 }}
+      ports:
+        {{- range .Values.internet.ports }}
+        - { protocol: TCP, port: {{ . | int }} }
+        {{- end }}
+{{- end }}
