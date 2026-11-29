@@ -140,7 +140,9 @@ function MiroBoard({ teamId }: TeamPageSectionProps) {
 export const section: TeamPageSection = {
   id: 'miro-board',
   title: 'Brainstorming board',
-  order: 25,
+  linkLabel: 'Go to your team board',
+  order: 10,
+  group: 'ideas',
   Component: MiroBoard,
   visible: (team) => team.status !== 'withdrawn',
 }

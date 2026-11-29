@@ -4893,6 +4893,74 @@
         "title": "QuotasPatch",
         "type": "object"
       },
+      "ReadinessItemOut": {
+        "properties": {
+          "key": {
+            "enum": [
+              "intake",
+              "github",
+              "repository",
+              "invite",
+              "creator",
+              "deploy"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "complete",
+              "not_started",
+              "in_progress",
+              "verified",
+              "missing",
+              "unverified",
+              "ready",
+              "not_approved",
+              "waiting_for_environment",
+              "can_create",
+              "creating",
+              "failed",
+              "accepted",
+              "no_repository",
+              "needs_github",
+              "not_invited",
+              "pending",
+              "expired",
+              "removed_on_github",
+              "removing",
+              "account_gone",
+              "resend_limit",
+              "signed_in",
+              "not_signed_in",
+              "live",
+              "deploying",
+              "never_deployed",
+              "no_address",
+              "event_ended"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "done",
+              "todo",
+              "waiting",
+              "problem"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "status",
+          "reason"
+        ],
+        "title": "ReadinessItemOut",
+        "type": "object"
+      },
       "ReleaseBinaryOut": {
         "properties": {
           "arch": {
@@ -6263,6 +6331,86 @@
           "changes_open"
         ],
         "title": "TeamPermissionsOut",
+        "type": "object"
+      },
+      "TeamReadinessOut": {
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "environment": {
+            "enum": [
+              "not_approved",
+              "waiting",
+              "setting_up",
+              "ready",
+              "problem",
+              "closed"
+            ],
+            "title": "Environment",
+            "type": "string"
+          },
+          "is_leader": {
+            "title": "Is Leader",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReadinessItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_step": {
+            "anyOf": [
+              {
+                "enum": [
+                  "intake",
+                  "github",
+                  "repository",
+                  "invite",
+                  "creator",
+                  "deploy"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first item the person can act on now (todo or problem); null when there is nothing for them to do",
+            "title": "Next Step"
+          },
+          "role": {
+            "enum": [
+              "participant",
+              "builder"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "team_id",
+          "role",
+          "is_leader",
+          "environment",
+          "items",
+          "next_step",
+          "done",
+          "total"
+        ],
+        "title": "TeamReadinessOut",
         "type": "object"
       },
       "TeamRepositoryOut": {
@@ -9756,6 +9904,52 @@
         "summary": "Retry",
         "tags": [
           "team-environments"
+        ]
+      }
+    },
+    "/api/team-readiness/teams/{team_id}": {
+      "get": {
+        "operationId": "team_readiness_api_team_readiness_teams__team_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamReadinessOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such team, or you're not on it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Your readiness checklist for this team, and your next step",
+        "tags": [
+          "team-readiness"
         ]
       }
     },

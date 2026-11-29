@@ -51,7 +51,9 @@ function Approval({ teamId }: TeamPageSectionProps) {
 export const section: TeamPageSection = {
   id: 'approval',
   title: 'Approval',
+  linkLabel: 'Go to your team’s approval',
   order: 5,
+  group: 'team',
   Component: Approval,
   visible: (team: Team) => team.status !== 'withdrawn',
 }

@@ -93,8 +93,8 @@ function InviteStep({
   if (data.stage !== 'ready' || !data.repository?.url) {
     return (
       <p className="text-muted-foreground">
-        Your team leader creates the team's repository first (see Repository above). GitHub emails
-        you an invitation as soon as it exists.
+        Your team leader creates the team's repository first. GitHub emails you an invitation as
+        soon as it exists.
       </p>
     )
   }
@@ -211,7 +211,9 @@ function CloneStep({ data, accepted }: { data: TeamRepository; accepted: boolean
 export const section: TeamPageSection = {
   id: 'builder-repo',
   title: "Your team's code on your computer",
-  order: 21,
+  linkLabel: 'Go to your team’s code',
+  order: 20,
+  group: 'build',
   Component: BuilderRepo,
   visible: (team) => team.status === 'approved' && isBuilder(team),
 }

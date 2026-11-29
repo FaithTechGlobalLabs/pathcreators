@@ -34,7 +34,9 @@ function WithdrawTeam({ teamId }: TeamPageSectionProps) {
 export const section: TeamPageSection = {
   id: 'withdraw',
   title: 'Withdraw your team',
-  order: 90,
+  linkLabel: 'Go to Withdraw your team',
+  order: 10,
+  group: 'settings',
   Component: WithdrawTeam,
   visible: (team) => team.permissions.manage && team.permissions.changes_open,
 }

@@ -92,16 +92,16 @@ describe('Get help section (E11.S2)', () => {
 
     await user.click(help.getByRole('button', { name: 'Get help' }))
     await user.type(help.getByLabelText(/What's wrong/), "  We can't push to our repo.  ")
-    await user.click(help.getByRole('button', { name: 'Send to the organisers' }))
+    await user.click(help.getByRole('button', { name: 'Send to the organizers' }))
 
-    expect(await help.findByText("Sent. Your event's organisers have your request.")).toBeVisible()
+    expect(await help.findByText("Sent. Your event's organizers have your request.")).toBeVisible()
     const sent = callTo(mock, '/api/help/teams/team-1')
     expect(sent.body).toEqual({ message: "We can't push to our repo." })
     expect(sent.headers.get('X-CSRF-Token')).toBe(CSRF)
     const list = await help.findByRole('list', { name: 'Your help requests' })
     expect(within(list).getByText('Open')).toBeVisible()
     expect(
-      within(list).getByText("Your event's organisers have it. Nobody has picked it up yet."),
+      within(list).getByText("Your event's organizers have it. Nobody has picked it up yet."),
     ).toBeVisible()
     expect(await axePage(container)).toHaveNoViolations()
   })
@@ -155,7 +155,7 @@ describe('Get help section (E11.S2)', () => {
     })
     let help = await helpSection()
     await user.click(help.getByRole('button', { name: 'Get help' }))
-    await user.click(help.getByRole('button', { name: 'Send to the organisers' }))
+    await user.click(help.getByRole('button', { name: 'Send to the organizers' }))
     expect(await help.findByRole('alert')).toHaveTextContent('several help requests')
     unmount()
 
@@ -163,7 +163,7 @@ describe('Get help section (E11.S2)', () => {
       [`GET ${MINE}`]: () => ({ body: mine([], { can_ask: false, retry_after_seconds: 600 }) }),
     })
     help = await helpSection()
-    expect(await help.findByText(/Find an organiser in the room/)).toBeVisible()
+    expect(await help.findByText(/Find an organizer in the room/)).toBeVisible()
     expect(help.queryByRole('button', { name: 'Get help' })).toBeNull()
   })
 
@@ -178,7 +178,7 @@ describe('Get help section (E11.S2)', () => {
     await user.click(box)
     await user.paste('x'.repeat(2001))
     expect(help.getByText('Keep it under 2000 characters.')).toBeVisible()
-    expect(help.getByRole('button', { name: 'Send to the organisers' })).toBeDisabled()
+    expect(help.getByRole('button', { name: 'Send to the organizers' })).toBeDisabled()
     expect(callTo(mock, '/api/help/teams/team-1').count).toBe(0)
   })
 })

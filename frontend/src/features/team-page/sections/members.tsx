@@ -176,6 +176,8 @@ function MemberRow({
 export const section: TeamPageSection = {
   id: 'members',
   title: 'Your team',
+  linkLabel: 'Go to your team',
   order: 10,
+  group: 'team',
   Component: Members,
 }

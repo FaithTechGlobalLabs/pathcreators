@@ -12,7 +12,10 @@ function Repository({ teamId }: TeamPageSectionProps) {
 export const section: TeamPageSection = {
   id: 'repository',
   title: 'Repository',
-  order: 17,
+  linkLabel: 'Go to your repository',
+  order: 30,
+  group: 'build',
+  orderFor: { leader: 5 },
   Component: Repository,
   visible: (team) => team.status === 'approved',
 }

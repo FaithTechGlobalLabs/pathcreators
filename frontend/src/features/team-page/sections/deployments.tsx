@@ -233,7 +233,9 @@ function Deployments({ teamId }: TeamPageSectionProps) {
 export const section: TeamPageSection = {
   id: 'deployments',
   title: 'Your app',
-  order: 18,
+  linkLabel: 'Go to your app',
+  order: 40,
+  group: 'build',
   Component: Deployments,
   visible: (team) => team.status === 'approved',
 }

@@ -147,11 +147,11 @@ export function statusSentence(request: MyHelpRequest): string {
   const who = request.handled_by?.display_name
   switch (request.status) {
     case 'open':
-      return "Your event's organisers have it. Nobody has picked it up yet."
+      return "Your event's organizers have it. Nobody has picked it up yet."
     case 'in_progress':
-      return who ? `${who} is looking at it.` : 'An organiser is looking at it.'
+      return who ? `${who} is looking at it.` : 'An organizer is looking at it.'
     case 'resolved':
-      return who ? `${who} marked it as resolved.` : 'An organiser marked it as resolved.'
+      return who ? `${who} marked it as resolved.` : 'An organizer marked it as resolved.'
   }
 }
 

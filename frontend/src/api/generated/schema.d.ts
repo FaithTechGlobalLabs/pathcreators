@@ -1103,6 +1103,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/team-readiness/teams/{team_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your readiness checklist for this team, and your next step */
+        get: operations["team_readiness_api_team_readiness_teams__team_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/team-repository/teams/{team_id}": {
         parameters: {
             query?: never;
@@ -3559,6 +3576,24 @@ export interface components {
             /** Design Requests */
             design_requests?: number | null;
         };
+        /** ReadinessItemOut */
+        ReadinessItemOut: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "intake" | "github" | "repository" | "invite" | "creator" | "deploy";
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "complete" | "not_started" | "in_progress" | "verified" | "missing" | "unverified" | "ready" | "not_approved" | "waiting_for_environment" | "can_create" | "creating" | "failed" | "accepted" | "no_repository" | "needs_github" | "not_invited" | "pending" | "expired" | "removed_on_github" | "removing" | "account_gone" | "resend_limit" | "signed_in" | "not_signed_in" | "live" | "deploying" | "never_deployed" | "no_address" | "event_ended";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "done" | "todo" | "waiting" | "problem";
+        };
         /** ReleaseBinaryOut */
         ReleaseBinaryOut: {
             /** Arch */
@@ -4158,6 +4193,37 @@ export interface components {
              * @description Leader actions: invite, remove, hand over, withdraw
              */
             manage: boolean;
+        };
+        /** TeamReadinessOut */
+        TeamReadinessOut: {
+            /** Done */
+            done: number;
+            /**
+             * Environment
+             * @enum {string}
+             */
+            environment: "not_approved" | "waiting" | "setting_up" | "ready" | "problem" | "closed";
+            /** Is Leader */
+            is_leader: boolean;
+            /** Items */
+            items: components["schemas"]["ReadinessItemOut"][];
+            /**
+             * Next Step
+             * @description The first item the person can act on now (todo or problem); null when there is nothing for them to do
+             */
+            next_step: ("intake" | "github" | "repository" | "invite" | "creator" | "deploy") | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "participant" | "builder";
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+            /** Total */
+            total: number;
         };
         /** TeamRepositoryOut */
         TeamRepositoryOut: {
@@ -6649,6 +6715,44 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TeamEnvironmentOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    team_readiness_api_team_readiness_teams__team_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamReadinessOut"];
+                };
+            };
+            /** @description No such team, or you're not on it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

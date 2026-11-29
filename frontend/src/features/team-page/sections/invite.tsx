@@ -287,7 +287,9 @@ function JoinLinkBlock({ team, link }: { team: Team; link: JoinLink | null }) {
 export const section: TeamPageSection = {
   id: 'invite',
   title: 'Invite people',
+  linkLabel: 'Go to Invite people',
   order: 20,
+  group: 'team',
   Component: Invite,
   visible: (team) => team.permissions.manage,
 }

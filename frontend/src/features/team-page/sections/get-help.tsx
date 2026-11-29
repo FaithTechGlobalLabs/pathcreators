@@ -21,7 +21,7 @@ import { useTeam } from '../../teams/api'
 import type { TeamPageSection, TeamPageSectionProps } from '../registry'
 
 /**
- * **Get help** (E11.S2, TBX-04): a member asks the event's organisers for help. The server adds
+ * **Get help** (E11.S2, TBX-04): a member asks the event's organizers for help. The server adds
  * the team's setup (hosting space, repository, app) to the request; `creator doctor --send`
  * adds the computer's check results. The member follows each request here.
  */
@@ -60,7 +60,7 @@ function GetHelp({ teamId }: TeamPageSectionProps) {
   return (
     <div className="space-y-4">
       <p>
-        Stuck? Ask your event's organisers. They see your message and how your team's setup is doing
+        Stuck? Ask your event's organizers. They see your message and how your team's setup is doing
         (hosting space, repository and app), so you don't have to explain it all.
       </p>
       <p className="text-sm text-muted-foreground">
@@ -71,15 +71,15 @@ function GetHelp({ teamId }: TeamPageSectionProps) {
 
       {sent && (
         <Alert variant="success" role="status">
-          <AlertTitle>Sent. Your event's organisers have your request.</AlertTitle>
+          <AlertTitle>Sent. Your event's organizers have your request.</AlertTitle>
           <AlertDescription>You'll see here when someone picks it up.</AlertDescription>
         </Alert>
       )}
 
       {!canAsk ? (
         <p role="status" className="text-sm">
-          You've sent several requests in a short time, and the organisers have them all. Find an
-          organiser in the room if it's urgent.
+          You've sent several requests in a short time, and the organizers have them all. Find an
+          organizer in the room if it's urgent.
         </p>
       ) : open ? (
         <form className="space-y-3" onSubmit={(e) => void submit(e)} noValidate>
@@ -103,7 +103,7 @@ function GetHelp({ teamId }: TeamPageSectionProps) {
           )}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={sending || tooLong}>
-              {sending ? 'Sending…' : 'Send to the organisers'}
+              {sending ? 'Sending…' : 'Send to the organizers'}
             </Button>
             <Button
               type="button"
@@ -174,7 +174,7 @@ function RequestItem({ request, timeZone }: { request: MyHelpRequest; timeZone: 
       {request.note && (
         <div className="rounded-md bg-muted p-2">
           <p className="font-medium">
-            A note from {request.handled_by?.display_name ?? 'the organisers'}:
+            A note from {request.handled_by?.display_name ?? 'the organizers'}:
           </p>
           <p className="break-words whitespace-pre-line">{request.note}</p>
         </div>
@@ -186,7 +186,9 @@ function RequestItem({ request, timeZone }: { request: MyHelpRequest; timeZone: 
 export const section: TeamPageSection = {
   id: 'get-help',
   title: 'Get help',
-  order: 80,
+  linkLabel: 'Go to Get help',
+  order: 10,
+  group: 'help',
   Component: GetHelp,
   visible: (team) => team.my_role !== 'viewer' && team.status !== 'withdrawn',
 }

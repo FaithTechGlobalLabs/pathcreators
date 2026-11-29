@@ -132,7 +132,9 @@ function AIBudget({ teamId }: TeamPageSectionProps) {
 export const section: TeamPageSection = {
   id: 'ai-budget',
   title: 'AI budget',
-  order: 22,
+  linkLabel: 'Go to your AI budget',
+  order: 50,
+  group: 'build',
   Component: AIBudget,
   visible: (team) => team.status === 'approved',
 }

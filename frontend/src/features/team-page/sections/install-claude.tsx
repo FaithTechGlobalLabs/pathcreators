@@ -45,7 +45,7 @@ function InstallClaude({ teamId }: TeamPageSectionProps) {
   if (release.isError || !release.data.available) {
     return (
       <p>
-        The installer isn't ready on this server yet. Your organisers will switch it on before the
+        The installer isn't ready on this server yet. Your organizers will switch it on before the
         event; check back here then.
       </p>
     )
@@ -157,7 +157,9 @@ function Steps({ os, release }: { os: Os; release: CreatorRelease }) {
 export const section: TeamPageSection = {
   id: 'install-claude',
   title: 'Install / connect Claude Code',
-  order: 20,
+  linkLabel: 'Go to Install Creator',
+  order: 10,
+  group: 'build',
   Component: InstallClaude,
   visible: (team) => team.status !== 'withdrawn' && isBuilder(team),
 }

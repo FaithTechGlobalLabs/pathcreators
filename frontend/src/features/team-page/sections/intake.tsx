@@ -12,7 +12,9 @@ function Intake({ teamId }: TeamPageSectionProps) {
 export const section: TeamPageSection = {
   id: 'intake',
   title: 'Intake and project',
-  order: 15,
+  linkLabel: 'Go to your intake',
+  order: 30,
+  group: 'team',
   Component: Intake,
   visible: (team) => team.status !== 'withdrawn',
 }

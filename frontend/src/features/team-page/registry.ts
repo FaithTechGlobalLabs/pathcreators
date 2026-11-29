@@ -18,18 +18,41 @@ import type { Team } from '../teams/api'
  * `visible` (optional) hides the whole section, heading included, from people it isn't for.
  * The section reads the team itself with `useTeam(teamId)` from `features/teams/api`: the page
  * has already loaded it, so that is a cache read, not a second request.
+ *
+ * `group` (optional) puts the section in one of the page's groups (`layout/arrange.ts`): the
+ * page orders the groups for the person reading it (a participant sees ideas before code, a
+ * builder sees code first, the leader sees the team first). Within a group, sections sort by
+ * `order`, or by `orderFor[role]` when that is set. Without a group a section goes in "More",
+ * near the end. Each section's heading has the id `section-<id>`, which other sections link to
+ * with `layout/SectionLink`.
  */
 export interface TeamPageSectionProps {
   teamId: string
 }
 
+/** The page's groups, in no particular order (the order depends on the reader's role). */
+export type TeamPageGroup = 'start' | 'team' | 'build' | 'ideas' | 'more' | 'help' | 'settings'
+
+/** Whom the page is arranged for: the leader (or an event manager looking in), a builder, or a
+ * participant. */
+export type TeamPageRole = 'leader' | 'builder' | 'participant'
+
 export interface TeamPageSection {
   id: string
   title: string
+  /**
+   * The words of a link to this section from elsewhere on the page, as a whole sentence so it
+   * translates ("Go to your app"). Without it, links read as the title.
+   */
+  linkLabel?: string
   order: number
   Component: ComponentType<TeamPageSectionProps>
   /** Show the section to this person for this team? Omit to show it to everyone. */
   visible?: (team: Team) => boolean
+  /** Which group the section belongs to. Omit for "More". */
+  group?: TeamPageGroup
+  /** A different `order` within the group for one role. */
+  orderFor?: Partial<Record<TeamPageRole, number>>
 }
 
 interface SectionModule {

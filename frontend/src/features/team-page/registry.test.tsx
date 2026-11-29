@@ -16,7 +16,7 @@ const Stub = ({ teamId }: TeamPageSectionProps) => <p>team {teamId}</p>
 
 describe('team-page section registry', () => {
   it('discovers section files', () => {
-    expect(teamPageSections.map((s) => s.id)).toContain('getting-started')
+    expect(teamPageSections.map((s) => s.id)).toContain('readiness')
   })
 
   it('sorts by order, then id', () => {
