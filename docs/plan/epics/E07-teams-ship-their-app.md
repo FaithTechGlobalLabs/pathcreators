@@ -67,7 +67,7 @@ Plan change 2026-11-29: the reconcilers start once teams exist. Only the end-to-
 
 **Tasks**
 
-- [ ] **E07.S2.T1** GitHub App on the FaithTech org: permissions, installation, webhook endpoint with signature verification · 1d · deps: —
+- [~] **E07.S2.T1** GitHub App on the FaithTech org: permissions, installation, webhook endpoint with signature verification · 1d · deps: —
 - [ ] **E07.S2.T2** Starter template repo v1: skill-friendly structure, Dockerfile, beginner README · 1.5d · deps: —
 - [ ] **E07.S2.T3** Create-repository API + job: template, secrets/variables, invites, state → Ready · 2d · deps: E07.S2.T1, E07.S2.T2
 - [ ] **E07.S2.T4** Precondition listing + automatic back-fill invites · 1d · deps: E07.S2.T3

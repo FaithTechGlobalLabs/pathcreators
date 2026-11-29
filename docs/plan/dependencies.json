@@ -916,14 +916,14 @@
         "fe-console-shell",
         "be-outbox"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E05.S3.T1",
           "title": "Background jobs: Procrastinate worker entrypoint, retries with backoff, periodic tasks",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E05.S3.T2",
@@ -1039,14 +1039,14 @@
         "int-github",
         "template-repo"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E07.S2.T1",
           "title": "GitHub App on the FaithTech org: permissions, installation, webhook endpoint with signature verification",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E07.S2.T2",
@@ -1109,14 +1109,14 @@
         "E07.S1"
       ],
       "zones": [],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E08.S1.T1",
           "title": "Miro integration per ADR-007: board-per-team reconciler from a template, sharing settings",
           "estimate_days": 2.0,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E08.S1.T2",
