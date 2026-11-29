@@ -9,7 +9,10 @@ software for the first time. Explain what you change and why, in plain words, an
 - `app/main.py`: the web app. Python 3.12, standard library HTTP server. Add pages here.
 - `app/db.py`: the database connection (`pg8000`, PostgreSQL). Use `connect()` from here.
 - `migrations/NNN_name.sql`: database changes, run in number order by `app/migrate.py`.
-- `docker-compose.yml`: the app with a local PostgreSQL 16 (`docker compose up --build`).
+- `docker-compose.yml`: the app with a local PostgreSQL 16. When you run it, use
+  `docker compose up --build -d` (or ask the builder to run it in another terminal): in the
+  foreground it never returns and blocks the session. Run it again after every change: the app
+  is built from the files, so refreshing alone shows the old version.
 - `app/page.html`: the home page, filled in with `string.Template` (`$name` placeholders).
 - `docs/PLAN.md`: the team's idea and plan. Update it when the plan changes.
 - `tests/`: small tests, run with `python -m unittest`.
@@ -20,10 +23,11 @@ software for the first time. Explain what you change and why, in plain words, an
 
 Every push to `main` runs `.github/workflows/deploy.yml`: it reports the start to
 PathCreators (`deploy/report.sh`), scans the code for secrets (`deploy/check-secrets.sh`,
-gitleaks), builds the image from the `Dockerfile`, pushes it, runs `deploy/deploy.sh`, which
-updates the Deployment `web` in the team's own Kubernetes namespace and waits until it is
-running, and reports the outcome. The team page shows the status. The team's web address is in
-the Actions variable `PC_APP_HOST`; HTTPS and the address itself are set up by PathCreators.
+gitleaks: every commit since the last check, then the current files), builds the image from
+the `Dockerfile`, pushes it, runs `deploy/deploy.sh`, which updates the Deployment `web` in
+the team's own Kubernetes namespace and waits until it is running, and reports the outcome.
+The team page shows the status. The team's web address is in the Actions variable
+`PC_APP_HOST`; HTTPS and the address itself are set up by PathCreators.
 
 Rules the platform enforces (a deploy that breaks them fails):
 
@@ -36,7 +40,8 @@ Rules the platform enforces (a deploy that breaks them fails):
 - It runs as a non-root user with a read-only filesystem: write only to `/tmp`.
 - At most 512 MiB of memory and 1 CPU per container.
 - Only the Deployment `web` and the Service `web` are the team's; everything else in the
-  namespace belongs to PathCreators.
+  namespace belongs to PathCreators. (The ConfigMap `web-secret-scan` is the secret check's
+  record of the last commit it checked; leave it alone.)
 
 ## The database
 
@@ -47,8 +52,10 @@ Rules the platform enforces (a deploy that breaks them fails):
 - **Change the schema only with a new migration file**: `migrations/<next number>_<what>.sql`,
   plain SQL, no `BEGIN`/`COMMIT`/`END`/`ROLLBACK` (each file runs in its own transaction;
   statements time out after 2 minutes). Never create or alter
-  tables from app code, and never edit or rename a migration that has been pushed: add a new
-  one. The deploy runs pending migrations (the `migrate` init container in
+  tables from app code, and never edit or rename a migration that has run live: add a new
+  one. A file whose migration failed in a deploy never ran live: fix that file (a new file
+  wouldn't help, the broken one would fail again). If the deploy failed after its migrations
+  ran ("Your app didn't start"), they did run: further changes go in a new file. The deploy runs pending migrations (the `migrate` init container in
   `deploy/k8s/app.yaml`) before the new version starts, while the old version still serves,
   so keep each migration backward compatible: add columns and tables; drop or rename in a later
   deploy. Prefer `IF NOT EXISTS`.
@@ -58,6 +65,9 @@ Rules the platform enforces (a deploy that breaks them fails):
   test migrations there: `docker compose up --build`.
 - Builders never connect to the team's real database from their laptops.
 - The database has a size limit. Past it, writes fail with "read-only transaction".
+- A migration that loses data (`DROP`, `DELETE`, `TRUNCATE`, or a rename or type change that
+  loses data) needs its own explicit yes from the team: say exactly what is lost, suggest a
+  backup first, and wait for a yes to that, not just to the feature.
 
 ## Never
 

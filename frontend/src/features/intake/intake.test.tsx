@@ -108,7 +108,15 @@ describe('intake wizard', () => {
     expect(callTo(mock, '/api/intake/teams/team-1/me', 2).body).toEqual({
       roles: ['design', 'content'],
     })
+    await user.click(screen.getByRole('radio', { name: /Mac with macOS 13/ }))
+    expect(screen.getByTestId('docker-note')).toHaveTextContent('install Docker')
+    expect((await axePage(container)).violations).toEqual([]) // with the Docker note showing
+    expect(screen.getByRole('link', { name: 'Get Docker' })).toHaveAttribute(
+      'href',
+      'https://docs.docker.com/get-docker/',
+    )
     await user.click(screen.getByRole('radio', { name: /Chromebook/ }))
+    expect(screen.queryByTestId('docker-note')).toBeNull() // no Docker on a Chromebook
     const flag = screen.getByTestId('device-flag')
     expect(flag).toHaveTextContent('Creator won’t run on this device.')
     expect(flag).toHaveTextContent('ask your event manager about a loan laptop')
@@ -188,6 +196,8 @@ describe('intake wizard', () => {
     await user.click(screen.getByRole('button', { name: 'Back' }))
     await user.click(await screen.findByRole('radio', { name: /Chromebook/ }))
     expect(screen.getByTestId('device-flag')).toHaveTextContent('That’s fine for a participant.')
+    await user.click(screen.getByRole('radio', { name: /Mac with macOS 13/ }))
+    expect(screen.queryByTestId('docker-note')).toBeNull() // participants don't run the app
   })
 
   it('builders must pick a laptop', async () => {

@@ -1,7 +1,7 @@
 {
   "name": "faithtech",
   "displayName": "FaithTech PathCreators",
-  "version": "1.1.0",
+  "version": "1.2.2",
   "description": "The FaithTech voice, welcome, purpose reminders, the FaithTech build guide skill (idea to live app) and team commands (/team-status, /help-me) for PathCreators build nights. Creator runs Claude Code; this plugin only adds to it.",
   "author": {
     "name": "FaithTech PathCreators"

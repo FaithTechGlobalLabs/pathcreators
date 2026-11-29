@@ -4,8 +4,8 @@
 # don't need to change this file.
 #
 # "Run workflow" (the Actions tab) deploys main again as it is now, for example after a
-# failure that wasn't the code's fault. It checks the current files for secrets (a push checks
-# the commits it added), and your team page shows it like any other deploy.
+# failure that wasn't the code's fault. Every run checks the commits since the last check and
+# the current files for secrets, and your team page shows it like any other deploy.
 #
 # Actions are pinned to a commit (a tag can be moved, a commit can't); the comment says which
 # release it is. To update: pick the release on github.com/actions/checkout/releases, find its
@@ -46,6 +46,9 @@ jobs:
         run: deploy/check-secrets.sh
         env:
           BEFORE: ${{ github.event.before }}
+          # To read and record where the last check stopped (a ConfigMap in your namespace),
+          # so a push whose run GitHub skipped is still checked.
+          PC_KUBECONFIG: ${{ secrets.PC_KUBECONFIG }}
       - name: Log in to GitHub's container registry
         if: startsWith(vars.PC_IMAGE, 'ghcr.io/')
         run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin

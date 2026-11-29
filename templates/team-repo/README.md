@@ -165,9 +165,9 @@ as before. Your event manager can also raise the limit.
 
 ## Keep passwords and keys out of the code
 
-Every deploy first checks the new commits for passwords, tokens and keys
-(`deploy/check-secrets.sh`, using [gitleaks](https://github.com/gitleaks/gitleaks) with its own
-rules) and stops if it finds one. You can check your files yourself with
+Every deploy first checks every commit since the last check, and your files as they are now,
+for passwords, tokens and keys (`deploy/check-secrets.sh`, using
+[gitleaks](https://github.com/gitleaks/gitleaks) with its own rules) and stops if it finds one. You can check your files yourself with
 `deploy/check-secrets.sh` (it needs Docker).
 
 To catch a mistake before it even leaves your laptop, switch on the check for every commit,

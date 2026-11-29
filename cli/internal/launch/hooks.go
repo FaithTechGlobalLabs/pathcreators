@@ -91,12 +91,17 @@ func levelGuidance(level string) string {
 	}
 }
 
+// skillHint names the FaithTech build guide skill (E09.S1), so Claude loads it from the first
+// turn even when the builder's first words (an answer to the welcome) match none of the
+// skill's trigger phrases (E09.S2 dry runs, finding F01).
+const skillHint = " To guide them from their idea to a live app, step by step, use the faithtech skill (faithtech:faithtech), the FaithTech build guide."
+
 // SessionStart writes the welcome and purpose reminder (CRT-05).
 func SessionStart(w io.Writer, in HookInput, res Result, now time.Time) {
 	st := res.Status
 	if st == nil {
 		emit(w, "SessionStart",
-			"FaithTech PathCreators session. Welcome the builder warmly in one or two short sentences. Before any code, ask who this is for and why it matters to them. Mention once that /team-status shows their AI budget and time left, and /help-me reaches a person on the event team.",
+			"FaithTech PathCreators session. Welcome the builder warmly in one or two short sentences. Before any code, ask who this is for and why it matters to them. Mention once that /team-status shows their AI budget and time left, and /help-me reaches a person on the event team."+skillHint,
 			"Welcome to PathCreators. Who is this for, and why does it matter to them?")
 		return
 	}
@@ -122,6 +127,7 @@ func SessionStart(w io.Writer, in HookInput, res Result, now time.Time) {
 		b.WriteString(". Mention once that /team-status shows their AI budget and time left, and /help-me reaches a person on the event team.")
 	}
 	b.WriteString(" " + levelGuidance(st.SkillLevel))
+	b.WriteString(skillHint)
 	msg := fmt.Sprintf("Welcome, %s. Team %s · %s · AI budget %d%% used. Who is this for, and why does it matter?", first, st.Team.Name, timeText, st.AI.PercentUsed)
 	if in.Source != "" && in.Source != "startup" {
 		msg = ""

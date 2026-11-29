@@ -19,8 +19,9 @@ code.
    with the same kind of screen. If not, describe a familiar app's pattern in words instead.
    Don't send them to a tool that isn't there.
 6. **Check it serves the person.** "Would Rana understand this on her phone in ten seconds?"
-   Plain words on the screen, large enough text, works on a phone, and doesn't need colour
-   alone to make sense.
+   Plain words on the screen, large enough text, works on a phone, and doesn't need color
+   alone to make sense. If it shows anything personal, check what a stranger with the link
+   would see (see [plan.md](plan.md#fits-the-platform)).
 7. **Celebrate briefly** and go to Build.
 
 ## For a new builder

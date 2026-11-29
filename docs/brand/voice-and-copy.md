@@ -118,10 +118,12 @@ Every tool on the team page and in the quick-start gets three short parts, in th
 | **Terminal** | The text window on your computer where you type commands. On Mac it's called Terminal; on Windows, PowerShell. | Creator runs there. You only need to paste one line. | Open it: we'll show you how for your computer. |
 | **Repository** (on GitHub) | Your team's shared folder for code, with a history of every change. | So everyone's work is saved in one place and nothing gets lost. | **Create repository**: one click, and everyone is invited. |
 | **GitHub invite** | An email from GitHub that lets you into your team's repository. | You can't save your work to the team until you accept it. | **Accept the invite** in your email, or use the link here. |
-| **Live app** | Your app on the internet, with its own address and its own database. | So you can share what you built and demo it tonight. | Type `/ship` in Creator when you're ready. |
-| **Mobbin** (design inspiration) | A library of real app screens from well-known apps. | To see how others solved the same screen before you design yours. | Type `/inspire` in Creator, or open it here. |
+| **Live app** | Your app on the internet, with its own address and its own database. | So you can share what you built and demo it tonight. | Ask Creator to "commit and push my changes" when you're ready. |
+| **Mobbin** (design inspiration) | A library of real app screens from well-known apps. | To see how others solved the same screen before you design yours. | Open it here. (Coming: `/inspire` in Creator, with E10.) |
 | **Miro** (team board) | A shared whiteboard for sticky notes and sketches. | To agree on the idea and the first screen before anyone writes code. | **Open your team board.** |
-| **AI budget** | How much of FaithTech's shared AI time your team can use tonight. | It's shared fairly, so every team gets enough. | Nothing to do. Check it on this page or with `/status`. |
+| **AI budget** | How much of FaithTech's shared AI time your team can use tonight. | It's shared fairly, so every team gets enough. | Nothing to do. Check it on this page or with `/team-status`. |
+
+**Commands inside Creator** are `/team-status` (team, AI budget, time left, the live app) and `/help-me` (a help request to a person on the event team). `/inspire` (design inspiration) is coming with E10; don't name it in copy until it ships. Shipping is a request in plain words ("commit and push my changes"), not a command.
 
 **Terms to use, and terms to avoid** (in user-facing copy; engineers can keep the precise word in code):
 
@@ -170,7 +172,7 @@ Then, only where it helps someone helping you: a short **reference** (`Ref: PC-G
 | Repository creation failed | **We couldn't create your repository.** GitHub didn't respond in time. Your team's details are saved. **[Try again]** · Ref: PC-REPO-TIMEOUT |
 | AI budget at 80% | **Your team has used 80% of tonight's AI budget.** You can keep building; it's a heads-up so you can plan. |
 | AI budget used up | **Your team has used tonight's AI budget.** The AI pair-builder will pause until your event manager adds more. **[Ask for more]** |
-| Live app failed to build | **Your latest change didn't go live.** The build stopped at the "install packages" step. Your previous version is still live. In Creator, type `/ship` to see what went wrong and fix it. |
+| Live app failed to build | **Your latest change didn't go live.** The build stopped at the "install packages" step. Your previous version is still live. In Creator, say "my change didn't go live" and Claude will help you see what went wrong and fix it. |
 | Pathfinder sign-in failed | **We couldn't sign you in with Pathfinder.** This sometimes happens if the sign-in page was open too long. **[Sign in again]** |
 | Not a member of any team | **You're not on a team for this event yet.** Ask your team leader to invite you, using the email address you signed in with. |
 | Event not started | **Tonight's build hasn't started yet.** It opens at 6:30 pm. Here's what to finish before then: |

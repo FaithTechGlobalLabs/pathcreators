@@ -35,7 +35,7 @@ def steps() -> list[dict[str, Any]]:
 
 
 def test_the_new_files_are_there_and_executable() -> None:
-    for path in ("deploy/report.sh", "deploy/check-secrets.sh"):
+    for path in ("deploy/report.sh", "deploy/check-secrets.sh", "deploy/migration-advice.sh"):
         assert (TEMPLATE / path).stat().st_mode & stat.S_IXUSR, path
     assert (TEMPLATE / ".pre-commit-config.yaml").is_file()
 
@@ -55,7 +55,11 @@ def test_the_workflow_reports_scans_then_builds_and_always_reports_the_end() -> 
     # history is there for the secret scan of the pushed range.
     assert checkout["with"] == {"persist-credentials": False, "fetch-depth": 0}
     scan = next(s for s in steps() if s.get("name") == order[1])
-    assert scan["env"] == {"BEFORE": "${{ github.event.before }}"}
+    # PC_KUBECONFIG: where the last check stopped is kept in the team's namespace.
+    assert scan["env"] == {
+        "BEFORE": "${{ github.event.before }}",
+        "PC_KUBECONFIG": "${{ secrets.PC_KUBECONFIG }}",
+    }
     workflow = yaml.safe_load(WORKFLOW.read_text())
     assert workflow["permissions"] == {"contents": "read"}  # the rest only on the deploy job
     assert "workflow_dispatch" in workflow[True]
@@ -142,6 +146,132 @@ def test_the_scan_checks_the_pushed_commits_with_gitleaks_own_rules(tmp_path: Pa
     done = _scan(repo)
     assert done.returncode == 0
     assert "the files as they are now" in done.stdout
+
+
+FAKE_KUBECTL = r"""#!/usr/bin/env bash
+# A stand-in for kubectl: the ConfigMap web-secret-scan, kept in $FAKE_KUBE_STATE. It refuses
+# a kubeconfig other than the one the test handed over in PC_KUBECONFIG.
+[ "$1" = --kubeconfig ] && [ "$(cat "$2")" = "$FAKE_KUBECONFIG" ] || exit 9
+shift 2
+case "$*" in
+  "get configmap web-secret-scan -o jsonpath={.data.commit}")
+    if [ -f "$FAKE_KUBE_STATE" ]; then cat "$FAKE_KUBE_STATE"; else echo NotFound >&2; exit 1; fi ;;
+  "apply -f -") sed -n 's/^  commit: "\(.*\)"$/\1/p' >"$FAKE_KUBE_STATE" ;;
+  *) echo "unexpected: $*" >&2; exit 8 ;;
+esac
+"""
+
+
+@needs_docker
+def test_a_push_whose_run_was_skipped_is_still_checked(tmp_path: Path) -> None:
+    """GitHub drops a queued run when a newer push comes in, and BEFORE..SHA of the newer push
+    leaves out the dropped push's commits. The check starts from where the last check stopped
+    instead, recorded in the team's namespace."""
+    repo = tmp_path / "repo"
+    shutil.copytree(TEMPLATE, repo)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "kubectl").write_text(FAKE_KUBECTL)
+    (bin_dir / "kubectl").chmod(0o755)
+    state = tmp_path / "record"
+    kube = {
+        "PC_KUBECONFIG": "apiVersion: v1  # " + secrets.token_hex(8),
+        "FAKE_KUBE_STATE": str(state),
+        "PATH": f"{bin_dir}:{os.environ['PATH']}",
+    }
+    kube["FAKE_KUBECONFIG"] = kube["PC_KUBECONFIG"]
+
+    def scan(before: str) -> subprocess.CompletedProcess[str]:
+        return _scan(repo, BEFORE=before, GITHUB_SHA=_git(repo, "rev-parse", "HEAD"), **kube)
+
+    _git(repo, "init", "-q", "-b", "main")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "template")
+    first = _git(repo, "rev-parse", "HEAD")
+    done = scan("0" * 40)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "the whole history (no earlier check recorded)" in done.stdout
+    assert state.read_text().strip() == first
+
+    # Push 1 commits a token; GitHub drops its run. Push 2 is harmless.
+    leaked = "ghp_" + secrets.token_hex(18)
+    (repo / "app" / "settings.py").write_text(f'TOKEN = "{leaked}"\n')
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "push 1")
+    skipped = _git(repo, "rev-parse", "HEAD")
+    (repo / "app" / "settings.py").write_text(f'TOKEN = "{leaked}"\n# more\n')
+    _git(repo, "commit", "-q", "-am", "push 2")
+    done = scan(skipped)  # BEFORE..SHA alone would only see push 2's change
+    assert done.returncode == 1, done.stdout
+    assert f"the commits since the last check ({first[:7]}.." in done.stdout
+    assert "github-pat" in done.stdout
+    assert leaked not in done.stdout + done.stderr
+    # Recorded although it found something: next time only new commits, plus the files.
+    assert state.read_text().strip() == _git(repo, "rev-parse", "HEAD")
+
+    # A new push that leaves the token in the files still stops.
+    (repo / "README.md").write_text("changed\n")
+    _git(repo, "commit", "-q", "-am", "unrelated")
+    assert scan(_git(repo, "rev-parse", "HEAD~1")).returncode == 1
+    # Taking it out deploys again (it stays in the history: whoever made it replaces it).
+    _git(repo, "rm", "-q", "app/settings.py")
+    _git(repo, "commit", "-q", "-m", "remove")
+    done = scan(_git(repo, "rev-parse", "HEAD~1"))
+    assert done.returncode == 0, done.stdout
+    done = scan("")  # Run workflow: nothing new since the last check, just the files
+    assert done.returncode == 0, done.stdout
+    assert "no new commits since the last check" in done.stdout
+
+    # A record that isn't in this history (rewritten): the whole history, which still holds
+    # the old token once; recorded, so the push after goes through.
+    state.write_text("f" * 40)
+    done = scan("")
+    assert done.returncode == 1
+    assert "the whole history (no earlier check recorded)" in done.stdout
+    assert scan("").returncode == 0
+
+
+# What app/migrate.py says, and the last line of the deploy for it.
+ADVICE = [
+    (
+        "ERROR migrations/002_add_requests.sql failed, so nothing in it was kept:\n"
+        '  syntax error at or near ";" (error 42601)',
+        "fix the file it names in migrations/ (don't add a new one",
+    ),
+    (
+        "ERROR migrations/001_create_visits.sql was changed after it ran on this database.",
+        "put it back exactly as it was, and make your change in a new file",
+    ),
+    (
+        "ERROR migrations/002_add_requests.sql has already run on this database, but the file"
+        " is gone. Put it back exactly as it was",
+        "put it back exactly as it was, and make your change in a new file",
+    ),
+    (
+        "ERROR migrations/002_a.sql and migrations/002_b.sql have the same number (2). Give the"
+        " newer one the next free number.",
+        "Do what the migration says above",
+    ),
+]
+
+
+@pytest.mark.parametrize(("said", "advice"), ADVICE, ids=["failed", "changed", "gone", "other"])
+def test_a_failed_migration_ends_with_advice_for_what_it_said(said: str, advice: str) -> None:
+    migrate = (TEMPLATE / "app" / "migrate.py").read_text()
+    for marker in ("failed, so nothing in it was kept", "was changed after it ran", "file is gone"):
+        assert marker in migrate, marker  # the advice keys on migrate.py's own words
+    done = subprocess.run(
+        ["bash", "deploy/migration-advice.sh"],  # noqa: S607
+        cwd=TEMPLATE,
+        input=said,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert advice in done.stdout
+    deploy = (TEMPLATE / "deploy" / "deploy.sh").read_text()
+    assert '"$logs" | deploy/migration-advice.sh' in deploy
+    assert "or add a new one" not in deploy
 
 
 def test_the_docs_name_the_settings_and_never_hold_values() -> None:

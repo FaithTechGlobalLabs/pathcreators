@@ -8,7 +8,8 @@
 # 2. Writes faithtech-plugin_<version>.tar.gz, reproducibly (sorted, fixed owner and time). If
 #    skill/faithtech/ holds a SKILL.md (the FaithTech skill, E09), it is bundled as
 #    skills/faithtech/, with the plugin's version written into its frontmatter
-#    (metadata.version) and without OUTLINE.md.
+#    (metadata.version) and without the files written for people, which
+#    skill/faithtech/.not-for-claude lists (the outline, the review pack, the dry runs).
 #    Bundles of other versions already in out-dir stay, so an event can stay pinned to one.
 # 3. Rewrites SHA256SUMS ("version <this version>", then a line per bundle) and signs it with
 #    the Creator release key (RSA, SHA-256, PKCS#1 v1.5), exactly like cli/release/build-local.sh,
@@ -43,10 +44,11 @@ mkdir -p "$stage/faithtech"
 if [ -f "$repo/skill/faithtech/SKILL.md" ]; then
   # The FaithTech skill (E09.S1) ships at the plugin's version: its frontmatter's
   # metadata.version ("source" in the repository) becomes $version, which "creator doctor"
-  # checks. OUTLINE.md is for the people who review the skill, not for Claude.
+  # checks. The files in .not-for-claude are for the people who review the skill, not for
+  # Claude; the skill-facts and demo tests read the same list.
   skill="$stage/faithtech/skills/faithtech"
   mkdir -p "$skill"
-  (cd "$repo/skill/faithtech" && tar -cf - --exclude=OUTLINE.md .) | tar -xf - -C "$skill"
+  (cd "$repo/skill/faithtech" && tar -cf - -X .not-for-claude .) | tar -xf - -C "$skill"
   awk -v v="$version" '
     NR == 1 { fm = ($0 == "---") }
     fm && NR > 1 && $0 == "---" { fm = 0 }

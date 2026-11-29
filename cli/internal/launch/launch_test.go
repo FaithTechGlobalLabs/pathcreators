@@ -232,7 +232,7 @@ func TestSessionStartWelcomesAndAdjustsToSkillLevel(t *testing.T) {
 	var buf bytes.Buffer
 	SessionStart(&buf, HookInput{Source: "startup"}, Result{Status: s}, now)
 	ctx, msg := hookContext(t, buf.String())
-	for _, want := range []string{"The builder is Maya", "ask who this is for and why it matters to them", `"A prayer wall."`, "never built software before", "/team-status"} {
+	for _, want := range []string{"The builder is Maya", "ask who this is for and why it matters to them", `"A prayer wall."`, "never built software before", "/team-status", "use the faithtech skill (faithtech:faithtech)"} {
 		if !strings.Contains(ctx, want) {
 			t.Errorf("context lacks %q: %s", want, ctx)
 		}
@@ -244,13 +244,13 @@ func TestSessionStartWelcomesAndAdjustsToSkillLevel(t *testing.T) {
 	buf.Reset()
 	SessionStart(&buf, HookInput{Source: "resume"}, Result{Status: s}, now)
 	ctx, msg = hookContext(t, buf.String())
-	if !strings.Contains(ctx, "experienced builder") || !strings.Contains(ctx, "don't repeat a full welcome") || msg != "" {
+	if !strings.Contains(ctx, "experienced builder") || !strings.Contains(ctx, "don't repeat a full welcome") || !strings.Contains(ctx, "faithtech skill") || msg != "" {
 		t.Fatalf("resume: %q %q", ctx, msg)
 	}
 	buf.Reset()
 	SessionStart(&buf, HookInput{}, Result{}, now)
-	if ctx, _ := hookContext(t, buf.String()); !strings.Contains(ctx, "who this is for") {
-		t.Fatal("without a status, still the purpose question")
+	if ctx, _ := hookContext(t, buf.String()); !strings.Contains(ctx, "who this is for") || !strings.Contains(ctx, "faithtech skill") {
+		t.Fatal("without a status, still the purpose question and the skill")
 	}
 }
 

@@ -72,7 +72,8 @@ until k rollout status deployment/web --timeout=10s >/dev/null 2>&1; do
     if k rollout undo deployment/web >/dev/null 2>&1; then
       echo "Rolled back to the previous version."
     fi
-    echo "Fix the file it names in migrations/ (or add a new one), then push again."
+    # What to do depends on what the migration said (deploy/migration-advice.sh).
+    printf '%s\n' "$logs" | deploy/migration-advice.sh
     exit 1
   fi
   if [ "$SECONDS" -ge "$deadline" ]; then

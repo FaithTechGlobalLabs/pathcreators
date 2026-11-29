@@ -487,6 +487,8 @@ async def _demo(
     scan = run.step("Check that no passwords or keys are in the code")
     assert scan.code == 1
     assert "github-pat" in scan.output
+    # Checked from where the last check stopped (recorded in the namespace), not BEFORE.
+    assert "the commits since the last check" in scan.output, scan.output
     assert leaked not in scan.output
     assert not run.step("Build and deploy").ran
     assert "PathCreators knows: failed" in run.step("Tell PathCreators how it went").output

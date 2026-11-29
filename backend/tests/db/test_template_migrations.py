@@ -148,6 +148,28 @@ async def test_what_a_team_may_not_do_fails_the_whole_file_with_a_hint(
     assert await applied(team) == ["001_create_visits.sql"]
 
 
+async def test_a_not_null_column_on_a_table_with_rows_fails_with_a_hint_and_can_be_fixed(
+    team: Team,
+) -> None:
+    # It passes on an empty laptop table and fails live, where the table has rows (E09.S2).
+    assert team.migrate().returncode == 0
+    await team.fetch("INSERT INTO visits DEFAULT VALUES RETURNING id")
+    team.add("002_add_visit_page.sql", "ALTER TABLE visits ADD COLUMN page text NOT NULL;\n")
+    done = team.migrate()
+    assert done.returncode == 1
+    assert "contains null values (error 23502)" in done.stderr
+    assert "NOT NULL DEFAULT" in done.stderr
+    # The file never ran, so fixing that same file is the way out.
+    team.add(
+        "002_add_visit_page.sql",
+        "ALTER TABLE visits ADD COLUMN page text NOT NULL DEFAULT '/';\n",
+    )
+    fixed = team.migrate()
+    assert fixed.returncode == 0, fixed.stderr
+    assert [r["page"] for r in await team.fetch("SELECT page FROM visits")] == ["/"]
+    assert await applied(team) == ["001_create_visits.sql", "002_add_visit_page.sql"]
+
+
 async def test_an_edited_file_that_already_ran_is_refused(team: Team) -> None:
     assert team.migrate().returncode == 0
     first = team.repo / "migrations" / "001_create_visits.sql"

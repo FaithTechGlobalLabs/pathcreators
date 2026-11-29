@@ -1,9 +1,12 @@
 # FaithTech skill: outline and pedagogy (E09.S1.T1)
 
-> **Status: draft for FaithTech's review. Not yet agreed.**
-> SKL-03 needs FaithTech to approve this outline and the skill's content (E09.S2.T2). Until they
-> sign it off, the skill ships as written here, by the PathCreators team. **This is a go-live
-> item.**
+> **Status: pending FaithTech approval.**
+> Revised after two structured persona walkthroughs (E09.S2.T1, see
+> [`dry-runs/`](dry-runs/README.md)). SKL-03 needs FaithTech to approve this outline and the
+> skill's content: the review pack is [`REVIEW-REQUEST.md`](REVIEW-REQUEST.md) (E09.S2.T2).
+> Until they sign it off, the skill ships as written here, by the PathCreators team. Real dry
+> runs with builders ([`dry-runs/PROTOCOL.md`](dry-runs/PROTOCOL.md)) and the sign-off are
+> **go-live items**.
 >
 > This file is for the people who review and change the skill. Claude never reads it: the
 > plugin bundle leaves it out (`creator-plugin/package.sh`). Claude reads `SKILL.md` and the
@@ -30,7 +33,7 @@ back (a failed deploy goes back to build).
 | 1 | **Idea** | One sentence: who this is for and why it matters to them, written in `docs/PLAN.md` | `idea.md` |
 | 2 | **Plan** | The one thing it must do tonight, and a short "later" list, in `docs/PLAN.md` | `plan.md` |
 | 3 | **Design** | The first screen described in words (and sketched on the team's Miro board if they like) | `design.md` |
-| 4 | **Build** | That screen working on their laptop (`docker compose up --build`) | `build.md` |
+| 4 | **Build** | That screen working on their laptop (`docker compose up --build -d`) | `build.md` |
 | 5 | **Commit** | The change saved and sent to the team (`git commit`, `git push` to `main`) | `ship.md` |
 | 6 | **Deploy** | The change live at the team's address, and a moment to ask "who will this help?" | `ship.md` |
 
@@ -86,13 +89,19 @@ never print a secret.
 - **Show, then explain, then check.** Do one small thing, show it working, explain it in one or
   two sentences, then ask one short question to check it landed.
 - **Small wins, often.** The first win should come in minutes: the starter app running on their
-  laptop, then one word on the page changed by them.
+  laptop (started while the idea is still being talked through), then one word on the page
+  changed by them.
 - **Smallest useful version first.** One screen that helps one person tonight beats five
   screens that half-work. Everything else goes on the "later" list.
 - **Let the team own it.** Their words in `docs/PLAN.md`, their names in commit messages, their
   decisions in "What we decided".
 - **Calm when it breaks.** A failed deploy is normal. The previous version stays live. Read the
   error together, fix one thing, push again.
+- **Care for the people in the data.** The live app is public. Prayer requests, health,
+  addresses and children's details need care from the first screen: names optional, no
+  contact details on screen, and a line saying who can see what.
+- **Lost is normal.** When a builder feels lost, stop adding, say where they are and what
+  works, and offer one small step.
 - **Hand over to a person when needed.** `/help-me` reaches the event team. Claude says so the
   moment it is stuck on something outside the repository (an invite, the AI budget, the
   database size).
@@ -133,8 +142,12 @@ To change the skill: edit the files here, bump the plugin version, run
 
 ## Open questions for FaithTech (E09.S2)
 
+These are asked, with others, in [`REVIEW-REQUEST.md`](REVIEW-REQUEST.md).
+
 1. Is the Create Cycle language (Lament, Discern, Build, Steward) welcome inside the build, or
    should it stay in Pathfinder's program and the welcome only?
 2. How explicit should faith language be in the closing moment after a deploy? The draft asks
    "who will this help?" and leaves prayer or reflection to the team.
 3. Should the skill suggest a short team pause (a check-in, not a quiz) between stages?
+4. What should Claude say when an app holds sensitive personal or pastoral information, such
+   as prayer requests, on a public address?

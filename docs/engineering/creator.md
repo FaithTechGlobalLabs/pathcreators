@@ -78,7 +78,7 @@ runs Claude Code`.
 | --- | --- |
 | `output-styles/faithtech.md` | the FaithTech voice for new builders: purpose first, plain words, say what you'll do, explain after, hand back control |
 | `output-styles/faithtech-experienced.md` | the same values, terse |
-| `hooks/hooks.json` → `creator hook session-start` | welcome by first name, team, time and budget; the purpose question (reflecting the team's project summary); guidance for the builder's skill level |
+| `hooks/hooks.json` → `creator hook session-start` | welcome by first name, team, time and budget; the purpose question (reflecting the team's project summary); guidance for the builder's skill level; names the faithtech skill so Claude loads it from the first turn (E09.S2) |
 | `hooks/hooks.json` → `creator hook prompt` | every 8 prompts or 45 minutes, a gentle purpose reminder; once each, a note at 30 and 10 minutes left and when the AI budget is nearly used |
 | `hooks/hooks.json` → `creator hook session-end` | the stop time for the session log |
 | `skills/team-status` | `/team-status`: team, time left, AI budget, live app, repository, team page |

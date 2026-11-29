@@ -596,7 +596,15 @@ def test_demo_maya_is_guided_by_the_faithtech_skill(demo: Demo) -> None:
     assert plugin_version(installed) == VERSION
     skill_dir = installed / "skills" / "faithtech"
     shipped = sorted(p.name for p in skill_dir.iterdir())
-    assert shipped == sorted(p.name for p in SKILL_SRC.iterdir() if p.name != "OUTLINE.md")
+    # Left out: the files for people, listed once for package.sh and the tests.
+    for_people = {
+        line.strip().removeprefix("./")
+        for line in (SKILL_SRC / ".not-for-claude").read_text().splitlines()
+        if line.strip()
+    }
+    assert {"OUTLINE.md", "REVIEW-REQUEST.md", "dry-runs"} <= for_people
+    assert shipped == sorted(p.name for p in SKILL_SRC.iterdir() if p.name not in for_people)
+    assert {"SKILL.md", "idea.md", "troubleshooting.md"} <= set(shipped)
     assert f'  version: "{VERSION}"' in (skill_dir / "SKILL.md").read_text()
     # Claude may read the skill's topic files without asking: exactly that folder, no wider.
     # Creator's folder is reached through a symlink here, so the rule names the folder both as

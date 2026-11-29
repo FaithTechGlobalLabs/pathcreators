@@ -1,4 +1,4 @@
-# The FaithTech skill (E09.S1)
+# The FaithTech skill (E09.S1, E09.S2)
 
 The FaithTech skill guides a team from idea to a live app (idea → plan → design → build →
 commit → deploy) in the FaithTech voice, adapting to the builder's skill level, and knows the
@@ -13,10 +13,22 @@ INS-04).
 | `skill/faithtech/{idea,plan,design,build,ship}.md` | One topic file per stage, read when the team reaches it |
 | `skill/faithtech/environment.md` | The template's commands and rules in short, pointing to the team repo's own `README.md` / `CLAUDE.md` for detail |
 | `skill/faithtech/troubleshooting.md` | Each deploy failure message from `deploy/*.sh` and `app/migrate.py`, with what to do |
-| `skill/faithtech/OUTLINE.md` | The pedagogy and outline for FaithTech's review. Not shipped to Claude |
+| `skill/faithtech/OUTLINE.md` | The pedagogy and outline for FaithTech's review. Status: pending FaithTech approval. Not shipped to Claude |
+| `skill/faithtech/dry-runs/` | E09.S2: the CHANGELOG of skill revisions, two persona walkthroughs (a new builder, an experienced one) and the protocol for real dry runs with builders (`PROTOCOL.md`) |
+| `skill/faithtech/REVIEW-REQUEST.md` | E09.S2: the ready-to-send content review pack for FaithTech, with the sign-off checklist |
 
 When `templates/team-repo/` changes (commands, deploy messages, migration rules, size limits),
 update `environment.md` and `troubleshooting.md` with it.
+`backend/tests/unit/test_faithtech_skill_facts.py` catches the drift it can see: links and
+anchors, the template paths the skill names, the messages it quotes, a set of platform facts
+(port, health check, what goes into the image, limits), the migration and laptop rules in the
+template's own `CLAUDE.md`, and a size budget for the files Claude reads. It reads text: it
+can't tell whether advice is good, so a template change still needs a person to reread
+`environment.md` and `troubleshooting.md`.
+
+`OUTLINE.md`, `dry-runs/` and `REVIEW-REQUEST.md` are for people. They are listed once, in
+`skill/faithtech/.not-for-claude`: `package.sh` leaves them out of the bundle with it, and the
+facts test and the demo read the same list.
 
 ## Versions
 
@@ -30,8 +42,25 @@ the plugin's version. The event pin (`PATHCREATORS_CREATOR_PLUGIN_EVENT_PINS`, s
 To release a change: edit the skill, bump `version` in `creator-plugin/.claude-plugin/plugin.json`,
 run `creator-plugin/package.sh`, then pin the events that should get it.
 
-The plugin is at **1.1.0**, the first version with the skill (E06.S6 shipped 1.0.0 without it).
-Tests read the version from `plugin.json`; never hard-code it.
+The plugin is at **1.2.2**: the skill as revised after the E09.S2 walkthroughs and their
+review (see `skill/faithtech/dry-runs/README.md`), without the review files in the bundle.
+1.1.0 was the first version with the skill, and E06.S6 shipped 1.0.0 without it. Tests read
+the version from `plugin.json`; never hard-code it.
+
+## Approval and dry runs (E09.S2)
+
+Under ADR-011 nobody could be contacted during the build, so E09.S2 did what it could locally:
+
+- **Dry runs, written, not with people:** two structured persona walkthroughs of the skill end
+  to end, each with a failed deploy, a failed migration and an "I'm stuck" moment, in
+  `skill/faithtech/dry-runs/`. They stand in for real dry runs; they don't replace them. Their
+  31 findings, and the fixes from the story's review, are in the CHANGELOG there (plugin
+  1.2.2). Four of the template behaviours they rely on were checked by running a copy of the
+  template; the rest were checked by reading it.
+- **Go-live:** real dry runs with one new and one experienced builder, run with
+  `skill/faithtech/dry-runs/PROTOCOL.md`; FaithTech's sign-off, by sending
+  `skill/faithtech/REVIEW-REQUEST.md`. Until then `OUTLINE.md` says "pending FaithTech
+  approval".
 
 **Repair.** When Creator installs a bundle it writes a receipt beside the marketplace manifest
 (`plugins/.claude-plugin/faithtech-installed.json`: the bundle's SHA-256 and every file's). The
@@ -74,7 +103,7 @@ prompt must pick the FaithTech skill for builders' usual words ("where do I star
 "put my app live", "my deploy failed") and `team-status` for "how much AI budget is left".
 
 ```
-cd backend && uv run pytest tests/db/test_faithtech_skill_demo.py tests/unit/test_faithtech_skill_trigger.py -v -s
+cd backend && uv run pytest tests/db/test_faithtech_skill_demo.py tests/unit/test_faithtech_skill_trigger.py tests/unit/test_faithtech_skill_facts.py -v -s
 ```
 
 ## Reading topic files

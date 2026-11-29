@@ -18,6 +18,7 @@ import {
   type SkillLevel,
 } from './api'
 import { CheckboxChoices, RadioChoices } from './ChoiceList'
+import { linkClass } from '../teams/format'
 import { DeviceFlag } from './DeviceFlag'
 import { ROLES, SKILL_LEVELS } from './labels'
 
@@ -249,6 +250,27 @@ export function DeviceStep({ teamId, intake, onNext, onBack }: StepProps) {
         </Alert>
       )}
       {value && <DeviceFlag device={chosen} isBuilder={builder} />}
+      {builder && value && chosen?.support !== 'unsupported' && (
+        <Alert variant="info" data-testid="docker-note">
+          <AlertTitle>Before the event: install Docker</AlertTitle>
+          <AlertDescription>
+            <p>
+              Install Docker Desktop (Mac or Windows) or Docker Engine (Linux) on this laptop. It
+              runs your team&rsquo;s app on your laptop, so you can try each change before it goes
+              live. It&rsquo;s a big download, so do it at home, not on the event&rsquo;s Wi-Fi:{' '}
+              <a
+                href="https://docs.docker.com/get-docker/"
+                target="_blank"
+                rel="noreferrer"
+                className={linkClass}
+              >
+                Get Docker
+              </a>
+              .
+            </p>
+          </AlertDescription>
+        </Alert>
+      )}
     </StepFrame>
   )
 }

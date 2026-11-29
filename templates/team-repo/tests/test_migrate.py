@@ -1,8 +1,10 @@
 """Checks for the migration files and the rules around them:  python -m unittest"""
 
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from app.migrate import MIGRATIONS, MigrationError, explain, load, pending, transaction_control
 
@@ -120,6 +122,33 @@ class ExplainTest(unittest.TestCase):
             {"C": "25006", "M": "cannot execute CREATE TABLE in a read-only transaction"}
         )
         self.assertIn("size limit", explain(error))
+
+    def test_a_not_null_column_on_a_table_with_rows_says_what_to_do(self) -> None:
+        error = Exception(
+            {"C": "23502", "M": 'column "prayed" of relation "requests" contains null values'}
+        )
+        sql = "ALTER TABLE requests ADD COLUMN prayed boolean NOT NULL;"
+        live_url = {"DATABASE_URL": "postgresql://h/db?sslmode=verify-full"}
+        with mock.patch.dict(os.environ, live_url):
+            live = explain(error, sql)
+        self.assertIn("contains null values", live)
+        self.assertIn("NOT NULL DEFAULT", live)
+        self.assertIn("on your team's database", live)
+        self.assertIn("fix it (don't add a new one)", live)
+        with mock.patch.dict(os.environ, {"DATABASE_URL": "postgresql://h/db?sslmode=disable"}):
+            self.assertIn("on your laptop's database", explain(error, sql))
+
+    def test_set_not_null_on_empty_values_says_to_fill_them_first(self) -> None:
+        error = Exception({"C": "23502", "M": 'column "name" of relation "r" contains null values'})
+        text = explain(error, "ALTER TABLE r ALTER COLUMN name SET NOT NULL;")
+        self.assertIn("Fill in the empty values first", text)
+        self.assertNotIn("NOT NULL DEFAULT", text)
+
+    def test_an_insert_without_a_value_says_to_give_one(self) -> None:
+        message = 'null value in column "text" of relation "r" violates not-null constraint'
+        error = Exception({"C": "23502", "M": message})
+        text = explain(error, "INSERT INTO r (id) VALUES (1);")
+        self.assertIn("value in the INSERT or UPDATE", text)
 
     def test_a_statement_that_runs_too_long_says_what_to_do(self) -> None:
         error = Exception({"C": "57014", "M": "canceling statement due to statement timeout"})

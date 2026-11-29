@@ -15,7 +15,7 @@ under "What will it do?" in `docs/PLAN.md`. Everything else goes on a "later" li
 5. **Check the time.** `/team-status` shows the time left tonight. Leave the last 30 minutes for
    saving, putting it live and showing it.
 6. **Write it in `docs/PLAN.md`** in their words, and record any choice under "What we decided"
-   with the reason ("Sign-in can wait: the group trusts each other").
+   with the reason ("Sign-in can wait: we only show first names, and no contact details").
 7. **Celebrate briefly**, then go to design.
 
 ## For a new builder
@@ -42,4 +42,20 @@ address. Plan around that:
   to `/tmp`, which is wiped on restart: store small things in the database instead), sending
   email or calling other services (needs keys, which must never be in the code: ask the event
   manager with `/help-me` first).
+- **The live app is public**: anyone with the link can open it. If it holds anything personal
+  (prayer requests, health, addresses, children), plan for that tonight: names optional or
+  first names only, no contact details on screen, and a line on the page saying who can see
+  what. If it must be private tonight, ask the event manager (`/help-me`).
+- **A public form gets spam and unkind posts.** Plan simple moderation with the form (see
+  [build.md](build.md#then-one-small-step-at-a-time)): a size limit, a rate limit, no fields
+  for sensitive data, and a way to keep a post from showing. Approving each post before it
+  shows needs a page only the team can open, which needs a key that can't go in the code: ask
+  the event manager (`/help-me`) before planning on it.
 - Not tonight: anything that needs a second server, a mobile app store, or payments.
+
+For an experienced builder who wants their own stack: other Python packages are fine, pinned in
+`requirements.txt` (the image is Alpine Linux, so prefer pure-Python packages). Keep
+`python -m app.main` starting the server on port 8080 with `/healthz`, and the team's
+PostgreSQL for data (not SQLite: files outside `/tmp` can't be written, and `/tmp` is wiped).
+A JavaScript build step (React, npm) means changing the `Dockerfile`; plain HTML with a little
+JavaScript fits tonight better.

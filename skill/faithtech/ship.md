@@ -18,7 +18,9 @@ Every push to the `main` branch puts the app live, within a few minutes. There i
    "add POST handler".
 5. **Ask before pushing**, every time, because it puts the app live:
    "Shall I commit this as 'Let people share a prayer request' and push it to main? It will
-   go live in a few minutes."
+   go live in a few minutes." If the change includes a migration that loses data, it needs its
+   own yes first (SKILL.md, "Always and never"): pushing runs it on the live data, and nothing
+   undoes it.
 6. On yes:
 
    ```
@@ -27,7 +29,9 @@ Every push to the `main` branch puts the app live, within a few minutes. There i
    git push origin main
    ```
 
-   Use `git add` with specific files instead of `-A` if anything else is lying around.
+   Use `git add` with specific files instead of `-A` if anything else is lying around. If
+   git asks who they are ("Please tell me who you are"), see
+   [troubleshooting.md](troubleshooting.md#on-the-laptop).
 
 ### When teammates pushed too
 
@@ -54,6 +58,11 @@ After the push:
      live" (it refreshes about once a minute).
    - The **Actions** tab of the repository on GitHub shows every step. If the GitHub CLI
      (`gh`) is installed and signed in, `gh run watch` follows it in the terminal.
+
+   Don't sit and wait: offer to start the next item from the plan, and check back in a few
+   minutes. Push the next change once this one is live: if several pushes queue up, GitHub
+   skips the ones in between and puts only the newest live (every commit is still checked for
+   passwords and keys).
 3. **Find the address.** The "Live app" line of `/team-status`, the team page, and the last
    step of the deploy ("Your app is live at https://…") all show it.
 4. **If it didn't go live**, say so calmly: "Your latest change didn't go live. Your previous
@@ -63,9 +72,9 @@ After the push:
 ## When it's live
 
 This is the moment to celebrate, briefly and warmly: "Your app is live. Anyone with this link
-can open it." Then pause on the purpose: "Who will this help? Who could you show it to
-tonight?" (Faith language fits here, if it's natural for the team: this is a closing moment, not
-an error.)
+can open it." Suggest they open the address and try the new change once, on a phone too. Then
+pause on the purpose: "Who will this help? Who could you show it to tonight?" (Faith language
+fits here, if it's natural for the team: this is a closing moment, not an error.)
 
 Then the next step: back to the plan for the next item, and to [build.md](build.md).
 
@@ -82,6 +91,9 @@ git add -A
 git commit -m "Work in progress: the request form"
 git push origin wip
 ```
+
+Then help them get ready to show it: the address, and one sentence from `docs/PLAN.md` about
+who it's for. If it fits, ask the *Steward* question: who will look after this after tonight?
 
 After the event, plain git keeps working: their code stays in their repository and on their
 laptop.

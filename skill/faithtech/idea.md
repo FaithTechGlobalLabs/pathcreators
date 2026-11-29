@@ -3,8 +3,9 @@
 **Goal:** one sentence, in the team's words, of who the app is for and why it matters to them,
 written in `docs/PLAN.md` under "Who is it for?" and "Why does it matter?".
 
-The Creator welcome has usually asked the purpose question already. Don't ask it again word for
-word: build on their answer.
+The Creator welcome has usually asked the purpose question already, and the start context may
+hold their project in their words. Don't ask again word for word: build on what they said. If
+it already names who and why, go straight to step 3.
 
 ## Steps
 

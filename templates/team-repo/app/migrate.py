@@ -217,14 +217,51 @@ def pending(migrations: list[Migration], applied: dict[str, str]) -> list[Migrat
     return todo
 
 
-def explain(exc: BaseException) -> str:
-    """A database error in plain words, with a hint for the common ones."""
+def on_laptop() -> bool:
+    """True for the database docker compose starts on a laptop (it needs no encryption), False
+    for the team's database on the internet."""
+    return "sslmode=disable" in os.environ.get("DATABASE_URL", "")
+
+
+ADD_COLUMN_NOT_NULL = re.compile(r"\bADD\s+(?:COLUMN\s+)?[^;]*\bNOT\s+NULL\b", re.I)
+SET_NOT_NULL = re.compile(r"\bSET\s+NOT\s+NULL\b", re.I)
+
+
+def not_null_hint(message: str, sql: str) -> str:
+    """Error 23502 (a NOT NULL column without a value), by what the migration did."""
+    if "violates not-null constraint" in message:
+        return (
+            "A row is being saved without a value for a NOT NULL column. Give that column a"
+            " value in the INSERT or UPDATE, or give the column a DEFAULT."
+        )
+    where = (
+        "This table already has rows on your laptop's database."
+        if on_laptop()
+        else "This table already has rows on your team's database. On your laptop it may have"
+        " been empty, which is why it worked there."
+    )
+    if SET_NOT_NULL.search(sql) and not ADD_COLUMN_NOT_NULL.search(sql):
+        fix = (
+            "Fill in the empty values first, in the same file (UPDATE ... SET <column> = ..."
+            " WHERE <column> IS NULL), then SET NOT NULL."
+        )
+    else:
+        fix = (
+            "Give the new column a starting value (ADD COLUMN ... NOT NULL DEFAULT ...), or"
+            " leave out NOT NULL."
+        )
+    return f"{where} {fix} Nothing in this file ran, so fix it (don't add a new one)."
+
+
+def explain(exc: BaseException, sql: str = "") -> str:
+    """A database error in plain words, with a hint for the common ones. ``sql`` is the
+    migration that caused it, when there is one: some hints depend on what it did."""
     details: dict[str, Any] = {}
     if exc.args and isinstance(exc.args[0], dict):
         details = exc.args[0]
     message = details.get("M") or str(exc)
     code = details.get("C", "")
-    hint = HINTS.get(code, "")
+    hint = not_null_hint(message, sql) if code == "23502" else HINTS.get(code, "")
     return f"{message} (error {code})" + (f"\n  What to do: {hint}" if hint else "")
 
 
@@ -319,7 +356,7 @@ def _run(con: Any, migrations: list[Migration], lock_timeout: str) -> list[str]:
             )
             con.run("COMMIT")
         except Exception as exc:
-            reason = explain(exc)
+            reason = explain(exc, migration.sql)
             try:
                 con.run("ROLLBACK")
             except Exception:  # noqa: S110 - the connection is gone: nothing was kept anyway
