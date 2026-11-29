@@ -371,14 +371,14 @@
         "E01.S2"
       ],
       "zones": [],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E02.S3.T1",
           "title": "GitHub App spike: template repo creation, invite by username, accept webhook, collaborator limits → ADR-004",
           "estimate_days": 1.5,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E02.S3.T2",
@@ -387,7 +387,7 @@
           "deps": [
             "E02.S3.T1"
           ],
-          "status": "todo"
+          "status": "done"
         }
       ]
     },
