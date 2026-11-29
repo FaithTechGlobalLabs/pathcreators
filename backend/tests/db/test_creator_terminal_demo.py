@@ -62,6 +62,10 @@ TAG = uuid.uuid4().hex[:6]
 POOL_KEY_NAME = f"anthropic-pool-{TAG}"  # a credential name, not a key
 UPSTREAM = f"anthropic-crt-{TAG}"
 REPO_NAME = f"lamplight-{TAG}"
+# The FaithTech plugin's version, as creator-plugin/package.sh packages it.
+PLUGIN_VERSION = json.loads(
+    (REPO / "creator-plugin" / ".claude-plugin" / "plugin.json").read_text()
+)["version"]
 PROJECT = "A prayer-request wall for our church's youth group, so nobody's request gets lost."
 
 pytestmark = pytest.mark.skipif(
@@ -406,7 +410,7 @@ def test_demo_maya_types_creator(demo: Demo) -> None:
     setup = creator(demo, "setup", "--yes")
     assert setup.returncode == 0, setup.stdout + setup.stderr
     assert "Install the FaithTech plugin for Claude Code" in setup.stdout
-    assert "FaithTech plugin v1.0.0 installed." in setup.stdout
+    assert f"FaithTech plugin v{PLUGIN_VERSION} installed." in setup.stdout
     settings = json.loads((demo.home / ".claude" / "settings.json").read_text())
     assert settings["enabledPlugins"] == {"faithtech@pathcreators": True}
     marketplace = settings["extraKnownMarketplaces"]["pathcreators"]["source"]
@@ -415,8 +419,8 @@ def test_demo_maya_types_creator(demo: Demo) -> None:
     assert (plugins_dir / "faithtech" / ".claude-plugin" / "plugin.json").is_file()
     doctor = creator(demo, "doctor")
     assert (
-        "FaithTech plugin and skill v1.0.0 (tonight's version), for Creator and plain claude"
-        in (doctor.stdout)
+        f"FaithTech plugin and skill v{PLUGIN_VERSION} (tonight's version), for Creator and"
+        " plain claude" in (doctor.stdout)
     ), doctor.stdout
 
     # Her team's code is already on her laptop, where E07.S3's setup step clones it.
@@ -464,12 +468,12 @@ def test_demo_maya_types_creator(demo: Demo) -> None:
     assert "runs Claude Code" in err
     assert "powered by" not in err.lower()
     assert "no built-in release key" not in err, "the built-in key is used"
-    assert "✓ FaithTech plugin v1.0.0 (tonight's version)." in err
+    assert f"✓ FaithTech plugin v{PLUGIN_VERSION} (tonight's version)." in err
     assert f"✓ Team code: ~/PathCreators/{REPO_NAME}" in err
     assert init["cwd"] == str(clone), "Claude Code starts in the team repository"
     faithtech = [p for p in init["plugins"] if p["name"] == "faithtech"]
     assert len(faithtech) == 1, init["plugins"]
-    assert faithtech[0]["version"] == "1.0.0", init["plugins"]
+    assert faithtech[0]["version"] == PLUGIN_VERSION, init["plugins"]
     assert faithtech[0]["path"] == str(plugins_dir / "faithtech"), "the pinned copy, loaded once"
     assert init["output_style"] == "faithtech:FaithTech", "the style for a new builder"
     assert {"faithtech:team-status", "faithtech:help-me"} <= set(init["slash_commands"])

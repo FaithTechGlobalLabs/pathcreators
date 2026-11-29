@@ -19,6 +19,8 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -45,7 +47,104 @@ const (
 	maxUnpacked   = 50 << 20
 	maxFiles      = 2000
 	marketplaceJS = ".claude-plugin/marketplace.json"
+	// receiptJS records what Creator installed: the bundle's checksum and each file's, so
+	// setup can tell a damaged or different plugin from the expected one (E09.S1). It sits
+	// beside the marketplace manifest, outside the plugin folder Claude Code loads.
+	receiptJS = ".claude-plugin/faithtech-installed.json"
 )
+
+// PluginReceipt is what Creator installed into its plugin folder.
+type PluginReceipt struct {
+	Version string            `json:"version"`
+	SHA256  string            `json:"bundle_sha256"`
+	Files   map[string]string `json:"files"` // slash path inside the plugin folder -> sha256
+}
+
+// RecordInstall writes the receipt for the plugin now in creatorDir: version, the checksum of
+// the bundle it came from, and a checksum of every file in it.
+func RecordInstall(creatorDir, version, bundleSHA256 string) error {
+	files, err := hashTree(PluginDir(creatorDir))
+	if err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(PluginReceipt{Version: version, SHA256: bundleSHA256, Files: files}, "", "  ")
+	if err != nil {
+		return err
+	}
+	dir := filepath.Join(MarketplaceDir(creatorDir), ".claude-plugin")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	return writeAtomic(filepath.Join(MarketplaceDir(creatorDir), filepath.FromSlash(receiptJS)), append(data, '\n'), 0o600)
+}
+
+func hashTree(root string) (map[string]string, error) {
+	files := map[string]string{}
+	err := filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		if !d.Type().IsRegular() {
+			return fmt.Errorf("%s is not a plain file", p)
+		}
+		if len(files) >= maxFiles {
+			return errors.New("the plugin folder holds more files than a plugin should")
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(root, p)
+		if err != nil {
+			return err
+		}
+		sum := sha256.Sum256(data)
+		files[filepath.ToSlash(rel)] = hex.EncodeToString(sum[:])
+		return nil
+	})
+	return files, err
+}
+
+// PluginIntact reports whether the plugin in creatorDir is exactly what Creator installed
+// from ref's bundle: a receipt for ref's version (and ref's checksum, when ref has one), and
+// every file as it was installed, none missing, none changed, none added. If not, why says
+// what is wrong, in plain words. A plugin without a receipt (installed by an older Creator)
+// can't be checked, so it counts as not intact: setup installs it again once.
+func PluginIntact(creatorDir string, ref PluginRef) (ok bool, why string) {
+	data, err := os.ReadFile(filepath.Join(MarketplaceDir(creatorDir), filepath.FromSlash(receiptJS)))
+	if err != nil {
+		return false, "it can't be checked (no record of what was installed)"
+	}
+	var rec PluginReceipt
+	if json.Unmarshal(data, &rec) != nil || rec.Version != ref.Version || len(rec.Files) == 0 {
+		return false, "its record of what was installed doesn't match"
+	}
+	if ref.SHA256 != "" && !strings.EqualFold(rec.SHA256, ref.SHA256) {
+		return false, "it came from a different bundle than tonight's"
+	}
+	have, err := hashTree(PluginDir(creatorDir))
+	if err != nil {
+		return false, "its files can't be read"
+	}
+	for name, sum := range rec.Files {
+		got, present := have[name]
+		switch {
+		case !present:
+			return false, name + " is missing"
+		case got != sum:
+			return false, name + " was changed"
+		}
+	}
+	for name := range have {
+		if _, known := rec.Files[name]; !known {
+			return false, name + " isn't part of it"
+		}
+	}
+	return true, ""
+}
 
 // MarketplaceDir is the local marketplace inside Creator's folder.
 func MarketplaceDir(creatorDir string) string { return filepath.Join(creatorDir, "plugins") }
@@ -152,7 +251,11 @@ func installBundle(bundle []byte, version, creatorDir string) error {
 		_ = os.RemoveAll(old)
 	}
 	// After the swap, so the manifest never names a version that isn't there.
-	return WriteMarketplace(creatorDir, version)
+	if err := WriteMarketplace(creatorDir, version); err != nil {
+		return err
+	}
+	sum := sha256.Sum256(bundle)
+	return RecordInstall(creatorDir, version, hex.EncodeToString(sum[:]))
 }
 
 // WriteMarketplace writes the local marketplace manifest Claude Code reads.
@@ -167,7 +270,7 @@ func WriteMarketplace(creatorDir, version string) error {
 			"name":        PluginName,
 			"source":      "./" + PluginName,
 			"version":     version,
-			"description": "FaithTech PathCreators: voice, welcome, purpose reminders, /team-status and /help-me.",
+			"description": "FaithTech PathCreators: voice, welcome, purpose reminders, the FaithTech skill, /team-status and /help-me.",
 		}},
 	}
 	data, err := json.MarshalIndent(m, "", "  ")

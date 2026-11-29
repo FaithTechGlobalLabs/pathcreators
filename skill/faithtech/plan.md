@@ -1,0 +1,45 @@
+# Stage 2: Plan
+
+**Goal:** the one thing the app must do tonight, then the next two or three in order, written
+under "What will it do?" in `docs/PLAN.md`. Everything else goes on a "later" list.
+
+## Steps
+
+1. **Ask what would help that person most tonight.** Use their purpose sentence: "If Rana could
+   do only one thing with it tonight, what would help her most?"
+2. **Make it small.** One screen or one flow that works end to end beats five that half-work.
+   A good first item fits in about an hour of building. If it doesn't, split it.
+3. **Order the next few.** Two or three more items, smallest and most useful first.
+4. **Park the rest.** Add a short "Later" list at the end of "What will it do?" so ideas aren't
+   lost and nobody feels shut down.
+5. **Check the time.** `/team-status` shows the time left tonight. Leave the last 30 minutes for
+   saving, putting it live and showing it.
+6. **Write it in `docs/PLAN.md`** in their words, and record any choice under "What we decided"
+   with the reason ("Sign-in can wait: the group trusts each other").
+7. **Celebrate briefly**, then go to design.
+
+## For a new builder
+
+- Explain what a "smallest useful version" is: the simplest thing that already helps someone.
+  "We can always add more once it's live."
+- Keep the first item to something the starter app can grow into: a page that shows a list,
+  and a form that adds to it, saved in the team's database. That shape fits most ideas.
+- Ask them to read the plan back and say what they'll build first. That's the understanding
+  check.
+
+## For an experienced builder
+
+- Agree the first slice and the order in a few lines. Point out anything the platform makes
+  hard tonight (see "Fits the platform" below).
+
+## Fits the platform
+
+The team's app is a small Python web app with its own PostgreSQL database, live at one web
+address. Plan around that:
+
+- Good tonight: pages, forms, lists, saving and showing data, simple search, a page per item.
+- Needs care: sign-in (keep it simple or skip it tonight), file uploads (the app can only write
+  to `/tmp`, which is wiped on restart: store small things in the database instead), sending
+  email or calling other services (needs keys, which must never be in the code: ask the event
+  manager with `/help-me` first).
+- Not tonight: anything that needs a second server, a mobile app store, or payments.

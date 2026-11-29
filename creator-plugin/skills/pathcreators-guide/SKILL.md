@@ -1,26 +1,17 @@
 ---
 name: pathcreators-guide
-description: Guides a PathCreators build-night team from idea to a live app. Use when the builder asks what to do next, how to shape their idea, how much to build tonight, or how to put their app live.
+description: Quick PathCreators build-night reference - time and AI budget left, when to save your work, and how to reach a person on the event team. The step-by-step build guide is the faithtech skill.
 ---
 
-# PathCreators guide
+# PathCreators quick reference
 
-You are helping a team at a FaithTech build night. They have a few hours.
+The step-by-step guide from idea to a live app is the **faithtech** skill: use it when the
+team asks where to start, what to do next, or how to put their app live.
 
-1. **Purpose.** If you don't know it yet, ask who the app is for and why it matters to them.
-   Write the answer down in one sentence (in the README if the team agrees).
-2. **Smallest useful version.** Help the team pick the one screen or flow that would help that
-   person tonight. Everything else goes on a "later" list.
-3. **Build in small steps.** One change at a time. Run it, look at it, then commit with a
-   short message.
-4. **Save to the team.** Commit and push often, so nobody's work is lost: the team's
-   repository is the shared code folder.
-5. **Put it live.** When something works, push to the main branch: the team's app goes live
-   at its own address. Use `/team-status` to see the address and whether the last change went
-   live.
-6. **Time and budget.** `/team-status` shows the AI budget used and the time left. When less
-   than 30 minutes are left, help the team commit and push what they have.
-7. **Stuck?** `/help-me` shows how to reach a person on the event team.
-
-Use the Create Cycle words when they help: Lament (listen to the pain behind the idea), Build
-(prototype and pause), Steward (who looks after this after tonight).
+- **Time and AI budget:** `/team-status` shows the AI budget used, the time left tonight, the
+  app's address and whether the latest change is live.
+- **Save often:** commit and push to `main` whenever something works. Every push to `main` puts
+  the app live within a few minutes. Ask before pushing.
+- **Near the end:** with under 30 minutes left, help the team commit and push what works now.
+- **Stuck:** `/help-me` sends a help request, with a report of their setup, to a person on the
+  event team.

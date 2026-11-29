@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -30,12 +31,18 @@ import (
 //	"extraKnownMarketplaces": {"pathcreators": {"source": {"source": "directory", "path": …}}}
 //	"enabledPlugins": {"faithtech@pathcreators": true}
 //
+// and one entry to "permissions.allow" (E09.S1): Read(/<Creator's folder>/plugins/faithtech/skills/**),
+// so Claude reads the FaithTech skill's topic files (idea.md, …) without asking the builder.
+// Claude Code asks before it reads outside the project, and a plugin can't grant this itself.
+// The rule covers exactly the installed plugin's skills folder, nothing wider.
+//
 // Claude Code loads a plugin from a local-path marketplace in place, so when the pre-flight
 // or a re-run of setup swaps in the event's new pinned version, plain claude follows.
 //
 // Like claude-settings, every change is recorded (setup-state.json, entry "faithtech-plugin")
 // and undo works from the record alone, offline: it restores what each key held before,
-// unless the builder changed it since, and removes the plugin folder. A server that doesn't
+// unless the builder changed it since, removes the allow rule if setup added it (leaving the
+// builder's own rules), and removes the plugin folder. A server that doesn't
 // offer the plugin yet leaves nothing to do.
 type faithtechPlugin struct {
 	m *machine
@@ -56,6 +63,7 @@ const pluginStepID = "faithtech-plugin"
 const (
 	keyMarketplace = "extraKnownMarketplaces." + launch.MarketplaceName
 	keyEnabled     = "enabledPlugins." + launch.PluginID
+	keyAllow       = "permissions.allow"
 )
 
 type pluginRecord struct {
@@ -64,6 +72,89 @@ type pluginRecord struct {
 	CreatedParent map[string]bool   `json:"created_parent"`
 	Changes       map[string]change `json:"changes"`
 	Installed     string            `json:"installed_dir"`
+	// AllowRules are the permissions.allow entries setup added (none if they were already
+	// there). CreatedAllow: permissions.allow didn't exist before.
+	AllowRules   []string `json:"allow_rules,omitempty"`
+	CreatedAllow bool     `json:"created_allow,omitempty"`
+}
+
+// SkillsReadRule is the Claude Code permission rule that lets Claude read the installed
+// FaithTech plugin's skills folder in creatorDir, and nothing else. Claude Code matches paths in
+// POSIX form ("C:\Users\x" is "/c/Users/x") and an absolute path starts with "//".
+func SkillsReadRule(creatorDir, goos string) string {
+	dir := filepath.Join(launch.PluginDir(creatorDir), "skills")
+	if goos == "windows" {
+		dir = strings.ReplaceAll(dir, `\`, "/")
+		if len(dir) >= 2 && dir[1] == ':' {
+			dir = "/" + strings.ToLower(dir[:1]) + dir[2:]
+		}
+	}
+	return "Read(/" + dir + "/**)"
+}
+
+// skillsRules are the read rules for this machine's skills folder: the path as Claude Code
+// sees it (the marketplace path in its settings, which is what it matches a read against, as
+// checked with Claude Code 2.1.332) and, if symlinks make the real path different (on macOS,
+// /var is /private/var), the real path too. Both name the same folder, nothing wider.
+func skillsRules(m *machine) []string {
+	rules := []string{SkillsReadRule(m.creatorDir, m.goos)}
+	if real, err := filepath.EvalSymlinks(m.creatorDir); err == nil {
+		if r := SkillsReadRule(real, m.goos); r != rules[0] {
+			rules = append(rules, r)
+		}
+	}
+	return rules
+}
+
+func hasAll(list []json.RawMessage, rules []string) bool {
+	for _, r := range rules {
+		if allowIndex(list, r) < 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// allowList reads permissions.allow (nil if absent). Entries stay as they are.
+func allowList(settings *object) ([]json.RawMessage, bool, error) {
+	raw, ok := getKey(settings, keyAllow)
+	if !ok {
+		return nil, false, nil
+	}
+	var list []json.RawMessage
+	if err := json.Unmarshal(raw, &list); err != nil {
+		return nil, true, errors.New(`"permissions.allow" should be a list`)
+	}
+	return list, true, nil
+}
+
+func allowIndex(list []json.RawMessage, rule string) int {
+	for i, entry := range list {
+		var s string
+		if json.Unmarshal(entry, &s) == nil && s == rule {
+			return i
+		}
+	}
+	return -1
+}
+
+// dropRule removes rule from permissions.allow, and the list itself if that leaves it empty
+// and dropEmpty is set. It reports whether the rule was there.
+func dropRule(settings *object, rule string, dropEmpty bool) (bool, error) {
+	list, _, err := allowList(settings)
+	if err != nil {
+		return false, err
+	}
+	i := allowIndex(list, rule)
+	if i < 0 {
+		return false, nil
+	}
+	list = append(list[:i], list[i+1:]...)
+	if len(list) == 0 && dropEmpty {
+		removeKey(settings, keyAllow)
+		return true, nil
+	}
+	return true, setKey(settings, keyAllow, encode(list))
 }
 
 func init() { framework.Register(&faithtechPlugin{}) }
@@ -71,7 +162,7 @@ func init() { framework.Register(&faithtechPlugin{}) }
 func (s *faithtechPlugin) ID() string { return pluginStepID }
 func (s *faithtechPlugin) Order() int { return 50 }
 func (s *faithtechPlugin) Title() string {
-	return "Install the FaithTech plugin for Claude Code (the FaithTech voice, a welcome, /team-status and /help-me), also for plain \"claude\""
+	return "Install the FaithTech plugin for Claude Code (the FaithTech voice and skill, a welcome, /team-status and /help-me), also for plain \"claude\""
 }
 
 func (s *faithtechPlugin) machine() (*machine, error) {
@@ -119,7 +210,7 @@ func (s *faithtechPlugin) Check(ctx context.Context) (bool, error) {
 	if ref == nil {
 		return true, nil // nothing offered: nothing to do
 	}
-	if have, err := launch.InstalledPluginVersion(launch.PluginDir(m.creatorDir)); err != nil || launch.WantsPlugin(have, *ref) {
+	if install, _ := needsInstall(m, *ref); install {
 		return false, nil
 	}
 	settings, _, err := readSettings(s.file(m))
@@ -131,7 +222,31 @@ func (s *faithtechPlugin) Check(ctx context.Context) (bool, error) {
 			return false, nil
 		}
 	}
-	return true, nil
+	list, _, err := allowList(settings)
+	if err != nil {
+		return false, fmt.Errorf("%s: %w", s.file(m), err)
+	}
+	return hasAll(list, skillsRules(m)), nil
+}
+
+// needsInstall reports whether ref's bundle must be (re)installed: no plugin, a version the
+// event wants instead, or the right version but not exactly the bundle ref names (a different
+// checksum, a missing or changed file such as the FaithTech skill, or no record of what was
+// installed). why says which, for a repair ("" for a plain install or update).
+func needsInstall(m *machine, ref launch.PluginRef) (bool, string) {
+	have, err := launch.InstalledPluginVersion(launch.PluginDir(m.creatorDir))
+	switch {
+	case err != nil:
+		return true, ""
+	case launch.WantsPlugin(have, ref):
+		return true, ""
+	case have != ref.Version:
+		return false, "" // a newer plugin the event doesn't pin: kept
+	}
+	if ok, why := launch.PluginIntact(m.creatorDir, ref); !ok {
+		return true, why
+	}
+	return false, ""
 }
 
 func (s *faithtechPlugin) file(m *machine) string { return filepath.Join(m.claudeDir, "settings.json") }
@@ -145,9 +260,14 @@ func (s *faithtechPlugin) Preview(ctx context.Context) ([]string, error) {
 	if err != nil || ref == nil {
 		return nil, err
 	}
+	get := fmt.Sprintf("download the FaithTech plugin v%s (your event's version), check its signature, and keep it in %s", ref.Version, launch.PluginDir(m.creatorDir))
+	if install, why := needsInstall(m, *ref); install && why != "" {
+		get = fmt.Sprintf("reinstall the FaithTech plugin v%s, because %s: download it, check its signature, and keep it in %s", ref.Version, why, launch.PluginDir(m.creatorDir))
+	}
 	return []string{
-		fmt.Sprintf("download the FaithTech plugin v%s (your event's version), check its signature, and keep it in %s", ref.Version, launch.PluginDir(m.creatorDir)),
+		get,
 		fmt.Sprintf("in %s: add the \"%s\" plugin marketplace (that folder) and turn on %s, so plain \"claude\" gets it too", s.file(m), launch.MarketplaceName, launch.PluginID),
+		fmt.Sprintf("in %s: let Claude read the FaithTech skill's guides without asking (%s)", s.file(m), strings.Join(skillsRules(m), ", ")),
 	}, nil
 }
 
@@ -172,13 +292,16 @@ func (s *faithtechPlugin) Apply(ctx context.Context) error {
 	}
 	if !found || rec.File != path {
 		rec = pluginRecord{File: path, CreatedFile: !existed, CreatedParent: map[string]bool{}, Changes: map[string]change{}}
-		for _, key := range []string{keyMarketplace, keyEnabled} {
+		for _, key := range []string{keyMarketplace, keyEnabled, keyAllow} {
 			parent, _ := splitKey(key)
 			_, had := settings.get(parent)
 			rec.CreatedParent[parent] = !had
 		}
 	}
-	if have, err := launch.InstalledPluginVersion(launch.PluginDir(m.creatorDir)); err != nil || launch.WantsPlugin(have, *ref) {
+	if install, why := needsInstall(m, *ref); install {
+		if why != "" {
+			note("Reinstalling the FaithTech plugin v%s: %s.", ref.Version, why)
+		}
 		rec.Installed = launch.MarketplaceDir(m.creatorDir)
 		// Record first: if the download fails half way, undo still knows the folder is ours.
 		if err := saveRecord(m.creatorDir, pluginStepID, rec); err != nil {
@@ -205,10 +328,52 @@ func (s *faithtechPlugin) Apply(ctx context.Context) error {
 		c.Removed, c.Wrote = false, value
 		rec.Changes[key] = c
 	}
+	if err := s.allowSkills(m, settings, &rec); err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
 	if err := saveRecord(m.creatorDir, pluginStepID, rec); err != nil {
 		return err
 	}
 	return writeSettings(path, settings)
+}
+
+// allowSkills adds the skills read rules to permissions.allow unless they are there, and
+// records as setup's only the ones setup added.
+func (s *faithtechPlugin) allowSkills(m *machine, settings *object, rec *pluginRecord) error {
+	rules := skillsRules(m)
+	if _, known := rec.CreatedParent["permissions"]; !known { // a record from before E09.S1
+		_, had := settings.get("permissions")
+		rec.CreatedParent["permissions"] = !had
+	}
+	var kept []string
+	for _, old := range rec.AllowRules { // Creator's folder moved: drop rules for the old one
+		if slices.Contains(rules, old) {
+			kept = append(kept, old)
+		} else if _, err := dropRule(settings, old, rec.CreatedAllow); err != nil {
+			return err
+		}
+	}
+	rec.AllowRules = kept
+	list, had, err := allowList(settings)
+	if err != nil {
+		return err
+	}
+	added := false
+	for _, rule := range rules {
+		if allowIndex(list, rule) >= 0 {
+			continue // there already: setup's from before, or the builder's own
+		}
+		if len(rec.AllowRules) == 0 && !added {
+			rec.CreatedAllow = !had
+		}
+		list = append(list, encode(rule))
+		rec.AllowRules = append(rec.AllowRules, rule)
+		added = true
+	}
+	if !added {
+		return nil
+	}
+	return setKey(settings, keyAllow, encode(list))
 }
 
 func (s *faithtechPlugin) HasRecord(context.Context) (bool, error) {
@@ -251,6 +416,12 @@ func (s *faithtechPlugin) Undo(context.Context) error {
 					}
 				} else {
 					removeKey(settings, key)
+				}
+			}
+			for _, rule := range rec.AllowRules {
+				if _, err := dropRule(settings, rule, rec.CreatedAllow); err != nil {
+					note("Left %s as it is: %v.", keyAllow, err)
+					break
 				}
 			}
 			dropEmptyParents(settings, rec.CreatedParent)
@@ -311,10 +482,15 @@ func (s *faithtechPlugin) Remove(_ context.Context, opts framework.RemoveOptions
 		removeKey(settings, keyEnabled)
 		lines = append(lines, fmt.Sprintf("%s from %s", launch.PluginID, path))
 	}
+	for _, rule := range skillsRules(m) {
+		if dropped, err := dropRule(settings, rule, true); err == nil && dropped {
+			lines = append(lines, fmt.Sprintf("the permission %s from %s", rule, path))
+		}
+	}
 	if len(lines) == 0 {
 		return nil, nil
 	}
-	dropEmptyParents(settings, map[string]bool{"extraKnownMarketplaces": true, "enabledPlugins": true})
+	dropEmptyParents(settings, map[string]bool{"extraKnownMarketplaces": true, "enabledPlugins": true, "permissions": true})
 	if opts.DryRun {
 		return lines, nil
 	}
@@ -405,6 +581,8 @@ type PluginSettingsReport struct {
 	Enabled       bool   // enabledPlugins["faithtech@pathcreators"] is true
 	PluginDir     string // Creator's copy of the plugin
 	PluginVersion string // its version ("" if missing)
+	SkillsRule    string // the permission rule(s) that let Claude read the skills' files
+	SkillsAllowed bool   // permissions.allow holds them
 }
 
 // InspectPluginSettings reads Claude Code's user settings and Creator's plugin folder.
@@ -427,6 +605,11 @@ func InspectPluginSettings() (PluginSettingsReport, error) {
 	}
 	if raw, ok := getKey(settings, keyEnabled); ok && jsonEqual(raw, want[keyEnabled]) {
 		rep.Enabled = true
+	}
+	rules := skillsRules(m)
+	rep.SkillsRule = strings.Join(rules, ", ")
+	if list, _, err := allowList(settings); err == nil {
+		rep.SkillsAllowed = hasAll(list, rules)
 	}
 	return rep, nil
 }

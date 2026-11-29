@@ -703,3 +703,50 @@ func TestPreflightKeepsANewerPlugin(t *testing.T) {
 		t.Fatalf("the event pins the older version: %+v", p.Checks)
 	}
 }
+
+func TestPluginIntactKnowsTheBundleAndEveryFile(t *testing.T) {
+	withSkill := bundle(t, "1.1.0", entry{name: "./skills/faithtech/SKILL.md", body: "guide"})
+	ch := newChannel(t, "1.1.0", map[string][]byte{"1.1.0": withSkill})
+	dir := t.TempDir()
+	f := release.NewFetcher(ch.srv.URL, "test")
+	f.Warn = io.Discard
+	ref := ch.ref("1.1.0")
+	if ok, why := PluginIntact(dir, ref); ok || why == "" {
+		t.Fatal("nothing installed yet")
+	}
+	if err := InstallPlugin(context.Background(), f, ref, dir); err != nil {
+		t.Fatal(err)
+	}
+	if ok, why := PluginIntact(dir, ref); !ok {
+		t.Fatal(why)
+	}
+	if entries, _ := os.ReadDir(MarketplaceDir(dir)); len(entries) != 2 {
+		t.Fatalf("the receipt stays in .claude-plugin: %v", entries)
+	}
+	other := ref
+	other.SHA256 = strings.Repeat("0", 64)
+	if ok, why := PluginIntact(dir, other); ok || !strings.Contains(why, "different bundle") {
+		t.Fatal(why)
+	}
+	skill := filepath.Join(PluginDir(dir), "skills", "faithtech", "SKILL.md")
+	_ = os.WriteFile(skill, []byte("edited"), 0o600)
+	if ok, why := PluginIntact(dir, ref); ok || !strings.Contains(why, "skills/faithtech/SKILL.md was changed") {
+		t.Fatal(why)
+	}
+	_ = os.Remove(skill)
+	if ok, why := PluginIntact(dir, ref); ok || !strings.Contains(why, "skills/faithtech/SKILL.md is missing") {
+		t.Fatal(why)
+	}
+	if err := InstallPlugin(context.Background(), f, ref, dir); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.WriteFile(filepath.Join(PluginDir(dir), "extra.md"), []byte("x"), 0o600)
+	if ok, why := PluginIntact(dir, ref); ok || !strings.Contains(why, "extra.md isn't part of it") {
+		t.Fatal(why)
+	}
+	// What an older Creator left: the plugin, no receipt.
+	_ = os.Remove(filepath.Join(MarketplaceDir(dir), filepath.FromSlash(receiptJS)))
+	if ok, why := PluginIntact(dir, ref); ok || !strings.Contains(why, "can't be checked") {
+		t.Fatal(why)
+	}
+}

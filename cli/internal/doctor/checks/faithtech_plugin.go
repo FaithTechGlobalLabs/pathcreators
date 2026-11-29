@@ -63,7 +63,7 @@ func (c faithtechPluginCheck) Run(ctx context.Context) framework.Result {
 		problems = append(problems, "plain \"claude\" doesn't load it (only Creator sessions do)")
 	}
 	if len(problems) > 0 {
-		return framework.Result{Status: framework.Warn, Message: "FaithTech plugin: " + strings.Join(problems, "; ") + ".", Fix: `Run "creator setup" to repair it (it shows the change and asks first).`}
+		return framework.Result{Status: framework.Warn, Message: "FaithTech plugin: " + strings.Join(problems, "; ") + ".", Fix: `Run "creator setup --repair" to fix it (it shows the change and asks first).`}
 	}
 	msg := fmt.Sprintf("FaithTech plugin and skill v%s, for Creator and plain claude.", rep.PluginVersion)
 	if want != "" && want != rep.PluginVersion {

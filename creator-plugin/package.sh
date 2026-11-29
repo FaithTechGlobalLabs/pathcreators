@@ -3,9 +3,12 @@
 #
 #   creator-plugin/package.sh [out-dir]        # default: .run/creator-plugin
 #
-# 1. Checks the manifest (and runs `claude plugin validate` when Claude Code is installed).
+# 1. Checks the manifest, and runs `claude plugin validate` on the staged plugin (with its
+#    skill) when Claude Code is installed.
 # 2. Writes faithtech-plugin_<version>.tar.gz, reproducibly (sorted, fixed owner and time). If
-#    skill/faithtech/ holds a SKILL.md (the SKL stories), it is bundled as skills/faithtech/.
+#    skill/faithtech/ holds a SKILL.md (the FaithTech skill, E09), it is bundled as
+#    skills/faithtech/, with the plugin's version written into its frontmatter
+#    (metadata.version) and without OUTLINE.md.
 #    Bundles of other versions already in out-dir stay, so an event can stay pinned to one.
 # 3. Rewrites SHA256SUMS ("version <this version>", then a line per bundle) and signs it with
 #    the Creator release key (RSA, SHA-256, PKCS#1 v1.5), exactly like cli/release/build-local.sh,
@@ -32,18 +35,34 @@ name=$(sed -n 's/^ *"name": *"\([^"]*\)".*/\1/p' "$here/.claude-plugin/plugin.js
 [ "$name" = faithtech ] || { echo "plugin.json must name the plugin \"faithtech\" (found \"$name\")." >&2; exit 1; }
 printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.]+)?$' ||
   { echo "plugin.json needs a version like 1.2.0 (found \"$version\")." >&2; exit 1; }
-if command -v claude >/dev/null 2>&1; then
-  claude plugin validate "$here" </dev/null >/dev/null || { claude plugin validate "$here" </dev/null; exit 1; }
-fi
-
 stage=$(mktemp -d)
 public_pem=$(mktemp)
 trap 'rm -rf "$stage" "$public_pem"' EXIT
 mkdir -p "$stage/faithtech"
 (cd "$here" && tar -cf - --exclude=package.sh --exclude='*_test*' --exclude=tests .) | tar -xf - -C "$stage/faithtech"
 if [ -f "$repo/skill/faithtech/SKILL.md" ]; then
-  mkdir -p "$stage/faithtech/skills/faithtech"
-  cp -R "$repo/skill/faithtech/." "$stage/faithtech/skills/faithtech/"
+  # The FaithTech skill (E09.S1) ships at the plugin's version: its frontmatter's
+  # metadata.version ("source" in the repository) becomes $version, which "creator doctor"
+  # checks. OUTLINE.md is for the people who review the skill, not for Claude.
+  skill="$stage/faithtech/skills/faithtech"
+  mkdir -p "$skill"
+  (cd "$repo/skill/faithtech" && tar -cf - --exclude=OUTLINE.md .) | tar -xf - -C "$skill"
+  awk -v v="$version" '
+    NR == 1 { fm = ($0 == "---") }
+    fm && NR > 1 && $0 == "---" { fm = 0 }
+    fm && /^metadata:/ { meta = 1; print; next }
+    fm && /^[^ \t]/ { meta = 0 }
+    fm && meta && /^[ \t]+version:/ && !done { sub(/version:.*/, "version: \"" v "\""); done = 1 }
+    { print }
+    END { exit done ? 0 : 1 }
+  ' "$repo/skill/faithtech/SKILL.md" >"$skill/SKILL.md" ||
+    { echo "skill/faithtech/SKILL.md needs \"metadata:\" with \"  version: source\" in its frontmatter." >&2; exit 1; }
+fi
+
+# Validate what ships (the plugin with its skill), not just the source folder.
+if command -v claude >/dev/null 2>&1; then
+  claude plugin validate "$stage/faithtech" </dev/null >/dev/null ||
+    { claude plugin validate "$stage/faithtech" </dev/null; exit 1; }
 fi
 
 mkdir -p "$out"

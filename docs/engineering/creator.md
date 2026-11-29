@@ -83,7 +83,8 @@ runs Claude Code`.
 | `hooks/hooks.json` → `creator hook session-end` | the stop time for the session log |
 | `skills/team-status` | `/team-status`: team, time left, AI budget, live app, repository, team page |
 | `skills/help-me` | `/help-me`: sends a help request with the doctor report (E11.S2's API, as `creator doctor --send`), then shows how else to reach a person and recent session times. Only the builder can start it (`disable-model-invocation`) |
-| `skills/pathcreators-guide` | the build-night guide (idea → smallest version → live) |
+| `skills/pathcreators-guide` | a quick reference (time, AI budget, saving, getting help) that points to the FaithTech skill |
+| `skills/faithtech` | the FaithTech skill (E09.S1), bundled from `skill/faithtech/` at packaging time: the step-by-step guide from idea to live app. Setup also allows Claude to read its topic files (`Read(/<Creator's folder>/plugins/faithtech/skills/**)`). See [faithtech-skill.md](./faithtech-skill.md) |
 
 The hooks run `creator`, so they work the same on every OS and in plain `claude`, and read the
 shared status cache. They stay silent (exit 0, no output) unless there is a live status
@@ -109,8 +110,9 @@ help while they wait.
 
 `creator-plugin/package.sh [out-dir]` builds `faithtech-plugin_<version>.tar.gz`
 reproducibly, keeps older bundles, rewrites `SHA256SUMS` (`version <this version>` plus a line
-per bundle) and signs it with the Creator release key. If `skill/faithtech/SKILL.md` exists (the
-SKL stories), it is bundled as `skills/faithtech`. The API serves the folder
+per bundle) and signs it with the Creator release key. If `skill/faithtech/SKILL.md` exists, it is
+bundled as `skills/faithtech`, with the plugin's version written into its frontmatter
+(`metadata.version`) and without `OUTLINE.md` ([faithtech-skill.md](./faithtech-skill.md)). The API serves the folder
 (`PATHCREATORS_CREATOR_PLUGIN_DIR`) at `/api/creator/plugin/download/<file>`, but only files
 listed in `SHA256SUMS`.
 
