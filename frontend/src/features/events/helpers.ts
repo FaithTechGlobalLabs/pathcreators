@@ -7,4 +7,9 @@ export function canCreateEvents(user: SessionUser | null): boolean {
   return Boolean(user && (user.roles.includes('admin') || user.roles.includes('event-manager')))
 }
 
+/** FaithTech admins (the API checks too). */
+export function isAdmin(user: SessionUser | null): boolean {
+  return Boolean(user?.roles.includes('admin'))
+}
+
 export const linkClass = cn('rounded-sm text-link underline underline-offset-4', focusRing)

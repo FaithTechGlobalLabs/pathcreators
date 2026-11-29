@@ -37,6 +37,7 @@ MAX_SPEND_CAP_USD = 100_000
 MAX_EVENT_LENGTH = timedelta(days=31)
 MAX_EARLY_ACCESS = timedelta(days=7)
 MIN_WINDOW = timedelta(hours=1)
+MIRO_MODES = ("board_per_team", "frame_per_team")
 
 
 @dataclass(frozen=True)
@@ -58,6 +59,8 @@ class EventDraft:
     spend_cap_usd: int
     auto_approve_teams: bool = False
     """Approve teams as they register, up to ``max_teams`` (D-11, E05.S4). No rules to check."""
+    miro_mode: str = "board_per_team"
+    """``board_per_team`` or ``frame_per_team`` (ADR-007, E08.S1)."""
 
 
 # API field names (``default_quotas.ai_tokens``) for the draft's flat attributes.
@@ -169,4 +172,7 @@ def validate(
         MAX_SPEND_CAP_USD,
         "The spend cap per team, in US dollars,",
     )
+    if draft.miro_mode not in MIRO_MODES:
+        problems["miro_mode"] = "Pick how teams brainstorm: a board per team, or one shared board."
+
     return problems

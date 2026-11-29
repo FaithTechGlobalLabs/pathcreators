@@ -25,7 +25,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pathcreators.domain.audit import list_entries
 from pathcreators.domain.audit.schemas import AuditPageOut, page_out
 from pathcreators.domain.events.models import Event
-from pathcreators.domain.events.schemas import EventDefaultsOut, EventIn, EventOut, EventPatch
+from pathcreators.domain.events.schemas import (
+    EventDefaultsOut,
+    EventIn,
+    EventOut,
+    EventPatch,
+    frame_mode_allowed,
+)
 from pathcreators.domain.events.service import (
     EventLockedError,
     EventValidationError,
@@ -107,7 +113,36 @@ async def read_events(user: CurrentUser, db: Db) -> list[EventOut]:
 
 @router.get("/defaults", summary="What a new event starts with", response_model=EventDefaultsOut)
 async def read_defaults(user: CurrentUser) -> EventDefaultsOut:
-    return EventDefaultsOut(timezone=get_settings(EventSettings).events_default_timezone)
+    return EventDefaultsOut(
+        timezone=get_settings(EventSettings).events_default_timezone,
+        miro_frame_mode_allowed=frame_mode_allowed(),
+    )
+
+
+def _check_miro_mode(user: Principal, requested: str | None, current: str | None) -> None:
+    """One shared Miro board (``frame_per_team``) is a fallback with weaker isolation: only when
+    the server allows it, and only an admin may switch an event to it (ADR-007, E08.S1). Its
+    lock once AI access opens is the usual event lock (``service.LOCKED_AFTER_OPEN``)."""
+    if requested != "frame_per_team" or current == "frame_per_team":
+        return
+    if not frame_mode_allowed():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "frame_mode_off",
+                "message": "This server gives every team its own Miro board. One shared board "
+                "isn't switched on.",
+            },
+        )
+    if not user.has_role(Role.ADMIN):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "admins_only",
+                "message": "Only a FaithTech admin can put every team on one shared board, "
+                "because every team can then see and edit every other team's frame.",
+            },
+        )
 
 
 @router.post(
@@ -117,6 +152,7 @@ async def read_defaults(user: CurrentUser) -> EventDefaultsOut:
     status_code=status.HTTP_201_CREATED,
 )
 async def create(body: EventIn, user: Creator, db: Db) -> EventOut:
+    _check_miro_mode(user, body.miro_mode, None)
     now = _now()
     try:
         event = await create_event(db, body.draft(), actor_id=user.user_id, now=now)
@@ -136,6 +172,7 @@ async def read_event(event_id: uuid.UUID, user: Manager, db: Db) -> EventOut:
 @router.patch("/{event_id}", summary="Change an event", response_model=EventOut)
 async def change_event(event_id: uuid.UUID, body: EventPatch, user: Manager, db: Db) -> EventOut:
     event = await _event_or_404(db, event_id, for_update=True)  # held until commit
+    _check_miro_mode(user, body.miro_mode, event.miro_mode)
     now = _now()
     try:
         await update_event(db, event, body.changes(), actor_id=user.user_id, now=now)

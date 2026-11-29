@@ -5,6 +5,8 @@ enter and show its times. The API checks the rules between the times and answers
 words (``validation.py``); the check constraints here repeat the ordering rules so that no
 code path (or concurrent edit) can store an event that breaks them.
 
+``miro_mode`` (E08.S1) picks the Miro board model for the event's teams.
+
 ``skill_version``, ``close_policy`` and a stored ``status`` arrive with the stories that use
 them (E09, E13, EVT-03). Until then the status is worked out from the times (``service.py``).
 
@@ -56,6 +58,9 @@ class Event(UUIDPrimaryKey, Timestamps, Base):
             name="quotas_not_negative",
         ),
         CheckConstraint("spend_cap_usd > 0", name="positive_spend_cap"),
+        CheckConstraint(
+            "miro_mode IN ('board_per_team', 'frame_per_team')", name="known_miro_mode"
+        ),
     )
 
     name: Mapped[str] = mapped_column(String(NAME_MAX_LENGTH))
@@ -86,6 +91,14 @@ class Event(UUIDPrimaryKey, Timestamps, Base):
     auto_approve_teams: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     """Approve teams as they register, up to ``max_teams`` (D-11). Off: an event manager
     approves each one. Managers can reject a team either way."""
+
+    miro_mode: Mapped[str] = mapped_column(
+        String(16), default="board_per_team", server_default="board_per_team"
+    )
+    """How teams brainstorm in Miro (D-03, ADR-007, E08.S1): ``board_per_team`` (each team gets
+    its own board from the template, the default) or ``frame_per_team`` (one shared board with a
+    frame per team: the fallback if anonymous editing needs a plan we don't have). It applies
+    to boards made after the change; existing boards stay as they are."""
 
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")

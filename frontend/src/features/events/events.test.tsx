@@ -85,6 +85,8 @@ function makeEvent(overrides: Partial<EventItem> = {}): EventItem {
     default_quotas: { ai_tokens: 2_000_000, ai_requests: 2_000, design_requests: 200 },
     spend_cap_usd: 50,
     auto_approve_teams: false,
+    miro_mode: 'board_per_team',
+    miro_frame_mode_allowed: false,
     status: 'upcoming',
     locked_fields: [],
     capacity: okCapacity,
@@ -270,6 +272,7 @@ describe('create an event', () => {
       default_quotas: { ai_tokens: 2_000_000, ai_requests: 2_000, design_requests: 200 },
       spend_cap_usd: 50,
       auto_approve_teams: false,
+      miro_mode: 'board_per_team',
     })
   })
 
@@ -422,6 +425,7 @@ describe('form helpers', () => {
       design_requests: 0,
       spend_cap_usd: 9,
       auto_approve_teams: true,
+      miro_mode: 'board_per_team',
     } satisfies EventFormValues
     expect(toEventChanges(values, { ai_tokens: true, design_requests: true })).toEqual({
       default_quotas: { ai_tokens: 5, design_requests: 0 },

@@ -120,6 +120,12 @@ function EventDetails({ event, saved }: { event: EventItem; saved?: SavedState['
             <dd>${formatNumber(event.spend_cap_usd)}</dd>
             <dt className="text-muted-foreground">Approving teams</dt>
             <dd>{event.auto_approve_teams ? 'Automatic, up to the most teams' : 'By you'}</dd>
+            <dt className="text-muted-foreground">Miro boards</dt>
+            <dd>
+              {event.miro_mode === 'frame_per_team'
+                ? "One shared board, a frame for each team (every team can see and edit every other team's frame)"
+                : 'A board for each team'}
+            </dd>
           </dl>
         </div>
       </div>

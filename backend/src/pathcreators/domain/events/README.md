@@ -28,6 +28,13 @@ answers 422 with `{"code": "invalid_event", "message": "2 fields need attention.
 off (the default), an event manager approves each one. Approval itself lives in the teams
 feature (`domain/teams/approval.py`).
 
+`miro_mode` (E08.S1, ADR-007) is `board_per_team` (the default: each approved team gets its own
+Miro board from the template) or `frame_per_team` (one shared board, a frame per team, where
+**every team can see and edit every other team's frame**). `frame_per_team` is a fallback:
+only when the server allows it (`PATHCREATORS_MIRO_MODE_ALLOWED=board_or_frame`), only admins
+may choose it (403 `admins_only`, 409 `frame_mode_off`), and like the times it is locked once AI
+access opens. It applies to boards made after the change. Boards live in `domain/boards/`.
+
 ## Capacity estimate (EVT-02)
 
 Every event answer carries `capacity`: the expected load if every team is full and uses its

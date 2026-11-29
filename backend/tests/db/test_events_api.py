@@ -218,6 +218,7 @@ async def test_after_ai_access_opens_only_some_fields_can_change(auth: AuthHarne
         "default_quotas.ai_tokens",
         "default_quotas.ai_requests",
         "default_quotas.design_requests",
+        "miro_mode",
     }
 
     # Name, team limits and spend cap still change, although AI access opened in the past:
@@ -591,7 +592,10 @@ async def test_events_have_a_time_zone(auth: AuthHarness, monkeypatch: pytest.Mo
     monkeypatch.setenv("PATHCREATORS_EVENTS_DEFAULT_TIMEZONE", "Asia/Amman")
     get_settings.cache_clear()
     await _sign_in_as(auth, "sam@example.org", Role.EVENT_MANAGER)
-    assert (await auth.client.get("/api/events/defaults")).json() == {"timezone": "Asia/Amman"}
+    assert (await auth.client.get("/api/events/defaults")).json() == {
+        "timezone": "Asia/Amman",
+        "miro_frame_mode_allowed": False,
+    }
 
     body = event_body()
     del body["timezone"]

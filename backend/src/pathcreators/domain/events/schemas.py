@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
@@ -20,7 +20,25 @@ from pathcreators.domain.events.models import NAME_MAX_LENGTH, TIMEZONE_MAX_LENG
 from pathcreators.domain.events.service import EventStatus, locked_fields, status_of
 from pathcreators.domain.events.settings import EventSettings
 from pathcreators.domain.events.validation import EventDraft, api_field
+from pathcreators.integrations.miro.settings import MiroSettings
 from pathcreators.settings import get_settings
+
+MiroMode = Literal["board_per_team", "frame_per_team"]
+MIRO_MODE_HELP = (
+    "How teams brainstorm in Miro (ADR-007): `board_per_team` (each team gets its own board, "
+    "the default) or `frame_per_team` (one shared board with a frame per team: weaker "
+    "isolation, every team can see and edit every other team's frame). `frame_per_team` needs "
+    "the server to allow it (PATHCREATORS_MIRO_MODE_ALLOWED=board_or_frame) and an admin, "
+    "and can't change once AI access opens. Applies to boards made after a change"
+)
+FRAME_ALLOWED_HELP = (
+    "This server allows the one-shared-board fallback (admins only). Every team can see and "
+    "edit every other team's frame"
+)
+
+
+def frame_mode_allowed() -> bool:
+    return get_settings(MiroSettings).frame_mode_allowed
 
 
 class QuotasIn(BaseModel):
@@ -66,6 +84,7 @@ class EventIn(BaseModel):
         description="Approve teams as they register, up to max_teams (D-11). Off: an event "
         "manager approves each team",
     )
+    miro_mode: MiroMode = Field(default="board_per_team", description=MIRO_MODE_HELP)
 
     def draft(self) -> EventDraft:
         return EventDraft(
@@ -83,12 +102,13 @@ class EventIn(BaseModel):
             quota_design_requests=self.default_quotas.design_requests,
             spend_cap_usd=self.spend_cap_usd,
             auto_approve_teams=self.auto_approve_teams,
+            miro_mode=self.miro_mode,
         )
 
 
 class EventPatch(BaseModel):
-    """Only the fields to change. Once AI access opens, only the name, team limits, spend cap
-    and auto-approval can change (409 ``event_locked`` otherwise)."""
+    """Only the fields to change. Once AI access opens, only the name, team limits, spend cap,
+    auto-approval and the Miro mode can change (409 ``event_locked`` otherwise)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -104,6 +124,7 @@ class EventPatch(BaseModel):
     default_quotas: QuotasPatch | None = None
     spend_cap_usd: int | None = None
     auto_approve_teams: bool | None = None
+    miro_mode: MiroMode | None = None
 
     def changes(self) -> dict[str, Any]:
         """Draft field names to new values, for fields that were sent (null means unchanged)."""
@@ -200,6 +221,8 @@ class EventOut(BaseModel):
     auto_approve_teams: bool = Field(
         description="Teams are approved as they register, up to max_teams (D-11)"
     )
+    miro_mode: MiroMode = Field(description=MIRO_MODE_HELP)
+    miro_frame_mode_allowed: bool = Field(description=FRAME_ALLOWED_HELP)
     status: EventStatus
     locked_fields: list[str] = Field(
         description="Fields that can't change any more because AI access has opened"
@@ -228,6 +251,8 @@ class EventOut(BaseModel):
             ),
             spend_cap_usd=event.spend_cap_usd,
             auto_approve_teams=event.auto_approve_teams,
+            miro_mode="frame_per_team" if event.miro_mode == "frame_per_team" else "board_per_team",
+            miro_frame_mode_allowed=frame_mode_allowed(),
             status=status_of(event, now),
             locked_fields=[api_field(f) for f in locked_fields(event, now)],
             capacity=CapacityOut.of(capacity),
@@ -240,3 +265,4 @@ class EventDefaultsOut(BaseModel):
     """What a new event starts with."""
 
     timezone: str = Field(description="IANA zone new events start with")
+    miro_frame_mode_allowed: bool = Field(default=False, description=FRAME_ALLOWED_HELP)

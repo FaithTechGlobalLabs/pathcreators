@@ -1044,6 +1044,12 @@
       "EventDefaultsOut": {
         "description": "What a new event starts with.",
         "properties": {
+          "miro_frame_mode_allowed": {
+            "default": false,
+            "description": "This server allows the one-shared-board fallback (admins only). Every team can see and edit every other team's frame",
+            "title": "Miro Frame Mode Allowed",
+            "type": "boolean"
+          },
           "timezone": {
             "description": "IANA zone new events start with",
             "title": "Timezone",
@@ -1086,6 +1092,16 @@
           "max_teams": {
             "title": "Max Teams",
             "type": "integer"
+          },
+          "miro_mode": {
+            "default": "board_per_team",
+            "description": "How teams brainstorm in Miro (ADR-007): `board_per_team` (each team gets its own board, the default) or `frame_per_team` (one shared board with a frame per team: weaker isolation, every team can see and edit every other team's frame). `frame_per_team` needs the server to allow it (PATHCREATORS_MIRO_MODE_ALLOWED=board_or_frame) and an admin, and can't change once AI access opens. Applies to boards made after a change",
+            "enum": [
+              "board_per_team",
+              "frame_per_team"
+            ],
+            "title": "Miro Mode",
+            "type": "string"
           },
           "name": {
             "maxLength": 240,
@@ -1195,6 +1211,20 @@
             "title": "Max Teams",
             "type": "integer"
           },
+          "miro_frame_mode_allowed": {
+            "description": "This server allows the one-shared-board fallback (admins only). Every team can see and edit every other team's frame",
+            "title": "Miro Frame Mode Allowed",
+            "type": "boolean"
+          },
+          "miro_mode": {
+            "description": "How teams brainstorm in Miro (ADR-007): `board_per_team` (each team gets its own board, the default) or `frame_per_team` (one shared board with a frame per team: weaker isolation, every team can see and edit every other team's frame). `frame_per_team` needs the server to allow it (PATHCREATORS_MIRO_MODE_ALLOWED=board_or_frame) and an admin, and can't change once AI access opens. Applies to boards made after a change",
+            "enum": [
+              "board_per_team",
+              "frame_per_team"
+            ],
+            "title": "Miro Mode",
+            "type": "string"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -1245,6 +1275,8 @@
           "default_quotas",
           "spend_cap_usd",
           "auto_approve_teams",
+          "miro_mode",
+          "miro_frame_mode_allowed",
           "status",
           "locked_fields",
           "capacity",
@@ -1256,7 +1288,7 @@
       },
       "EventPatch": {
         "additionalProperties": false,
-        "description": "Only the fields to change. Once AI access opens, only the name, team limits, spend cap\nand auto-approval can change (409 ``event_locked`` otherwise).",
+        "description": "Only the fields to change. Once AI access opens, only the name, team limits, spend cap,\nauto-approval and the Miro mode can change (409 ``event_locked`` otherwise).",
         "properties": {
           "auto_approve_teams": {
             "anyOf": [
@@ -1324,6 +1356,21 @@
               }
             ],
             "title": "Max Teams"
+          },
+          "miro_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "board_per_team",
+                  "frame_per_team"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Miro Mode"
           },
           "name": {
             "anyOf": [
@@ -3018,6 +3065,92 @@
         ],
         "title": "Support",
         "type": "string"
+      },
+      "TeamBoardOut": {
+        "properties": {
+          "can_replace": {
+            "default": false,
+            "description": "The person may ask for a new board link (the team leader, board mode, ready)",
+            "title": "Can Replace",
+            "type": "boolean"
+          },
+          "embed_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Miro Live Embed URL for the iframe; only when ready",
+            "title": "Embed Url"
+          },
+          "message": {
+            "description": "What it means, in plain words",
+            "title": "Message",
+            "type": "string"
+          },
+          "mode": {
+            "description": "The team's own board, or its frame on the event's shared board (ADR-007). With `frame_per_team`, every team can see and edit every other team's frame",
+            "enum": [
+              "board_per_team",
+              "frame_per_team"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the board failed, for the team's event managers only (never a secret)",
+            "title": "Problem"
+          },
+          "status": {
+            "description": "Where the team's board stands",
+            "enum": [
+              "waiting_for_approval",
+              "preparing",
+              "ready",
+              "not_set_up",
+              "failed",
+              "closed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "view_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Open in Miro (https://miro.com/...); only when ready",
+            "title": "View Link"
+          }
+        },
+        "required": [
+          "team_id",
+          "status",
+          "mode",
+          "message"
+        ],
+        "title": "TeamBoardOut",
+        "type": "object"
       },
       "TeamBriefOut": {
         "properties": {
@@ -5187,6 +5320,107 @@
         "summary": "Set what the team plans to build (leader). An empty summary removes it",
         "tags": [
           "intake"
+        ]
+      }
+    },
+    "/api/team-boards/{team_id}": {
+      "get": {
+        "operationId": "read_team_board_api_team_boards__team_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamBoardOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such team, or you're not on it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Your team's Miro board: its status, and its links once it is ready",
+        "tags": [
+          "team-boards"
+        ]
+      }
+    },
+    "/api/team-boards/{team_id}/replace": {
+      "post": {
+        "operationId": "replace_team_board_api_team_boards__team_id__replace_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamBoardOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "You're on the team but not its leader"
+          },
+          "404": {
+            "description": "No such team, or you're not on it"
+          },
+          "409": {
+            "description": "The board isn't ready, or it's a frame on a shared board"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Miro couldn't do it right now; nothing changed"
+          }
+        },
+        "summary": "Give your team a new board link and turn the old one off (team leader)",
+        "tags": [
+          "team-boards"
         ]
       }
     },

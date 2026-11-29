@@ -37,6 +37,8 @@ function makeEvent(overrides: Partial<EventItem> = {}): EventItem {
     default_quotas: { ai_tokens: 2_000_000, ai_requests: 2_000, design_requests: 200 },
     spend_cap_usd: 50,
     auto_approve_teams: false,
+    miro_mode: 'board_per_team',
+    miro_frame_mode_allowed: false,
     status: 'upcoming',
     locked_fields: [],
     capacity: {
@@ -356,5 +358,47 @@ describe('auto-approve setting', () => {
     expect(JSON.parse(typeof patch?.body === 'string' ? patch.body : '')).toEqual({
       auto_approve_teams: true,
     })
+  })
+})
+
+describe('Miro mode setting (E08.S1)', () => {
+  const admin = signedIn({ roles: ['admin'] })
+
+  it('an admin on a server that allows it can pick one shared board, with a warning', async () => {
+    const event = makeEvent({ miro_frame_mode_allowed: true })
+    const { mock } = renderAt('/events/ev-1/edit', admin, {
+      'GET /api/events/ev-1': () => ({ body: event }),
+      'PATCH /api/events/ev-1': () => ({ body: { ...event, miro_mode: 'frame_per_team' } }),
+      'GET /api/teams/events/ev-1': () => ({ body: makeTeams([]) }),
+    })
+    const select = await screen.findByRole('combobox', { name: 'Miro boards' })
+    expect(select).toHaveValue('board_per_team')
+    expect(select).toHaveAccessibleDescription(/without a Miro account/)
+    expect(screen.queryByText(/Every team can see and edit every other team's frame/)).toBeNull()
+    await userEvent.selectOptions(select, 'frame_per_team')
+    expect(screen.getByText("Every team can see and edit every other team's frame.")).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(await screen.findByText('Changes saved.')).toBeVisible()
+    const patch = mock.mock.calls.find(([, init]) => init?.method === 'PATCH')?.[1]
+    expect(JSON.parse(typeof patch?.body === 'string' ? patch.body : '')).toEqual({
+      miro_mode: 'frame_per_team',
+    })
+    expect(await screen.findByText(/One shared board, a frame for each team/)).toBeVisible()
+  })
+
+  it('an event manager, or a server that only allows boards, gets no choice', async () => {
+    for (const [who, allowed] of [
+      [manager, true],
+      [admin, false],
+    ] as const) {
+      const { unmount } = renderAt('/events/ev-1/edit', who, {
+        'GET /api/events/ev-1': () => ({ body: makeEvent({ miro_frame_mode_allowed: allowed }) }),
+        'GET /api/teams/events/ev-1': () => ({ body: makeTeams([]) }),
+      })
+      expect(await screen.findByText('A board for each team')).toBeVisible()
+      expect(screen.queryByRole('combobox', { name: 'Miro boards' })).toBeNull()
+      unmount()
+      vi.unstubAllGlobals()
+    }
   })
 })

@@ -36,6 +36,11 @@ export interface EventFormProps {
   savedOpening?: number
   /** Form fields that can't change any more (AI access has opened). */
   lockedFields?: readonly EventFormField[]
+  /**
+   * One shared Miro board may be chosen: the server allows that fallback and the person is an
+   * admin (ADR-007, E08.S1). The API checks the same.
+   */
+  miroFrameAllowed?: boolean
 }
 
 function countErrors(errors: FieldErrors<EventFormInput>): number {
@@ -43,6 +48,7 @@ function countErrors(errors: FieldErrors<EventFormInput>): number {
 }
 
 const LOCKED_HELP = 'Locked: AI access has opened.'
+const FRAME_LABEL = 'One shared board, with a frame for each team'
 
 /** Create and edit share this form. Rules: `form.ts` (they match the API's). */
 export function EventForm({
@@ -54,6 +60,7 @@ export function EventForm({
   secondaryAction,
   savedOpening,
   lockedFields = [],
+  miroFrameAllowed = false,
 }: EventFormProps) {
   const schema = useMemo(() => eventFormSchema(savedOpening), [savedOpening])
   const {
@@ -69,9 +76,14 @@ export function EventForm({
   const zones = useMemo(() => timeZoneOptions(defaultValues.timezone), [defaultValues.timezone])
   const problems = countErrors(errors)
   const zone = useWatch({ control, name: 'timezone' })
+  const miroMode = useWatch({ control, name: 'miro_mode' })
   const locked = (field: EventFormField) => lockedFields.includes(field)
   const message = (field: EventFormField) => errors[field]?.message
   const help = (field: EventFormField, text?: string) => (locked(field) ? LOCKED_HELP : text)
+  // A choice to make only when one shared board is allowed, or to leave it (a manager may always
+  // go back to a board per team).
+  const canPickMiroMode =
+    !locked('miro_mode') && (miroFrameAllowed || defaultValues.miro_mode === 'frame_per_team')
 
   const submit = handleSubmit(async (values) => {
     const refused = await onSubmit(values, dirtyFields)
@@ -221,6 +233,50 @@ export function EventForm({
             </FormField>
           )}
         />
+      </fieldset>
+
+      <fieldset className="grid items-start gap-4">
+        <legend className="mb-2 text-lg font-semibold">Brainstorming</legend>
+        {canPickMiroMode ? (
+          <FormField
+            label="Miro boards"
+            description={help(
+              'miro_mode',
+              "Each team's board is on its team page, and anyone on the team can edit it without a Miro account. Use one shared board only if FaithTech's Miro plan can't give every team its own. A change applies to teams approved after it.",
+            )}
+            error={message('miro_mode')}
+          >
+            <select className={`${inputClasses} h-10`} {...register('miro_mode')}>
+              <option value="board_per_team">A board for each team (recommended)</option>
+              {(miroFrameAllowed || defaultValues.miro_mode === 'frame_per_team') && (
+                <option value="frame_per_team">
+                  One shared board, with a frame for each team (less private)
+                </option>
+              )}
+            </select>
+          </FormField>
+        ) : (
+          <div className="space-y-1">
+            <p className="font-medium">Miro boards</p>
+            <p>{miroMode === 'frame_per_team' ? FRAME_LABEL : 'A board for each team'}</p>
+            <p className="text-sm text-muted-foreground">
+              {locked('miro_mode')
+                ? LOCKED_HELP
+                : "Each team's board is on its team page, and anyone on the team can edit it without a Miro account."}
+            </p>
+          </div>
+        )}
+        {miroMode === 'frame_per_team' && (
+          <Alert variant="warning" role="note">
+            <AlertTitle>Every team can see and edit every other team's frame.</AlertTitle>
+            <AlertDescription>
+              <p>
+                With one shared board, teams aren't kept apart: anyone with the link can change or
+                delete any team's work. Use it only if a board for each team isn't possible.
+              </p>
+            </AlertDescription>
+          </Alert>
+        )}
       </fieldset>
 
       <div className="flex flex-wrap items-center gap-3">

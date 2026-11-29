@@ -21,6 +21,9 @@ export const LIMITS = {
   minWindowMs: 60 * 60 * 1000,
 } as const
 
+/** How teams brainstorm in Miro (ADR-007): their own board each, or frames on one board. */
+export const MIRO_MODES = ['board_per_team', 'frame_per_team'] as const
+
 const number = (value: number) => value.toLocaleString('en-US')
 
 function whole(what: string, low: number, high: number) {
@@ -68,6 +71,7 @@ export function eventFormSchema(savedOpening?: number) {
       design_requests: whole('Design searches per team', 0, LIMITS.designRequests),
       spend_cap_usd: whole('The spend cap per team, in US dollars,', 1, LIMITS.spendCap),
       auto_approve_teams: z.boolean(),
+      miro_mode: z.enum(MIRO_MODES),
     })
     .superRefine(
       (values, ctx) => {
@@ -162,6 +166,8 @@ const NEW_EVENT_DEFAULTS: EventFormInput = {
   spend_cap_usd: 50,
   // D-11: manual approval for the pilot and the first event.
   auto_approve_teams: false,
+  // D-03 / ADR-007: a board per team unless the Miro plan can't allow it.
+  miro_mode: 'board_per_team',
 }
 
 export function formValuesOf(event: EventItem): EventFormInput {
@@ -181,6 +187,7 @@ export function formValuesOf(event: EventItem): EventFormInput {
     design_requests: event.default_quotas.design_requests,
     spend_cap_usd: event.spend_cap_usd,
     auto_approve_teams: event.auto_approve_teams,
+    miro_mode: event.miro_mode,
   }
 }
 
@@ -203,6 +210,7 @@ export function toEventInput(values: EventFormValues): EventInput {
     },
     spend_cap_usd: values.spend_cap_usd,
     auto_approve_teams: values.auto_approve_teams,
+    miro_mode: values.miro_mode,
   }
 }
 
@@ -223,6 +231,7 @@ export function toEventChanges(
   if (dirty.max_team_size) changes.max_team_size = full.max_team_size
   if (dirty.spend_cap_usd) changes.spend_cap_usd = full.spend_cap_usd
   if (dirty.auto_approve_teams) changes.auto_approve_teams = full.auto_approve_teams
+  if (dirty.miro_mode) changes.miro_mode = full.miro_mode
   const quotas: NonNullable<EventChanges['default_quotas']> = {}
   if (dirty.ai_tokens) quotas.ai_tokens = values.ai_tokens
   if (dirty.ai_requests) quotas.ai_requests = values.ai_requests

@@ -26,7 +26,7 @@ import {
   type EventFormField,
   type EventFormValues,
 } from './form'
-import { canCreateEvents, linkClass } from './helpers'
+import { canCreateEvents, isAdmin, linkClass } from './helpers'
 
 function useSaved() {
   const client = useQueryClient()
@@ -100,6 +100,7 @@ export function NewEventPage() {
       </p>
       <EventForm
         defaultValues={newEventDefaults(defaults.data?.timezone ?? 'UTC')}
+        miroFrameAllowed={isAdmin(user) && defaults.data?.miro_frame_mode_allowed === true}
         submitLabel="Create event"
         pendingLabel="Creating…"
         onSubmit={submit}
@@ -119,6 +120,7 @@ export function EditEventPage() {
   const { eventId = '' } = useParams()
   const event = useEvent(eventId)
   const client = useQueryClient()
+  const user = useCurrentUser()
   const onSaved = useSaved()
   const { problem, run } = useSave()
 
@@ -168,6 +170,7 @@ export function EditEventPage() {
         defaultValues={formValuesOf(current)}
         savedOpening={Date.parse(current.window_opens_at)}
         lockedFields={locked}
+        miroFrameAllowed={isAdmin(user) && current.miro_frame_mode_allowed}
         submitLabel="Save changes"
         pendingLabel="Saving…"
         onSubmit={submit}

@@ -79,3 +79,42 @@ A pilot check (an hour, owner-run on a test team): create a board by copy, set a
 
 - Whether anonymous editors in the iframe work in all supported browsers and in embedded-cookie-restricted contexts (Safari): test during the pilot check.
 - Moderation: how to recover a vandalised board (version history on our plan?).
+
+## Implementation notes (E08.S1, 2026-11-29)
+
+How the decision was built, and the limits that come with it. Code: `backend/src/pathcreators/integrations/miro/` (Miro side) and `backend/src/pathcreators/domain/boards/` (state, outbox subscribers, `python -m pathcreators.domain.boards status|sync|replace`).
+
+**Board per team is the default; frame per team is a weaker-isolation fallback.**
+
+- One shared board with a frame per team (option C) is a **server-wide, admin-only** fallback: `PATHCREATORS_MIRO_MODE_ALLOWED=board_or_frame` (default `board_only`). When allowed, only an admin can switch an event to `miro_mode: frame_per_team`, and only before AI access opens (like the event's times). An event manager can always switch back to a board per team. If the server disallows it, an event already set to frames still gets a board per team.
+- In frame mode **every team can see and edit every other team's frame**. The event form, the event page, the API descriptions and the team page say so.
+- **The acceptance criterion "Teams can't see each other's boards" (BRN-02) holds in board mode only.** In both modes the API never shows a board's id or links to anyone but the team's members and its event managers (other teams get 404).
+
+**Withdrawn or rejected: archive, not delete.**
+
+- Board mode: link access is turned off (`sharingPolicy.access = private`) and recorded as `archived` only once Miro confirms it. Otherwise the state is `archive_failed` (the link may still work) and `sync` retries. The board stays in FaithTech's Miro team, so a re-approval turns it back on with the team's work. Deleting boards after a retention period belongs to the event close (E13).
+- Frame mode: the team's frame is deleted from the shared board, together with the items inside it. We delete those items ourselves because whether deleting a frame also deletes its contents is to confirm. Re-approval gets a new, empty frame.
+
+**Known limitation: the board link is an edit credential that can't be taken back from one person.**
+
+- With "anyone with the link can edit" (A-6), whoever holds the link can edit, without an account, until the link is turned off. That includes members who left or were removed, and anyone the link was forwarded to. Miro has no per-person revocation for anonymous link access.
+- Mitigation: the team leader's "Get a new board link" button on the team page (`POST /api/team-boards/{team_id}/replace`; admins: `python -m pathcreators.domain.boards replace --team ID`). It copies the board, with its work, to a new board shared by link, turns off link access to the old one and retires its marker, then points the team page at the new board.
+- It is never automatic. When a member is removed, the leader decides whether to use it, since everyone on the team then needs the new link.
+- Not available in frame mode: the shared board's link is the whole event's.
+
+**Retries never make a second board.**
+
+- Every create first looks for what an earlier, rolled-back attempt made. Boards are matched by an exact description marker naming the team's UUID (or, for a replacement, the board it replaces), searched by name, newest first (`sort=last_created`), across every page, within `PATHCREATORS_MIRO_TEAM_ID`. That setting is required in staging and production once the token is set. Frames are matched by a `[ref <team UUID>]` marker at the end of their title, across every page of items.
+- Why not save a "copy requested" row before calling Miro: an outbox subscriber must not commit, so that row would roll back exactly when it is needed. A marker derived from the team id survives any rollback.
+- A team-level advisory lock keeps the outbox, `sync` and a leader's replace request from working on one team at once.
+
+**Rate limits.** The client waits out a 429 when Miro asks for 5 s or less. Anything longer fails the attempt and the outbox retries with its own backoff (5 s doubling to an hour). The outbox has no per-event delay hint, so Miro's `Retry-After` isn't passed on.
+
+**Added to the pilot check (go-live G-21):**
+
+- the Live Embed autoplay parameter (`embedAutoplay=true`) and anonymous editing inside the iframe, including Safari;
+- how quickly a freshly copied board appears in `GET /v2/boards?query=` (search latency for new boards: the retry lookup depends on it);
+- whether deleting a frame deletes its contents;
+- that `PATCH` sharing to `private` is reflected in the response;
+- the `X-RateLimit-*` and `Retry-After` headers;
+- Miro's error `code` values.

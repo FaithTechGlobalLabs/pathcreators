@@ -554,6 +554,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/team-boards/{team_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your team's Miro board: its status, and its links once it is ready */
+        get: operations["read_team_board_api_team_boards__team_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/team-boards/{team_id}/replace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give your team a new board link and turn the old one off (team leader) */
+        post: operations["replace_team_board_api_team_boards__team_id__replace_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/team-environments/events/{event_id}": {
         parameters: {
             query?: never;
@@ -1398,6 +1432,12 @@ export interface components {
          */
         EventDefaultsOut: {
             /**
+             * Miro Frame Mode Allowed
+             * @description This server allows the one-shared-board fallback (admins only). Every team can see and edit every other team's frame
+             * @default false
+             */
+            miro_frame_mode_allowed: boolean;
+            /**
              * Timezone
              * @description IANA zone new events start with
              */
@@ -1429,6 +1469,13 @@ export interface components {
             max_team_size: number;
             /** Max Teams */
             max_teams: number;
+            /**
+             * Miro Mode
+             * @description How teams brainstorm in Miro (ADR-007): `board_per_team` (each team gets its own board, the default) or `frame_per_team` (one shared board with a frame per team: weaker isolation, every team can see and edit every other team's frame). `frame_per_team` needs the server to allow it (PATHCREATORS_MIRO_MODE_ALLOWED=board_or_frame) and an admin, and can't change once AI access opens. Applies to boards made after a change
+             * @default board_per_team
+             * @enum {string}
+             */
+            miro_mode: "board_per_team" | "frame_per_team";
             /** Name */
             name: string;
             /**
@@ -1498,6 +1545,17 @@ export interface components {
             max_team_size: number;
             /** Max Teams */
             max_teams: number;
+            /**
+             * Miro Frame Mode Allowed
+             * @description This server allows the one-shared-board fallback (admins only). Every team can see and edit every other team's frame
+             */
+            miro_frame_mode_allowed: boolean;
+            /**
+             * Miro Mode
+             * @description How teams brainstorm in Miro (ADR-007): `board_per_team` (each team gets its own board, the default) or `frame_per_team` (one shared board with a frame per team: weaker isolation, every team can see and edit every other team's frame). `frame_per_team` needs the server to allow it (PATHCREATORS_MIRO_MODE_ALLOWED=board_or_frame) and an admin, and can't change once AI access opens. Applies to boards made after a change
+             * @enum {string}
+             */
+            miro_mode: "board_per_team" | "frame_per_team";
             /** Name */
             name: string;
             /** Spend Cap Usd */
@@ -1528,8 +1586,8 @@ export interface components {
         };
         /**
          * EventPatch
-         * @description Only the fields to change. Once AI access opens, only the name, team limits, spend cap
-         *     and auto-approval can change (409 ``event_locked`` otherwise).
+         * @description Only the fields to change. Once AI access opens, only the name, team limits, spend cap,
+         *     auto-approval and the Miro mode can change (409 ``event_locked`` otherwise).
          */
         EventPatch: {
             /** Auto Approve Teams */
@@ -1543,6 +1601,8 @@ export interface components {
             max_team_size?: number | null;
             /** Max Teams */
             max_teams?: number | null;
+            /** Miro Mode */
+            miro_mode?: ("board_per_team" | "frame_per_team") | null;
             /** Name */
             name?: string | null;
             /** Spend Cap Usd */
@@ -2251,6 +2311,52 @@ export interface components {
          * @enum {string}
          */
         Support: "supported" | "unsupported" | "unknown";
+        /** TeamBoardOut */
+        TeamBoardOut: {
+            /**
+             * Can Replace
+             * @description The person may ask for a new board link (the team leader, board mode, ready)
+             * @default false
+             */
+            can_replace: boolean;
+            /**
+             * Embed Url
+             * @description Miro Live Embed URL for the iframe; only when ready
+             */
+            embed_url?: string | null;
+            /**
+             * Message
+             * @description What it means, in plain words
+             */
+            message: string;
+            /**
+             * Mode
+             * @description The team's own board, or its frame on the event's shared board (ADR-007). With `frame_per_team`, every team can see and edit every other team's frame
+             * @enum {string}
+             */
+            mode: "board_per_team" | "frame_per_team";
+            /**
+             * Problem
+             * @description Why the board failed, for the team's event managers only (never a secret)
+             */
+            problem?: string | null;
+            /**
+             * Status
+             * @description Where the team's board stands
+             * @enum {string}
+             */
+            status: "waiting_for_approval" | "preparing" | "ready" | "not_set_up" | "failed" | "closed";
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+            /**
+             * View Link
+             * @description Open in Miro (https://miro.com/...); only when ready
+             */
+            view_link?: string | null;
+        };
         /** TeamBriefOut */
         TeamBriefOut: {
             /**
@@ -3704,6 +3810,103 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    read_team_board_api_team_boards__team_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamBoardOut"];
+                };
+            };
+            /** @description No such team, or you're not on it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_team_board_api_team_boards__team_id__replace_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamBoardOut"];
+                };
+            };
+            /** @description You're on the team but not its leader */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such team, or you're not on it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The board isn't ready, or it's a frame on a shared board */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Miro couldn't do it right now; nothing changed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
