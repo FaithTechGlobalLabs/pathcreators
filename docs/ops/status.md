@@ -34,16 +34,19 @@ See [`../plan/index.md`](../plan/index.md) for the live numbers.
 | E02.S3 Repo + app spike | `d26504f` | scripts can't hit the shared cluster, Service-based isolation bypass blocked, ADR claims corrected, collision-free names, webhook redelivery, DB ownership |
 | E02.S5 **M0: GO** | `bc1f09d` | decided by the orchestrator ([ADR-013](../adr/ADR-013-m0-go-no-go.md)); ADR-002, ADR-008 and ADR-009 accepted |
 
-**Running (resume point, 2026-11-29):**
+**Running (resume point, 2026-11-29 ~09:45):**
 
-Merged since the last update: E14.S3, E04.S3, E05.S1, E05.S4, E06.S2 (partial: T1/T3/T5), E05.S2, E07.S1.
+Merged since the previous resume point: E06.S1 ⭐, E08.S1, E07.S2, E05.S3 (Procrastinate worker hosting the outbox and orchestrator), and E06.S2 ⭐ (end-to-end: `creator login` → `creator setup` → Claude Code through the gateway).
 
-| Story | Worktree / branch | State | Next action |
-| --- | --- | --- | --- |
-| E06.S1 ⭐ terminal sign-in | `pc-worktrees/E06.S1` | **Review fixes done** (RSA-3072 signing, pwsh installer run in a container, window-relative token expiry); ready for CI and merge | Re-review if needed, CI, merge. Then resume the E06.S2 builder for T2 (wire `builder_token_verifier`) and T4 (`creator setup`). |
-| E07.S2 create repository | `pc-worktrees/E07.S2` | **Built, not yet reviewed** | Independent review (REVIEW_BRIEF.md), fix, merge |
-| E08.S1 Miro boards | `pc-worktrees/E08.S1` | Fixing review findings: frame mode admin-only, archive_failed, retry lookups, rotate | CI, merge. At merge, add `optional_in: [staging, production]` to `miro_access_token` in the manifest. |
-| E05.S3 worker + intake summary | `pc-worktrees/E05.S3` | Building: Procrastinate worker, outbox dispatch, orchestrator host, worker chart, the outbox IntegrityError fix | Review, merge |
+| Story | Worktree / branch | State |
+| --- | --- | --- |
+| E06.S3 ⭐ quotas + metering | `pc-worktrees/E06.S3` | building |
+| E06.S5 safe setup (doctor, repair, uninstall) | `pc-worktrees/E06.S5` | building |
+| E14.S5 personal data (retention, export, delete) | `pc-worktrees/E14.S5` | building |
+| E07.S4 push → live app over HTTPS | `pc-worktrees/E07.S4` | building |
+| E07.S6 membership sync | `pc-worktrees/E07.S6` | in independent review |
+
+Process per story: builder → independent reviewer (`pc-tools/REVIEW_BRIEF.md`) → fixes (SendMessage to the builder) → rebase, CI, `merge_story.sh` → tick, `plan_commit.sh` → go-live row. Shared-file conflicts: re-point the migration `down_revision`; regenerate the API client; re-lock lockfiles.
 
 ## Decisions taken by the orchestrator
 
