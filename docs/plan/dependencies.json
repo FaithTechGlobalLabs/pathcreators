@@ -2337,14 +2337,14 @@
         "E14.S5"
       ],
       "zones": [],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E14.S6.T1",
           "title": "Adversarial review and fixes",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         }
       ]
     },

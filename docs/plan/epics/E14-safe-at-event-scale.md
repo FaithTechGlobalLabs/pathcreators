@@ -135,4 +135,4 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [ ] **E14.S6.T1** Adversarial review and fixes · 1d · deps: —
+- [~] **E14.S6.T1** Adversarial review and fixes · 1d · deps: —
