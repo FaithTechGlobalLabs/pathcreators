@@ -1147,14 +1147,14 @@
         "gateway-metering",
         "be-pricing"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E06.S3.T1",
           "title": "Usage metering from (streamed) responses + model price table",
           "estimate_days": 2.0,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E06.S3.T2",
@@ -1207,14 +1207,14 @@
       "zones": [
         "cli-core"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E06.S5.T1",
           "title": "Plan/preview of changes; `sign-out` and `uninstall`",
           "estimate_days": 1.5,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E06.S5.T2",
@@ -1318,14 +1318,14 @@
         "E05.S3"
       ],
       "zones": [],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E14.S5.T1",
           "title": "Retention jobs + export/delete",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         }
       ]
     },

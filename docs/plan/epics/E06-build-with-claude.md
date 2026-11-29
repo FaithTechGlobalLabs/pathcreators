@@ -90,7 +90,7 @@ Plan change 2026-11-29: the gateway core starts in parallel. T2 waits on E06.S1.
 
 **Tasks**
 
-- [ ] **E06.S3.T1** Usage metering from (streamed) responses + model price table · 2d · deps: —
+- [~] **E06.S3.T1** Usage metering from (streamed) responses + model price table · 2d · deps: —
 - [ ] **E06.S3.T2** Quota reconciler on `team.approved` (event defaults) · 0.5d · deps: —
 - [ ] **E06.S3.T3** Per-team quotas, token-bucket rate limits, upstream load spreading · 2d · deps: E06.S3.T1
 - [ ] **E06.S3.T4** Error mapping into messages Claude Code shows (quota, suspended, closed) · 1d · deps: E06.S3.T3
@@ -137,7 +137,7 @@ Plan change 2026-11-29: the gateway core starts in parallel. T2 waits on E06.S1.
 
 **Tasks**
 
-- [ ] **E06.S5.T1** Plan/preview of changes; `sign-out` and `uninstall` · 1.5d · deps: —
+- [~] **E06.S5.T1** Plan/preview of changes; `sign-out` and `uninstall` · 1.5d · deps: —
 - [ ] **E06.S5.T2** Idempotent re-run / repair mode · 1d · deps: E06.S5.T1
 - [ ] **E06.S5.T3** `doctor` command (extended by later stories for repo and MCP checks) · 1.5d · deps: E06.S5.T2
 

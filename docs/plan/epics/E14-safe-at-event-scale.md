@@ -116,7 +116,7 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [ ] **E14.S5.T1** Retention jobs + export/delete · 1d · deps: —
+- [~] **E14.S5.T1** Retention jobs + export/delete · 1d · deps: —
 
 ### E14.S6 — Pre-pilot adversarial review
 
