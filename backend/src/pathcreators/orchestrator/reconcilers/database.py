@@ -12,7 +12,8 @@ The password exists only in the cluster Secret and, briefly, in this process. It
 stored in the platform database, logged or returned by the API.
 
 ``check_sizes`` runs every ``teams_database_size_check_interval_seconds`` and applies the size
-policy to every provisioned team database, one team at a time under that team's lock;
+policy to every provisioned team database, one team at a time under that team's lock, then
+exports each database's size against its limit as metrics (``teams_database.metrics``, E07.S5);
 ``maintain`` runs the console's maintenance requests (cleanup window, compact, end, check:
 ADR-005's recovery path) from the team's job. ``teardown`` drops the database and the role
 for a team withdrawn or rejected before the event.
@@ -43,6 +44,7 @@ from pathcreators.integrations.teams_database import (
     TeamsDatabaseAdmin,
     TeamsDatabaseSettings,
 )
+from pathcreators.integrations.teams_database.metrics import SizeGauges, SizeSample
 from pathcreators.orchestrator.framework import (
     PartResult,
     PeriodicJob,
@@ -98,6 +100,7 @@ class DatabaseReconciler:
         self._admin = admin
         self.settings = settings or get_settings(TeamsDatabaseSettings)
         self._server_prepared = False
+        self.size_gauges = SizeGauges()
         self.periodic = (
             PeriodicJob(
                 SIZE_JOB, self.settings.teams_database_size_check_interval_seconds, self.check_sizes
@@ -264,6 +267,35 @@ class DatabaseReconciler:
                             error=type(exc).__name__,
                         )
                     await session.commit()
+        await self.publish_sizes(orchestrator)
+
+    async def publish_sizes(self, orchestrator: Orchestrator) -> None:
+        """Export what the sweep recorded: each provisioned database's size against its limit
+        (a team whose check failed this time keeps its last known size)."""
+        async with orchestrator.database.session() as session:
+            rows = (
+                (
+                    await session.execute(
+                        select(TeamEnvironment)
+                        .join(TeamEnvironmentPart)
+                        .where(TeamEnvironmentPart.part == self.part)
+                        .where(TeamEnvironmentPart.state == PartState.SUCCEEDED.value)
+                        .where(TeamEnvironment.database_size_bytes.is_not(None))
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            samples = [
+                SizeSample(
+                    event=str(env.event_id),
+                    team=str(env.team_id),
+                    size_bytes=int(env.database_size_bytes or 0),
+                    limit_mb=self.limit_mb(env),
+                )
+                for env in rows
+            ]
+        self.size_gauges.publish(samples)
 
     # --- maintenance and teardown -------------------------------------------------------
 

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { AlertTriangleIcon, ServerIcon } from 'lucide-react'
+import { AlertTriangleIcon, DatabaseIcon, ServerIcon } from 'lucide-react'
 import { useId, useState } from 'react'
 
 import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert'
@@ -23,12 +23,15 @@ import {
   retryFailed,
   pendingMaintenance,
   sizeFlag,
+  sizeLevel,
+  sizeSummary,
   startProvisioning,
   useEnvironments,
   type Environment,
   type Environments,
   type MaintenanceAction,
   type Part,
+  type SizeLevel,
 } from './_team-environments-api'
 import { ConfirmAction } from './_team-environments-confirm'
 
@@ -182,6 +185,7 @@ function EventEnvironments({ event }: { event: EventItem }) {
           </AlertDescription>
         </Alert>
       )}
+      <DatabaseSpaceSummary environments={data.environments} />
       {nothing ? (
         <EmptyState
           icon={<ServerIcon />}
@@ -227,6 +231,64 @@ function EventEnvironments({ event }: { event: EventItem }) {
   )
 }
 
+/** Names joined for a sentence: `Lumen`, `Lumen and Orbit`, `Lumen, Nova and Orbit`. */
+function joinNames(names: string[]): string {
+  if (names.length <= 1) return names.join('')
+  return `${names.slice(0, -1).join(', ')} and ${names.at(-1) ?? ''}`
+}
+
+/** The event's teams at and near their database size limit, at a glance (DATA-03). */
+function DatabaseSpaceSummary({ environments }: { environments: Environment[] }) {
+  const { at_limit: full, near_limit: near, cleanup } = sizeSummary(environments)
+  if (full.length === 0 && near.length === 0 && cleanup.length === 0) return null
+  const count = (n: number) => (n === 1 ? '1 team' : `${String(n)} teams`)
+  return (
+    <Alert variant="warning" aria-label="Database space">
+      <DatabaseIcon aria-hidden="true" />
+      <AlertTitle>Database space</AlertTitle>
+      <AlertDescription>
+        <ul className="space-y-1">
+          {full.length > 0 && (
+            <li>
+              <span className="font-semibold">
+                {count(full.length)} at the limit: {joinNames(full)}.
+              </span>{' '}
+              {full.length === 1 ? 'It' : 'They'} can't save anything new until data is deleted or
+              the limit is raised.
+            </li>
+          )}
+          {cleanup.length > 0 && (
+            <li>
+              <span className="font-semibold">
+                {count(cleanup.length)} in a cleanup window, writes allowed: {joinNames(cleanup)}.
+              </span>
+            </li>
+          )}
+          {near.length > 0 && (
+            <li>
+              <span className="font-semibold">
+                {count(near.length)} near the limit (80% or more): {joinNames(near)}.
+              </span>
+            </li>
+          )}
+        </ul>
+      </AlertDescription>
+    </Alert>
+  )
+}
+
+const SIZE_BADGE: Record<SizeLevel, string> = {
+  cleanup: 'Cleanup window, writes allowed',
+  at_limit: 'Database full',
+  near_limit: 'Database nearly full',
+}
+
+const BADGE_VARIANT = {
+  cleanup: 'info',
+  at_limit: 'destructive',
+  near_limit: 'warning',
+} as const satisfies Record<SizeLevel, string>
+
 function Problem({ text }: { text: string | undefined }) {
   if (!text) return null
   return (
@@ -256,12 +318,14 @@ function TeamItem({
   onMaintenance: (action: MaintenanceAction) => Promise<unknown>
 }) {
   const stuck = env.parts.some(isStuck)
+  const level = sizeLevel(env.database_size)
   return (
     <li className="space-y-3 rounded-md border p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="font-semibold break-all">{env.team_name}</h3>
           <Badge variant={envBadgeVariant(env.state)}>{env.state_label}</Badge>
+          {level && <Badge variant={BADGE_VARIANT[level]}>{SIZE_BADGE[level]}</Badge>}
         </div>
         {stuck && (
           <Button

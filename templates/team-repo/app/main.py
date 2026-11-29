@@ -22,13 +22,10 @@ PAGE = Template((Path(__file__).parent / "page.html").read_text(encoding="utf-8"
 
 
 def count_visit() -> int:
-    """Record one visit in the database and return how many there have been."""
+    """Record one visit in the database and return how many there have been. The visits table
+    is created by migrations/001_create_visits.sql, which runs before the app starts."""
     con = connect()
     try:
-        con.run(
-            "CREATE TABLE IF NOT EXISTS visits ("
-            " id bigserial PRIMARY KEY, at timestamptz NOT NULL DEFAULT now())"
-        )
         con.run("INSERT INTO visits DEFAULT VALUES")
         return int(con.run("SELECT count(*) FROM visits")[0][0])
     finally:

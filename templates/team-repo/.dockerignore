@@ -8,3 +8,5 @@ __pycache__
 docs
 tests
 deploy
+db
+docker-compose.yml

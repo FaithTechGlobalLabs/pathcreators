@@ -258,7 +258,7 @@ describe('team environments panel', () => {
       }),
     })
     expect(await screen.findByText('Near its size limit')).toBeVisible()
-    expect(screen.getByText('420 MB of 500 MB')).toBeVisible()
+    expect(screen.getByText('420 MB of 500 MB (84%)')).toBeVisible()
     expect(screen.queryByRole('button', { name: /End cleanup/ })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: "Compact Lumen's database" }))
@@ -272,6 +272,56 @@ describe('team environments panel', () => {
     expect(
       callTo(mock, `/api/team-environments/teams/${TEAM_ID}/database/maintenance`).body,
     ).toEqual({ action: 'compact' })
+  })
+
+  it('flags the teams at and near their database limit at the top, and on each team', async () => {
+    const size = (state: Environment['database_size']['state'], mb: number) => ({
+      state,
+      bytes: mb * 1024 * 1024,
+      limit_mb: 500,
+      checked_at: '2030-03-10T18:00:00Z',
+      cleanup_until: null,
+      maintenance_pending: null,
+      maintenance_error: null,
+    })
+    const team = (id: string, name: string, database_size: Environment['database_size']) =>
+      makeEnv({ team_id: id, team_name: name, database_size })
+    const { container } = renderPanel({
+      [`GET ${listUrl}`]: () => ({
+        body: makeList({
+          environments: [
+            team('a1111111-1111-4111-8111-111111111111', 'Lumen', size('read_only', 510)),
+            team('a2222222-2222-4222-8222-222222222222', 'Orbit', size('stopped', 640)),
+            team('a3333333-3333-4333-8333-333333333333', 'Nova', size('near_limit', 401)),
+            team('a4444444-4444-4444-8444-444444444444', 'Ember', size('ok', 12)),
+          ],
+        }),
+      }),
+    })
+    const summary = await screen.findByRole('status', { name: 'Database space' })
+    expect(summary).toHaveTextContent('2 teams at the limit: Lumen and Orbit.')
+    expect(summary).toHaveTextContent("They can't save anything new")
+    expect(summary).toHaveTextContent('1 team near the limit (80% or more): Nova.')
+    expect(summary).not.toHaveTextContent('Ember')
+
+    const item = (name: string) => {
+      const li = screen.getByRole('heading', { name }).closest('li')
+      if (!li) throw new Error(`no item for ${name}`)
+      return li
+    }
+    expect(within(item('Lumen')).getByText('Database full')).toBeVisible()
+    expect(within(item('Orbit')).getByText('Database full')).toBeVisible()
+    expect(within(item('Nova')).getByText('Database nearly full')).toBeVisible()
+    expect(within(item('Nova')).getByText('401 MB of 500 MB (80%)')).toBeVisible()
+    expect(within(item('Ember')).queryByText(/Database (nearly )?full/)).not.toBeInTheDocument()
+    expect((await axe(container)).violations).toEqual([])
+  })
+
+  it('shows no database summary when every team has room', async () => {
+    renderPanel({ [`GET ${listUrl}`]: () => ({ body: makeList() }) })
+    expect(await screen.findByRole('heading', { name: 'Lumen' })).toBeVisible()
+    expect(screen.queryByRole('status', { name: 'Database space' })).not.toBeInTheDocument()
+    expect(screen.getByText('10 MB of 500 MB (2%)')).toBeVisible()
   })
 
   it('shows a maintenance action waiting for the worker, and a failed one', async () => {
@@ -331,7 +381,13 @@ describe('team environments panel', () => {
         }),
       }),
     })
-    expect(await screen.findByText(/^Cleanup window open until .*19:45$/)).toBeVisible()
+    expect(
+      await screen.findByText(/^Cleanup window open until .*19:45, writes allowed$/),
+    ).toBeVisible()
+    expect(screen.getByText('Cleanup window, writes allowed')).toBeVisible()
+    const summary = screen.getByRole('status', { name: 'Database space' })
+    expect(summary).toHaveTextContent('1 team in a cleanup window, writes allowed: Lumen.')
+    expect(summary).not.toHaveTextContent('at the limit')
     expect(screen.getByRole('button', { name: 'End cleanup for Lumen' })).toBeEnabled()
     expect(
       screen.queryByRole('button', { name: 'Open cleanup window for Lumen' }),

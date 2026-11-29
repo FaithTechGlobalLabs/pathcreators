@@ -1,0 +1,55 @@
+# Your app and a database for it, on your laptop:
+#
+#   docker compose up --build        then open http://localhost:8080
+#
+# It starts PostgreSQL 16 (the same version as your team's database on the internet), runs the
+# migrations in migrations/ (like every deploy does), then starts the app. Your data is kept
+# between runs; `docker compose down -v` deletes it and starts again from an empty database.
+#
+# Nothing here is a secret: this database has no password and only your own computer can reach
+# it. Your team's real database is only reachable from your app on the internet.
+#
+# If port 8080 or 5432 is already in use on your computer, pick others:
+#   APP_PORT=8081 DB_PORT=5434 docker compose up --build
+
+x-app: &app
+  build: .
+  environment:
+    DATABASE_URL: postgresql://app@db:5432/app?sslmode=disable
+    TEAM_NAME: ${TEAM_NAME:-our team}
+  # Like on the internet: an ordinary user, and nothing can be written outside /tmp.
+  read_only: true
+  tmpfs: [/tmp]
+
+services:
+  db:
+    # Pinned by digest, like the Dockerfile. To update: `docker pull postgres:16-alpine`, then
+    # `docker image inspect postgres:16-alpine --format '{{index .RepoDigests 0}}'`.
+    image: postgres:16-alpine@sha256:57c72fd2a128e416c7fcc499958864df5301e940bca0a56f58fddf30ffc07777
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust # no password: only reachable from this computer
+    ports: ["127.0.0.1:${DB_PORT:-5432}:5432"]
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./db/local-init.sql:/docker-entrypoint-initdb.d/local-init.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "app", "-d", "app"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    <<: *app
+    command: ["python", "-m", "app.migrate"]
+    depends_on:
+      db: { condition: service_healthy }
+    restart: "no"
+
+  web:
+    <<: *app
+    ports: ["127.0.0.1:${APP_PORT:-8080}:8080"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+volumes:
+  db-data:

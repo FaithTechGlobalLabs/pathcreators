@@ -1,6 +1,11 @@
 # Your app on Kubernetes: one Deployment and one Service, both called "web". PathCreators owns
 # everything else in your namespace (the web address, limits, network rules, the database
 # Secret). ${IMAGE} and ${TEAM_NAME} are filled in by deploy/deploy.sh.
+#
+# Database changes: before the new version's app starts, its "migrate" step runs
+# `python -m app.migrate` from the same image (the files in migrations/). Your previous version
+# keeps serving meanwhile. If a migration fails, the new version never starts, the deploy fails
+# with the error, and the previous version stays live.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -8,6 +13,11 @@ metadata:
   labels: { app.kubernetes.io/name: web }
 spec:
   replicas: 1
+  # Start the new version next to the old one and switch over only once it is ready, so a
+  # deploy (or a failed migration) never takes your app offline.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
   selector:
     matchLabels: { app.kubernetes.io/name: web }
   template:
@@ -31,6 +41,25 @@ spec:
           secret: { secretName: team-db, items: [{ key: ca.crt, path: ca.crt }] }
         - name: tmp
           emptyDir: { sizeLimit: 64Mi }
+      initContainers:
+        # Runs first, to the end, every time a pod of this version starts: brings the database
+        # up to date (it does nothing when it already is).
+        - name: migrate
+          image: ${IMAGE}
+          command: ["python", "-m", "app.migrate"]
+          env:
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: team-db, key: database_url } }
+          volumeMounts:
+            - { name: team-db-ca, mountPath: /etc/team-db, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
       containers:
         - name: web
           image: ${IMAGE}

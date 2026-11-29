@@ -196,12 +196,46 @@ export function formatTime(iso: string, timeZone: string, now = new Date()): str
   return `${date_}, ${time}`
 }
 
-/** `412 MB of 500 MB`, or just the limit when the size hasn't been checked yet. */
+/** Share of the limit in use (0.84 = 84 %), or null when the size hasn't been checked yet. */
+export function sizeRatio(size: DatabaseSize): number | null {
+  return size.bytes === null ? null : size.bytes / (size.limit_mb * 1024 * 1024)
+}
+
+/** `412 MB of 500 MB (82%)`, or just the limit when the size hasn't been checked yet. */
 export function formatSize(size: DatabaseSize): string {
-  if (size.bytes === null) return `Limit ${String(size.limit_mb)} MB (not checked yet)`
+  const ratio = sizeRatio(size)
+  if (size.bytes === null || ratio === null) {
+    return `Limit ${String(size.limit_mb)} MB (not checked yet)`
+  }
   const mb = size.bytes / (1024 * 1024)
   const shown = mb < 10 ? mb.toFixed(1) : Math.round(mb).toString()
-  return `${shown} MB of ${String(size.limit_mb)} MB`
+  return `${shown} MB of ${String(size.limit_mb)} MB (${String(Math.floor(ratio * 100))}%)`
+}
+
+/** Where a team's database stands against its limit (DATA-03): in a cleanup window (writes
+ * allowed whatever its size), at the limit (100 % or more, or locked by the size job), near it
+ * (80 % or more), or none of these. */
+export type SizeLevel = 'cleanup' | 'at_limit' | 'near_limit'
+
+export const NEAR_LIMIT = 0.8
+
+export function sizeLevel(size: DatabaseSize): SizeLevel | null {
+  if (size.state === 'cleanup') return 'cleanup'
+  if (size.state === 'read_only' || size.state === 'stopped') return 'at_limit'
+  const ratio = sizeRatio(size)
+  if (ratio !== null && ratio >= 1) return 'at_limit'
+  if (size.state === 'near_limit' || (ratio !== null && ratio >= NEAR_LIMIT)) return 'near_limit'
+  return null
+}
+
+/** The teams of an event at and near their database limit, by name, for the panel's summary. */
+export function sizeSummary(environments: Environment[]): Record<SizeLevel, string[]> {
+  const summary: Record<SizeLevel, string[]> = { cleanup: [], at_limit: [], near_limit: [] }
+  for (const env of environments) {
+    const level = sizeLevel(env.database_size)
+    if (level) summary[level].push(env.team_name)
+  }
+  return summary
 }
 
 /** What a flagged database size means, in plain words; null when there is nothing to flag. */
@@ -215,8 +249,8 @@ export function sizeFlag(size: DatabaseSize, timeZone: string): string | null {
       return 'Stopped: far over its size limit'
     case 'cleanup':
       return size.cleanup_until
-        ? `Cleanup window open until ${formatTime(size.cleanup_until, timeZone)}`
-        : 'Cleanup window open'
+        ? `Cleanup window open until ${formatTime(size.cleanup_until, timeZone)}, writes allowed`
+        : 'Cleanup window open, writes allowed'
     case 'ok':
     case 'unknown':
       return null

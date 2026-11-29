@@ -13,6 +13,8 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
+# Database changes, run by `python -m app.migrate` before the app starts (deploy/k8s/app.yaml).
+COPY migrations ./migrations
 
 # Runs as an ordinary user, not root (the platform refuses root).
 USER 10001:10001
