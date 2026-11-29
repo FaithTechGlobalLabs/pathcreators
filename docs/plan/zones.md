@@ -21,7 +21,7 @@ Code a story creates inside **its own** feature folder doesn't need a zone. For 
 | domain-events | exclusive | `backend/src/pathcreators/domain/events/**`, `.../api/events/**` | The Event entity and its API |
 | domain-teams | exclusive | `backend/src/pathcreators/domain/teams/**`, `.../api/teams/**` | Team, Membership, approval |
 | domain-intake | exclusive | `backend/src/pathcreators/domain/intake/**`, `.../api/intake/**` | Intake entity and API |
-| gateway-core | exclusive | `backend/src/pathcreators/gateway/{access,quota,window}/**` | Access-check pipeline, quotas, windows (shared by the AI and design gateways) |
+| gateway-core | exclusive | `backend/src/pathcreators/gateway/{access,quota,window}/**`, `backend/src/pathcreators/gateway/app.py` | Access-check pipeline, quotas, windows (shared by the AI and design gateways) |
 | gateway-proxy | exclusive | `backend/src/pathcreators/gateway/proxy/**` | Anthropic streaming proxy |
 | gateway-providers | exclusive | `backend/src/pathcreators/gateway/providers/**`, `.../domain/upstreams/**` | Upstream pool, routing policy, provider adapters, translation |
 | gateway-metering | exclusive | `backend/src/pathcreators/gateway/metering/**` | Usage records |
