@@ -70,8 +70,9 @@ type Status struct {
 		URL      string `json:"url"`
 	} `json:"repository"`
 	Deploy struct {
-		State  string `json:"state"`
-		AppURL string `json:"app_url"`
+		State   string `json:"state"`
+		AppURL  string `json:"app_url"`
+		LiveSHA string `json:"live_sha"` // what the address serves; "" when nothing went live yet
 	} `json:"deploy"`
 	TeamPageURL string        `json:"team_page_url"`
 	Plugin      *PluginRef    `json:"plugin"`
@@ -207,11 +208,18 @@ type Result struct {
 
 // Get returns the cached status, asking the server first when the cache is older than the
 // max age and no other process is asking right now.
-func (c *Cache) Get(ctx context.Context) Result {
+func (c *Cache) Get(ctx context.Context) Result { return c.get(ctx, false) }
+
+// Refresh asks the server now, whatever the cache's age (after something the status shows
+// has changed, such as a deploy that just finished). Like Get, a failure keeps the last good
+// status, marked as old.
+func (c *Cache) Refresh(ctx context.Context) Result { return c.get(ctx, true) }
+
+func (c *Cache) get(ctx context.Context, force bool) Result {
 	now := c.Now()
 	entry, _ := c.read()
 	mine := entry != nil && entry.Server == c.Server && entry.Who == c.Who
-	if mine && now.Sub(entry.FetchedAt) < entry.maxAge() && now.Sub(entry.FetchedAt) >= -time.Minute {
+	if !force && mine && now.Sub(entry.FetchedAt) < entry.maxAge() && now.Sub(entry.FetchedAt) >= -time.Minute {
 		return entry.result(now, true)
 	}
 	if c.Fetch == nil {

@@ -5,11 +5,12 @@ when a deploy fails, so say that first: nothing is lost. Then: what happened, wh
 helps), and one next step. For a new builder, explain the error in plain words before fixing
 it, and show them where it was, so next time they can spot it.
 
-Get the details first. If the GitHub CLI is installed and signed in, `gh run view --log-failed`
-shows the failed step. Otherwise ask the builder, in these words for a new builder: "On your
-team page, press **See what happened**. GitHub opens. Click the step with the red cross, then
-copy the lines that say what went wrong and paste them here." (Or the repository's
-**Actions** tab, then the newest run.)
+Get the details first: `creator deploy-status` says what the run said and links to it. If the
+GitHub CLI is installed and signed in, `gh run view --log-failed` shows the failed step.
+Otherwise ask the builder, in these words for a new builder: "On your team page, press **See
+what happened**. GitHub opens. Click the step with the red cross, then copy the lines that say
+what went wrong and paste them here." (Or the repository's **Actions** tab, then the newest
+run.)
 
 ## A deploy failed
 

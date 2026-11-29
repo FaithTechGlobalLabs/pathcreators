@@ -49,6 +49,11 @@ class SessionDeployOut(BaseModel):
     state: DeployState
     app_url: str | None
     finished_at: datetime | None
+    live_sha: str | None = Field(
+        default=None,
+        description="Short commit id the address serves (the latest deploy that succeeded); "
+        "None when nothing has gone live yet, even if a deploy failed",
+    )
 
 
 class SessionPluginOut(BaseModel):

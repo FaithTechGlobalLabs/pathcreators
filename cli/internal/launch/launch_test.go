@@ -154,7 +154,7 @@ func TestBannerStatusLineAndCommandBlock(t *testing.T) {
 		t.Error("colour expected when asked for")
 	}
 	line := StatusLine(Result{Status: s, Fresh: true}, now)
-	if line != "PathCreators · Team Lamplight · AI budget 34% used · 2 h 50 m left · app live · runs Claude Code" {
+	if line != "PathCreators · Team Lamplight · AI budget 34% used · 2 h 50 m left · ✓ app live: https://lamplight.beirut.apps.example · runs Claude Code" {
 		t.Fatalf("status line: %q", line)
 	}
 	block := CommandBlock(Result{Status: s, Fresh: true}, now)

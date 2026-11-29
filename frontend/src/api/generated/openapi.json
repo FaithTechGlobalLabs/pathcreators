@@ -7341,6 +7341,18 @@
             ],
             "title": "Finished At"
           },
+          "live_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Short commit id the address serves (the latest deploy that succeeded); None when nothing has gone live yet, even if a deploy failed",
+            "title": "Live Sha"
+          },
           "state": {
             "enum": [
               "live",
@@ -12094,6 +12106,30 @@
         "summary": "Every team's readiness and usage, needing attention first (event managers)",
         "tags": [
           "console-overview"
+        ]
+      }
+    },
+    "/api/creator/deploys": {
+      "get": {
+        "operationId": "my_deploys_api_creator_deploys_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamDeploymentsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No valid builder token"
+          }
+        },
+        "summary": "Your team's app address and deploys, for Creator (builder token)",
+        "tags": [
+          "creator"
         ]
       }
     },

@@ -69,8 +69,14 @@ a minute** per computer (or `max_age_seconds` if the server sets more):
 - time left is worked out locally from the window's close time (corrected for the laptop's
   clock skew), so the status line counts down between requests.
 
-Status line: `PathCreators · Team Lamplight · AI budget 34% used · 2 h 50 m left · app live ·
-runs Claude Code`.
+Status line: `PathCreators · Team Lamplight · AI budget 34% used · 2 h 50 m left · ✓ app live:
+https://lamplight.beirut.apps.example · runs Claude Code`. The deploy part (E10.S4) is the
+last deploy and the app's address: `✓ app live: <url>` (green), `going live…: <url>`
+(yellow), `✕ last change didn't go live (the one before is still up): <url>` (red; the session
+answer's `deploy.live_sha` says something is live), `✕ first deploy didn't go live (nothing is
+live yet): <url>` (red, `live_sha` null), `not live yet: <url>` before the first deploy, nothing
+before the address exists. Colour only in that
+part, never colour alone, off with `NO_COLOR`; control characters from the server are dropped.
 
 ## The FaithTech plugin (`creator-plugin/`, CRT-04, CRT-05)
 
@@ -196,6 +202,50 @@ Tools appear in Claude Code as `mcp__pathcreators-design__search_screens` and
 `mcp__pathcreators-design__search_flows`. The demo test is
 `backend/tests/design_gateway/test_claude_code_design.py`.
 
+### Creator commands for inspiration and shipping (E10.S4, CRT-03, CRT-04)
+
+**`/inspire <topic>`** (`skills/inspire`): Claude reads `docs/PLAN.md` and the page, searches
+the design gateway (`search_flows` then `search_screens` for a journey, `search_screens` for one
+screen; at most two searches), shows three to five picks with their Mobbin links, and suggests
+two or three changes to the team's screen from the user's side, then offers to make the first.
+Its `allowed-tools` are exactly the two design tools, so they run without a prompt. It says
+what to do when the tools are missing (`creator setup`), the quota is used up, or the builder
+is signed out. Inspiration only: never the apps' images, logos or words.
+
+**Putting a change live** is a plain request ("commit and push my changes", "put it live"), not
+a `/ship` command (CRT-04). The FaithTech skill's `ship.md` commits, asks, pushes to `main`,
+then runs, in the background:
+
+```sh
+creator deploy-status --wait      # follows HEAD; or --commit <sha>; --timeout 10m
+```
+
+It reads `GET /api/creator/deploys` (builder token, `no-store`; the team page's view of the
+deploys, `pathcreators/creator_deploys`) every 10 s and prints each change: waiting for the
+deploy to start, going live, then `✓ Live: <sha> is live at <url>` (exit 0) or `✕ <sha> didn't
+go live: …` with the run's message, the log link, what is still live and `gh run view <id>
+--log-failed` (exit 1); exit 2 when still going after the timeout; exit 3 when it couldn't
+check (PathCreators unreachable for the whole `--timeout`, not signed in, not in the
+repository), which says nothing about the deploy: `ship.md` has Claude say it couldn't check.
+Outages are ridden out until the timeout; a refused sign-in stops at once.
+
+A deploy of a newer commit that contains the pushed one (GitHub skipped the queued run) counts:
+when no deploy matches and one's commit isn't on this computer (a teammate pushed on top), it
+runs `git fetch --quiet origin main` (20 s limit, at most once per request) and checks again
+with `git merge-base --is-ancestor`. If what the address serves contains the commit, it is live,
+even when a newer push failed or is still deploying (it says so). After 3 minutes with no deploy
+it says where to look (or, if a newer push is deploying that it can't relate, to `git pull`).
+When it ends it refreshes the session status (`Cache.Refresh`: asks now, keeps the last good
+status marked old if that fails), so the status line shows the result at its next refresh. `creator deploy-status` alone prints the address and the
+latest deploy; `--json` the raw answer.
+
+**For E10.S2 (PathCreators MCP).** Its deploy-status tool should call
+`creator_deploys.service.builder_deployments(db, team_id=…, user_id=…)` (the same
+`TeamDeploymentsOut`), and its logs tool should return the failed step of `latest.log_url`'s run.
+`ship.md` already tells Claude that PathCreators tools for deploy status and logs, if the session
+has them, give the same answer; once they exist, name them there. The CLI stays for the
+terminal and for sessions without the MCP server.
+
 ## `creator update` (CRT-06, INS-09)
 
 It replaces the creator program with the release the server serves, through E06.S1's signed
@@ -299,6 +349,7 @@ computer if you share it with us."
 | `creator` | start building (banner, pre-flight, Claude Code) |
 | `creator update [--check]` | the latest Creator and the event's plugin |
 | `creator session [--json]` | what `/team-status` shows |
+| `creator deploy-status [--wait] [--json]` | the app's address and latest deploy; follow a push until live (E10.S4) |
 | `creator help-me [--send]` | what `/help-me` does (it sends) |
 | `creator statusline` (hidden) | Claude Code's status line |
 | `creator hook session-start\|prompt\|session-end` (hidden) | the plugin's hooks |
@@ -311,6 +362,14 @@ computer if you share it with us."
   request limit, `/team-status`, plain `claude` through the gateway, and the session log. Run:
   `cd backend && uv run pytest tests/db/test_creator_terminal_demo.py -v -s`.
 - `backend/tests/db/test_creator_session_api.py`: the endpoint, pins and channel.
+- `backend/tests/db/test_creator_commands_demo.py` (E10.S4): `/inspire onboarding` through the
+  design gateway and the fake Mobbin, applying a suggestion, "commit and push my changes"
+  followed to live by `creator deploy-status` (a local bare repository as GitHub, a deploy runner
+  reporting through the real callback with fake Actions OIDC tokens), the status line turning
+  green with the address, then a failed deploy explained and shown red.
+  `backend/tests/db/test_creator_deploys_api.py`, `backend/tests/unit/test_creator_commands.py`,
+  `cli/internal/deploys`, `cli/cmd/deploy_status_test.go`,
+  `cli/internal/launch/statusline_deploy_test.go`.
 - Go: `cli/internal/launch` (cache, pre-flight, formatting, hooks, plugin install), `release`,
   `update`, `setup/steps/faithtech_plugin_test.go`, `doctor/checks/faithtech_plugin_test.go`,
   `cmd/launch_test.go`.

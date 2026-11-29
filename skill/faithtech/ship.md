@@ -47,27 +47,35 @@ force-push.
 
 ## Deploy: watch it go live
 
-After the push:
+"Commit and push my changes" or "put it live" means all of it: commit, push, then follow the
+deploy until it is live. After the push:
 
 1. **Say what happens now**, briefly: "Now it checks your code for passwords and keys, builds
    your app and puts it live. It usually takes a few minutes. Your previous version stays live
    until the new one is ready."
-2. **Watch it.** Any of these:
-   - The team page on PathCreators shows **Deploying…**, then **Live** with the link.
-   - `/team-status` shows the "Live app" line: "your latest change is going live", then "is
-     live" (it refreshes about once a minute).
-   - The **Actions** tab of the repository on GitHub shows every step. If the GitHub CLI
-     (`gh`) is installed and signed in, `gh run watch` follows it in the terminal.
+2. **Follow it** in the repository, in the background so you can keep talking:
 
-   Don't sit and wait: offer to start the next item from the plan, and check back in a few
-   minutes. Push the next change once this one is live: if several pushes queue up, GitHub
-   skips the ones in between and puts only the newest live (every commit is still checked for
-   passwords and keys).
-3. **Find the address.** The "Live app" line of `/team-status`, the team page, and the last
-   step of the deploy ("Your app is live at https://…") all show it.
+   ```
+   creator deploy-status --wait
+   ```
+
+   It follows the commit you just pushed and ends with "is live at https://…" (exit 0), or
+   "didn't go live" (exit 1) with what the run said, what is still live, the run's link and
+   the command that shows the failed step. Exit 2: still going after 10 minutes;
+   check the run's link. Exit 3: it couldn't check (no answer from PathCreators, or not
+   signed in). Say you couldn't check, never that the change failed, and try again later. If the session has PathCreators tools for deploy status and logs,
+   they give the same answer. Without `creator`: the team page shows **Deploying…**, then
+   **Live**, and `/team-status` shows "your latest change is going live".
+
+   Meanwhile, offer to start the next item from the plan. Push the next change once this one
+   is live: if several pushes queue up, GitHub puts only the newest live (every commit is
+   still checked for passwords and keys).
+3. **Say the address** it printed. `/team-status`, the status line and the team page show it
+   too.
 4. **If it didn't go live**, say so calmly: "Your latest change didn't go live. Your previous
-   version is still live, so nothing is lost. Let's see what happened." Then go to
-   [troubleshooting.md](troubleshooting.md).
+   version is still live, so nothing is lost. Let's see what happened." Read the failed step
+   (the command it printed, or ask the builder for the lines with the red cross), explain
+   it in plain words, then go to [troubleshooting.md](troubleshooting.md).
 
 ## When it's live
 
@@ -100,5 +108,5 @@ laptop.
 
 ## For an experienced builder
 
-Just the facts: push to `main` deploys; `/team-status` or the Actions tab for progress; the
-address is in `/team-status`. Still ask before pushing.
+Just the facts: push to `main` deploys; `creator deploy-status --wait` follows it and prints
+the address or the failure. Still ask before pushing.

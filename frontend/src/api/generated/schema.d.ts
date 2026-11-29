@@ -522,6 +522,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/creator/deploys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your team's app address and deploys, for Creator (builder token) */
+        get: operations["my_deploys_api_creator_deploys_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/creator/device/approve": {
         parameters: {
             query?: never;
@@ -5046,6 +5063,11 @@ export interface components {
             /** Finished At */
             finished_at: string | null;
             /**
+             * Live Sha
+             * @description Short commit id the address serves (the latest deploy that succeeded); None when nothing has gone live yet, even if a deploy failed
+             */
+            live_sha?: string | null;
+            /**
              * State
              * @enum {string}
              */
@@ -7605,6 +7627,33 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    my_deploys_api_creator_deploys_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamDeploymentsOut"];
+                };
+            };
+            /** @description No valid builder token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

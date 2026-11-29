@@ -25,7 +25,7 @@ from pathcreators.creator_session.schemas import (
     SessionWindowOut,
     WindowState,
 )
-from pathcreators.deployments.models import Deployment
+from pathcreators.deployments.models import Deployment, DeployStatus
 from pathcreators.domain.events.models import Event
 from pathcreators.domain.intake.models import Intake, TeamProject
 from pathcreators.domain.teams.models import Membership, Team, TeamStatus
@@ -106,9 +106,19 @@ async def session_status(
         )
     ).one()
     name, team, event, is_builder, skill_level, quota, repo, summary = row
+    # The commit the address serves (the latest deploy that succeeded), if any: a failed first
+    # deploy leaves nothing live, a failed later one leaves this one up (E10.S4).
+    live_sha = (
+        select(Deployment.commit_sha)
+        .where(Deployment.team_id == Team.id, Deployment.status == DeployStatus.SUCCEEDED.value)
+        .order_by(Deployment.started_at.desc())
+        .limit(1)
+        .correlate(Team)
+        .scalar_subquery()
+    )
     deploy = (
         await db.execute(
-            select(TeamEnvironment.app_url, Deployment.status, Deployment.finished_at)
+            select(TeamEnvironment.app_url, Deployment.status, Deployment.finished_at, live_sha)
             .select_from(Team)
             .outerjoin(TeamEnvironment, TeamEnvironment.team_id == Team.id)
             .outerjoin(Deployment, Deployment.team_id == Team.id)
@@ -117,7 +127,7 @@ async def session_status(
             .limit(1)
         )
     ).one()
-    app_url, deploy_status, finished_at = deploy
+    app_url, deploy_status, finished_at, live_commit = deploy
     caps = await max_ai_budgets_micros(db, event, [team.id])  # what the gateway enforces (E13.S3)
     usage = usage_view(team, event, quota, ai_cap_micros=caps[team.id])
     channel = f"{base_url}/api/creator/plugin/download"
@@ -150,6 +160,7 @@ async def session_status(
             state=DEPLOY_STATES.get(deploy_status or "", "never_deployed"),
             app_url=app_url,
             finished_at=finished_at,
+            live_sha=live_commit[:7] if live_commit else None,
         ),
         team_page_url=f"{base_url}/teams/{team.id}",
         plugin=(

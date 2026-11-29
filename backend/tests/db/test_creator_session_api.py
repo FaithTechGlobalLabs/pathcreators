@@ -104,7 +104,9 @@ async def test_session_status_for_the_banner_status_line_and_hooks(
     assert len(body["project_summary"]) == 280
     assert body["project_summary"].endswith("…")
     assert body["repository"] is None
-    assert body["deploy"] == {"state": "never_deployed", "app_url": None, "finished_at": None}
+    assert body["deploy"] == {
+        "state": "never_deployed", "app_url": None, "finished_at": None, "live_sha": None,
+    }  # fmt: skip
     assert body["team_page_url"].endswith(f"/teams/{team_id}")
     assert body["max_age_seconds"] == 60
     # No pin: the version the channel signs as current.

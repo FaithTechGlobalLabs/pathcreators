@@ -99,8 +99,14 @@ func Banner(st *Status, now time.Time, style Style) string {
 }
 
 // StatusLine is the one line under Claude Code's prompt (CRT-03): team · % budget · time
-// left · last deploy · attribution. old marks a status that couldn't be refreshed.
-func StatusLine(res Result, now time.Time) string {
+// left · last deploy and the app's address · attribution. old marks a status that couldn't
+// be refreshed.
+func StatusLine(res Result, now time.Time) string { return StatusLineIn(res, now, Style{}) }
+
+// StatusLineIn is StatusLine with colour on the deploy part when style asks for it: green
+// once live, yellow while going live, red when the last change didn't go live. The words and
+// the symbol say the same without colour.
+func StatusLineIn(res Result, now time.Time, style Style) string {
 	st := res.Status
 	if st == nil {
 		why := "status unavailable"
@@ -110,19 +116,52 @@ func StatusLine(res Result, now time.Time) string {
 		return fmt.Sprintf("PathCreators · %s · %s", why, Attribution)
 	}
 	parts := []string{"PathCreators", "Team " + st.Team.Name, budgetShort(st), timeLine(st, now)}
-	switch st.Deploy.State {
-	case "live":
-		parts = append(parts, "app live")
-	case "deploying":
-		parts = append(parts, "going live…")
-	case "failed":
-		parts = append(parts, "last change didn't go live")
+	if deploy := deployShort(st, style); deploy != "" {
+		parts = append(parts, deploy)
 	}
 	if res.Err != nil {
 		parts = append(parts, fmt.Sprintf("as of %s ago", Duration(res.Age)))
 	}
 	parts = append(parts, Attribution)
 	return strings.Join(parts, " · ")
+}
+
+// deployShort is the last deploy and the app's address (E10.S4): "✓ app live: https://…".
+func deployShort(st *Status, style Style) string {
+	url := plainText(st.Deploy.AppURL)
+	at := func(text string) string {
+		if url == "" {
+			return text
+		}
+		return text + ": " + url
+	}
+	switch st.Deploy.State {
+	case "live":
+		return style.wrap("32", at("✓ app live"))
+	case "deploying":
+		return style.wrap("33", at("going live…"))
+	case "failed":
+		if st.Deploy.LiveSHA == "" {
+			return style.wrap("31", at("✕ first deploy didn't go live (nothing is live yet)"))
+		}
+		return style.wrap("31", at("✕ last change didn't go live (the one before is still up)"))
+	default:
+		if url != "" {
+			return "not live yet: " + url
+		}
+		return ""
+	}
+}
+
+// plainText drops control characters, so nothing from the server can move the cursor or
+// recolour the line.
+func plainText(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) {
+			return -1
+		}
+		return r
+	}, s)
 }
 
 // CommandBlock is what /team-status shows (CRT-04 "/status": team, AI budget, deploy, app).
@@ -161,7 +200,11 @@ func CommandBlock(res Result, now time.Time) string {
 	case "deploying":
 		fmt.Fprintf(&b, "Live app    %s (your latest change is going live)\n", orDash(st.Deploy.AppURL))
 	case "failed":
-		fmt.Fprintf(&b, "Live app    %s (your latest change didn't go live; the last good one is still up)\n", orDash(st.Deploy.AppURL))
+		if st.Deploy.LiveSHA == "" {
+			fmt.Fprintf(&b, "Live app    %s (your first deploy didn't go live, so nothing is live yet)\n", orDash(st.Deploy.AppURL))
+		} else {
+			fmt.Fprintf(&b, "Live app    %s (your latest change didn't go live; the last good one is still up)\n", orDash(st.Deploy.AppURL))
+		}
 	default:
 		if st.Deploy.AppURL != "" {
 			fmt.Fprintf(&b, "Live app    %s (nothing live yet: push to main to put it live)\n", st.Deploy.AppURL)
