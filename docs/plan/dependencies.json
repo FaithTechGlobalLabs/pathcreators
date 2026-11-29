@@ -2237,14 +2237,14 @@
         "fe-events",
         "fe-console-shell"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E11.S3.T1",
           "title": "Accessibility audit and fixes on key flows",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         }
       ]
     },

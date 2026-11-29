@@ -77,4 +77,4 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [ ] **E11.S3.T1** Accessibility audit and fixes on key flows · 1d · deps: —
+- [~] **E11.S3.T1** Accessibility audit and fixes on key flows · 1d · deps: —
