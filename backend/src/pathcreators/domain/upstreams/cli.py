@@ -1,9 +1,13 @@
-"""Register and switch upstreams without a deploy (the admin API and screen come with E06.S7)::
+"""Register and switch upstreams without a deploy (also: the console's "Upstreams and routing"
+panel and ``/api/admin/routing``)::
 
     cd backend
     uv run python -m pathcreators.domain.upstreams list
     uv run python -m pathcreators.domain.upstreams add anthropic-1 --type anthropic_api \\
         --base-url https://api.anthropic.com --credential anthropic-key-1 --tier 1
+    uv run python -m pathcreators.domain.upstreams add bedrock-1 --type cloud_claude \\
+        --base-url https://bedrock-runtime.us-east-1.amazonaws.com --credential aws-bedrock \\
+        --tier 2 --setting provider=bedrock --setting region=us-east-1
     uv run python -m pathcreators.domain.upstreams disable anthropic-1
     uv run python -m pathcreators.domain.upstreams enable anthropic-1
 
@@ -29,13 +33,20 @@ from pathcreators.domain.upstreams.service import (
     set_upstream_enabled,
 )
 from pathcreators.domain.upstreams.spec import UPSTREAM_TYPES, UnsupportedUpstreamTypeError
+from pathcreators.gateway.providers.routing import bump_routing_version
 from pathcreators.security.credentials.models import OrgCredential
+from pathcreators.settings import get_settings
 
 ACTOR = audit.Actor.system("cli")
 
 
 def _out(line: str) -> None:
     sys.stdout.write(line + "\n")
+
+
+async def _changed() -> None:
+    url = get_settings().redis_url
+    await bump_routing_version(url.get_secret_value() if url is not None else None)
 
 
 async def _run(args: argparse.Namespace) -> int:
@@ -58,6 +69,7 @@ async def _run(args: argparse.Namespace) -> int:
                     _out(f"There's no upstream named {args.name}.")
                     return 1
                 await db.commit()
+                await _changed()
                 _out(f"{args.name} is now {'enabled' if row.enabled else 'disabled'}.")
                 return 0
             credential_id = None
@@ -78,9 +90,11 @@ async def _run(args: argparse.Namespace) -> int:
                 credential_id=credential_id,
                 tier=args.tier,
                 models=args.model or (),
+                settings=dict(kv.split("=", 1) for kv in args.setting or ()),
                 actor=ACTOR,
             )
             await db.commit()
+            await _changed()
             _out(f"Registered {args.name} ({args.type}, tier {args.tier}).")
             return 0
     except (UnsupportedUpstreamTypeError, ValueError) as error:
@@ -105,6 +119,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     add.add_argument("--credential", help="name of a stored org credential")
     add.add_argument("--tier", type=int, default=1)
     add.add_argument("--model", action="append", help="model pattern offered (repeatable)")
+    add.add_argument(
+        "--setting",
+        action="append",
+        help="adapter setting key=value, e.g. provider=bedrock, region=us-east-1 (repeatable)",
+    )
     for name in ("enable", "disable"):
         sub.add_parser(name, help=f"{name} an upstream").add_argument("name")
     return asyncio.run(_run(parser.parse_args(argv)))

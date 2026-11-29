@@ -328,7 +328,10 @@ async def test_load_spreads_across_keys_in_one_tier() -> None:
         assert served.count("key-b") == 3
 
 
-async def test_upstream_types_without_an_adapter_yet_are_skipped() -> None:
+async def test_misconfigured_upstreams_are_skipped_and_other_providers_are_off_by_default() -> None:
+    """A cloud upstream without ``settings.provider`` can't serve (skipped with a reason); an
+    other provider is not even tried: the default policy doesn't allow the type (D-01)."""
+
     def specs(ids: Mapping[str, uuid.UUID]) -> list[UpstreamSpec]:
         cloud = UpstreamSpec(
             name="vertex-1", type=UpstreamType.CLOUD_CLAUDE, base_url="https://vertex.test"
@@ -341,10 +344,7 @@ async def test_upstream_types_without_an_adapter_yet_are_skipped() -> None:
     async with gateway(specs=specs) as gw:
         r = await gw.post("/v1/messages", msg_body("hi"))
         assert r.status_code == 429
-        assert sorted(gw.usage.records[-1].attempts) == [
-            "oss-1:unavailable",
-            "vertex-1:unavailable",
-        ]
+        assert gw.usage.records[-1].attempts == ["vertex-1:unavailable"]
 
 
 async def test_tool_requests_skip_upstreams_without_tool_use() -> None:
@@ -502,10 +502,14 @@ async def test_plain_http_upstreams_are_refused_outside_local(
     ]
     async with httpx.AsyncClient() as client:
         ctx = AdapterContext(client=client, credentials=StaticCredentialResolver({}))
-        pool = Pool(specs, ctx, MemoryHealthStore(), require_https=True)
+        hosts = frozenset({"api.x.test", "127.0.0.1"})
+        pool = Pool(specs, ctx, MemoryHealthStore(), require_https=True, anthropic_hosts=hosts)
         assert isinstance(pool.adapters["plain"], Exception)
         assert not isinstance(pool.adapters["local"], Exception)
         assert not isinstance(pool.adapters["tls"], Exception)
+        # Deployed, an Anthropic key upstream must point at an allowlisted host (E06.S7).
+        strict = Pool(specs, ctx, MemoryHealthStore(), require_https=True)
+        assert "other_provider" in str(strict.adapters["tls"])
         relaxed = Pool(specs, ctx, MemoryHealthStore())
         assert not isinstance(relaxed.adapters["plain"], Exception)
 

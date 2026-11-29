@@ -8,6 +8,8 @@ database check constraint and by the adapter registry, and no screen offers it.
 from __future__ import annotations
 
 import fnmatch
+import hashlib
+import json
 import re
 import uuid
 from collections.abc import Mapping
@@ -27,8 +29,34 @@ class UpstreamType(StrEnum):
 
 UPSTREAM_TYPES: tuple[str, ...] = tuple(t.value for t in UpstreamType)
 
+CLOUD_PROVIDERS: tuple[str, ...] = ("bedrock", "vertex")
+"""``cloud_claude`` upstreams name their cloud in ``settings["provider"]``."""
+
+AWS_REGION = re.compile(r"^[a-z]{2}(-gov)?-[a-z]+-[0-9]{1,2}$")
+GCP_REGION = re.compile(r"^(global|[a-z]+-[a-z]+[0-9]{1,2})$")
+GCP_PROJECT = re.compile(r"^[a-z][a-z0-9-]{4,28}[a-z0-9]$")
+"""Strict shapes for the cloud settings that end up in URLs (``us-east-1``; ``us-east5`` or
+``global``; a GCP project id)."""
+
+CLAUDE_CODE_MIN_CONTEXT = 100_000
+"""Context window (tokens) below which a model can't hold a Claude Code session (GW-15)."""
+
 _REMOVED = {"subscription", "claude_subscription", "subscription_seat", "seat"}
 NAME_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{1,63}$")
+_MODEL_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:@\-\[\]]{0,127}$")
+_MODEL_PATTERN = re.compile(r"^[A-Za-z0-9*?][A-Za-z0-9._:@*?\-\[\]]{0,127}$")
+
+
+def valid_model_id(value: object) -> bool:
+    """A model id the gateway will put in a URL or a price lookup: letters, digits and
+    ``. _ : @ - [ ]`` only, at most 128 characters, never ``..``. No ``/``, whitespace or
+    control characters, so it can't walk a cloud URL path (Vertex puts it in the path)."""
+    return isinstance(value, str) and bool(_MODEL_ID.fullmatch(value)) and ".." not in value
+
+
+def valid_model_pattern(value: object) -> bool:
+    """A model id or ``fnmatch`` pattern (``*``, ``?``) with the same character rules."""
+    return isinstance(value, str) and bool(_MODEL_PATTERN.fullmatch(value)) and ".." not in value
 
 
 class UnsupportedUpstreamTypeError(ValueError):
@@ -67,6 +95,19 @@ class Capabilities:
             raise ValueError(f"unknown capability keys: {sorted(unknown)}")
         return cls(**raw)
 
+    def level(self) -> str:
+        """Capability tag (GW-15): ``claude_code`` (tool use, streaming and a context window
+        big enough for a Claude Code session), ``chat`` (streams, but can't drive tools) or
+        ``unsuitable``."""
+        if self.tool_use and self.streaming and self.context_tokens >= CLAUDE_CODE_MIN_CONTEXT:
+            return "claude_code"
+        if self.streaming:
+            return "chat"
+        return "unsuitable"
+
+    def meets_claude_code(self) -> bool:
+        return self.level() == "claude_code"
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "tool_use": self.tool_use,
@@ -102,7 +143,7 @@ class UpstreamSpec:
     """Adapter-specific, non-secret settings (a cloud region or project)."""
 
     def __post_init__(self) -> None:
-        if not NAME_PATTERN.match(self.name):
+        if not NAME_PATTERN.fullmatch(self.name):
             raise ValueError(f"upstream name {self.name!r} must be a short lower-case id")
         if not isinstance(self.type, UpstreamType):
             object.__setattr__(self, "type", parse_upstream_type(str(self.type)))
@@ -110,6 +151,43 @@ class UpstreamSpec:
             raise ValueError(f"upstream {self.name}: base_url must be an http(s) URL")
         if self.tier < 1:
             raise ValueError(f"upstream {self.name}: tier must be 1 or more")
+        for pattern in self.models:
+            if not valid_model_pattern(pattern):
+                raise ValueError(f"upstream {self.name}: {pattern!r} is not a valid model pattern")
+        for requested, served in self.model_map.items():
+            if not (requested == "*" or valid_model_pattern(requested)):
+                raise ValueError(f"upstream {self.name}: model_map key {requested!r} is not valid")
+            if not valid_model_id(served):
+                raise ValueError(
+                    f"upstream {self.name}: model_map value {served!r} is not a valid model id"
+                )
+
+    @property
+    def provider(self) -> str:
+        """``bedrock`` / ``vertex`` for cloud Claude, ``openai`` for translated providers
+        (the only wire format built so far), ``anthropic`` for the key pool."""
+        if self.type is UpstreamType.CLOUD_CLAUDE:
+            return str(self.settings.get("provider", "")).lower()
+        if self.type is UpstreamType.OTHER_PROVIDER:
+            return str(self.settings.get("provider", "openai")).lower()
+        return "anthropic"
+
+    def fingerprint(self) -> str:
+        """What a capability test result is valid for (GW-15): type, endpoint, models, model
+        mapping, capabilities and settings. Changing any of them means testing again; tier,
+        status and the credential (rotations) don't."""
+        material = json.dumps(
+            {
+                "type": self.type.value,
+                "base_url": self.base_url,
+                "models": list(self.models),
+                "model_map": dict(sorted(self.model_map.items())),
+                "capabilities": self.capabilities.to_dict(),
+                "settings": dict(sorted(self.settings.items())),
+            },
+            sort_keys=True,
+        )
+        return hashlib.sha256(material.encode()).hexdigest()[:32]
 
     def offers(self, model: str) -> bool:
         return not self.models or any(fnmatch.fnmatchcase(model, p) for p in self.models)

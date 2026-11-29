@@ -56,6 +56,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/routing/events/{event_id}/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An event's routing policy and which upstreams serve it */
+        get: operations["read_policy_api_admin_routing_events__event_id__policy_get"];
+        /** Set an event's routing policy */
+        put: operations["write_policy_api_admin_routing_events__event_id__policy_put"];
+        post?: never;
+        /** Go back to the default routing policy */
+        delete: operations["reset_policy_api_admin_routing_events__event_id__policy_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/routing/events/{event_id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Usage per upstream and the latest requests with the upstream that served each */
+        get: operations["read_event_usage_api_admin_routing_events__event_id__usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/routing/upstreams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Upstreams of the AI gateway */
+        get: operations["read_upstreams_api_admin_routing_upstreams_get"];
+        put?: never;
+        /** Add an upstream */
+        post: operations["create_upstream_api_admin_routing_upstreams_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/routing/upstreams/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove an upstream */
+        delete: operations["remove_upstream_api_admin_routing_upstreams__name__delete"];
+        options?: never;
+        head?: never;
+        /** Change an upstream */
+        patch: operations["change_upstream_api_admin_routing_upstreams__name__patch"];
+        trace?: never;
+    };
+    "/api/admin/routing/upstreams/{name}/capability-tests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Capability test runs of an upstream (GW-15), newest first */
+        get: operations["read_capability_tests_api_admin_routing_upstreams__name__capability_tests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ai-usage/events/{event_id}/teams": {
         parameters: {
             query?: never;
@@ -1609,6 +1698,52 @@ export interface components {
              */
             id: string;
         };
+        /** CapabilityOut */
+        CapabilityOut: {
+            /** Claude Code Version */
+            claude_code_version: string;
+            /** Counts */
+            counts: boolean;
+            /** Current */
+            current: boolean;
+            /** Passed */
+            passed: boolean;
+            /**
+             * Ran At
+             * Format: date-time
+             */
+            ran_at: string;
+            /** Results */
+            results: {
+                [key: string]: unknown;
+            };
+            /** Served Model */
+            served_model: string;
+            /** Task */
+            task: string;
+        };
+        /** CapabilityRunOut */
+        CapabilityRunOut: {
+            /** Claude Code Version */
+            claude_code_version: string;
+            /** Current */
+            current: boolean;
+            /** Passed */
+            passed: boolean;
+            /**
+             * Ran At
+             * Format: date-time
+             */
+            ran_at: string;
+            /** Results */
+            results: {
+                [key: string]: unknown;
+            };
+            /** Served Model */
+            served_model: string;
+            /** Task */
+            task: string;
+        };
         /** CapacityCheckOut */
         CapacityCheckOut: {
             /**
@@ -2038,6 +2173,19 @@ export interface components {
             /** Warnings */
             warnings: number;
         };
+        /** EffectiveUpstreamOut */
+        EffectiveUpstreamOut: {
+            /** Reason */
+            reason: string;
+            /** Serves */
+            serves: boolean;
+            /** Tier */
+            tier: number | null;
+            /** Type */
+            type: string;
+            /** Upstream */
+            upstream: string;
+        };
         /**
          * EnvState
          * @enum {string}
@@ -2383,6 +2531,18 @@ export interface components {
             /** Role */
             role: string;
         };
+        /** EventRoutingUsageOut */
+        EventRoutingUsageOut: {
+            /** By Upstream */
+            by_upstream: components["schemas"]["UpstreamUsageOut"][];
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Recent */
+            recent: components["schemas"]["RequestOut"][];
+        };
         /**
          * EventStatus
          * @enum {string}
@@ -2558,6 +2718,17 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HealthOut */
+        HealthOut: {
+            /** Failures */
+            failures: number;
+            /** Last Error */
+            last_error: string;
+            /** Served */
+            served: number;
+            /** State */
+            state: string;
         };
         /** HealthResponse */
         HealthResponse: {
@@ -3510,6 +3681,40 @@ export interface components {
              */
             user_id: string;
         };
+        /** PolicyIn */
+        PolicyIn: {
+            /** Allowed Models */
+            allowed_models?: string[];
+            /** Allowed Types */
+            allowed_types?: string[];
+            /** Default Model */
+            default_model?: string | null;
+            /**
+             * Tiers
+             * @description Upstream names per tier: primary first, then the fallback order
+             */
+            tiers?: string[][];
+        };
+        /** PolicyOut */
+        PolicyOut: {
+            /** Allowed Models */
+            allowed_models: string[];
+            /** Allowed Types */
+            allowed_types: string[];
+            /** Custom */
+            custom: boolean;
+            /** Default Model */
+            default_model: string | null;
+            /** Effective */
+            effective: components["schemas"]["EffectiveUpstreamOut"][];
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Tiers */
+            tiers: string[][];
+        };
         /** ProfileIn */
         ProfileIn: {
             /** Display Name */
@@ -3658,6 +3863,43 @@ export interface components {
             name: string;
             /** Url */
             url: string | null;
+        };
+        /** RequestOut */
+        RequestOut: {
+            /** Attempts */
+            attempts: string[];
+            /** Cost Usd */
+            cost_usd: number;
+            /** Duration Ms */
+            duration_ms: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /** Outcome */
+            outcome: string;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Requested Model */
+            requested_model: string;
+            /** Route */
+            route: string;
+            /** Served Model */
+            served_model: string;
+            /** Status */
+            status: number;
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /** Upstream */
+            upstream: string;
         };
         /** RetryIn */
         RetryIn: {
@@ -4315,6 +4557,158 @@ export interface components {
              */
             token_type: "Bearer";
         };
+        /** UpstreamIn */
+        UpstreamIn: {
+            /** Base Url */
+            base_url: string;
+            /** Capabilities */
+            capabilities?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Credential
+             * @description Name of a stored org credential (never the value)
+             */
+            credential?: string | null;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * Limits
+             * @description requests_per_minute, tokens_per_minute, weight…
+             */
+            limits?: {
+                [key: string]: number;
+            };
+            /**
+             * Model Map
+             * @description Requested model → model id this upstream serves
+             */
+            model_map?: {
+                [key: string]: string;
+            };
+            /**
+             * Models
+             * @description Model patterns offered
+             */
+            models?: string[];
+            /**
+             * Name
+             * @description Short id, e.g. anthropic-key-1
+             */
+            name: string;
+            /**
+             * Settings
+             * @description provider, region, project… (never secrets)
+             */
+            settings?: {
+                [key: string]: string;
+            };
+            /**
+             * Tier
+             * @default 1
+             */
+            tier: number;
+            /**
+             * Type
+             * @description anthropic_api, cloud_claude or other_provider
+             */
+            type: string;
+        };
+        /** UpstreamOut */
+        UpstreamOut: {
+            /** Base Url */
+            base_url: string;
+            /** Capabilities */
+            capabilities: {
+                [key: string]: unknown;
+            };
+            capability: components["schemas"]["CapabilityOut"] | null;
+            /** Credential */
+            credential: string | null;
+            /** Enabled */
+            enabled: boolean;
+            health: components["schemas"]["HealthOut"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Level */
+            level: string;
+            /** Limits */
+            limits: {
+                [key: string]: number;
+            };
+            /** Model Map */
+            model_map: {
+                [key: string]: string;
+            };
+            /** Models */
+            models: string[];
+            /** Name */
+            name: string;
+            /** Provider */
+            provider: string;
+            /** Settings */
+            settings: {
+                [key: string]: string;
+            };
+            /** Tier */
+            tier: number;
+            /** Type */
+            type: string;
+        };
+        /** UpstreamPatch */
+        UpstreamPatch: {
+            /** Base Url */
+            base_url?: string | null;
+            /** Capabilities */
+            capabilities?: {
+                [key: string]: unknown;
+            } | null;
+            /** Credential */
+            credential?: string | null;
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Limits */
+            limits?: {
+                [key: string]: number;
+            } | null;
+            /** Model Map */
+            model_map?: {
+                [key: string]: string;
+            } | null;
+            /** Models */
+            models?: string[] | null;
+            /** Settings */
+            settings?: {
+                [key: string]: string;
+            } | null;
+            /** Tier */
+            tier?: number | null;
+        };
+        /** UpstreamUsageOut */
+        UpstreamUsageOut: {
+            /** Cache Read Tokens */
+            cache_read_tokens: number;
+            /** Cache Write Tokens */
+            cache_write_tokens: number;
+            /** Cost Usd */
+            cost_usd: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Requests */
+            requests: number;
+            /** Served Model */
+            served_model: string;
+            /** Upstream */
+            upstream: string;
+        };
         /** UserCodeIn */
         UserCodeIn: {
             /** User Code */
@@ -4538,6 +4932,284 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CredentialOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_policy_api_admin_routing_events__event_id__policy_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    write_policy_api_admin_routing_events__event_id__policy_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_policy_api_admin_routing_events__event_id__policy_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_event_usage_api_admin_routing_events__event_id__usage_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventRoutingUsageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_upstreams_api_admin_routing_upstreams_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpstreamOut"][];
+                };
+            };
+        };
+    };
+    create_upstream_api_admin_routing_upstreams_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpstreamIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpstreamOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_upstream_api_admin_routing_upstreams__name__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_upstream_api_admin_routing_upstreams__name__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpstreamPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpstreamOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_capability_tests_api_admin_routing_upstreams__name__capability_tests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityRunOut"][];
                 };
             };
             /** @description Validation Error */

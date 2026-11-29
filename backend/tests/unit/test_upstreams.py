@@ -19,11 +19,18 @@ from pathcreators.domain.upstreams import (
 )
 from pathcreators.domain.upstreams.models import Upstream
 from pathcreators.gateway.providers.anthropic import AnthropicApiAdapter
-from pathcreators.gateway.providers.base import AdapterContext, StaticCredentialResolver
+from pathcreators.gateway.providers.base import (
+    AdapterContext,
+    AdapterUnavailableError,
+    StaticCredentialResolver,
+)
+from pathcreators.gateway.providers.bedrock import BedrockAdapter
 from pathcreators.gateway.providers.health import MemoryHealthStore, cooldown_for
 from pathcreators.gateway.providers.policy import RoutingPolicy
 from pathcreators.gateway.providers.registry import UnbuiltAdapter, build_adapter, register_adapter
 from pathcreators.gateway.providers.settings import GatewayProviderSettings
+from pathcreators.gateway.providers.translation import OpenAICompatAdapter
+from pathcreators.gateway.providers.vertex import VertexAdapter
 
 
 def test_exactly_three_upstream_types() -> None:
@@ -63,8 +70,19 @@ async def test_build_adapter_per_type() -> None:
         ctx = AdapterContext(client=client, credentials=StaticCredentialResolver({}))
         spec = UpstreamSpec(name="ka", type=UpstreamType.ANTHROPIC_API, base_url="https://a.test")
         assert isinstance(build_adapter(spec, ctx), AnthropicApiAdapter)
-        cloud = UpstreamSpec(name="c1", type=UpstreamType.CLOUD_CLAUDE, base_url="https://c.test")
-        assert isinstance(build_adapter(cloud, ctx), UnbuiltAdapter)
+        for provider, adapter_type in (("bedrock", BedrockAdapter), ("vertex", VertexAdapter)):
+            cloud = UpstreamSpec(
+                name="c1",
+                type=UpstreamType.CLOUD_CLAUDE,
+                base_url="https://c.test",
+                settings={"provider": provider},
+            )
+            assert isinstance(build_adapter(cloud, ctx), adapter_type)
+        other = UpstreamSpec(name="o1", type=UpstreamType.OTHER_PROVIDER, base_url="https://o.test")
+        assert isinstance(build_adapter(other, ctx), OpenAICompatAdapter)
+        unnamed = UpstreamSpec(name="c2", type=UpstreamType.CLOUD_CLAUDE, base_url="https://c.test")
+        with pytest.raises(AdapterUnavailableError, match=r"settings\.provider"):
+            await build_adapter(unnamed, ctx).send(None)  # type: ignore[arg-type]
 
 
 def test_spec_validation() -> None:

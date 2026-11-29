@@ -46,6 +46,9 @@ GATEWAY_MESSAGES = {
     "model_not_allowed": "PathCreators: the model {model} is not available at this event. "
     "Allowed: {allowed}. Pick one with /model.",
     "not_found": "PathCreators gateway: {path} is not served here.",
+    "invalid_model": "PathCreators: that model name isn't valid. Pick a model with /model.",
+    "too_large_for_models": "PathCreators: this conversation is too long for every AI model "
+    "available at this event. Start a new conversation with /clear, or use /compact.",
     "internal": "PathCreators: something went wrong in the gateway. Try again; if it keeps "
     "happening, tell an organiser.",
     "stream_truncated": "PathCreators: the AI provider sent an incomplete response; retrying.",

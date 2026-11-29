@@ -2,10 +2,31 @@
 
 from __future__ import annotations
 
+from urllib.parse import urlsplit
+
 from pydantic import Field
 
 from pathcreators.gateway.providers.policy import RoutingPolicy
 from pathcreators.settings import ModuleSettings
+
+LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
+def anthropic_host_problem(base_url: str, hosts: frozenset[str], *, local: bool) -> str | None:
+    """Why an ``anthropic_api`` upstream may not use ``base_url``, or ``None``."""
+    parsed = urlsplit(base_url)
+    host = (parsed.hostname or "").lower()
+    if local and (host in LOCAL_HOSTS or host.endswith(".test")):
+        return None
+    if host not in hosts:
+        return (
+            f"an Anthropic API key upstream must point at {', '.join(sorted(hosts))} "
+            "(PATHCREATORS_GATEWAY_ANTHROPIC_API_HOSTS); register any other provider as "
+            "other_provider"
+        )
+    if parsed.scheme != "https" and host not in LOCAL_HOSTS:
+        return "an Anthropic API key upstream must use https"
+    return None
 
 
 class GatewayProviderSettings(ModuleSettings):
@@ -33,8 +54,24 @@ class GatewayProviderSettings(ModuleSettings):
     gateway_max_upstream_attempts: int = Field(default=3, ge=1, le=10)
     """Upstreams one request may try (each at most once), so N failing upstreams never turn
     one request into N calls, let alone N x retries."""
+    gateway_routing_check_seconds: float = Field(default=1.0, gt=0, le=60)
+    """How often a gateway replica checks the routing version in Redis. An admin's change to
+    upstreams or routing policies bumps it, so the change applies within about this long."""
+    gateway_health_probe_seconds: float = Field(default=30.0, ge=0)
+    """Interval of the active health checks (``prober.py``). 0 turns them off."""
+    gateway_anthropic_api_hosts: str = "api.anthropic.com"
+    """Hosts an ``anthropic_api`` upstream may point at (comma-separated). Add a host only for
+    an approved Anthropic-compatible proxy in front of Anthropic's own API (for example a
+    corporate egress proxy). Anything else that speaks the Messages API is an
+    ``other_provider`` and must pass the capability test. Locally and in tests, loopback and
+    ``*.test`` hosts are allowed too (fakes)."""
     gateway_upstream_trust_env: bool = False
     """Honour HTTP(S)_PROXY / netrc for upstream calls. Off: no surprise routes for keys."""
+
+    def anthropic_hosts(self) -> frozenset[str]:
+        return frozenset(
+            h.strip().lower() for h in self.gateway_anthropic_api_hosts.split(",") if h.strip()
+        )
 
     def policy(self) -> RoutingPolicy:
         allowed = tuple(p.strip() for p in self.gateway_allowed_models.split(",") if p.strip())

@@ -13,10 +13,12 @@ from urllib.parse import parse_qsl, urlencode
 
 from pathcreators.domain.upstreams.spec import UpstreamSpec
 from pathcreators.gateway.providers.base import (
+    PROBE_MESSAGES,
     AdapterContext,
     AdapterUnavailableError,
     UpstreamRequest,
     UpstreamResponse,
+    probe_model,
 )
 from pathcreators.gateway.providers.headers import (
     DEFAULT_ANTHROPIC_VERSION,
@@ -76,3 +78,16 @@ class AnthropicApiAdapter:
             close=response.aclose,
             served_model=served,
         )
+
+    async def probe(self) -> int:
+        """``count_tokens`` is free and checks reachability and the key in one call."""
+        response = await self._client.post(
+            self.spec.base_url.rstrip("/") + "/v1/messages/count_tokens",
+            json={"model": probe_model(self.spec), "messages": PROBE_MESSAGES},
+            headers={
+                "x-api-key": await self._key(),
+                "anthropic-version": DEFAULT_ANTHROPIC_VERSION,
+                **NO_COMPRESSION,
+            },
+        )
+        return response.status_code

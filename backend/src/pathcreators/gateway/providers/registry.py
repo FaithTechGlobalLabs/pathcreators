@@ -1,9 +1,12 @@
 """Adapter registry: one factory per upstream type.
 
-``anthropic_api`` is built (``AnthropicApiAdapter``). ``cloud_claude`` and ``other_provider``
-are valid upstream types whose adapters arrive with E06.S7: until then they register as
-``UnbuiltAdapter``, which the pool skips with a clear reason instead of failing at start-up.
-E06.S7 replaces them with ``register_adapter(UpstreamType.CLOUD_CLAUDE, VertexAdapter)`` etc.
+* ``anthropic_api``: ``AnthropicApiAdapter`` (byte-for-byte passthrough, the key pool);
+* ``cloud_claude``: ``cloud_adapter`` (Bedrock or Vertex, by ``settings.provider``);
+* ``other_provider``: ``OpenAICompatAdapter`` (translation, GW-15; gated per event by the
+  routing policy and the capability test).
+
+``UnbuiltAdapter`` stays for a type whose adapter is withdrawn: the pool skips it with a clear
+reason instead of failing at start-up.
 
 There is no ``subscription`` type to register (ADR-010): ``register_adapter`` only accepts an
 ``UpstreamType``, and ``build_adapter`` refuses anything else.
@@ -21,6 +24,8 @@ from pathcreators.gateway.providers.base import (
     UpstreamRequest,
     UpstreamResponse,
 )
+from pathcreators.gateway.providers.cloud import cloud_adapter
+from pathcreators.gateway.providers.translation import OpenAICompatAdapter
 
 
 class UnbuiltAdapter:
@@ -38,8 +43,8 @@ class UnbuiltAdapter:
 
 _FACTORIES: dict[UpstreamType, AdapterFactory] = {
     UpstreamType.ANTHROPIC_API: AnthropicApiAdapter,
-    UpstreamType.CLOUD_CLAUDE: UnbuiltAdapter,
-    UpstreamType.OTHER_PROVIDER: UnbuiltAdapter,
+    UpstreamType.CLOUD_CLAUDE: cloud_adapter,
+    UpstreamType.OTHER_PROVIDER: OpenAICompatAdapter,
 }
 
 

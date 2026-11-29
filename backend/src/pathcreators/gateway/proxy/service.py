@@ -5,6 +5,8 @@ Code CLI through this path: streaming, tool use, a 286 s session, mid-stream fai
 
 * The access pipeline runs first, before the body is read: refused requests cost nothing.
 * The body is read with the 32 MiB limit and forwarded as received unless the model changes.
+* The event's routing policy is evaluated for every request (``providers/policy.py``, cached
+  with invalidation in ``providers/routing.py``): allowed models, tiers, upstream types.
 * The pool is dispatched and the first chunk is *peeked*, so an upstream that accepts and
   then dies before sending anything still fails over invisibly.
 * Streams pass through byte for byte. A tap reads usage and watches for ``message_stop``;
@@ -30,15 +32,17 @@ from starlette.requests import Request
 from starlette.responses import Response, StreamingResponse
 from starlette.types import Receive, Scope, Send
 
+from pathcreators.domain.upstreams.spec import valid_model_id
 from pathcreators.gateway.access.pipeline import AccessDenied, AccessPipeline, Caller
 from pathcreators.gateway.providers.base import UpstreamRequest, UpstreamStreamError
 from pathcreators.gateway.providers.live import LivePool
-from pathcreators.gateway.providers.policy import PolicySource
+from pathcreators.gateway.providers.policy import PolicySource, RoutingPolicy
 from pathcreators.gateway.providers.pool import (
     Attempt,
     DispatchResult,
     NoUpstreamAvailableError,
     Pool,
+    RequestTooLargeError,
     classify_transport,
 )
 from pathcreators.gateway.providers.sse import SSEAligner, parse_events
@@ -269,6 +273,11 @@ class ProxyService:
 
         requested = body.get("model")
         usage.requested_model = safe_model_name(requested)
+        if requested not in (None, "") and not valid_model_id(requested):
+            # Before any policy or upstream: a model id can end up in a cloud URL path.
+            usage.outcome = "refused:invalid_model"
+            error = GatewayError(400, "invalid_model", GATEWAY_MESSAGES["invalid_model"])
+            return await self._finish(error.response(), usage, started)
         policy = await self.policies.policy_for(grant.event_id)
         decision = policy.resolve_model(requested if isinstance(requested, str) else "")
         if decision.model is None:
@@ -297,7 +306,15 @@ class ProxyService:
             path=route, raw=raw, body=body, headers=headers, query=request.url.query
         )
         pool = await self.upstreams.pool()
-        result, attempts, retry_after = await self._dispatch(pool, upstream_request)
+        try:
+            result, attempts, retry_after = await self._dispatch(pool, upstream_request, policy)
+        except RequestTooLargeError:
+            # Waiting won't help: say so plainly instead of "capacity busy" (400, no retry).
+            usage.outcome = "refused:too_large_for_models"
+            error = GatewayError(
+                400, "too_large_for_models", GATEWAY_MESSAGES["too_large_for_models"]
+            )
+            return await self._finish(error.response(), usage, started)
         usage.attempts = [a.describe() for a in attempts]
         self._count_attempts(attempts)
         if result is None:
@@ -340,14 +357,14 @@ class ProxyService:
         )
 
     async def _dispatch(
-        self, pool: Pool, request: UpstreamRequest
+        self, pool: Pool, request: UpstreamRequest, policy: RoutingPolicy | None = None
     ) -> tuple[DispatchResult | None, list[Attempt], int | None]:
         attempts: list[Attempt] = []
         tried: set[str] = set()  # each upstream at most once per request, across rounds
         for _ in range(self.dispatch_rounds):
             budget = pool.max_attempts - sum(1 for a in attempts if a.reason != "unavailable")
             try:
-                result = await pool.dispatch(request, exclude=tried, budget=budget)
+                result = await pool.dispatch(request, exclude=tried, budget=budget, policy=policy)
             except NoUpstreamAvailableError as none:
                 attempts += none.attempts
                 return None, attempts, none.retry_after
@@ -358,12 +375,19 @@ class ProxyService:
             except StopAsyncIteration:
                 first = b""
             except BaseException as error:
-                if not isinstance(error, httpx.HTTPError):  # cancelled, or a bug: don't leak
+                if not isinstance(error, httpx.HTTPError | UpstreamStreamError):
+                    # Cancelled, or a bug: don't leak the connection.
                     with anyio.CancelScope(shield=True), anyio.move_on_after(CLOSE_TIMEOUT_SECONDS):
                         await result.response.close()
                     raise
-                # Accepted, then died before the first byte: invisible failover.
-                attempts[-1] = Attempt(result.upstream.name, "error", classify_transport(error))
+                # Accepted, then died (or sent a broken or error frame, e.g. a Bedrock exception
+                # frame) before the first byte reached the builder: invisible failover.
+                reason = (
+                    "invalid_response"
+                    if isinstance(error, UpstreamStreamError)
+                    else classify_transport(error)
+                )
+                attempts[-1] = Attempt(result.upstream.name, "error", reason)
                 await pool.mark_failure(
                     result.upstream.name, f"died before first byte: {type(error).__name__}"
                 )
@@ -411,6 +435,7 @@ class ProxyService:
         usage.response_bytes = len(data)
         if response.status < 400:
             usage.outcome, usage.complete = "ok", True
+            usage.output_estimated = usage.output_estimated or response.usage_estimated
             if usage.route == "/v1/messages":
                 self._usage_from_message(data, usage)
                 self._count_tokens(usage)
@@ -518,6 +543,8 @@ class ProxyService:
                 # Cut (Esc, a dropped upstream) before the final usage: charge an estimate.
                 usage.output_tokens = max(usage.output_tokens, tally.estimated_output_tokens())
                 usage.output_estimated = True
+            if result.response.usage_estimated:
+                usage.output_estimated = True  # a translated provider reported no usage
             usage.cache_creation_input_tokens = tally.cache_creation_input_tokens
             usage.cache_read_input_tokens = tally.cache_read_input_tokens
             self._count_tokens(usage)

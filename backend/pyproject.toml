@@ -25,6 +25,8 @@ dependencies = [
     "structlog>=26.1.0",
     "uvicorn[standard]>=0.55.0",
     "pyjwt[crypto]>=2.10",
+    "botocore>=1.40",
+    "google-auth>=2.40",
 ]
 
 [project.scripts]
@@ -40,6 +42,7 @@ packages = ["src/pathcreators"]
 [dependency-groups]
 dev = [
     "asgi-lifespan>=2.1.0",
+    "botocore-stubs>=1.40",
     "httpx2>=2.16.2",
     "mypy>=2.4.1",
     "pg8000==1.31.6",

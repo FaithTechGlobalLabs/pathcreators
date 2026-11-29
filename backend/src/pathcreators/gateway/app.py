@@ -60,6 +60,12 @@ from pathcreators.gateway.providers.credentials import StoreCredentialResolver
 from pathcreators.gateway.providers.health import HealthStore, MemoryHealthStore, RedisHealthStore
 from pathcreators.gateway.providers.live import LivePool
 from pathcreators.gateway.providers.policy import PolicySource, StaticPolicySource
+from pathcreators.gateway.providers.prober import HealthProber
+from pathcreators.gateway.providers.routing import (
+    DbPolicySource,
+    RedisRoutingVersion,
+    RoutingVersion,
+)
 from pathcreators.gateway.providers.settings import GatewayProviderSettings
 from pathcreators.gateway.proxy.errors import GATEWAY_MESSAGES, GatewayError
 from pathcreators.gateway.proxy.metrics import declare
@@ -187,6 +193,7 @@ def create_app(
     quotas: QuotaSource | None = None,
     quota_store: QuotaStore | None = None,
     prices: PriceSource | None = None,
+    routing_version: RoutingVersion | None = None,
 ) -> FastAPI:
     """Build the gateway. Every collaborator can be injected (tests, the local demo); the
     defaults read the database, Redis and the credential store from settings."""
@@ -233,6 +240,23 @@ def create_app(
         source = upstreams
         if source is None:
             source = DbUpstreamSource(database.session) if database else StaticUpstreamSource([])
+
+        version = routing_version or (
+            RedisRoutingVersion(redis_client) if redis_client is not None else None
+        )
+        policy_source = policies
+        if policy_source is None:
+            if database is not None:
+                policy_source = DbPolicySource(
+                    database.session,
+                    provider.policy(),
+                    accept_mock_tests=not deployed,
+                    version=version,
+                    refresh_seconds=provider.gateway_upstream_refresh_seconds,
+                    check_seconds=provider.gateway_routing_check_seconds,
+                )
+            else:
+                policy_source = StaticPolicySource(provider.policy())
 
         pipeline = access
         if pipeline is None:
@@ -295,18 +319,24 @@ def create_app(
         app.state.database = database
         app.state.redis = redis_client
         app.state.usage_writer = writer
+        live_pool = LivePool(
+            source,
+            AdapterContext(client=client, credentials=resolver),
+            store,
+            refresh_seconds=provider.gateway_upstream_refresh_seconds,
+            cooldown_seconds=provider.gateway_upstream_cooldown_seconds,
+            max_attempts=provider.gateway_max_upstream_attempts,
+            require_https=deployed,
+            version=version,
+            check_seconds=provider.gateway_routing_check_seconds,
+            anthropic_hosts=provider.anthropic_hosts(),
+        )
+        prober = HealthProber(live_pool, interval_seconds=provider.gateway_health_probe_seconds)
+        prober.start()
         app.state.proxy = ProxyService(
             access=pipeline,
-            upstreams=LivePool(
-                source,
-                AdapterContext(client=client, credentials=resolver),
-                store,
-                refresh_seconds=provider.gateway_upstream_refresh_seconds,
-                cooldown_seconds=provider.gateway_upstream_cooldown_seconds,
-                max_attempts=provider.gateway_max_upstream_attempts,
-                require_https=settings.environment in (Environment.STAGING, Environment.PRODUCTION),
-            ),
-            policies=policies or StaticPolicySource(provider.policy()),
+            upstreams=live_pool,
+            policies=policy_source,
             usage=sink,
             max_request_bytes=proxy.gateway_max_request_bytes,
             dispatch_rounds=proxy.gateway_dispatch_rounds,
@@ -325,6 +355,7 @@ def create_app(
         try:
             yield
         finally:
+            await prober.stop()
             if writer is not None:
                 await writer.stop()  # flush what is left before the database closes
             if isinstance(price_source, DbPriceSource):

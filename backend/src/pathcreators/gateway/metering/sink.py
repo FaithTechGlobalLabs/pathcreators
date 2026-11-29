@@ -81,8 +81,11 @@ class MeteringSink:
         if tokens.total == 0:
             return
         book = await self.prices.book()
-        model = usage.served_model or usage.requested_model
-        price = book.price_for(model, usage.upstream, datetime.fromtimestamp(usage.started_at, UTC))
+        # The model actually served, by its canonical id (``price_for``). Without one (it was
+        # never recorded), nothing trustworthy says what ran: the dearest price applies.
+        when = datetime.fromtimestamp(usage.started_at, UTC)
+        model = usage.served_model
+        price = book.price_for(model, usage.upstream, when) if model else book.most_expensive(when)
         cost = cost_micros(tokens, price)
         if usage.output_estimated:
             # A cut stream's output is an estimate: charge it, but no more than the request

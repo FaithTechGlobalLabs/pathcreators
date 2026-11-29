@@ -17,6 +17,16 @@ latest ``effective_from`` that is not in the future. A model with no price at al
 the ``*`` fallback row, which is deliberately the most expensive one we know, so an unpriced
 model can only over-count (it is logged as ``pricing.unpriced_model``).
 
+Cloud and translated upstreams (E06.S7) serve models under their own ids. ``canonical_model``
+turns a cloud id back into Anthropic's (``us.anthropic.claude-sonnet-4-5-20250929-v1:0`` on
+Bedrock and ``claude-sonnet-4-5@20250929`` on Vertex both become
+``claude-sonnet-4-5-20250929``). Prices are looked up **only** by that canonical id of the
+model actually served (never the requested name, never a raw string), so price rows use
+Anthropic's ids; a row for one upstream (``--upstream bedrock-1``, e.g. a regional surcharge)
+is more specific and wins. A model id that isn't well formed, or a request with no served
+model on record, pays ``most_expensive``. A translated provider's own models (``llama-…``)
+have no Claude price: they are charged the ``*`` fallback until an admin adds a row for them.
+
 Prices are data (``model_prices`` table, NFR-07): add a row with a new ``effective_from`` to
 change one (``python -m pathcreators.domain.pricing set ...``); history stays, and every usage
 record says which price it was charged at.
@@ -26,12 +36,27 @@ from __future__ import annotations
 
 import fnmatch
 import math
+import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 
 MICROS_PER_USD = 1_000_000
+_VALID_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:@\-\[\]]{0,127}$")
+"""Same rule as ``domain.upstreams.spec.valid_model_id`` (kept here: pricing has no imports)."""
+_CLOUD_REGION_PREFIX = re.compile(r"^(?:us|eu|apac|au|jp|ca|us-gov|global)\.")
+_BEDROCK_VERSION_SUFFIX = re.compile(r"-v\d+(?::\d+)?$")
+
+
+def canonical_model(model: str) -> str:
+    """Anthropic's id for a cloud model id (unchanged when it isn't one)."""
+    name = _CLOUD_REGION_PREFIX.sub("", model)
+    if name.startswith("anthropic."):
+        name = _BEDROCK_VERSION_SUFFIX.sub("", name.removeprefix("anthropic."))
+    return name.replace("@", "-")
+
+
 FALLBACK_MODEL = "*"
 
 # When the seeded prices start applying. Older usage does not exist.
@@ -53,6 +78,7 @@ class ModelPrice:
     """The row id (``model_prices.id``) or a short label, recorded on each usage record."""
 
     def matches(self, model: str, upstream: str) -> bool:
+        """``model`` is the canonical id (``canonical_model``) of the model actually served."""
         return fnmatch.fnmatchcase(model, self.model) and fnmatch.fnmatchcase(
             upstream, self.upstream
         )
@@ -143,12 +169,24 @@ class PriceBook:
     def __init__(self, prices: Iterable[ModelPrice]) -> None:
         self.prices: Sequence[ModelPrice] = tuple(prices)
 
-    def price_for(self, model: str, upstream: str = "", at: datetime | None = None) -> ModelPrice:
+    def most_expensive(self, at: datetime | None = None) -> ModelPrice:
+        """The dearest price in force (by output, then input): what an unknown or malformed
+        model is charged, so it can only over-count."""
         when = at or datetime.now(UTC)
+        live = [p for p in self.prices if p.effective_from <= when]
+        return max([*live, DEFAULT_PRICES[-1]], key=lambda p: (p.output, p.input))
+
+    def price_for(self, model: str, upstream: str = "", at: datetime | None = None) -> ModelPrice:
+        """The price of the model **served**, looked up by its canonical id. A model id that
+        isn't well formed is never matched against patterns: it pays ``most_expensive``."""
+        if not _VALID_ID.fullmatch(model or "") or ".." in model:
+            return self.most_expensive(at)
+        when = at or datetime.now(UTC)
+        canonical = canonical_model(model)
         candidates = [
             p
             for p in self.prices
-            if p.effective_from <= when and p.matches(model or "", upstream or "")
+            if p.effective_from <= when and p.matches(canonical, upstream or "")
         ]
         if not candidates:
             # No fallback row in the table (someone deleted it): the safe built-in one.

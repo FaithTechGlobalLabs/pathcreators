@@ -1,10 +1,13 @@
 """The upstream pool: tiers, load spreading, capability gate, failover (GW-13, GW-14, ADR-008).
 
-Order for a request: tiers ascending (``UpstreamSpec.tier``); inside a tier, round-robin so
-load spreads over the keys; upstreams that can't do tool use or streaming when the request
-needs it, or don't offer the model, are skipped. Circuit state (``health.py``) decides the
-rest: a **closed** upstream is tried, an **open** one is not, a **half-open** one only by
-the single request that wins its probe lease.
+Order for a request: the event's routing policy (``policy.py``) picks the upstreams that may
+serve it and their tiers (primary first, then the fallback order; without policy tiers, each
+upstream's own ``tier``). Inside a tier, a weighted round-robin (``limits.weight``, default 1)
+spreads load over the keys. Upstreams that can't do tool use or streaming when the request
+needs it, don't offer the model, or whose context window is smaller than the request, are
+skipped. Circuit state (``health.py``) decides the rest: a **closed** upstream is tried, an
+**open** one is not, a **half-open** one only by the single request that wins its probe
+lease. Unhealthy upstreams are passed over, so the load lands on the healthy ones.
 
 What an upstream's answer means (before any byte reached the builder):
 
@@ -35,26 +38,29 @@ ends the stream with an ``error`` event instead and the next request lands elsew
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from itertools import groupby
 from urllib.parse import urlsplit
 
 import httpx2 as httpx
 import structlog
 
-from pathcreators.domain.upstreams.spec import UpstreamSpec
+from pathcreators.domain.upstreams.spec import UpstreamSpec, UpstreamType
 from pathcreators.gateway.providers.base import (
     AdapterContext,
     AdapterUnavailableError,
     ProviderAdapter,
     UpstreamRequest,
     UpstreamResponse,
+    estimate_tokens,
     once,
 )
 from pathcreators.gateway.providers.health import HealthState, HealthStore
+from pathcreators.gateway.providers.policy import RoutingPolicy
 from pathcreators.gateway.providers.registry import build_adapter
+from pathcreators.gateway.providers.settings import anthropic_host_problem
 
 log = structlog.get_logger(__name__)
 
@@ -62,6 +68,17 @@ TRIP_STATUSES = frozenset({429, 500, 502, 503, 504, 529})
 BAD_KEY_STATUSES = frozenset({401, 403})
 FAILOVER_KEEP_HEALTH = frozenset({404})
 MAX_ERROR_BODY_BYTES = 64 * 1024
+
+
+class RequestTooLargeError(Exception):
+    """The request is bigger than the context window of every upstream that could serve it."""
+
+    def __init__(self, estimated_tokens: int) -> None:
+        super().__init__("request too large for any available model")
+        self.estimated_tokens = estimated_tokens
+
+
+DEFAULT_POLICY = RoutingPolicy()
 
 
 @dataclass(frozen=True)
@@ -144,6 +161,7 @@ class Pool:
         cooldown_seconds: float = 30.0,
         require_https: bool = False,
         max_attempts: int = 3,
+        anthropic_hosts: frozenset[str] = frozenset({"api.anthropic.com"}),
     ) -> None:
         self.specs = list(specs)
         self.health = health
@@ -159,13 +177,28 @@ class Pool:
                 )
                 log.error("gateway.upstream_not_https", upstream=spec.name)
                 continue
+            if spec.type is UpstreamType.ANTHROPIC_API:
+                problem = anthropic_host_problem(
+                    spec.base_url, anthropic_hosts, local=not require_https
+                )
+                if problem:
+                    self.adapters[spec.name] = AdapterUnavailableError(
+                        f"upstream {spec.name}: {problem}"
+                    )
+                    log.error("gateway.upstream_host_refused", upstream=spec.name)
+                    continue
             try:
                 self.adapters[spec.name] = build_adapter(spec, ctx)
             except (AdapterUnavailableError, ValueError) as error:
                 self.adapters[spec.name] = AdapterUnavailableError(str(error))
 
-    async def _ordered(self, request: UpstreamRequest) -> list[UpstreamSpec]:
-        usable = [
+    def candidates(
+        self, request: UpstreamRequest, policy: RoutingPolicy | None = None
+    ) -> list[list[UpstreamSpec]]:
+        """The upstreams that may serve ``request``, per tier, in failover order. Raises
+        ``RequestTooLargeError`` when some upstream could serve it but none has the context
+        window for it (the builder needs to shorten the conversation, not wait)."""
+        able = [
             s
             for s in self.specs
             if s.enabled
@@ -173,12 +206,37 @@ class Pool:
             and (s.capabilities.streaming or not request.stream)
             and s.offers(request.model)
         ]
-        usable.sort(key=lambda s: (s.tier, s.name))
+        groups = (policy or DEFAULT_POLICY).tier_groups(able, request.model)
+        estimated = estimate_tokens(request)
+        fitting = [[s for s in g if estimated <= s.capabilities.context_tokens] for g in groups]
+        fitting = [g for g in fitting if g]
+        if groups and not fitting:
+            raise RequestTooLargeError(estimated)
+        return fitting
+
+    async def _ordered(
+        self, request: UpstreamRequest, policy: RoutingPolicy | None = None
+    ) -> list[UpstreamSpec]:
         ordered: list[UpstreamSpec] = []
-        for tier, group in groupby(usable, key=lambda s: s.tier):
-            members = list(group)
-            start = await self.health.next_index(f"tier:{tier}") % len(members)
-            ordered += members[start:] + members[:start]
+        groups = self.candidates(request, policy)
+        states = await self.health.states(s.name for g in groups for s in g)
+        now = self.health.now()
+        for group in groups:
+            # Rotate over the members that can take traffic, so a tripped member's share is
+            # spread evenly over the rest instead of all landing on its neighbour.
+            members = [s for s in group if not states[s.name].is_open(now)]
+            resting = [s for s in group if states[s.name].is_open(now)]
+            if len(members) <= 1:
+                ordered += members + resting
+                continue
+            weights = [max(1, int(s.limits.get("weight", 1))) for s in members]
+            key = hashlib.sha256(",".join(s.name for s in members).encode()).hexdigest()[:12]
+            slot = await self.health.next_index(f"tier:{key}") % sum(weights)
+            start = 0
+            while slot >= weights[start]:
+                slot -= weights[start]
+                start += 1
+            ordered += members[start:] + members[:start] + resting
         return ordered
 
     async def mark_failure(self, name: str, reason: str, *, at_least: float = 0.0) -> None:
@@ -196,6 +254,8 @@ class Pool:
             {
                 "name": s.name,
                 "type": s.type.value,
+                "provider": s.provider,
+                "level": s.capabilities.level(),
                 "tier": s.tier,
                 "enabled": s.enabled,
                 "state": "closed"
@@ -219,6 +279,7 @@ class Pool:
         *,
         exclude: set[str] | None = None,
         budget: int | None = None,
+        policy: RoutingPolicy | None = None,
     ) -> DispatchResult:
         """Serve ``request`` from the first upstream that can. ``exclude`` (upstreams already
         tried for this request) and ``budget`` (attempts left) carry across the proxy's
@@ -228,7 +289,7 @@ class Pool:
         attempts: list[Attempt] = []
         not_found: DispatchResult | None = None
         waits: list[int] = []
-        ordered = await self._ordered(request)
+        ordered = await self._ordered(request, policy)
         states = await self.health.states(s.name for s in ordered)
         now = self.health.now()
         for spec in ordered:

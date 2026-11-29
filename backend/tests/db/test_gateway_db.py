@@ -115,6 +115,7 @@ async def test_upstreams_load_from_the_table_and_credentials_in_use_stay(
             base_url="https://vertex.test",
             credential_id=None,
             tier=2,
+            settings={"provider": "vertex", "region": "us-east5", "project": "pc-test"},
             actor=ACTOR,
         )
         await db.commit()
