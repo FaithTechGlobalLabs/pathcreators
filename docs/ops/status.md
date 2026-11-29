@@ -47,6 +47,12 @@ Merged since the previous resume point: E09.S1 ⭐, E13.S1, E12.S3, E13.S3, E14.
 
 Then: E10.S2/S3/S4 after E10.S1; E15.S1 after E13.S2; E11.S3 after E12.S2 (it locks every frontend zone); E14.S1 after E10.S2; E14.S6 after E14.S1; then the critical path E15.S2 (simulated pilot) → E15.S3.
 
+**Follow-up chore (queued, run after E12.S2 merges because it touches fe-console-shell):**
+- Console overview: render the design usage column (data already provided by E10.S1's `set_design_usage_provider`).
+- Token-sharing sightings (`alerts/sightings.py`) also cover `/design/mcp`.
+- Spend `lifetime()` counts hosting from `ends_at` (or the later window close), matching E13.S2's timers.
+- Design gateway: strip queries and reject ones shorter than 2 characters after stripping before taking quota (MCP path; E10.S3 does this for the web).
+
 **Closing a story:** always use `pc-tools/close_story.sh <ID> <branch> "<title>" "<tasks>" [golive.py]`. It is fail-fast: rebase+regen → CI → merge → tick → plan commit → cleanup. Never chain these by hand.
 
 ## Decisions taken by the orchestrator
