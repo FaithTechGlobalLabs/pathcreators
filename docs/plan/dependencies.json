@@ -1207,14 +1207,14 @@
       "zones": [
         "cli-core"
       ],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E06.S5.T1",
           "title": "Plan/preview of changes; `sign-out` and `uninstall`",
           "estimate_days": 1.5,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E06.S5.T2",
@@ -1223,7 +1223,7 @@
           "deps": [
             "E06.S5.T1"
           ],
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "E06.S5.T3",
@@ -1232,7 +1232,7 @@
           "deps": [
             "E06.S5.T2"
           ],
-          "status": "todo"
+          "status": "done"
         }
       ]
     },

@@ -137,9 +137,9 @@ Plan change 2026-11-29: the gateway core starts in parallel. T2 waits on E06.S1.
 
 **Tasks**
 
-- [~] **E06.S5.T1** Plan/preview of changes; `sign-out` and `uninstall` · 1.5d · deps: —
-- [ ] **E06.S5.T2** Idempotent re-run / repair mode · 1d · deps: E06.S5.T1
-- [ ] **E06.S5.T3** `doctor` command (extended by later stories for repo and MCP checks) · 1.5d · deps: E06.S5.T2
+- [x] **E06.S5.T1** Plan/preview of changes; `sign-out` and `uninstall` · 1.5d · deps: —
+- [x] **E06.S5.T2** Idempotent re-run / repair mode · 1d · deps: E06.S5.T1
+- [x] **E06.S5.T3** `doctor` command (extended by later stories for repo and MCP checks) · 1.5d · deps: E06.S5.T2
 
 ### E06.S6 — Builders work in Creator, the branded terminal
 
