@@ -57,8 +57,8 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [~] **E11.S2.T1** Help request API + Get help UI + `doctor --send` · 1d · deps: —
-- [ ] **E11.S2.T2** Console help inbox (assign, status) · 1d · deps: E11.S2.T1
+- [x] **E11.S2.T1** Help request API + Get help UI + `doctor --send` · 1d · deps: —
+- [x] **E11.S2.T2** Console help inbox (assign, status) · 1d · deps: E11.S2.T1
 
 ### E11.S3 — Everyone can use it
 

@@ -1671,14 +1671,14 @@
       "zones": [
         "fe-console-shell"
       ],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E11.S2.T1",
           "title": "Help request API + Get help UI + `doctor --send`",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E11.S2.T2",
@@ -1687,7 +1687,7 @@
           "deps": [
             "E11.S2.T1"
           ],
-          "status": "todo"
+          "status": "done"
         }
       ]
     },
