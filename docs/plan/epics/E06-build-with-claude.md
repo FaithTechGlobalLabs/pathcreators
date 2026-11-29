@@ -90,11 +90,11 @@ Plan change 2026-11-29: the gateway core starts in parallel. T2 waits on E06.S1.
 
 **Tasks**
 
-- [~] **E06.S3.T1** Usage metering from (streamed) responses + model price table · 2d · deps: —
-- [ ] **E06.S3.T2** Quota reconciler on `team.approved` (event defaults) · 0.5d · deps: —
-- [ ] **E06.S3.T3** Per-team quotas, token-bucket rate limits, upstream load spreading · 2d · deps: E06.S3.T1
-- [ ] **E06.S3.T4** Error mapping into messages Claude Code shows (quota, suspended, closed) · 1d · deps: E06.S3.T3
-- [ ] **E06.S3.T5** Quota API + team page bar + `creator status` · 1d · deps: E06.S3.T3
+- [x] **E06.S3.T1** Usage metering from (streamed) responses + model price table · 2d · deps: —
+- [x] **E06.S3.T2** Quota reconciler on `team.approved` (event defaults) · 0.5d · deps: —
+- [x] **E06.S3.T3** Per-team quotas, token-bucket rate limits, upstream load spreading · 2d · deps: E06.S3.T1
+- [x] **E06.S3.T4** Error mapping into messages Claude Code shows (quota, suspended, closed) · 1d · deps: E06.S3.T3
+- [x] **E06.S3.T5** Quota API + team page bar + `creator status` · 1d · deps: E06.S3.T3
 
 ### E06.S4 — Access follows the event window
 

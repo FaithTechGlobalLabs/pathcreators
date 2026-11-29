@@ -1147,21 +1147,21 @@
         "gateway-metering",
         "be-pricing"
       ],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E06.S3.T1",
           "title": "Usage metering from (streamed) responses + model price table",
           "estimate_days": 2.0,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E06.S3.T2",
           "title": "Quota reconciler on `team.approved` (event defaults)",
           "estimate_days": 0.5,
           "deps": [],
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "E06.S3.T3",
@@ -1170,7 +1170,7 @@
           "deps": [
             "E06.S3.T1"
           ],
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "E06.S3.T4",
@@ -1179,7 +1179,7 @@
           "deps": [
             "E06.S3.T3"
           ],
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "E06.S3.T5",
@@ -1188,7 +1188,7 @@
           "deps": [
             "E06.S3.T3"
           ],
-          "status": "todo"
+          "status": "done"
         }
       ]
     },
