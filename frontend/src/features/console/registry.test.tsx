@@ -79,6 +79,8 @@ describe('console panel registry', () => {
 
   it('discovers overview sections too', () => {
     const overview = consolePanels.filter((p) => p.area === 'overview').map((p) => p.id)
-    expect(overview).toEqual(['team-overview', 'intake-summary'])
+    // Other stories may add sections: check ours are there, overview first.
+    expect(overview.slice(0, 2)).toEqual(['team-overview', 'intake-summary'])
+    expect(overview).toContain('audit-log')
   })
 })

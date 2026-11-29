@@ -15,11 +15,12 @@ export function teamOverviewQueryKey(eventId: string) {
 }
 
 /** Refreshes every 30 seconds while open: during the event things move quickly. */
-export function useTeamOverview(eventId: string) {
+export function useTeamOverview(eventId: string, enabled = true) {
   return useQuery({
     queryKey: teamOverviewQueryKey(eventId),
     queryFn: () => getJson<EventOverview>(`/api/console-overview/events/${eventId}`),
     refetchInterval: 30_000,
+    enabled,
   })
 }
 

@@ -4,10 +4,12 @@
     uv run python -m pathcreators.gateway.quota show <team_id>
     uv run python -m pathcreators.gateway.quota ensure <team_id>     # create from event defaults
     uv run python -m pathcreators.gateway.quota set <team_id> --budget-usd 25 \\
-        [--tokens N] [--requests N] [--rate-per-minute N] [--burst N] [--max-concurrent N]
+        [--tokens N] [--requests N] [--rate-per-minute N] [--burst N] [--max-concurrent N] \\
+        [--reason TEXT]
 
-A budget above the event's spend cap minus the team's fixed costs is refused (E13.S3). A
-change is audited (``quota.changed``) and reaches every gateway replica within
+The change is ``service.set_team_quota``, the same as the event console's: bounds checked, a
+budget above the event's spend cap minus the team's fixed costs refused (E13.S3), audited
+``quota.changed`` with the system actor ``cli``. It reaches every gateway replica within
 ``quota_cache_seconds`` (10 s). Usage so far is kept: lowering a budget below it pauses the
 team's AI at once.
 """
@@ -24,12 +26,10 @@ from decimal import Decimal, InvalidOperation
 from pathcreators.db.session import Database
 from pathcreators.db.settings import DatabaseSettings
 from pathcreators.domain import audit
-from pathcreators.domain.events.models import Event
-from pathcreators.domain.pricing.prices import MICROS_PER_USD
 from pathcreators.domain.teams.models import Team
-from pathcreators.gateway.quota.provision import ai_quota_of, ensure_team_quota
+from pathcreators.gateway.quota.provision import ensure_team_quota
+from pathcreators.gateway.quota.service import QuotaChange, QuotaChangeError, set_team_quota
 from pathcreators.gateway.quota.views import team_usage
-from pathcreators.spend.costs import max_ai_budget_micros
 
 ACTOR = audit.Actor.system("cli")
 FIELDS = {
@@ -73,44 +73,24 @@ async def _run(args: argparse.Namespace) -> int:
                     _out("The team isn't approved, so it gets no AI quota.")
                     return 1
             elif args.command == "set":
-                quota = await ai_quota_of(db, team.id)
-                if quota is None:
-                    _out("The team has no AI quota yet. Run `ensure` first (it must be approved).")
-                    return 1
-                changes: dict[str, int] = {}
-                if args.budget_usd is not None:
-                    changes["budget_micros"] = int(args.budget_usd * MICROS_PER_USD)
-                    event = await db.get(Event, team.event_id)
-                    most = await max_ai_budget_micros(db, event, team.id) if event else 0
-                    if changes["budget_micros"] > most:  # E13.S3: the cap minus fixed costs
-                        most_usd = most / MICROS_PER_USD
-                        _out(
-                            f"The most AI budget this team can have is ${most_usd:,.2f}: the"
-                            " event's spend cap minus its hosting, database and build costs."
-                        )
-                        return 2
-                for flag, column in FIELDS.items():
-                    value = getattr(args, flag)
-                    if value is not None:
-                        changes[column] = value
-                if not changes:
-                    _out("Nothing to change: pass at least one option.")
-                    return 2
-                before = {k: getattr(quota, k) for k in changes}
-                for column, value in changes.items():
-                    setattr(quota, column, value)
-                quota.source = "manual"
-                await audit.record(
-                    db,
-                    actor=ACTOR,
-                    action="quota.changed",
-                    target_type="team_quota",
-                    target_id=quota.id,
-                    event_id=team.event_id,
-                    team_id=team.id,
-                    details={"before": before, "after": changes},
+                change = QuotaChange(
+                    budget_usd=args.budget_usd,
+                    reason=args.reason,
+                    **{column: getattr(args, flag) for flag, column in FIELDS.items()},
                 )
+                try:
+                    result = await set_team_quota(db, team, change, actor=ACTOR)
+                except QuotaChangeError as error:
+                    _out(error.message)
+                    for field, problem in error.fields.items():
+                        _out(f"  {field}: {problem}")
+                    if error.code == "no_quota":
+                        _out("Run `ensure` first (the team must be approved).")
+                        return 1
+                    return 2
                 await db.commit()
+                for warning in result.warnings:
+                    _out(f"Note: {warning}")
             view = await team_usage(db, team)
             _out(f"{view.team_name}: {view.message}")
             _out(
@@ -137,6 +117,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     change.add_argument("--budget-usd", type=_usd, help="the AI budget, US dollars")
     for flag in FIELDS:
         change.add_argument(f"--{flag.replace('_', '-')}", dest=flag, type=int)
+    change.add_argument("--reason", help="why (kept in the audit log)")
     return asyncio.run(_run(parser.parse_args(argv)))
 
 

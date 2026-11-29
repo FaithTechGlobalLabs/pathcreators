@@ -1,0 +1,207 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+
+import type { Schemas } from '../../../api/client'
+import { ApiError } from '../../../app/auth/session'
+import { getJson } from './_intake-summary-api'
+
+/**
+ * The audit log viewer (E12.S2, OPS-03, NFR-12): `GET /api/console-actions/audit`. Managers see
+ * their events' entries, admins everything; the API decides. Entries show what the audit log
+ * stores (no secrets, no email addresses), plus display names.
+ */
+export type AuditEntry = Schemas['ConsoleAuditEntryOut']
+export type AuditPage = Schemas['ConsoleAuditPageOut']
+export type AuditActor = Schemas['ConsoleAuditActorOut']
+export type AuditFacets = Schemas['AuditFacetsOut']
+
+export interface AuditQuery {
+  event_id?: string
+  team_id?: string
+  actor?: string
+  action?: string
+  since?: string
+  until?: string
+  before?: number
+  limit?: number
+}
+
+export const PAGE_SIZE = 25
+
+function search(query: AuditQuery): string {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== '') params.set(key, String(value))
+  }
+  const text = params.toString()
+  return text ? `?${text}` : ''
+}
+
+export function auditQueryKey(query: AuditQuery) {
+  return ['console-audit', 'page', query] as const
+}
+
+export function useAuditPage(query: AuditQuery, enabled = true) {
+  return useQuery({
+    queryKey: auditQueryKey(query),
+    queryFn: () => getJson<AuditPage>(`/api/console-actions/audit${search(query)}`),
+    enabled,
+    placeholderData: keepPreviousData,
+    refetchInterval: 30_000,
+  })
+}
+
+/** Which entries the reader sees, for the event filter's "all" option (the API decides). */
+export const SCOPE_LABELS: Record<AuditFacets['scope'], string> = {
+  everything: 'Every event, and platform-wide changes',
+  every_event: 'Every event',
+  some_events: 'Every event you manage',
+}
+
+export function useAuditFacets(eventId: string) {
+  return useQuery({
+    queryKey: ['console-audit', 'facets', eventId || 'all'] as const,
+    queryFn: () =>
+      getJson<AuditFacets>(`/api/console-actions/audit/facets${search({ event_id: eventId })}`),
+  })
+}
+
+export function auditErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 403) {
+      return "Only this event's managers and FaithTech admins can read its audit log."
+    }
+    if (error.code === 'not_signed_in') return 'Your session has ended. Sign in again.'
+    if (!error.code.startsWith('http_')) return error.message
+  }
+  return 'Something went wrong on our side. Try again in a minute.'
+}
+
+// --- words ----------------------------------------------------------------------------------
+
+/** What each action means, in plain words. Unknown actions show as they are stored. */
+export const ACTION_LABELS: Record<string, string> = {
+  'event.created': 'Created the event',
+  'event.updated': 'Changed the event',
+  'event.window_closed_early': 'Closed AI access early',
+  'event.window_extended': 'Kept AI access open longer',
+  'role.granted': 'Gave a role',
+  'role.revoked': 'Took a role away',
+  'team.registered': 'Registered a team',
+  'team.approved': 'Approved the team',
+  'team.rejected': 'Rejected the team',
+  'team.withdrawn': 'Withdrew the team',
+  'team.invite_sent': 'Invited someone to the team',
+  'team.invite_revoked': 'Cancelled an invitation',
+  'team.join_link_created': 'Made a join link',
+  'team.member_joined': 'Joined the team',
+  'team.member_left': 'Left the team',
+  'team.member_removed': 'Removed a member',
+  'team.member_updated': 'Changed a member',
+  'team.leader_transferred': 'Handed over leadership',
+  'team.project_summary_updated': 'Changed the project summary',
+  'team.ai_suspended': "Paused the team's AI access",
+  'team.ai_restored': "Restored the team's AI access",
+  'builder.ai_suspended': "Paused a builder's AI access",
+  'builder.ai_restored': "Restored a builder's AI access",
+  'quota.changed': 'Changed the AI quota',
+  'team_environment.provisioning_requested': 'Started setup',
+  'team_environment.retry_requested': 'Retried setup',
+  'team_environment.reprovision_requested': 'Re-ran a setup part',
+  'team_environment.part_requested': 'Asked for a setup part',
+  'team_environment.removal_requested': "Asked to remove the team's space",
+  'team_environment.database_maintenance_requested': 'Asked for database maintenance',
+  'team_repository.requested': 'Asked for the repository',
+  'team_repository.created': 'Created the repository',
+  'team_repository.invite_resent': 'Resent a GitHub invitation',
+  'team_repository.member_removed': 'Removed someone from the repository',
+  'help_request.created': 'Asked for help',
+  'intake.reminder_sent': 'Sent an intake reminder',
+  'builder_token.issued': 'Signed in with Creator',
+  'builder_token.revoked': 'Signed out of Creator',
+  'account.deleted': 'Deleted an account',
+  'account.exported': 'Exported their data',
+  'audit.pseudonymised': 'Pseudonymised a deleted account',
+}
+
+export function actionLabel(action: string): string {
+  return ACTION_LABELS[action] ?? action
+}
+
+const KEY_LABELS: Record<string, string> = {
+  budget_usd: 'Budget',
+  tokens: 'Tokens',
+  requests: 'Requests',
+  rate_per_minute: 'Requests per minute',
+  burst: 'Burst',
+  max_concurrent: 'Requests at once',
+  reason: 'Reason',
+  reason_given: 'Reason given',
+  name: 'Name',
+  on_behalf: "On the team's behalf",
+  previous_status: 'Before',
+  part: 'Part',
+  user_id: 'Person',
+}
+
+function words(key: string): string {
+  const label = KEY_LABELS[key]
+  if (label) return label
+  const text = key.replace(/_/g, ' ')
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+export type AuditPeople = AuditEntry['people']
+
+function show(key: string, value: unknown, people: AuditPeople): string {
+  if (value === null || value === undefined) return '—'
+  if (typeof value === 'boolean') return value ? 'yes' : 'no'
+  if (typeof value === 'number' && key === 'budget_usd') return `$${value.toFixed(2)}`
+  if (typeof value === 'number') return value.toLocaleString('en-US')
+  // A user id the API named for us (person keys only, resolved on the server).
+  if (typeof value === 'string') return people[value]?.name ?? value
+  if (Array.isArray(value) && value.every((v) => typeof v === 'string')) {
+    return value.map((v) => people[v]?.name ?? v).join(', ')
+  }
+  return JSON.stringify(value)
+}
+
+export interface DetailItem {
+  label: string
+  value: string
+}
+
+/**
+ * The details as label/value pairs, as stored. A change (`before` and `after`, as in
+ * `quota.changed`) reads "from → to" per field; anything nested is shown as compact JSON.
+ */
+export function detailItems(
+  details: Record<string, unknown>,
+  people: AuditPeople = {},
+): DetailItem[] {
+  const { before, after, ...rest } = details
+  const items: DetailItem[] = []
+  if (isRecord(after)) {
+    const was = isRecord(before) ? before : {}
+    for (const [key, value] of Object.entries(after)) {
+      const from = key in was ? `${show(key, was[key], people)} → ` : ''
+      items.push({ label: words(key), value: `${from}${show(key, value, people)}` })
+    }
+  } else if (before !== undefined) {
+    rest.before = before
+  }
+  for (const [key, value] of Object.entries(rest)) {
+    items.push({ label: words(key), value: show(key, value, people) })
+  }
+  return items
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** Who acted, as people should read it: deleted accounts read "Deleted account". */
+export function actorName(actor: AuditActor): string {
+  if (actor.deleted) return 'Deleted account'
+  if (actor.type === 'system') return `PathCreators (${actor.name})`
+  return actor.name
+}

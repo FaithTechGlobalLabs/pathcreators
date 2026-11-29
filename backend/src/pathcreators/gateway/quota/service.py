@@ -5,6 +5,8 @@
 * ``QuotaStep``: the access pipeline's last step. **Pre-check**: admits the request against
   the team's budget, tokens, requests, concurrency and token bucket in one atomic store call,
   and takes a lease.
+* ``set_team_quota``: change a team's limits, checked and audited; the admin command
+  (``cli.py``) and the console (``/api/console-actions``) both call it.
 * ``QuotaSettler``: called by the metering sink after the response. **Reconcile**: the real
   cost replaces the lease's reservation (see ``store.py`` for the overshoot bound).
 
@@ -20,20 +22,24 @@ import uuid
 from collections.abc import Callable, Mapping
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, replace
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Protocol
 
 import structlog
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from pathcreators.domain import audit
 from pathcreators.domain.events.models import Event
 from pathcreators.domain.pricing.prices import (
     DEFAULT_PRICE_BOOK,
+    MICROS_PER_USD,
     ModelPrice,
     PriceBook,
     TokenUsage,
     cost_micros,
 )
+from pathcreators.domain.teams.models import Team
 from pathcreators.gateway.access.pipeline import MESSAGES, AccessContext, AccessDenied
 from pathcreators.gateway.proxy.usage import UsageRecord
 from pathcreators.gateway.quota.models import AI, TeamQuota
@@ -439,3 +445,207 @@ class QuotaSettler:
         state = self.source.peek(usage.team_id)
         if state is not None:
             _report_ratio(state, live.used_micros)
+
+
+# --- changing a team's quota (the admin command and the console, E12.S2) --------------------
+
+QUOTA_REASON_MAX_LENGTH = 500
+MAX_BUDGET_USD = Decimal(100_000)
+MAX_LIMIT = 10**12
+MAX_RATE = 100_000
+
+_LIMITS: dict[str, tuple[int, str]] = {
+    # field: (smallest allowed, what it is, for messages)
+    "token_limit": (0, "The token limit"),
+    "request_limit": (0, "The request limit"),
+    "rate_per_minute": (1, "Requests per minute"),
+    "burst": (1, "The burst"),
+    "max_concurrent": (1, "Requests at once"),
+}
+
+QUOTA_AUDIT_KEYS = {
+    "budget_micros": "budget_usd",
+    "token_limit": "tokens",
+    "request_limit": "requests",
+    "rate_per_minute": "rate_per_minute",
+    "burst": "burst",
+    "max_concurrent": "max_concurrent",
+}
+"""How each column is named in ``quota.changed`` details (budget in US dollars). Not
+``token_limit``: the audit service removes any key with the word "token" in it as a possible
+secret, so the values would be lost."""
+
+
+@dataclass(frozen=True)
+class QuotaChange:
+    """New values for the fields to change (``None``: leave it). ``reason`` is optional and kept
+    in the audit log."""
+
+    budget_usd: Decimal | None = None
+    token_limit: int | None = None
+    request_limit: int | None = None
+    rate_per_minute: int | None = None
+    burst: int | None = None
+    max_concurrent: int | None = None
+    reason: str | None = None
+
+
+class QuotaChangeError(ValueError):
+    """A change that can't be made. ``code`` and ``message`` are for people; ``fields`` names
+    the inputs that need attention; ``status`` is the HTTP status the console answers."""
+
+    def __init__(
+        self, code: str, message: str, *, status: int = 422, fields: dict[str, str] | None = None
+    ) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.status = status
+        self.fields = fields or {}
+
+
+def quota_changes(change: QuotaChange) -> dict[str, int]:
+    """The ``team_quotas`` columns to set, checked against the bounds. Raises
+    ``QuotaChangeError`` (``invalid_quota`` with every field that needs attention, or
+    ``nothing_to_change``)."""
+    problems: dict[str, str] = {}
+    changes: dict[str, int] = {}
+    if change.budget_usd is not None:
+        if not change.budget_usd.is_finite() or change.budget_usd < 0:
+            problems["budget_usd"] = "The budget can't be negative."
+        elif change.budget_usd > MAX_BUDGET_USD:
+            problems["budget_usd"] = f"Keep the budget under ${MAX_BUDGET_USD:,}."
+        else:
+            micros = (change.budget_usd * MICROS_PER_USD).quantize(Decimal(1), ROUND_HALF_UP)
+            changes["budget_micros"] = int(micros)
+    for field, (smallest, words) in _LIMITS.items():
+        value: int | None = getattr(change, field)
+        if value is None:
+            continue
+        largest = MAX_RATE if smallest > 0 else MAX_LIMIT
+        if value < smallest:
+            problems[field] = (
+                f"{words} must be at least {smallest}."
+                if smallest
+                else f"{words} can't be negative."
+            )
+        elif value > largest:
+            problems[field] = f"{words} must be {largest:,} or less."
+        else:
+            changes[field] = value
+    if problems:
+        count = len(problems)
+        message = "1 field needs attention." if count == 1 else f"{count} fields need attention."
+        raise QuotaChangeError("invalid_quota", message, fields=problems)
+    if not changes:
+        raise QuotaChangeError(
+            "nothing_to_change", "Nothing to change: give at least one new value."
+        )
+    return changes
+
+
+def _clean_reason(raw: str | None) -> str | None:
+    text = " ".join((raw or "").split())
+    if len(text) > QUOTA_REASON_MAX_LENGTH:
+        message = f"Keep the reason to {QUOTA_REASON_MAX_LENGTH} characters or fewer."
+        raise QuotaChangeError("invalid_quota", message, fields={"reason": message})
+    return text or None
+
+
+def _audited(column: str, value: int) -> int | float:
+    return value / MICROS_PER_USD if column == "budget_micros" else value
+
+
+@dataclass(frozen=True)
+class QuotaChangeResult:
+    changed: bool
+    """False when every value already was that (nothing was written)."""
+    quota: TeamQuota
+    warnings: list[str]
+    """Plain sentences about limits now below what the team has used (its AI pauses)."""
+
+
+def below_usage(quota: TeamQuota) -> list[str]:
+    """Which limits are now at or below what the team has already used, in words."""
+    found = []
+    if quota.budget_micros <= quota.used_micros and quota.used_micros > 0:
+        found.append(
+            f"The budget is at or below what the team has already spent"
+            f" (${quota.used_micros / MICROS_PER_USD:,.2f}), so its AI pauses now."
+        )
+    if quota.token_limit <= quota.used_tokens and quota.used_tokens > 0:
+        found.append(
+            f"The token limit is at or below what the team has already used"
+            f" ({quota.used_tokens:,}), so its AI pauses now."
+        )
+    if quota.request_limit <= quota.used_requests and quota.used_requests > 0:
+        found.append(
+            f"The request limit is at or below what the team has already sent"
+            f" ({quota.used_requests:,}), so its AI pauses now."
+        )
+    return found
+
+
+async def set_team_quota(
+    db: AsyncSession, team: Team, change: QuotaChange, *, actor: audit.Actor
+) -> QuotaChangeResult:
+    """Apply ``change`` to the team's AI quota under a row lock; ``source`` becomes ``manual``
+    and ``quota.changed`` is audited (before and after, ``QUOTA_AUDIT_KEYS``). Never commits.
+    ``no_quota`` (409) before the team is approved; ``budget_over_cap`` (422) for a budget above
+    the event's spend cap minus the team's fixed costs (``spend.costs.max_ai_budget_micros``,
+    E13.S3). ``source`` is per row, so a changed quota stops following the event's defaults
+    for all its limits (``provision.py``); people are told so before they save.
+
+    Every gateway replica reads the row within ``quota_cache_seconds``; usage so far is kept,
+    so lowering a limit below it pauses the team's AI at once. The event's spend cap still
+    applies on top of the budget."""
+    changes = quota_changes(change)
+    reason = _clean_reason(change.reason)
+    quota = (
+        await db.execute(
+            select(TeamQuota)
+            .where(TeamQuota.team_id == team.id, TeamQuota.service == AI)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one_or_none()
+    if quota is None:
+        raise QuotaChangeError(
+            "no_quota",
+            f"{team.name} has no AI quota yet. Teams get one when they are approved.",
+            status=409,
+        )
+    if "budget_micros" in changes:
+        event = await db.get(Event, team.event_id)
+        most = await max_ai_budget_micros(db, event, team.id) if event is not None else 0
+        if changes["budget_micros"] > most:
+            message = (
+                f"The most AI budget this team can have is ${most / MICROS_PER_USD:,.2f}: the"
+                " event's spend cap minus its hosting, database and build costs."
+            )
+            raise QuotaChangeError("budget_over_cap", message, fields={"budget_usd": message})
+    before = {column: getattr(quota, column) for column in changes}
+    changed = {column: value for column, value in changes.items() if before[column] != value}
+    if not changed:
+        return QuotaChangeResult(False, quota, below_usage(quota))
+    for column, value in changed.items():
+        setattr(quota, column, value)
+    quota.source = "manual"
+    details: dict[str, object] = {
+        "before": {QUOTA_AUDIT_KEYS[c]: _audited(c, before[c]) for c in changed},
+        "after": {QUOTA_AUDIT_KEYS[c]: _audited(c, v) for c, v in changed.items()},
+    }
+    if reason is not None:
+        details["reason"] = reason
+    await audit.record(
+        db,
+        actor=actor,
+        action="quota.changed",
+        target_type="team_quota",
+        target_id=quota.id,
+        event_id=team.event_id,
+        team_id=team.id,
+        details=details,
+    )
+    await db.flush()
+    return QuotaChangeResult(True, quota, below_usage(quota))

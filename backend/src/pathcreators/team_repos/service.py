@@ -2,7 +2,8 @@
 
 * ``overview``: what the team page shows. Members of the team, the event's managers and
   admins may read it; anyone else gets "not found".
-* ``request_creation``: the leader's **Create repository**. Reserves the name and asks the
+* ``request_creation``: the leader's **Create repository** (or a manager's, on the team's
+  behalf, from the console: ``on_behalf``). Reserves the name and asks the
   orchestrator for the ``repository`` part (``service.request_part``): the environment goes
   from ``AwaitingRepo`` to ``CreatingRepo`` and the worker does the GitHub work (``sync.py``).
   After a failure the same call tries again. Audited.
@@ -266,13 +267,25 @@ async def request_creation(
     raw_name: str,
     *,
     template: str,
+    on_behalf: uuid.UUID | None = None,
 ) -> None:
-    """Reserve the name and ask for the repository. Commits (or raises ``TeamRepoError``)."""
+    """Reserve the name and ask for the repository. Commits (or raises ``TeamRepoError``).
+
+    The leader asks from the team page. ``on_behalf`` is set (to the manager's own user id)
+    when a manager of the team's event, or an admin, asks from the console for the team
+    (OPS-02): the same rules apply, and the audit entry says ``on_behalf: true``."""
     who = await access(db, team_id, user)
-    if not who.leader:
-        raise TeamRepoError(
-            "leader_only", "Only the team leader can create the team's repository.", 403
-        )
+    if on_behalf is not None:
+        if on_behalf != user.user_id or not who.manager:
+            # A member who isn't a manager: same answer as for a team that doesn't exist.
+            raise _not_found()
+        subject = who.team.name
+    else:
+        if not who.leader:
+            raise TeamRepoError(
+                "leader_only", "Only the team leader can create the team's repository.", 403
+            )
+        subject = "Your team"
     try:
         name = clean_name(raw_name, reserved=frozenset({template.lower()}))
     except RepoNameError as exc:
@@ -282,7 +295,7 @@ async def request_creation(
     stage = stage_of(who.team, env, parts)
     if stage == "not_approved":
         raise TeamRepoError(
-            "team_not_approved", "Your team needs to be approved before it gets a repository."
+            "team_not_approved", f"{subject} needs to be approved before it gets a repository."
         )
     if stage == "waiting_for_environment":
         try:  # scheduled for the provisioning lead time (E13.S2): say when
@@ -291,11 +304,11 @@ async def request_creation(
             raise TeamRepoError(exc.code, exc.message, exc.status) from None
         raise TeamRepoError(
             "not_ready",
-            "Your team's hosting space and database are still being set up. The button works "
-            "as soon as they are ready.",
+            f"{_possessive(subject)} hosting space and database are still being set up. The"
+            " button works as soon as they are ready.",
         )
     if stage in ("creating", "ready"):
-        raise TeamRepoError("already_requested", "Your team's repository has been asked for.")
+        raise _already_requested(subject)
     now = datetime.now(UTC)
     repo = await repository_of(db, team_id)
     if repo is None:
@@ -307,7 +320,7 @@ async def request_creation(
             requested_at=now,
         )
         db.add(repo)
-    elif repo.github_id is None:  # not on GitHub yet: the leader may still pick the name
+    elif repo.github_id is None:  # not on GitHub yet: the name may still change
         repo.name = name
         repo.requested_by_user_id = user.user_id
         repo.requested_at = now
@@ -315,10 +328,16 @@ async def request_creation(
         await db.flush()
     except IntegrityError:
         await db.rollback()
+        if await repository_of(db, team_id) is not None:
+            # Someone else on this team (the leader, or a manager) asked at the same moment.
+            raise _already_requested(subject) from None
         raise TeamRepoError(
             "name_taken",
             f"Another team already has a repository called {name}. Pick another name.",
         ) from None
+    details: dict[str, object] = {"name": repo.name}
+    if on_behalf is not None:
+        details["on_behalf"] = True
     await audit.record(
         db,
         actor=audit.Actor.user(user.user_id),
@@ -327,7 +346,7 @@ async def request_creation(
         target_id=repo.id,
         event_id=who.team.event_id,
         team_id=team_id,
-        details={"name": repo.name},
+        details=details,
     )
     try:
         await environments.request_part(
@@ -340,6 +359,16 @@ async def request_creation(
     except EnvironmentRequestError as exc:
         await db.rollback()
         raise TeamRepoError(exc.code, exc.message, exc.status) from None
+
+
+def _possessive(subject: str) -> str:
+    return "Your team's" if subject == "Your team" else f"{subject}'s"
+
+
+def _already_requested(subject: str) -> TeamRepoError:
+    return TeamRepoError(
+        "already_requested", f"{_possessive(subject)} repository has already been asked for."
+    )
 
 
 @dataclass(frozen=True)

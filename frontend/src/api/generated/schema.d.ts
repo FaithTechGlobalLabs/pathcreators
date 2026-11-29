@@ -505,6 +505,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/console-actions/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The audit log for the console, newest first (managers: their events; admins: all) */
+        get: operations["read_audit_api_console_actions_audit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/console-actions/audit/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who acted and which actions happened, for the audit log's filters */
+        get: operations["read_audit_facets_api_console_actions_audit_facets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/console-actions/teams/{team_id}/quota": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A team's AI quota and usage (event managers) */
+        get: operations["read_team_quota_api_console_actions_teams__team_id__quota_get"];
+        /** Change a team's AI quota (event managers). Audited */
+        put: operations["set_team_quota_api_console_actions_teams__team_id__quota_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/console-actions/teams/{team_id}/repository": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create the team's repository on its behalf (event managers). Audited */
+        post: operations["create_repository_for_team_api_console_actions_teams__team_id__repository_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/console-overview/events/{event_id}": {
         parameters: {
             query?: never;
@@ -2251,6 +2320,22 @@ export interface components {
             /** Team Id */
             team_id: string | null;
         };
+        /**
+         * AuditFacetsOut
+         * @description Who acted and which actions happened, in your scope (for the filter lists).
+         */
+        AuditFacetsOut: {
+            /** Actions */
+            actions: string[];
+            /** Actors */
+            actors: components["schemas"]["ConsoleAuditActorOut"][];
+            /**
+             * Scope
+             * @description everything: admins (every entry, platform-wide ones too); every_event: managers of every event (each event's entries); some_events: the events you manage
+             * @enum {string}
+             */
+            scope: "everything" | "every_event" | "some_events";
+        };
         /** AuditPageOut */
         AuditPageOut: {
             /** Entries */
@@ -2586,6 +2671,103 @@ export interface components {
              * @default check_email
              */
             status: string;
+        };
+        /** ConsoleAuditActorOut */
+        ConsoleAuditActorOut: {
+            /**
+             * Deleted
+             * @description The account was deleted (its entries are pseudonymised)
+             */
+            deleted: boolean;
+            /**
+             * Key
+             * @description Pass as `actor` to filter by this actor
+             */
+            key: string;
+            /**
+             * Name
+             * @description Display name, the part of the system, or 'Deleted account'
+             */
+            name: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "user" | "system";
+            /** User Id */
+            user_id: string | null;
+        };
+        /** ConsoleAuditEntryOut */
+        ConsoleAuditEntryOut: {
+            /**
+             * Action
+             * @example quota.changed
+             */
+            action: string;
+            actor: components["schemas"]["ConsoleAuditActorOut"];
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Details
+             * @description As stored: no secrets, no email addresses
+             */
+            details: {
+                [key: string]: unknown;
+            };
+            /** Event Id */
+            event_id: string | null;
+            /** Event Name */
+            event_name: string | null;
+            /**
+             * People
+             * @description Display names for the user ids under person keys in `details` (`user_id`, `*_user_id`, `*_user_ids`), for display
+             */
+            people: {
+                [key: string]: components["schemas"]["ConsoleAuditPersonOut"];
+            };
+            /** Seq */
+            seq: number;
+            /**
+             * Target Deleted
+             * @description The user target's account was deleted
+             */
+            target_deleted: boolean;
+            /** Target Id */
+            target_id: string | null;
+            /**
+             * Target Name
+             * @description A user target's display name, or a team's name
+             */
+            target_name: string | null;
+            /** Target Type */
+            target_type: string;
+            /** Team Id */
+            team_id: string | null;
+            /** Team Name */
+            team_name: string | null;
+        };
+        /** ConsoleAuditPageOut */
+        ConsoleAuditPageOut: {
+            /** Entries */
+            entries: components["schemas"]["ConsoleAuditEntryOut"][];
+            /**
+             * Next Before
+             * @description Pass as `before` to get the next (older) page; null when there is none
+             */
+            next_before: number | null;
+        };
+        /** ConsoleAuditPersonOut */
+        ConsoleAuditPersonOut: {
+            /** Deleted */
+            deleted: boolean;
+            /**
+             * Name
+             * @description Display name, or 'Deleted account'
+             */
+            name: string;
         };
         /** CreateRepositoryIn */
         CreateRepositoryIn: {
@@ -6016,6 +6198,94 @@ export interface components {
              */
             manage: boolean;
         };
+        /** TeamQuotaChangeOut */
+        TeamQuotaChangeOut: {
+            /**
+             * Changed
+             * @description False if every value already was that (nothing written)
+             */
+            changed: boolean;
+            quota: components["schemas"]["TeamQuotaOut"];
+            /**
+             * Warnings
+             * @description Limits now at or below what the team has used (its AI pauses), in words
+             */
+            warnings: string[];
+        };
+        /**
+         * TeamQuotaIn
+         * @description New values for the fields to change; leave the others out. The reason is optional and
+         *     kept in the audit log.
+         */
+        TeamQuotaIn: {
+            /**
+             * Budget Usd
+             * @description The AI budget, US dollars
+             */
+            budget_usd?: number | string | null;
+            /** Burst */
+            burst?: number | null;
+            /** Max Concurrent */
+            max_concurrent?: number | null;
+            /** Rate Per Minute */
+            rate_per_minute?: number | null;
+            /** Reason */
+            reason?: string | null;
+            /** Request Limit */
+            request_limit?: number | null;
+            /** Token Limit */
+            token_limit?: number | null;
+        };
+        /**
+         * TeamQuotaOut
+         * @description The team's AI quota as stored (not capped), with what it has used so far.
+         */
+        TeamQuotaOut: {
+            /** Budget Usd */
+            budget_usd: number;
+            /** Burst */
+            burst: number;
+            /** Event Id */
+            event_id: string;
+            /**
+             * Max Budget Usd
+             * @description The most AI budget the team may have: the spend cap minus its fixed costs (hosting, database, builds; E13.S3). Higher budgets are refused
+             */
+            max_budget_usd: number;
+            /** Max Concurrent */
+            max_concurrent: number;
+            /** Rate Per Minute */
+            rate_per_minute: number;
+            /** Request Limit */
+            request_limit: number;
+            /**
+             * Set Up
+             * @description False until the team is approved and its quota exists
+             */
+            set_up: boolean;
+            /**
+             * Source
+             * @description event_defaults: follows the event; manual: someone changed it
+             */
+            source: ("event_defaults" | "manual") | null;
+            /**
+             * Spend Cap Usd
+             * @description The event's spend cap per team, applied on top
+             */
+            spend_cap_usd: number;
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /** Token Limit */
+            token_limit: number;
+            /** Used Requests */
+            used_requests: number;
+            /** Used Tokens */
+            used_tokens: number;
+            /** Used Usd */
+            used_usd: number;
+        };
         /** TeamReadinessOut */
         TeamReadinessOut: {
             /** Done */
@@ -7715,6 +7985,180 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+        };
+    };
+    read_audit_api_console_actions_audit_get: {
+        parameters: {
+            query?: {
+                event_id?: string | null;
+                team_id?: string | null;
+                /** @description `user:<id>` or `system:<name>`, from the facets */
+                actor?: string | null;
+                action?: string | null;
+                /** @description From this time (inclusive) */
+                since?: string | null;
+                /** @description Up to this time (exclusive) */
+                until?: string | null;
+                before?: number | null;
+                /** @description Entries per page */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsoleAuditPageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_audit_facets_api_console_actions_audit_facets_get: {
+        parameters: {
+            query?: {
+                event_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditFacetsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_team_quota_api_console_actions_teams__team_id__quota_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamQuotaOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_team_quota_api_console_actions_teams__team_id__quota_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamQuotaIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamQuotaChangeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_repository_for_team_api_console_actions_teams__team_id__repository_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRepositoryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamRepositoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

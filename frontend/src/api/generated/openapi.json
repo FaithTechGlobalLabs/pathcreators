@@ -482,6 +482,42 @@
         "title": "AuditEntryOut",
         "type": "object"
       },
+      "AuditFacetsOut": {
+        "description": "Who acted and which actions happened, in your scope (for the filter lists).",
+        "properties": {
+          "actions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "actors": {
+            "items": {
+              "$ref": "#/components/schemas/ConsoleAuditActorOut"
+            },
+            "title": "Actors",
+            "type": "array"
+          },
+          "scope": {
+            "description": "everything: admins (every entry, platform-wide ones too); every_event: managers of every event (each event's entries); some_events: the events you manage",
+            "enum": [
+              "everything",
+              "every_event",
+              "some_events"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope",
+          "actors",
+          "actions"
+        ],
+        "title": "AuditFacetsOut",
+        "type": "object"
+      },
       "AuditPageOut": {
         "properties": {
           "entries": {
@@ -1309,6 +1345,235 @@
           }
         },
         "title": "CodeSentOut",
+        "type": "object"
+      },
+      "ConsoleAuditActorOut": {
+        "properties": {
+          "deleted": {
+            "description": "The account was deleted (its entries are pseudonymised)",
+            "title": "Deleted",
+            "type": "boolean"
+          },
+          "key": {
+            "description": "Pass as `actor` to filter by this actor",
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "description": "Display name, the part of the system, or 'Deleted account'",
+            "title": "Name",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "user",
+              "system"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          }
+        },
+        "required": [
+          "key",
+          "type",
+          "user_id",
+          "name",
+          "deleted"
+        ],
+        "title": "ConsoleAuditActorOut",
+        "type": "object"
+      },
+      "ConsoleAuditEntryOut": {
+        "properties": {
+          "action": {
+            "examples": [
+              "quota.changed"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/ConsoleAuditActorOut"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "details": {
+            "additionalProperties": true,
+            "description": "As stored: no secrets, no email addresses",
+            "title": "Details",
+            "type": "object"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
+          },
+          "event_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Name"
+          },
+          "people": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ConsoleAuditPersonOut"
+            },
+            "description": "Display names for the user ids under person keys in `details` (`user_id`, `*_user_id`, `*_user_ids`), for display",
+            "title": "People",
+            "type": "object"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "target_deleted": {
+            "description": "The user target's account was deleted",
+            "title": "Target Deleted",
+            "type": "boolean"
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Id"
+          },
+          "target_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A user target's display name, or a team's name",
+            "title": "Target Name"
+          },
+          "target_type": {
+            "title": "Target Type",
+            "type": "string"
+          },
+          "team_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Id"
+          },
+          "team_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Name"
+          }
+        },
+        "required": [
+          "seq",
+          "at",
+          "actor",
+          "action",
+          "target_type",
+          "target_id",
+          "target_name",
+          "target_deleted",
+          "event_id",
+          "event_name",
+          "team_id",
+          "team_name",
+          "details",
+          "people"
+        ],
+        "title": "ConsoleAuditEntryOut",
+        "type": "object"
+      },
+      "ConsoleAuditPageOut": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/ConsoleAuditEntryOut"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "next_before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as `before` to get the next (older) page; null when there is none",
+            "title": "Next Before"
+          }
+        },
+        "required": [
+          "entries",
+          "next_before"
+        ],
+        "title": "ConsoleAuditPageOut",
+        "type": "object"
+      },
+      "ConsoleAuditPersonOut": {
+        "properties": {
+          "deleted": {
+            "title": "Deleted",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Display name, or 'Deleted account'",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "deleted"
+        ],
+        "title": "ConsoleAuditPersonOut",
         "type": "object"
       },
       "CreateRepositoryIn": {
@@ -9466,6 +9731,227 @@
         "title": "TeamPermissionsOut",
         "type": "object"
       },
+      "TeamQuotaChangeOut": {
+        "properties": {
+          "changed": {
+            "description": "False if every value already was that (nothing written)",
+            "title": "Changed",
+            "type": "boolean"
+          },
+          "quota": {
+            "$ref": "#/components/schemas/TeamQuotaOut"
+          },
+          "warnings": {
+            "description": "Limits now at or below what the team has used (its AI pauses), in words",
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "changed",
+          "quota",
+          "warnings"
+        ],
+        "title": "TeamQuotaChangeOut",
+        "type": "object"
+      },
+      "TeamQuotaIn": {
+        "additionalProperties": false,
+        "description": "New values for the fields to change; leave the others out. The reason is optional and\nkept in the audit log.",
+        "properties": {
+          "budget_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The AI budget, US dollars",
+            "title": "Budget Usd"
+          },
+          "burst": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Burst"
+          },
+          "max_concurrent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Concurrent"
+          },
+          "rate_per_minute": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Per Minute"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "request_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Limit"
+          },
+          "token_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token Limit"
+          }
+        },
+        "title": "TeamQuotaIn",
+        "type": "object"
+      },
+      "TeamQuotaOut": {
+        "description": "The team's AI quota as stored (not capped), with what it has used so far.",
+        "properties": {
+          "budget_usd": {
+            "title": "Budget Usd",
+            "type": "number"
+          },
+          "burst": {
+            "title": "Burst",
+            "type": "integer"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "max_budget_usd": {
+            "description": "The most AI budget the team may have: the spend cap minus its fixed costs (hosting, database, builds; E13.S3). Higher budgets are refused",
+            "title": "Max Budget Usd",
+            "type": "number"
+          },
+          "max_concurrent": {
+            "title": "Max Concurrent",
+            "type": "integer"
+          },
+          "rate_per_minute": {
+            "title": "Rate Per Minute",
+            "type": "integer"
+          },
+          "request_limit": {
+            "title": "Request Limit",
+            "type": "integer"
+          },
+          "set_up": {
+            "description": "False until the team is approved and its quota exists",
+            "title": "Set Up",
+            "type": "boolean"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "event_defaults",
+                  "manual"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "event_defaults: follows the event; manual: someone changed it",
+            "title": "Source"
+          },
+          "spend_cap_usd": {
+            "description": "The event's spend cap per team, applied on top",
+            "title": "Spend Cap Usd",
+            "type": "integer"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          },
+          "token_limit": {
+            "title": "Token Limit",
+            "type": "integer"
+          },
+          "used_requests": {
+            "title": "Used Requests",
+            "type": "integer"
+          },
+          "used_tokens": {
+            "title": "Used Tokens",
+            "type": "integer"
+          },
+          "used_usd": {
+            "title": "Used Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "team_id",
+          "team_name",
+          "event_id",
+          "set_up",
+          "source",
+          "budget_usd",
+          "spend_cap_usd",
+          "max_budget_usd",
+          "token_limit",
+          "request_limit",
+          "rate_per_minute",
+          "burst",
+          "max_concurrent",
+          "used_usd",
+          "used_tokens",
+          "used_requests"
+        ],
+        "title": "TeamQuotaOut",
+        "type": "object"
+      },
       "TeamReadinessOut": {
         "properties": {
           "done": {
@@ -12354,6 +12840,375 @@
         "summary": "End this browser's session",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/console-actions/audit": {
+      "get": {
+        "operationId": "read_audit_api_console_actions_audit_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "event_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Event Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "team_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Team Id"
+            }
+          },
+          {
+            "description": "`user:<id>` or `system:<name>`, from the facets",
+            "in": "query",
+            "name": "actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`user:<id>` or `system:<name>`, from the facets",
+              "title": "Actor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Action"
+            }
+          },
+          {
+            "description": "From this time (inclusive)",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "From this time (inclusive)",
+              "title": "Since"
+            }
+          },
+          {
+            "description": "Up to this time (exclusive)",
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Up to this time (exclusive)",
+              "title": "Until"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "description": "Entries per page",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Entries per page",
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsoleAuditPageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The audit log for the console, newest first (managers: their events; admins: all)",
+        "tags": [
+          "console-actions"
+        ]
+      }
+    },
+    "/api/console-actions/audit/facets": {
+      "get": {
+        "operationId": "read_audit_facets_api_console_actions_audit_facets_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "event_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Event Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditFacetsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Who acted and which actions happened, for the audit log's filters",
+        "tags": [
+          "console-actions"
+        ]
+      }
+    },
+    "/api/console-actions/teams/{team_id}/quota": {
+      "get": {
+        "operationId": "read_team_quota_api_console_actions_teams__team_id__quota_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamQuotaOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "A team's AI quota and usage (event managers)",
+        "tags": [
+          "console-actions"
+        ]
+      },
+      "put": {
+        "operationId": "set_team_quota_api_console_actions_teams__team_id__quota_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamQuotaIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamQuotaChangeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change a team's AI quota (event managers). Audited",
+        "tags": [
+          "console-actions"
+        ]
+      }
+    },
+    "/api/console-actions/teams/{team_id}/repository": {
+      "post": {
+        "operationId": "create_repository_for_team_api_console_actions_teams__team_id__repository_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRepositoryIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamRepositoryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create the team's repository on its behalf (event managers). Audited",
+        "tags": [
+          "console-actions"
         ]
       }
     },

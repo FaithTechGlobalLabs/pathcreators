@@ -26,7 +26,10 @@ import {
 } from '../../../components/ui/table'
 import type { EventItem } from '../../events/api'
 import { useConsoleEvent } from '../layout/console-event'
+import { ActionStatusProvider } from './_action-status-view'
+import { EventActions } from './_event-actions'
 import { formatWhen, plural } from './_intake-summary-api'
+import { TeamRowActions } from './_team-detail'
 import {
   ago,
   applyFilters,
@@ -59,6 +62,10 @@ const INTAKE_SECTION = '#panel-intake-summary'
  * The console overview (E12.S1, OPS-01): every team of the chosen event in one table, needing
  * attention first, with filters (needs attention, status, search) and sortable columns. Each
  * team links to its team page; problems link to the panel that fixes them.
+ *
+ * E12.S2 (OPS-02) adds the actions: event-wide ones above the table (close AI access early,
+ * keep it open longer), the urgent ones on each team's row, and every one in the team's
+ * "Manage" view. Each asks first, shows its status at once and refetches when the API answers.
  */
 export function TeamOverviewSection() {
   const { status, event, retry } = useConsoleEvent()
@@ -109,7 +116,14 @@ function EventTeamOverview({ event }: { event: EventItem }) {
       </div>
     )
   }
-  return <OverviewView overview={overview.data} />
+  return (
+    <ActionStatusProvider>
+      <div className="space-y-4">
+        <EventActions event={event} />
+        <OverviewView overview={overview.data} />
+      </div>
+    </ActionStatusProvider>
+  )
 }
 
 export function OverviewView({ overview }: { overview: EventOverview }) {
@@ -247,6 +261,11 @@ function SrOnly({ children }: { children: ReactNode }) {
 const linkClass = cn('underline underline-offset-4 hover:text-primary', focusRing)
 
 const COLUMNS: Column[] = [
+  {
+    id: 'actions',
+    label: 'Actions',
+    cell: (t, o) => <TeamRowActions team={t} overview={o} />,
+  },
   {
     id: 'attention',
     label: 'Needs attention',

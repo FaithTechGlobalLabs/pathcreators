@@ -229,6 +229,7 @@ describe('the console overview: teams at a glance', () => {
       .map((h) => h.textContent)
     expect(headers).toEqual([
       'Team',
+      'Actions',
       'Needs attention',
       'Members',
       'Intake',
