@@ -1318,14 +1318,14 @@
         "E05.S3"
       ],
       "zones": [],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E14.S5.T1",
           "title": "Retention jobs + export/delete",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         }
       ]
     },

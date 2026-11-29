@@ -70,7 +70,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 
 ### Overall
 
-`██████████▒░░░░░░░░░` **54%** · 24/55 stories done · 85/163 tasks done, 5 in progress · 116/224.5 ideal days
+`██████████▒░░░░░░░░░` **54%** · 25/55 stories done · 86/163 tasks done, 4 in progress · 117/224.5 ideal days
 
 ### Milestones
 
@@ -79,8 +79,8 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | **M0** | S1 | `████████████████████` | 100% | 12/12 |
 | **M1** | S4 | `██████████████▒░░░░░` | 75% | 23/31 |
 | **M2** | S5 | `████████████▒░░░░░░░` | 63% | 23/40 |
-| **M3** | S6 | `███████████▒░░░░░░░░` | 56% | 24/52 |
-| **M4** | S7 | `██████████▒░░░░░░░░░` | 54% | 24/55 |
+| **M3** | S6 | `███████████▒░░░░░░░░` | 56% | 25/52 |
+| **M4** | S7 | `██████████▒░░░░░░░░░` | 54% | 25/55 |
 
 ### Sprints
 
@@ -92,7 +92,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | [S3](./sprints.md#s3--fair-share-event-windows-and-creator-environments-appear-automatically) | Fair share, event windows and Creator; environments appear automatically | `██████████▒░░░░░░░░░` | 52% | 2/5 | 32 | 🔄 In progress |
 | [S4](./sprints.md#s4--teams-ship-their-app-provider-pool-boards-the-skill-guides-them) | Teams ship their app; provider pool; boards; the skill guides them · **M1** | `██████▒▒▒░░░░░░░░░░░` | 37% | 3/8 | 39 | 🔄 In progress |
 | [S5](./sprints.md#s5--event-path-design-gateway-team-page-console-close-and-budget) | Event path: design gateway, team page, console, close and budget · **M2** | `▒░░░░░░░░░░░░░░░░░░░` | 2% | 0/9 | 29.5 | 🔄 In progress |
-| [S6](./sprints.md#s6--safe-at-scale-skill-approved-runbook-ready) | Safe at scale, skill approved, runbook ready · **M3** | `█▒░░░░░░░░░░░░░░░░░░` | 9% | 1/12 | 29 | 🔄 In progress |
+| [S6](./sprints.md#s6--safe-at-scale-skill-approved-runbook-ready) | Safe at scale, skill approved, runbook ready · **M3** | `██░░░░░░░░░░░░░░░░░░` | 10% | 2/12 | 29 | 🔄 In progress |
 | [S7](./sprints.md#s7--pilot-and-launch) | Pilot and launch · **M4** | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/3 | 8.5 | ⏳ Not started |
 
 ### Epics
@@ -112,7 +112,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | [E11 — One place to start and get help](./epics/E11-one-place-to-start.md) | `▒▒▒░░░░░░░░░░░░░░░░░` | 7% | 0/3 | 7 | 🔄 In progress |
 | [E12 — Run the event from one screen](./epics/E12-run-the-event.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/4 | 11 | ⏳ Not started |
 | [E13 — Close the event cleanly, within budget](./epics/E13-close-cleanly-within-budget.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/3 | 8 | ⏳ Not started |
-| [E14 — Safe and reliable at event scale](./epics/E14-safe-at-event-scale.md) | `███▒░░░░░░░░░░░░░░░░` | 17% | 1/6 | 15 | 🔄 In progress |
+| [E14 — Safe and reliable at event scale](./epics/E14-safe-at-event-scale.md) | `████░░░░░░░░░░░░░░░░` | 20% | 2/6 | 15 | 🔄 In progress |
 | [E15 — Pilot and launch](./epics/E15-pilot-and-launch.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/3 | 8.5 | ⏳ Not started |
 
 ### Stories
@@ -170,7 +170,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | [E14.S2 — The gateway stays fast under event load](./epics/E14-safe-at-event-scale.md) | S6 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/2 | ⏳ Not started |
 | [E14.S3 — We see problems before teams do](./epics/E14-safe-at-event-scale.md) | S6 | `████████████████████` | 100% | 1/1 | ✅ Done |
 | [E14.S4 — Creator is trusted on every supported OS](./epics/E14-safe-at-event-scale.md) | S6 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/3 | ⏳ Not started |
-| [E14.S5 — Personal data is handled responsibly](./epics/E14-safe-at-event-scale.md) | S6 | `▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒` | 50% | 0/1 | 🔄 In progress |
+| [E14.S5 — Personal data is handled responsibly](./epics/E14-safe-at-event-scale.md) | S6 | `████████████████████` | 100% | 1/1 | ✅ Done |
 | [E14.S6 — Pre-pilot adversarial review](./epics/E14-safe-at-event-scale.md) | S6 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/1 | ⏳ Not started |
 | [E15.S1 — Event staff can run an event from the runbook](./epics/E15-pilot-and-launch.md) | S6 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/2 | ⏳ Not started |
 | [E10.S3 — Participants browse inspiration on the team page (Should)](./epics/E10-design-and-context-in-claude.md) | S7 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/1 | ⏳ Not started |
@@ -185,7 +185,6 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 - **E07.S3.T1** CLI GitHub step: invite check + guidance, git auth, clone; `doctor` repo checks _(story E07.S3)_
 - **E07.S4.T1** Template deploy workflow: build, push, deploy, report status to PathCreators _(story E07.S4)_
 - **E11.S2.T1** Help request API + Get help UI + `doctor --send` _(story E11.S2)_
-- **E14.S5.T1** Retention jobs + export/delete _(story E14.S5)_
 
 <!-- progress:end -->
 
