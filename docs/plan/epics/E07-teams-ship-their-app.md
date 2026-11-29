@@ -92,8 +92,8 @@ Plan change 2026-11-29: the reconcilers start once teams exist. Only the end-to-
 
 **Tasks**
 
-- [~] **E07.S3.T1** CLI GitHub step: invite check + guidance, git auth, clone; `doctor` repo checks · 2d · deps: —
-- [ ] **E07.S3.T2** Team page: invite and clone items in the builder's steps · 0.5d · deps: E07.S3.T1
+- [x] **E07.S3.T1** CLI GitHub step: invite check + guidance, git auth, clone; `doctor` repo checks · 2d · deps: —
+- [x] **E07.S3.T2** Team page: invite and clone items in the builder's steps · 0.5d · deps: E07.S3.T1
 
 ### E07.S4 — A push puts our app live
 

@@ -1538,14 +1538,14 @@
         "E07.S2"
       ],
       "zones": [],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E07.S3.T1",
           "title": "CLI GitHub step: invite check + guidance, git auth, clone; `doctor` repo checks",
           "estimate_days": 2.0,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E07.S3.T2",
@@ -1554,7 +1554,7 @@
           "deps": [
             "E07.S3.T1"
           ],
-          "status": "todo"
+          "status": "done"
         }
       ]
     },
