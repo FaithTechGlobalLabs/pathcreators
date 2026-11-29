@@ -114,9 +114,11 @@ and fail, so the token is projected here instead, at the path client libraries r
   value: {{ .Values.logLevel | quote }}
 - name: PATHCREATORS_SECRETS_DIR
   value: {{ .Values.secrets.mountPath | quote }}
-# X-Forwarded-For/Proto are trusted only from these ranges (the Envoy proxies). The app
-# reads PATHCREATORS_TRUSTED_PROXY_CIDRS; FORWARDED_ALLOW_IPS is uvicorn's name, still used
-# by the gateway placeholder (docker/entrypoint.sh). Keep both for one release.
+# X-Forwarded-For/Proto are trusted only from these ranges (the Envoy proxies, on the pod
+# network). The API reads PATHCREATORS_TRUSTED_PROXY_CIDRS; the AI gateway runs uvicorn with
+# --forwarded-allow-ips "$FORWARDED_ALLOW_IPS" (docker/entrypoint.sh), so its client address,
+# which the token-misuse flags hash per network (E12.S3), is the real client's, never Envoy's.
+# Keep both.
 - name: PATHCREATORS_TRUSTED_PROXY_CIDRS
   value: {{ join "," .Values.trustedProxyCIDRs | quote }}
 - name: FORWARDED_ALLOW_IPS

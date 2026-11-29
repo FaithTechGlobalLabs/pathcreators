@@ -19,12 +19,23 @@ Run it locally (it reads ``.secrets/`` like the API)::
 In containers, ``docker/entrypoint.sh gateway`` starts it. Every check reads the database:
 builder tokens through E06.S1's verifier, then the builder, the team and the event window
 (``default_pipeline``). Tests can pass ``access=`` with a test double.
+
+**Middleware extension point.** A feature that needs to see every gateway request adds one
+private file, ``<feature>/gateway_middleware.py``, with ``def install(app: FastAPI) -> None``
+(and optionally ``ORDER: int``, default 100; lower installs first); nothing here is edited.
+``create_app`` imports every module called ``gateway_middleware`` (``load_gateway_middlewares``,
+the way ``load_jobs`` finds ``jobs`` modules) and calls each ``install`` in (``ORDER``, name)
+order, inside the request-id middleware. A module that fails to import, or an ``install`` that
+raises, stops the gateway from starting. Today: ``alerts/gateway_middleware.py`` (hashed
+client networks per builder token, E12.S3).
 """
 
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from importlib import import_module
+from types import ModuleType
 from typing import Any
 
 import anyio
@@ -38,6 +49,7 @@ from redis.exceptions import RedisError
 from pathcreators import __version__
 from pathcreators.db.session import Database
 from pathcreators.db.settings import DatabaseSettings
+from pathcreators.discovery import walk_modules
 from pathcreators.domain.pricing.service import DbPriceSource, StaticPriceSource
 from pathcreators.domain.upstreams.service import (
     DbUpstreamSource,
@@ -95,6 +107,35 @@ from pathcreators.settings import Environment, Settings, check_deployment, get_s
 log = structlog.get_logger(__name__)
 
 ROUTES = ("/v1/messages", "/v1/messages/count_tokens")
+MIDDLEWARE_MODULE = "gateway_middleware"
+DEFAULT_MIDDLEWARE_ORDER = 100
+
+
+def load_gateway_middlewares() -> list[ModuleType]:
+    """Every ``<feature>/gateway_middleware.py`` under ``pathcreators``, in install order
+    (``ORDER``, then module name). Each must define ``install(app)``."""
+    import pathcreators
+
+    found: list[ModuleType] = []
+    for name in walk_modules(pathcreators):
+        if name.split(".")[-1] != MIDDLEWARE_MODULE:
+            continue
+        module = import_module(name)
+        if not callable(getattr(module, "install", None)):
+            raise GatewayConfigError(f"{name} must define install(app)")
+        found.append(module)
+    return sorted(
+        found, key=lambda m: (int(getattr(m, "ORDER", DEFAULT_MIDDLEWARE_ORDER)), m.__name__)
+    )
+
+
+def install_gateway_middlewares(app: FastAPI) -> list[str]:
+    """Install every registered gateway middleware on ``app``. Returns their module names."""
+    installed = []
+    for module in load_gateway_middlewares():
+        module.install(app)
+        installed.append(module.__name__)
+    return installed
 
 
 class GatewayConfigError(RuntimeError):
@@ -379,6 +420,7 @@ def create_app(
     )
     app.state.settings = settings
     install_observability(app, settings, component="gateway")  # metrics port, Sentry
+    app.state.gateway_middlewares = install_gateway_middlewares(app)  # features' own (above)
     app.add_middleware(RequestContextMiddleware)
     install_sentry_scrubber()
     declare(ROUTES)

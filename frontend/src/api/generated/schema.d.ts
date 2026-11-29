@@ -196,6 +196,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/alerts/events/{event_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The event's alerts, misused sign-ins and chat webhook status (event managers) */
+        get: operations["read_alerts_api_alerts_events__event_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/alerts/events/{event_id}/tokens/{token_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign out one builder sign-in (revoke its builder token) */
+        post: operations["revoke_api_alerts_events__event_id__tokens__token_id__revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/alerts/events/{event_id}/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set or replace the event's chat webhook (write-only) */
+        put: operations["put_webhook_api_alerts_events__event_id__webhook_put"];
+        post?: never;
+        /** Stop posting the event's alerts to chat */
+        delete: operations["delete_webhook_api_alerts_events__event_id__webhook_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/alerts/events/{event_id}/webhook/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post a test message to the event's chat webhook */
+        post: operations["post_test_message_api_alerts_events__event_id__webhook_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/audit": {
         parameters: {
             query?: never;
@@ -1632,6 +1701,68 @@ export interface components {
             changed: boolean;
         };
         /**
+         * AlertKind
+         * @description What went wrong. The subject says what about.
+         * @enum {string}
+         */
+        AlertKind: "provisioning_failed" | "repo_failed" | "quota_80" | "quota_100" | "upstream_near_limit" | "upstream_unhealthy" | "gateway_errors" | "token_many_networks" | "token_burst";
+        /** AlertOut */
+        AlertOut: {
+            /**
+             * Active
+             * @description The problem is still there now
+             */
+            active: boolean;
+            /** Cleared At */
+            cleared_at: string | null;
+            /** Detail */
+            detail: string;
+            /**
+             * Fire Count
+             * @description How many times it has crossed its threshold
+             */
+            fire_count: number;
+            /**
+             * Fired At
+             * Format: date-time
+             */
+            fired_at: string;
+            /** Headline */
+            headline: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["AlertKind"];
+            /** Next Step */
+            next_step: string;
+            /**
+             * Platform
+             * @description About the shared platform (an AI upstream), not this event alone
+             */
+            platform: boolean;
+            /**
+             * Sent
+             * @description The last crossing was emailed (and posted to chat)
+             */
+            sent: boolean;
+            /**
+             * Subject
+             * @description What it is about: a team, an upstream, a sign-in, gateway
+             */
+            subject: string;
+            /**
+             * Suppressed Reason
+             * @description Why it hasn't been sent yet: cooldown, event_limit or superseded (it is sent once the limit allows, while it still fires)
+             */
+            suppressed_reason: string | null;
+            /** Team Id */
+            team_id: string | null;
+            /** Team Name */
+            team_name: string | null;
+        };
+        /**
          * AnswersOut
          * @description A member's answers. ``needs`` is sensitive: only the member, the leader (while the team is
          *     open) and the event's managers ever receive it.
@@ -2325,6 +2456,27 @@ export interface components {
             off_team: components["schemas"]["OffTeamSuspensionOut"][];
             /** Teams */
             teams: components["schemas"]["TeamAccessOut"][];
+        };
+        /** EventAlertsOut */
+        EventAlertsOut: {
+            /**
+             * Alerts
+             * @description Active first, then the last 24 hours
+             */
+            alerts: components["schemas"]["AlertOut"][];
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Token Flags */
+            token_flags: components["schemas"]["TokenFlagOut"][];
+            webhook: components["schemas"]["WebhookOut"];
         };
         /** EventBriefOut */
         EventBriefOut: {
@@ -4019,6 +4171,13 @@ export interface components {
             /** Part */
             part?: string | null;
         };
+        /** RevokeOut */
+        RevokeOut: {
+            /** Changed */
+            changed: boolean;
+            /** Signed Out */
+            signed_out: boolean;
+        };
         /**
          * Service
          * @enum {string}
@@ -4770,6 +4929,57 @@ export interface components {
             /** Timezone */
             timezone: string;
         };
+        /**
+         * TokenFlagOut
+         * @description A builder sign-in (one computer's builder token) that looks misused.
+         */
+        TokenFlagOut: {
+            /** Active */
+            active: boolean;
+            /**
+             * Alert Id
+             * Format: uuid
+             */
+            alert_id: string;
+            /** Builder Name */
+            builder_name: string | null;
+            /**
+             * Builder Paused
+             * @description The builder's AI access is suspended (GW-08)
+             */
+            builder_paused: boolean;
+            /** Builder User Id */
+            builder_user_id: string | null;
+            /** Device Name */
+            device_name: string | null;
+            /**
+             * Fired At
+             * Format: date-time
+             */
+            fired_at: string;
+            kind: components["schemas"]["AlertKind"];
+            /**
+             * Networks
+             * @description Distinct networks seen in the window
+             */
+            networks: number | null;
+            /** Requests */
+            requests: number | null;
+            /**
+             * Signed Out
+             * @description The sign-in has been revoked
+             */
+            signed_out: boolean;
+            /** Team Id */
+            team_id: string | null;
+            /** Team Name */
+            team_name: string | null;
+            /**
+             * Token Id
+             * Format: uuid
+             */
+            token_id: string;
+        };
         /** TokenIn */
         TokenIn: {
             /** Token */
@@ -5016,6 +5226,27 @@ export interface components {
             team_id: string;
             /** Team Name */
             team_name: string;
+        };
+        /** WebhookIn */
+        WebhookIn: {
+            /**
+             * Url
+             * Format: password
+             * @description A Slack-compatible incoming webhook URL (https)
+             */
+            url: string;
+        };
+        /** WebhookOut */
+        WebhookOut: {
+            /** Configured */
+            configured: boolean;
+            /** Set At */
+            set_at: string | null;
+        };
+        /** WebhookTestOut */
+        WebhookTestOut: {
+            /** Sent */
+            sent: boolean;
         };
         /** WhoAmIOut */
         WhoAmIOut: {
@@ -5568,6 +5799,187 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    read_alerts_api_alerts_events__event_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventAlertsOut"];
+                };
+            };
+            /** @description Not a manager of this event */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such event */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_api_alerts_events__event_id__tokens__token_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+                token_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevokeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_webhook_api_alerts_events__event_id__webhook_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_webhook_api_alerts_events__event_id__webhook_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_test_message_api_alerts_events__event_id__webhook_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookTestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The chat tool refused or couldn't be reached */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

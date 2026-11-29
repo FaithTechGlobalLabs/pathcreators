@@ -1,0 +1,15 @@
+Hello,
+
+{{ headline }}.
+
+{{ detail }}
+
+{{ next_step }}
+
+Open the console:
+
+{{ link }}
+
+{{ because }} PathCreators sends each alert once, and again only if the problem clears and comes back.
+
+PathCreators, from FaithTech

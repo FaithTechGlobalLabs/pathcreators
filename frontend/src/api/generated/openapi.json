@@ -40,6 +40,142 @@
         "title": "AccessChangeOut",
         "type": "object"
       },
+      "AlertKind": {
+        "description": "What went wrong. The subject says what about.",
+        "enum": [
+          "provisioning_failed",
+          "repo_failed",
+          "quota_80",
+          "quota_100",
+          "upstream_near_limit",
+          "upstream_unhealthy",
+          "gateway_errors",
+          "token_many_networks",
+          "token_burst"
+        ],
+        "title": "AlertKind",
+        "type": "string"
+      },
+      "AlertOut": {
+        "properties": {
+          "active": {
+            "description": "The problem is still there now",
+            "title": "Active",
+            "type": "boolean"
+          },
+          "cleared_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cleared At"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "fire_count": {
+            "description": "How many times it has crossed its threshold",
+            "title": "Fire Count",
+            "type": "integer"
+          },
+          "fired_at": {
+            "format": "date-time",
+            "title": "Fired At",
+            "type": "string"
+          },
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AlertKind"
+          },
+          "next_step": {
+            "title": "Next Step",
+            "type": "string"
+          },
+          "platform": {
+            "description": "About the shared platform (an AI upstream), not this event alone",
+            "title": "Platform",
+            "type": "boolean"
+          },
+          "sent": {
+            "description": "The last crossing was emailed (and posted to chat)",
+            "title": "Sent",
+            "type": "boolean"
+          },
+          "subject": {
+            "description": "What it is about: a team, an upstream, a sign-in, gateway",
+            "title": "Subject",
+            "type": "string"
+          },
+          "suppressed_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it hasn't been sent yet: cooldown, event_limit or superseded (it is sent once the limit allows, while it still fires)",
+            "title": "Suppressed Reason"
+          },
+          "team_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Id"
+          },
+          "team_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Name"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "subject",
+          "team_id",
+          "team_name",
+          "headline",
+          "detail",
+          "next_step",
+          "active",
+          "fired_at",
+          "cleared_at",
+          "fire_count",
+          "platform",
+          "sent",
+          "suppressed_reason"
+        ],
+        "title": "AlertOut",
+        "type": "object"
+      },
       "AnswersOut": {
         "description": "A member's answers. ``needs`` is sensitive: only the member, the leader (while the team is\nopen) and the event's managers ever receive it.",
         "properties": {
@@ -1691,6 +1827,47 @@
           "off_team"
         ],
         "title": "EventAccessOut",
+        "type": "object"
+      },
+      "EventAlertsOut": {
+        "properties": {
+          "alerts": {
+            "description": "Active first, then the last 24 hours",
+            "items": {
+              "$ref": "#/components/schemas/AlertOut"
+            },
+            "title": "Alerts",
+            "type": "array"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "token_flags": {
+            "items": {
+              "$ref": "#/components/schemas/TokenFlagOut"
+            },
+            "title": "Token Flags",
+            "type": "array"
+          },
+          "webhook": {
+            "$ref": "#/components/schemas/WebhookOut"
+          }
+        },
+        "required": [
+          "event_id",
+          "generated_at",
+          "webhook",
+          "alerts",
+          "token_flags"
+        ],
+        "title": "EventAlertsOut",
         "type": "object"
       },
       "EventBriefOut": {
@@ -5708,6 +5885,24 @@
         "title": "RetryIn",
         "type": "object"
       },
+      "RevokeOut": {
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "boolean"
+          },
+          "signed_out": {
+            "title": "Signed Out",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "signed_out",
+          "changed"
+        ],
+        "title": "RevokeOut",
+        "type": "object"
+      },
       "Service": {
         "enum": [
           "ai",
@@ -7407,6 +7602,141 @@
         "title": "TeamWindowOut",
         "type": "object"
       },
+      "TokenFlagOut": {
+        "description": "A builder sign-in (one computer's builder token) that looks misused.",
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "alert_id": {
+            "format": "uuid",
+            "title": "Alert Id",
+            "type": "string"
+          },
+          "builder_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Builder Name"
+          },
+          "builder_paused": {
+            "description": "The builder's AI access is suspended (GW-08)",
+            "title": "Builder Paused",
+            "type": "boolean"
+          },
+          "builder_user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Builder User Id"
+          },
+          "device_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Name"
+          },
+          "fired_at": {
+            "format": "date-time",
+            "title": "Fired At",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AlertKind"
+          },
+          "networks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Distinct networks seen in the window",
+            "title": "Networks"
+          },
+          "requests": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requests"
+          },
+          "signed_out": {
+            "description": "The sign-in has been revoked",
+            "title": "Signed Out",
+            "type": "boolean"
+          },
+          "team_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Id"
+          },
+          "team_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Name"
+          },
+          "token_id": {
+            "format": "uuid",
+            "title": "Token Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "alert_id",
+          "kind",
+          "active",
+          "fired_at",
+          "token_id",
+          "team_id",
+          "team_name",
+          "builder_user_id",
+          "builder_name",
+          "device_name",
+          "networks",
+          "requests",
+          "signed_out",
+          "builder_paused"
+        ],
+        "title": "TokenFlagOut",
+        "type": "object"
+      },
       "TokenIn": {
         "additionalProperties": false,
         "properties": {
@@ -7971,6 +8301,61 @@
           "team_name"
         ],
         "title": "WaitingTeamOut",
+        "type": "object"
+      },
+      "WebhookIn": {
+        "properties": {
+          "url": {
+            "description": "A Slack-compatible incoming webhook URL (https)",
+            "format": "password",
+            "title": "Url",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "WebhookIn",
+        "type": "object"
+      },
+      "WebhookOut": {
+        "properties": {
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "set_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set At"
+          }
+        },
+        "required": [
+          "configured",
+          "set_at"
+        ],
+        "title": "WebhookOut",
+        "type": "object"
+      },
+      "WebhookTestOut": {
+        "properties": {
+          "sent": {
+            "title": "Sent",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sent"
+        ],
+        "title": "WebhookTestOut",
         "type": "object"
       },
       "WhoAmIOut": {
@@ -8732,6 +9117,248 @@
         "summary": "How much of its AI budget your team has used (team page)",
         "tags": [
           "ai-usage"
+        ]
+      }
+    },
+    "/api/alerts/events/{event_id}": {
+      "get": {
+        "operationId": "read_alerts_api_alerts_events__event_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventAlertsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Not a manager of this event"
+          },
+          "404": {
+            "description": "No such event"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The event's alerts, misused sign-ins and chat webhook status (event managers)",
+        "tags": [
+          "alerts"
+        ]
+      }
+    },
+    "/api/alerts/events/{event_id}/tokens/{token_id}/revoke": {
+      "post": {
+        "operationId": "revoke_api_alerts_events__event_id__tokens__token_id__revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "token_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Token Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sign out one builder sign-in (revoke its builder token)",
+        "tags": [
+          "alerts"
+        ]
+      }
+    },
+    "/api/alerts/events/{event_id}/webhook": {
+      "delete": {
+        "operationId": "delete_webhook_api_alerts_events__event_id__webhook_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop posting the event's alerts to chat",
+        "tags": [
+          "alerts"
+        ]
+      },
+      "put": {
+        "operationId": "put_webhook_api_alerts_events__event_id__webhook_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set or replace the event's chat webhook (write-only)",
+        "tags": [
+          "alerts"
+        ]
+      }
+    },
+    "/api/alerts/events/{event_id}/webhook/test": {
+      "post": {
+        "operationId": "post_test_message_api_alerts_events__event_id__webhook_test_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookTestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "The chat tool refused or couldn't be reached"
+          }
+        },
+        "summary": "Post a test message to the event's chat webhook",
+        "tags": [
+          "alerts"
         ]
       }
     },
