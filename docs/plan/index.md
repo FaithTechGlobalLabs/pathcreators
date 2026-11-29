@@ -70,7 +70,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 
 ### Overall
 
-`██████████████▒▒░░░░` **75%** · 35/55 stories done · 120/163 tasks done, 8 in progress · 162.5/224.5 ideal days
+`███████████████▒░░░░` **76%** · 36/55 stories done · 122/163 tasks done, 7 in progress · 164/224.5 ideal days
 
 ### Milestones
 
@@ -78,9 +78,9 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | --- | --- | --- | ---: | ---: |
 | **M0** | S1 | `████████████████████` | 100% | 12/12 |
 | **M1** | S4 | `███████████████████░` | 96% | 30/31 |
-| **M2** | S5 | `█████████████████▒░░` | 87% | 33/40 |
-| **M3** | S6 | `███████████████▒░░░░` | 78% | 35/52 |
-| **M4** | S7 | `██████████████▒▒░░░░` | 75% | 35/55 |
+| **M2** | S5 | `█████████████████▒░░` | 87% | 34/40 |
+| **M3** | S6 | `███████████████▒░░░░` | 79% | 36/52 |
+| **M4** | S7 | `███████████████▒░░░░` | 76% | 36/55 |
 
 ### Sprints
 
@@ -91,7 +91,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | [S2](./sprints.md#s2--teams-arrive-prepared-a-builder-talks-to-claude) | Teams arrive prepared; a builder talks to Claude | `████████████████████` | 100% | 6/6 | 26.5 | ✅ Done |
 | [S3](./sprints.md#s3--fair-share-event-windows-and-creator-environments-appear-automatically) | Fair share, event windows and Creator; environments appear automatically | `████████████████████` | 100% | 5/5 | 32 | ✅ Done |
 | [S4](./sprints.md#s4--teams-ship-their-app-provider-pool-boards-the-skill-guides-them) | Teams ship their app; provider pool; boards; the skill guides them · **M1** | `████████████████▒░░░` | 84% | 7/8 | 39 | 🔄 In progress |
-| [S5](./sprints.md#s5--event-path-design-gateway-team-page-console-close-and-budget) | Event path: design gateway, team page, console, close and budget · **M2** | `██████▒▒▒░░░░░░░░░░░` | 37% | 3/9 | 29.5 | 🔄 In progress |
+| [S5](./sprints.md#s5--event-path-design-gateway-team-page-console-close-and-budget) | Event path: design gateway, team page, console, close and budget · **M2** | `███████▒▒░░░░░░░░░░░` | 41% | 4/9 | 29.5 | 🔄 In progress |
 | [S6](./sprints.md#s6--safe-at-scale-skill-approved-runbook-ready) | Safe at scale, skill approved, runbook ready · **M3** | `██▒▒▒▒▒░░░░░░░░░░░░░` | 22% | 2/12 | 29 | 🔄 In progress |
 | [S7](./sprints.md#s7--pilot-and-launch) | Pilot and launch · **M4** | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/3 | 8.5 | ⏳ Not started |
 
@@ -111,7 +111,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | [E10 — Design inspiration & team context in Claude](./epics/E10-design-and-context-in-claude.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/4 | 15.5 | ⏳ Not started |
 | [E11 — One place to start and get help](./epics/E11-one-place-to-start.md) | `█████████████████░░░` | 86% | 2/3 | 7 | 🔄 In progress |
 | [E12 — Run the event from one screen](./epics/E12-run-the-event.md) | `█████▒▒▒▒▒▒▒▒▒▒▒░░░░` | 55% | 1/4 | 11 | 🔄 In progress |
-| [E13 — Close the event cleanly, within budget](./epics/E13-close-cleanly-within-budget.md) | `▒▒▒▒▒░░░░░░░░░░░░░░░` | 12% | 0/3 | 8 | 🔄 In progress |
+| [E13 — Close the event cleanly, within budget](./epics/E13-close-cleanly-within-budget.md) | `████▒▒░░░░░░░░░░░░░░` | 25% | 1/3 | 8 | 🔄 In progress |
 | [E14 — Safe and reliable at event scale](./epics/E14-safe-at-event-scale.md) | `████▒▒▒▒░░░░░░░░░░░░` | 30% | 2/6 | 15 | 🔄 In progress |
 | [E15 — Pilot and launch](./epics/E15-pilot-and-launch.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/3 | 8.5 | ⏳ Not started |
 
@@ -159,7 +159,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | [E11.S2 — I can get help when I'm stuck](./epics/E11-one-place-to-start.md) | S5 | `████████████████████` | 100% | 2/2 | ✅ Done |
 | [E12.S1 — I see every team's readiness and usage](./epics/E12-run-the-event.md) | S5 | `████████████████████` | 100% | 2/2 | ✅ Done |
 | [E12.S2 — I can act on any team](./epics/E12-run-the-event.md) | S5 | `▒▒▒▒▒▒▒▒▒▒▒▒▒░░░░░░░` | 33% | 0/2 | 🔄 In progress |
-| [E13.S1 — Access ends when the event ends](./epics/E13-close-cleanly-within-budget.md) | S5 | `▒▒▒▒▒▒▒▒▒▒▒▒▒░░░░░░░` | 33% | 0/2 | 🔄 In progress |
+| [E13.S1 — Access ends when the event ends](./epics/E13-close-cleanly-within-budget.md) | S5 | `████████████████████` | 100% | 2/2 | ✅ Done |
 | [E13.S3 — No team exceeds its budget](./epics/E13-close-cleanly-within-budget.md) | S5 | `▒▒▒▒▒▒▒▒░░░░░░░░░░░░` | 20% | 0/2 | 🔄 In progress |
 | [E09.S2 — The skill is proven and approved](./epics/E09-guided-by-the-skill.md) | S6 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/2 | ⏳ Not started |
 | [E11.S3 — Everyone can use it](./epics/E11-one-place-to-start.md) | S6 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/1 | ⏳ Not started |
@@ -185,7 +185,6 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 - **E12.S2.T1** Per-team action bar with confirmations (reusing story APIs) _(story E12.S2)_
 - **E12.S3.T1** Alert rules + delivery (email, chat webhook) _(story E12.S3)_
 - **E12.S4.T1** Admin screens: upstream pool, routing policies, models, prices, capacity, credential rotation _(story E12.S4)_
-- **E13.S1.T1** Close job: gateway cut-off (AI + design), token revocation _(story E13.S1)_
 - **E13.S3.T1** Cost model + event-setup validation _(story E13.S3)_
 - **E14.S2.T1** Gateway HA: replicas, PDB, readiness gates, graceful draining _(story E14.S2)_
 - **E14.S4.T1** Release pipeline with signing and notarisation _(story E14.S4)_

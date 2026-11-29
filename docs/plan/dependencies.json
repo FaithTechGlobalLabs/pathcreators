@@ -2054,21 +2054,21 @@
       "zones": [
         "gateway-core"
       ],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E13.S1.T1",
           "title": "Close job: gateway cut-off (AI + design), token revocation",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E13.S1.T2",
           "title": "Close reminders (T-24 h, T-1 h)",
           "estimate_days": 0.5,
           "deps": [],
-          "status": "todo"
+          "status": "done"
         }
       ]
     },

@@ -35,8 +35,8 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [~] **E13.S1.T1** Close job: gateway cut-off (AI + design), token revocation · 1d · deps: —
-- [ ] **E13.S1.T2** Close reminders (T-24 h, T-1 h) · 0.5d · deps: —
+- [x] **E13.S1.T1** Close job: gateway cut-off (AI + design), token revocation · 1d · deps: —
+- [x] **E13.S1.T2** Close reminders (T-24 h, T-1 h) · 0.5d · deps: —
 
 ### E13.S2 — Team work is kept or retired per policy
 
