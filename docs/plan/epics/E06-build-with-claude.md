@@ -114,9 +114,9 @@ Plan change 2026-11-29: the gateway core starts in parallel. T2 waits on E06.S1.
 
 **Tasks**
 
-- [~] **E06.S4.T1** Window checks in the access pipeline with event-driven cache invalidation · 1d · deps: —
-- [ ] **E06.S4.T2** Close-early / extend window API + controls on the event screen · 0.5d · deps: E06.S4.T1
-- [ ] **E06.S4.T3** Suspend/restore API + buttons (builder, team) · 1d · deps: E06.S4.T1
+- [x] **E06.S4.T1** Window checks in the access pipeline with event-driven cache invalidation · 1d · deps: —
+- [x] **E06.S4.T2** Close-early / extend window API + controls on the event screen · 0.5d · deps: E06.S4.T1
+- [x] **E06.S4.T3** Suspend/restore API + buttons (builder, team) · 1d · deps: E06.S4.T1
 
 ### E06.S5 — My setup is safe, repeatable and reversible
 
