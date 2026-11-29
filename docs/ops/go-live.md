@@ -55,6 +55,7 @@ Each row says:
 
 | # | Item | Stand-in | To go live |
 | --- | --- | --- | --- |
+| G-41 | FaithTech skill: real dry runs and sign-off (E09.S1/E09.S2) | Two written persona walkthroughs (`skill/faithtech/dry-runs/`) and a review pack | Run real dry runs with one new and one experienced builder on staging with a real AI budget, following `skill/faithtech/dry-runs/PROTOCOL.md` (consent, 90-day retention). Send `skill/faithtech/REVIEW-REQUEST.md` to a FaithTech programme lead as a PDF. Apply the feedback, mark `OUTLINE.md` approved, bump the plugin version and pin events to it. |
 | G-40 | FaithTech brand approval (E03.S1.T2, H7) | A plain "PathCreators" text wordmark. Draft lockups are not shipped. | Send `docs/brand/review-request.md` to FaithTech. Once a lockup is approved, replace the wordmark in the app shell (E03.S2) with it. |
 
 ## 4. Optional vendor emails

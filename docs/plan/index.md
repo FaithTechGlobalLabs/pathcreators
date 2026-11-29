@@ -70,7 +70,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 
 ### Overall
 
-`████████████████▒░░░` **84%** · 41/55 stories done · 134/163 tasks done, 5 in progress · 183.5/224.5 ideal days
+`█████████████████░░░` **84%** · 42/55 stories done · 136/163 tasks done, 4 in progress · 185.5/224.5 ideal days
 
 ### Milestones
 
@@ -79,8 +79,8 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | **M0** | S1 | `████████████████████` | 100% | 12/12 |
 | **M1** | S4 | `████████████████████` | 100% | 31/31 |
 | **M2** | S5 | `██████████████████▒░` | 92% | 36/40 |
-| **M3** | S6 | `█████████████████▒░░` | 87% | 41/52 |
-| **M4** | S7 | `████████████████▒░░░` | 84% | 41/55 |
+| **M3** | S6 | `█████████████████▒░░` | 88% | 42/52 |
+| **M4** | S7 | `█████████████████░░░` | 84% | 42/55 |
 
 ### Sprints
 
@@ -92,7 +92,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | [S3](./sprints.md#s3--fair-share-event-windows-and-creator-environments-appear-automatically) | Fair share, event windows and Creator; environments appear automatically | `████████████████████` | 100% | 5/5 | 32 | ✅ Done |
 | [S4](./sprints.md#s4--teams-ship-their-app-provider-pool-boards-the-skill-guides-them) | Teams ship their app; provider pool; boards; the skill guides them · **M1** | `████████████████████` | 100% | 8/8 | 39 | ✅ Done |
 | [S5](./sprints.md#s5--event-path-design-gateway-team-page-console-close-and-budget) | Event path: design gateway, team page, console, close and budget · **M2** | `█████████▒▒░░░░░░░░░` | 50% | 5/9 | 29.5 | 🔄 In progress |
-| [S6](./sprints.md#s6--safe-at-scale-skill-approved-runbook-ready) | Safe at scale, skill approved, runbook ready · **M3** | `█████████▒▒▒▒░░░░░░░` | 54% | 5/12 | 29 | 🔄 In progress |
+| [S6](./sprints.md#s6--safe-at-scale-skill-approved-runbook-ready) | Safe at scale, skill approved, runbook ready · **M3** | `██████████▒▒▒░░░░░░░` | 59% | 6/12 | 29 | 🔄 In progress |
 | [S7](./sprints.md#s7--pilot-and-launch) | Pilot and launch · **M4** | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/3 | 8.5 | ⏳ Not started |
 
 ### Epics
@@ -107,7 +107,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | [E06 — Builders build with Claude on their own devices](./epics/E06-build-with-claude.md) | `████████████████████` | 100% | 7/7 | 48 | ✅ Done |
 | [E07 — Teams ship their app](./epics/E07-teams-ship-their-app.md) | `████████████████████` | 100% | 6/6 | 30 | ✅ Done |
 | [E08 — Brainstorm together (Miro)](./epics/E08-brainstorm-together.md) | `████████████████████` | 100% | 1/1 | 2.5 | ✅ Done |
-| [E09 — Guided from idea to deployed app (FaithTech skill)](./epics/E09-guided-by-the-skill.md) | `████████████████▒▒▒░` | 86% | 1/2 | 9 | 🔄 In progress |
+| [E09 — Guided from idea to deployed app (FaithTech skill)](./epics/E09-guided-by-the-skill.md) | `████████████████████` | 100% | 2/2 | 9 | ✅ Done |
 | [E10 — Design inspiration & team context in Claude](./epics/E10-design-and-context-in-claude.md) | `▒▒░░░░░░░░░░░░░░░░░░` | 5% | 0/4 | 15.5 | 🔄 In progress |
 | [E11 — One place to start and get help](./epics/E11-one-place-to-start.md) | `█████████████████░░░` | 86% | 2/3 | 7 | 🔄 In progress |
 | [E12 — Run the event from one screen](./epics/E12-run-the-event.md) | `███████████████▒▒▒░░` | 82% | 3/4 | 11 | 🔄 In progress |
@@ -161,7 +161,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | [E12.S2 — I can act on any team](./epics/E12-run-the-event.md) | S5 | `▒▒▒▒▒▒▒▒▒▒▒▒▒░░░░░░░` | 33% | 0/2 | 🔄 In progress |
 | [E13.S1 — Access ends when the event ends](./epics/E13-close-cleanly-within-budget.md) | S5 | `████████████████████` | 100% | 2/2 | ✅ Done |
 | [E13.S3 — No team exceeds its budget](./epics/E13-close-cleanly-within-budget.md) | S5 | `████████████████████` | 100% | 2/2 | ✅ Done |
-| [E09.S2 — The skill is proven and approved](./epics/E09-guided-by-the-skill.md) | S6 | `▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒░░░░░` | 38% | 0/2 | 🔄 In progress |
+| [E09.S2 — The skill is proven and approved](./epics/E09-guided-by-the-skill.md) | S6 | `████████████████████` | 100% | 2/2 | ✅ Done |
 | [E11.S3 — Everyone can use it](./epics/E11-one-place-to-start.md) | S6 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/1 | ⏳ Not started |
 | [E12.S3 — Problems reach me before teams notice](./epics/E12-run-the-event.md) | S6 | `████████████████████` | 100% | 2/2 | ✅ Done |
 | [E12.S4 — Admins manage providers, models, prices and credentials](./epics/E12-run-the-event.md) | S6 | `████████████████████` | 100% | 1/1 | ✅ Done |
@@ -181,7 +181,6 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 
 ### In progress now
 
-- **E09.S2.T1** Dry runs with a new and an experienced builder; revise _(story E09.S2)_
 - **E10.S1.T1** MCP server (official SDK, Streamable HTTP) in the gateway with builder-token auth _(story E10.S1)_
 - **E12.S2.T1** Per-team action bar with confirmations (reusing story APIs) _(story E12.S2)_
 - **E13.S2.T1** Close policy engine (repo, app, DB timers and actions) _(story E13.S2)_

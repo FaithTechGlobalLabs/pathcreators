@@ -2171,14 +2171,14 @@
       "zones": [
         "skill"
       ],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E09.S2.T1",
           "title": "Dry runs with a new and an experienced builder; revise",
           "estimate_days": 1.5,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E09.S2.T2",
@@ -2187,7 +2187,7 @@
           "deps": [
             "E09.S2.T1"
           ],
-          "status": "todo"
+          "status": "done"
         }
       ]
     },
