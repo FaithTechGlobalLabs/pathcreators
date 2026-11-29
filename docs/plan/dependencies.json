@@ -842,21 +842,21 @@
         "int-k8s",
         "helm-team"
       ],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E07.S1.T1",
           "title": "TeamEnvironment state machine (§6.2) + reconciler framework on Procrastinate",
           "estimate_days": 1.5,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E07.S1.T2",
           "title": "Team namespace Helm chart: ResourceQuota, LimitRange, default-deny NetworkPolicy, deploy ServiceAccount + RBAC",
           "estimate_days": 2.0,
           "deps": [],
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "E07.S1.T3",
@@ -866,7 +866,7 @@
             "E07.S1.T1",
             "E07.S1.T2"
           ],
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "E07.S1.T4",
@@ -875,7 +875,7 @@
           "deps": [
             "E07.S1.T1"
           ],
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "E07.S1.T5",
@@ -885,7 +885,7 @@
             "E07.S1.T3",
             "E07.S1.T4"
           ],
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "E07.S1.T6",
@@ -895,7 +895,7 @@
             "E07.S1.T5",
             "E05.S4.T1"
           ],
-          "status": "todo"
+          "status": "done"
         }
       ]
     },

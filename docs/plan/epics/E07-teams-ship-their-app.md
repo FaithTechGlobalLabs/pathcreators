@@ -40,12 +40,12 @@ Plan change 2026-11-29: the reconcilers start once teams exist. Only the end-to-
 
 **Tasks**
 
-- [~] **E07.S1.T1** TeamEnvironment state machine (§6.2) + reconciler framework on Procrastinate · 1.5d · deps: —
-- [ ] **E07.S1.T2** Team namespace Helm chart: ResourceQuota, LimitRange, default-deny NetworkPolicy, deploy ServiceAccount + RBAC · 2d · deps: —
-- [ ] **E07.S1.T3** Namespace reconciler (Kubernetes client) · 2d · deps: E07.S1.T1, E07.S1.T2
-- [ ] **E07.S1.T4** Team database reconciler (DB + role + size limit + namespace Secret) · 2d · deps: E07.S1.T1
-- [ ] **E07.S1.T5** Retries, failure isolation, alerts; console status + retry / re-provision actions · 2d · deps: E07.S1.T3, E07.S1.T4
-- [ ] **E07.S1.T6** Integration tests on k3d + local Postgres (multi-team, failure injection, isolation) · 2d · deps: E07.S1.T5, E05.S4.T1
+- [x] **E07.S1.T1** TeamEnvironment state machine (§6.2) + reconciler framework on Procrastinate · 1.5d · deps: —
+- [x] **E07.S1.T2** Team namespace Helm chart: ResourceQuota, LimitRange, default-deny NetworkPolicy, deploy ServiceAccount + RBAC · 2d · deps: —
+- [x] **E07.S1.T3** Namespace reconciler (Kubernetes client) · 2d · deps: E07.S1.T1, E07.S1.T2
+- [x] **E07.S1.T4** Team database reconciler (DB + role + size limit + namespace Secret) · 2d · deps: E07.S1.T1
+- [x] **E07.S1.T5** Retries, failure isolation, alerts; console status + retry / re-provision actions · 2d · deps: E07.S1.T3, E07.S1.T4
+- [x] **E07.S1.T6** Integration tests on k3d + local Postgres (multi-team, failure injection, isolation) · 2d · deps: E07.S1.T5, E05.S4.T1
 
 ### E07.S2 — The leader creates the repository and everyone is invited
 
