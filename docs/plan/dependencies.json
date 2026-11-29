@@ -1252,14 +1252,14 @@
         "template-repo",
         "helm-team"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E07.S4.T1",
           "title": "Template deploy workflow: build, push, deploy, report status to PathCreators",
           "estimate_days": 3.0,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E07.S4.T2",
@@ -1294,14 +1294,14 @@
       "zones": [
         "int-github"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E07.S6.T1",
           "title": "Membership sync job (join / leave / username change)",
           "estimate_days": 1.5,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         }
       ]
     },
