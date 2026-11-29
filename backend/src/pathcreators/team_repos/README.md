@@ -1,4 +1,4 @@
-# Team repositories (E07.S2)
+# Team repositories (E07.S2, E07.S6)
 
 Each approved team gets one private repository in the builds org, made from the starter
 template (`templates/team-repo`), with every member invited as an outside collaborator with
@@ -24,8 +24,34 @@ write access (GIT-01 … GIT-06, D-14, ADR-004).
    GUID in the same transaction), plus `team_repos.poll_invitations` every 15 minutes for open
    invitations. "Resend" (leader or event manager, 3 a day per member) withdraws the old
    invitation and sends a new one.
-5. Membership: `team_repos.sync_members` (every minute) invites usernames verified later and
-   removes accounts that are no longer a member's; the outbox subscribers mark leavers at once.
+5. Membership (GIT-04, E07.S6): repo access follows **team membership**, not the builder flag
+   (GIT-03, GIT-06). Every change reaches GitHub within one run of `team_repos.sync_members`
+   (every minute; GIT-04 asks for 5):
+   - **join / username verified later**: `intake.github_verified` (emitted by the intake when a
+     member saves a username GitHub confirms) asks for a sync; the new id is invited.
+   - **leave / removed**: `team.member_left` / `team.member_removed` mark the member's
+     accounts `removing` at once; the sync takes the access or invitation away.
+   - **username change** (another verified account): `intake.github_verified` carries
+     `previous_github_user_id`; the old account is marked `removing` and removed, the new one
+     invited. `intake.github_unverified` (replaced by a name GitHub didn't confirm, or cleared)
+     removes the old one. A GitHub rename of the same id changes nothing.
+   - **builder flag**: no effect on access.
+   - **right away**: the worker dispatches the outbox and hosts the orchestrator (E05.S3), so
+     the subscriber also queues the sync job after its commit (sharing the periodic run's lock
+     `periodic:team_repos.sync_members`); the change reaches GitHub in seconds.
+   - **safety net**: every run also compares the team's verified ids with the rows, so a member
+     who already had a verified id, or an event that was missed, costs at most one interval.
+   - **any state**: removals run for every repository GitHub has, whatever the environment's
+     state (`creating_repo`, `failed`...). Invitations wait for Ready or Active (the creation
+     itself invites everyone).
+   - **GitHub down while re-saving**: a member who saves the login they already have verified
+     while GitHub can't answer keeps their verified account (the intake changes nothing).
+
+   Every invite and removal is audited (`team_repository.member_invited`,
+   `team_repository.member_removed` with `reason`: `left_team` (also left and joined again),
+   `account_changed` or `team_not_approved`, `team_repository.invite_failed`, `team_repository.removal_failed`).
+   Every GitHub call goes through the worker's one client, so its mutation pacer (one per
+   installation, a second apart) spaces them.
    A removal GitHub refuses (403, 422) becomes `removal_failed` and is retried with backoff
    (15 min doubling, at most a day). A team withdrawn or rejected before the event loses all
    access and its wiring is forgotten (the part's teardown); the repository stays for the close
@@ -68,5 +94,6 @@ Plus `PATHCREATORS_GITHUB_TEMPLATE_REPO` (default `pathcreators-template`) and t
 ## Tests
 
 `tests/db/test_team_repository.py` (the story demo and the rules, against the fake GitHub with
-real git repositories), `tests/unit/test_github_repos.py` (the client),
+real git repositories), `tests/db/test_team_repo_membership_sync.py` (the E07.S6 demo: join,
+leave and account change reach GitHub within 5 minutes of simulated time), `tests/unit/test_github_repos.py` (the client),
 `tests/unit/test_team_repos.py` (names, wiring, webhooks, the template).

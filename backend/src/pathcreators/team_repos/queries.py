@@ -6,6 +6,7 @@ import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from datetime import datetime
 
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,6 +30,8 @@ class MemberAccount:
     github_login: str | None
     github_user_id: int | None
     github_verified: bool
+    joined_at: datetime | None = None
+    """When this membership began (a member who left and joined again has a new one)."""
 
     @property
     def invitable(self) -> bool:
@@ -80,6 +83,7 @@ async def member_accounts(session: AsyncSession, team_id: uuid.UUID) -> list[Mem
                 github_login=intake.github_username if intake else None,
                 github_user_id=intake.github_user_id if intake else None,
                 github_verified=bool(intake and intake.github_verified),
+                joined_at=membership.joined_at,
             )
         )
     return out

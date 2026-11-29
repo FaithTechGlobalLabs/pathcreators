@@ -13,7 +13,9 @@ while GitHub or Kubernetes is asked.
   intake has a ``github_verified`` id and no invitation yet is invited as an outside
   collaborator with write access (D-14); an account that isn't a member's any more loses its
   access or its invitation. Ids are re-resolved *by id* before acting, so a renamed account is
-  still the right person and a freed login is never invited.
+  still the right person and a freed login is never invited. A member whose verified account
+  becomes another one (E07.S6) is just that: the new id is invited and the old one removed,
+  audited with ``reason: account_changed``. A rename of the same id changes nothing.
 * ``poll``: the fallback for missed webhooks (GIT-05): one ``GET .../invitations`` per
   repository with open invitations, then a collaborator check for the ones that disappeared.
 * ``renew_credentials``: re-issue ``PC_KUBECONFIG`` when less than
@@ -76,6 +78,7 @@ from pathcreators.team_repos.models import (
 )
 from pathcreators.team_repos.names import with_suffix
 from pathcreators.team_repos.queries import (
+    MemberAccount,
     collaborators_of,
     member_accounts,
     repository_of,
@@ -101,7 +104,8 @@ REMOVAL_BACKOFF_BASE = timedelta(minutes=15)
 REMOVAL_BACKOFF_MAX = timedelta(hours=24)
 OPEN = (CollaboratorStatus.PENDING.value, CollaboratorStatus.EXPIRED.value)
 LIVE_STATES = (EnvState.READY.value, EnvState.ACTIVE.value)
-"""Environments whose repository is kept in step with the team by the periodic jobs."""
+"""Environments whose repository gets invitations from the periodic jobs (removals run in any
+state) and whose credentials are renewed."""
 
 TeamLock = Callable[[uuid.UUID], AbstractAsyncContextManager[bool]]
 
@@ -215,7 +219,9 @@ class RepositoryWorker:
             raise github_failure("copy the starter files into the repository", exc) from None
         if not wired or reprovision:
             await self._wire(database, spec, repo_id, ref.name, variables=True)
-        report = await self.sync_members(database, spec.team_id, retry_failed=reprovision)
+        report = await self.sync_members(
+            database, spec.team_id, retry_failed=reprovision, invites=True
+        )
         return {
             "repository": ref.full_name,
             "url": ref.html_url,
@@ -566,26 +572,42 @@ class RepositoryWorker:
     # --- membership (GIT-02 back-fill, GIT-04) -------------------------------------------
 
     async def sync_members(
-        self, database: Database, team_id: uuid.UUID, *, retry_failed: bool = False
+        self,
+        database: Database,
+        team_id: uuid.UUID,
+        *,
+        retry_failed: bool = False,
+        invites: bool | None = None,
     ) -> SyncReport:
         """Bring the repository's collaborators in line with the team. Raises
         ``ReconcileError`` if GitHub couldn't be asked (the caller retries later); a refusal
-        for one person is recorded on their row and the others carry on."""
+        for one person is recorded on their row and the others carry on.
+
+        Removals run whatever the environment's state (a team stuck in ``creating_repo`` or
+        ``failed`` still loses a leaver's access). Invitations go out only while the
+        environment is Ready or Active (``invites=None``), or when the creation asks
+        (``invites=True``): until then the repository isn't wired and its creation invites."""
         started = self.clock()
         report = SyncReport()
         async with database.session() as s:
             repo = await repository_of(s, team_id)
             if repo is None or repo.github_id is None:
                 return report
+            if invites is None:
+                state = await s.scalar(
+                    select(TeamEnvironment.state).where(TeamEnvironment.team_id == team_id)
+                )
+                invites = state in LIVE_STATES
             team = await s.get(Team, team_id)
             approved = team is not None and team.status == TeamStatus.APPROVED.value
             members = await member_accounts(s, team_id) if approved else []
             rows = {r.github_user_id: r for r in await collaborators_of(s, repo.id)}
             repo_id, name = repo.id, repo.name
         wanted = {m.github_user_id: m for m in members if m.invitable and m.github_user_id}
+        members_by_user = {m.user_id: m for m in members}
         report.not_invited = sum(1 for m in members if not m.invitable)
         try:
-            for gid, member in wanted.items():
+            for gid, member in wanted.items() if invites else ():
                 row = rows.get(gid)
                 if not self._should_invite(row, retry_failed=retry_failed):
                     continue
@@ -594,7 +616,8 @@ class RepositoryWorker:
             for gid, row in rows.items():
                 if gid in wanted or _waiting_to_retry(row, now):
                     continue
-                if await self._take_away(database, repo_id, name, row):
+                reason = removal_reason(row, members_by_user, approved=approved)
+                if await self._take_away(database, repo_id, name, row, reason=reason):
                     report.removed += 1
         except GitHubUnavailableError as exc:
             await self._note_sync(database, repo_id, started, str(exc))
@@ -710,10 +733,17 @@ class RepositoryWorker:
             report.invited += 1
 
     async def _take_away(
-        self, database: Database, repo_id: uuid.UUID, repo_name: str, row: TeamRepoCollaborator
+        self,
+        database: Database,
+        repo_id: uuid.UUID,
+        repo_name: str,
+        row: TeamRepoCollaborator,
+        *,
+        reason: str,
     ) -> bool:
         """Remove the access (or the open invitation) of an account that is no longer a
-        member's, then forget it. True when done. If GitHub refuses (403, 422...), the row
+        member's, then forget it. ``reason`` goes into the audit (``removal_reason``). True
+        when done. If GitHub refuses (403, 422...), the row
         becomes ``removal_failed`` and is tried again later with backoff; if GitHub can't be
         reached, ``GitHubUnavailableError`` goes up for the whole sync to retry."""
         async with database.session() as s:
@@ -743,10 +773,14 @@ class RepositoryWorker:
                     target_id=row.user_id,
                     event_id=repo.event_id,
                     team_id=repo.team_id,
-                    details={"github_user_id": row.github_user_id, "was": row.status},
+                    details={
+                        "github_user_id": row.github_user_id,
+                        "was": row.status,
+                        "reason": reason,
+                    },
                 )
             await s.commit()
-        log.info("team_repos.access_removed", github_user_id=row.github_user_id)
+        log.info("team_repos.access_removed", github_user_id=row.github_user_id, reason=reason)
         return True
 
     async def _remove_on_github(self, repo_name: str, row: TeamRepoCollaborator) -> None:
@@ -869,7 +903,7 @@ class RepositoryWorker:
             repo_id, name = repo.id, repo.name
         try:
             for row in rows:
-                if not await self._take_away(database, repo_id, name, row):
+                if not await self._take_away(database, repo_id, name, row, reason=REASON_TEAM_GONE):
                     raise ReconcileError(
                         "GitHub refused to remove someone's access to the team's repository. "
                         "Trying again."
@@ -887,36 +921,73 @@ class RepositoryWorker:
                 await s.commit()
 
 
+REASON_LEFT = "left_team"
+"""The person isn't on the team any more (left or removed)."""
+REASON_ACCOUNT_CHANGED = "account_changed"
+"""Still a member, but their verified GitHub account is now another one (or none)."""
+REASON_TEAM_GONE = "team_not_approved"
+"""The team was withdrawn or rejected."""
+
+
+def removal_reason(
+    row: TeamRepoCollaborator, members: dict[uuid.UUID, MemberAccount], *, approved: bool
+) -> str:
+    """Why an account loses its access, for the audit log.
+
+    * the team isn't approved: ``team_not_approved``;
+    * the person isn't on the team: ``left_team``;
+    * the person left and joined again before the job ran (the account was invited for their
+      earlier membership; the new one starts with an empty intake): ``left_team``;
+    * the person is on the team, in the membership the account was invited for, with another
+      verified account or none: ``account_changed``.
+
+    (Someone who came back and verified the same account again is wanted, so never removed.)"""
+    if not approved:
+        return REASON_TEAM_GONE
+    member = members.get(row.user_id) if row.user_id is not None else None
+    if member is None:
+        return REASON_LEFT
+    invited = row.invited_at or row.created_at
+    if member.joined_at is not None and invited is not None and member.joined_at > invited:
+        return REASON_LEFT
+    return REASON_ACCOUNT_CHANGED
+
+
 # --- the periodic jobs' choice of teams ----------------------------------------------------
 
 
 async def teams_to_sync(database: Database) -> list[uuid.UUID]:
-    """Teams with a live repository whose access may not match the team: a sync was asked
-    for (someone left, joined or changed), or a verified member has no invitation yet (a
-    username verified later, GIT-02), or an account isn't a member's any more (unless its
-    failed removal is waiting for its next try)."""
+    """Teams whose repository access may not match the team: a sync was asked for (someone
+    left, joined or changed), or an account isn't a member's any more (unless its failed
+    removal is waiting for its next try), or, while the environment is Ready or Active, a
+    verified member has no invitation yet (a username verified later, GIT-02). Removals are
+    looked for in every repository GitHub has, whatever its environment's state."""
     now = utcnow()
     async with database.session() as s:
-        repos = (
+        rows = (
             await s.execute(
-                select(TeamRepository)
-                .join(TeamEnvironment, TeamEnvironment.team_id == TeamRepository.team_id)
+                select(TeamRepository, TeamEnvironment.state, Team.status)
+                .join(Team, Team.id == TeamRepository.team_id)
+                .outerjoin(TeamEnvironment, TeamEnvironment.team_id == TeamRepository.team_id)
                 .where(TeamRepository.github_id.is_not(None))
-                .where(TeamEnvironment.state.in_(LIVE_STATES))
             )
-        ).scalars()
+        ).all()
         due: list[uuid.UUID] = []
-        for repo in repos.all():
-            if repo.sync_requested_at is not None:
+        for repo, state, team_status in rows:
+            live = state in LIVE_STATES
+            collaborators = await collaborators_of(s, repo.id)
+            if repo.sync_requested_at is not None and (live or collaborators):
                 due.append(repo.team_id)
                 continue
-            members = await member_accounts(s, repo.team_id)
-            wanted = {m.github_user_id for m in members if m.invitable}
-            rows = await collaborators_of(s, repo.id)
-            have = {r.github_user_id for r in rows}
-            waiting = {r.github_user_id for r in rows if _waiting_to_retry(r, now)}
-            removing = any(r.status == CollaboratorStatus.REMOVING.value for r in rows)
-            if wanted - have or have - wanted - waiting or removing:
+            if team_status == TeamStatus.APPROVED.value:
+                members = await member_accounts(s, repo.team_id)
+                wanted = {m.github_user_id for m in members if m.invitable}
+            else:
+                wanted = set()
+            have = {r.github_user_id for r in collaborators}
+            waiting = {r.github_user_id for r in collaborators if _waiting_to_retry(r, now)}
+            removing = any(r.status == CollaboratorStatus.REMOVING.value for r in collaborators)
+            if (live and wanted - have) or have - wanted - waiting or removing:
                 due.append(repo.team_id)
     return due
 

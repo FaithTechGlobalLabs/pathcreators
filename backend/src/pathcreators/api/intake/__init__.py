@@ -6,7 +6,9 @@ Who may do what is in ``pathcreators.domain.intake.service``. In short:
 * ``GET`` / ``PATCH /api/intake/teams/{team_id}/me``: your own intake on that team. Send only
   the answers you're changing (save-as-you-go). Editable until the event starts. A GitHub
   username is checked with GitHub before it is saved (INT-02); if GitHub can't answer it is
-  saved unchecked and the answer carries a ``github_notice``.
+  saved unchecked and the answer carries a ``github_notice``. A verified account that changes
+  emits ``intake.github_verified`` (or ``intake.github_unverified``), dispatched after the
+  response.
 * ``GET /api/intake/teams/{team_id}/members``: everyone's intake, including support needs
   (leader and the event's managers only).
 * ``GET`` / ``PUT /api/intake/teams/{team_id}/project``: the project summary. Everyone on the
@@ -26,10 +28,13 @@ import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from typing import Annotated
 
 import structlog
-from fastapi import APIRouter, FastAPI, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, HTTPException, Request, status
 
+from pathcreators import outbox
+from pathcreators.db.session import Database, get_database
 from pathcreators.domain.intake.devices import DeviceMatrix, Support, device_matrix
 from pathcreators.domain.intake.github import (
     GitHubResolution,
@@ -189,6 +194,8 @@ async def save_my_intake(
     db: Db,
     github: GitHubDep,
     request: Request,
+    database: Annotated[Database, Depends(get_database)],
+    background: BackgroundTasks,
 ) -> MyIntakeOut:
     access = await _access(db, team_id, user)
     if access.membership is None:
@@ -220,6 +227,8 @@ async def save_my_intake(
     except IntakeError as problem:
         raise _http(problem) from None
     await db.commit()
+    if "github_username" in changes:  # intake.github_verified / _unverified may be waiting
+        background.add_task(outbox.after_commit, database)
     return _my_intake_out(access, saved.intake, matrix, saved)
 
 

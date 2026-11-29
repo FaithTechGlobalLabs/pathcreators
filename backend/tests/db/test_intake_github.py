@@ -361,7 +361,13 @@ async def test_username_checks_are_limited_per_person(
         assert (await ok(daniel, "PATCH", me_url, {"github_username": "daniel-dev"}))["answers"][
             "github"
         ]["verified"]
-    over = await ok(daniel, "PATCH", me_url, {"github_username": "daniel-dev"})
+    # Over the limit, the name he already has verified stays verified (E07.S6: a check that
+    # couldn't run never takes repo access away)...
+    same = await ok(daniel, "PATCH", me_url, {"github_username": "daniel-dev"})
+    assert same["answers"]["github"]["state"] == "verified"
+    assert same.get("github_notice") is None
+    # ...and another name is saved unchecked, with the notice.
+    over = await ok(daniel, "PATCH", me_url, {"github_username": "daniel-other"})
     assert over["github_notice"]["code"] == "github_check_limit"
     assert over["answers"]["github"]["state"] == "unchecked"
 

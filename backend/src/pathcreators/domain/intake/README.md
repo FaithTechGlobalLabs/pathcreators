@@ -34,6 +34,22 @@ with `refresh_github_account` (by id, which follows renames).
   within a 5-second deadline, then reads again and saves.
 - Usernames never go into logs.
 
+## Events
+
+Saving a GitHub username emits, in the same transaction (the outbox), ordered with the team's
+own events (aggregate `team:<team_id>`):
+
+| Type | When | Payload (ids only) |
+| --- | --- | --- |
+| `intake.github_verified` | the member's verified account is new, or another one | `team_id`, `event_id`, `user_id`, `membership_id`, `github_user_id`, `previous_github_user_id` (or null) |
+| `intake.github_unverified` | a verified account was replaced by a name GitHub didn't confirm, or cleared | `team_id`, `event_id`, `user_id`, `membership_id`, `previous_github_user_id` |
+
+Saving the same verified account again (or its new login after a rename) emits nothing. Nor
+does saving the login already verified while GitHub can't answer (outage, rate limit, the
+per-person check limit): the verified account is kept as it is, so a degraded check never takes
+repo access away. The
+team repository subscribes (GIT-04, `team_repos/subscribers.py`).
+
 ## Known gap: ownership
 
 Nothing proves a member owns the GitHub account they typed; that would need GitHub OAuth.

@@ -29,6 +29,12 @@ team changes stop.
 
 **Audit.** Changing the project summary is audited (who and when, never the text). Intake saves
 are not: they are frequent personal answers, and "needs" must never reach the audit log.
+
+**Events.** Saving a GitHub username emits ``intake.github_verified`` (a verified account that is
+new or another one) or ``intake.github_unverified`` (a verified account replaced by one GitHub
+didn't confirm), in the same transaction (the outbox). The team repository reacts (GIT-04).
+Re-saving the login already verified while GitHub can't answer keeps the verified account and
+emits nothing.
 """
 
 from __future__ import annotations
@@ -46,6 +52,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from pathcreators import outbox
 from pathcreators.domain import audit
 from pathcreators.domain.events.models import Event
 from pathcreators.domain.intake.devices import DeviceMatrix
@@ -322,13 +329,23 @@ async def save_own_intake(
     assert access.membership is not None  # noqa: S101 - ensure_can_save checked it
     clean = check_changes(changes, matrix)
     notice: GitHubNotice | None = None
+    github_change: tuple[int | None, int | None] | None = None
+    """(verified id before, verified id after) when the username is being saved."""
     if "github_username" in changes:
         if github is None:  # pragma: no cover - the API always resolves it first
             raise ValueError("resolve the GitHub username before saving it")
         if github.verified_id is not None:
             await _check_github_unclaimed(db, access, github.verified_id)
-        clean.update(github.values)
-        notice = github.notice
+        stored = await _stored_github(db, access.membership.id)
+        previous_id = stored[1] if stored is not None and stored[2] else None
+        if _same_verified_name_unchecked(stored, github):
+            # GitHub couldn't answer (outage, rate limit, check limit) and the member saved the
+            # name they already have verified: keep the verified account, change nothing.
+            github_change = (previous_id, previous_id)
+        else:
+            clean.update(github.values)
+            notice = github.notice
+            github_change = (previous_id, github.verified_id)
     values: dict[str, Any] = {"membership_id": access.membership.id, **clean}
     try:
         await db.execute(
@@ -355,7 +372,73 @@ async def save_own_intake(
     if intake is None:  # pragma: no cover - just written
         raise _not_found()
     await db.refresh(intake)
+    if github_change is not None:
+        await _emit_github_change(db, access, *github_change)
     return SavedIntake(intake, notice)
+
+
+async def _stored_github(
+    db: AsyncSession, membership_id: uuid.UUID
+) -> tuple[str | None, int | None, bool] | None:
+    """(login, id, verified) as stored now, or None without an intake."""
+    row = (
+        await db.execute(
+            select(Intake.github_username, Intake.github_user_id, Intake.github_verified).where(
+                Intake.membership_id == membership_id
+            )
+        )
+    ).first()
+    return (row[0], row[1], bool(row[2])) if row is not None else None
+
+
+def _same_verified_name_unchecked(
+    stored: tuple[str | None, int | None, bool] | None, github: GitHubResolution
+) -> bool:
+    """The resolution is "unchecked" for the very login already stored as verified (GitHub
+    logins compare without case)."""
+    login = github.values.get("github_username")
+    unchecked = login is not None and not github.values.get("github_verified")
+    return (
+        unchecked
+        and stored is not None
+        and stored[2]
+        and stored[0] is not None
+        and stored[0].lower() == str(login).lower()
+    )
+
+
+async def _emit_github_change(
+    db: AsyncSession, access: TeamAccess, previous_id: int | None, verified_id: int | None
+) -> None:
+    """``intake.github_verified`` when the member's verified GitHub account is new or another
+    one, ``intake.github_unverified`` when a verified one was replaced by a name GitHub didn't
+    confirm (or cleared). A rename of the same account emits nothing. Ids only, never logins.
+    Ordered with the team's own events (aggregate ``team:<id>``), so a later
+    ``team.member_left`` is never handled before it."""
+    if verified_id == previous_id:
+        return
+    assert access.membership is not None  # noqa: S101 - the caller checked it
+    team = access.team
+    payload: dict[str, Any] = {
+        "team_id": team.id,
+        "event_id": team.event_id,
+        "user_id": access.membership.user_id,
+        "membership_id": access.membership.id,
+        "previous_github_user_id": previous_id,
+    }
+    if verified_id is not None:
+        type_ = "intake.github_verified"
+        payload["github_user_id"] = verified_id
+    else:
+        type_ = "intake.github_unverified"
+    await outbox.emit(
+        db,
+        type_,
+        payload=payload,
+        aggregate=("team", team.id),
+        event_id=team.event_id,
+        team_id=team.id,
+    )
 
 
 async def _check_github_unclaimed(db: AsyncSession, access: TeamAccess, github_id: int) -> None:

@@ -16,6 +16,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 from urllib.parse import quote
 
 import pytest
@@ -378,3 +379,43 @@ async def test_the_pull_secret_is_a_docker_config_for_ghcr() -> None:
     config = json.loads(base64.b64decode(secret["data"][".dockerconfigjson"]))
     entry = config["auths"]["ghcr.io"]
     assert base64.b64decode(entry["auth"]).decode() == f"x-access-token:{credential.password}"
+
+
+# --- why access was removed (E07.S6) -----------------------------------------------------------
+
+
+def _member(user_id: uuid.UUID, joined_at: datetime) -> Any:
+    from pathcreators.team_repos.queries import MemberAccount
+
+    return MemberAccount(
+        user_id=user_id,
+        display_name="Maya",
+        is_leader=False,
+        is_builder=False,
+        github_login=None,
+        github_user_id=None,
+        github_verified=False,
+        joined_at=joined_at,
+    )
+
+
+def test_removal_reasons() -> None:
+    from pathcreators.team_repos.models import TeamRepoCollaborator
+    from pathcreators.team_repos.sync import removal_reason
+
+    maya = uuid.uuid4()
+    joined = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
+    row = TeamRepoCollaborator(
+        user_id=maya, github_user_id=7, invited_at=joined + timedelta(hours=1)
+    )
+    # Still in the membership the account was invited for, with another account (or none).
+    assert removal_reason(row, {maya: _member(maya, joined)}, approved=True) == "account_changed"
+    # Not on the team.
+    assert removal_reason(row, {}, approved=True) == "left_team"
+    # Left and joined again before the job ran: a new membership, an empty intake.
+    rejoined = _member(maya, joined + timedelta(hours=2))
+    assert removal_reason(row, {maya: rejoined}, approved=True) == "left_team"
+    # The team is out.
+    assert removal_reason(row, {maya: _member(maya, joined)}, approved=False) == (
+        "team_not_approved"
+    )
