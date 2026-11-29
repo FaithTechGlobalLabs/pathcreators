@@ -1573,14 +1573,14 @@
       "zones": [
         "template-repo"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E07.S5.T1",
           "title": "Template: local Postgres compose, migration convention, pipeline migration step, DB secret wiring",
           "estimate_days": 1.5,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E07.S5.T2",
