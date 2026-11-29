@@ -1,0 +1,13 @@
+Hello,
+
+A team leader invited you to join their team for {{ event_name }} on PathCreators, FaithTech's toolbox for build nights.
+
+Open this link to see the team and join it:
+
+{{ link }}
+
+You'll sign in with this email address first. The link works once, until {{ expires }}.
+
+Weren't expecting this? You can ignore this email. Nothing happens unless you open the link and choose to join.
+
+PathCreators, from FaithTech

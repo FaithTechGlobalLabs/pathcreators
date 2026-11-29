@@ -1,0 +1,514 @@
+"""/api/teams: register a team, invite people, manage members (REG-01 … REG-06).
+
+Who may do what (the API is the authority; the web app only hides buttons):
+
+* **Register** (``POST /api/teams``): anyone signed in, for an event that hasn't started, if
+  they aren't on a team there yet and the event has room. They become the leader of a
+  *pending* team.
+* **See a team**: its members, its last leader (after a withdrawal), and event managers of its
+  event and admins. Anyone else gets 404, so team ids reveal nothing.
+* **Invite, cancel invites, join links, remove people, hand over, withdraw**: the leader only.
+* **Builder flag**: each member for themselves, the leader for anyone (REG-03).
+* **Leave**: any member except the leader.
+* **Accept an invite**: anyone signed in with the token; an email invite only for the address
+  it was sent to. Previewing an invite needs no sign-in, so the join page can say what it is.
+
+Everything that changes a team writes an audit entry in the same transaction. Errors answer
+``{"detail": {"code", "message"}}`` with words a person can act on.
+
+Importing this module registers the team ``EventRoleSource``, so ``require_event_role`` sees
+participant, builder and leader roles from membership.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime
+from typing import Literal
+
+import structlog
+from fastapi import APIRouter, Depends, HTTPException, status
+
+from pathcreators.domain.teams import roles as _roles  # noqa: F401  (registers the role source)
+from pathcreators.domain.teams.models import InviteKind, MemberRole, Team, TeamStatus
+from pathcreators.domain.teams.notify import join_url, send_invite, send_withdrawn
+from pathcreators.domain.teams.schemas import (
+    AcceptOut,
+    EventBriefOut,
+    InviteIn,
+    InviteOut,
+    InvitePreviewOut,
+    InvitesOut,
+    JoinLinkOut,
+    LeaderIn,
+    MemberOut,
+    MemberPatch,
+    MemberRemovedOut,
+    OpenEventOut,
+    TeamIn,
+    TeamOut,
+    TeamPermissionsOut,
+    TeamSummaryOut,
+    TokenIn,
+)
+from pathcreators.domain.teams.service import (
+    TeamError,
+    accept_invite,
+    create_email_invite,
+    create_join_link,
+    event_of,
+    get_team,
+    members_of,
+    membership_of,
+    open_events,
+    open_invites,
+    preview_invite,
+    register_team,
+    registration_open,
+    remove_member,
+    revoke_invite,
+    set_builder,
+    teams_of_user,
+    transfer_leadership,
+    withdraw_team,
+)
+from pathcreators.domain.teams.settings import TeamSettings
+from pathcreators.domain.users.roles import Role
+from pathcreators.integrations.email import EmailDeliveryError
+from pathcreators.security.auth.dependencies import Auth, CurrentUser, Db, csrf_protect
+from pathcreators.security.auth.email_provider import mask_email
+from pathcreators.security.auth.roles import Principal
+from pathcreators.settings import get_settings
+
+log = structlog.get_logger(__name__)
+
+router = APIRouter(prefix="/api/teams", tags=["teams"])
+
+STATUS_OF: dict[str, int] = {
+    "not_found": status.HTTP_404_NOT_FOUND,
+    "forbidden": status.HTTP_403_FORBIDDEN,
+    "invite_wrong_account": status.HTTP_403_FORBIDDEN,
+    "invalid_team_name": status.HTTP_422_UNPROCESSABLE_CONTENT,
+    "invalid_email": status.HTTP_422_UNPROCESSABLE_CONTENT,
+    "invite_invalid": status.HTTP_410_GONE,
+    "too_many_invites": status.HTTP_429_TOO_MANY_REQUESTS,
+    "email_not_sent": status.HTTP_503_SERVICE_UNAVAILABLE,
+}
+"""Every other code is a conflict with the team's current state (409)."""
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _http(problem: TeamError) -> HTTPException:
+    return HTTPException(
+        status_code=STATUS_OF.get(problem.code, status.HTTP_409_CONFLICT),
+        detail={"code": problem.code, "message": problem.message, **problem.extra},
+    )
+
+
+def _not_found() -> HTTPException:
+    return _http(TeamError("not_found", "We can't find that team."))
+
+
+def _settings() -> TeamSettings:
+    return get_settings(TeamSettings)
+
+
+async def _team_out(db: Db, team: Team, user: Principal) -> TeamOut:
+    """The team as ``user`` may see it, or 404 if they may not."""
+    membership = await membership_of(db, team.id, user.user_id)
+    if membership is not None:
+        my_role: Literal["leader", "member", "viewer"] = (
+            "leader" if membership.role == MemberRole.LEADER.value else "member"
+        )
+    elif team.leader_user_id == user.user_id and team.status == TeamStatus.WITHDRAWN.value:
+        my_role = "leader"
+    elif await user.has_event_role(db, team.event_id, Role.EVENT_MANAGER):
+        my_role = "viewer"
+    else:
+        raise _not_found()
+    event = await event_of(db, team)
+    live = team.status != TeamStatus.WITHDRAWN.value
+    changes_open = live and registration_open(event, _now())
+    return TeamOut(
+        id=team.id,
+        name=team.name,
+        status=TeamStatus(team.status),
+        event=EventBriefOut.of(event),
+        leader_user_id=team.leader_user_id,
+        members=[MemberOut.of(m) for m in await members_of(db, team.id)],
+        my_user_id=user.user_id,
+        my_role=my_role,
+        permissions=TeamPermissionsOut(
+            manage=live and membership is not None and my_role == "leader",
+            edit_own_flag=membership is not None and changes_open,
+            leave=membership is not None and my_role == "member" and changes_open,
+            changes_open=changes_open,
+        ),
+        created_at=team.created_at,
+        withdrawn_at=team.withdrawn_at,
+    )
+
+
+async def _reload(db: Db, team_id: uuid.UUID, user: Principal) -> TeamOut:
+    team = await get_team(db, team_id)
+    if team is None:
+        raise _not_found()
+    await db.refresh(team)
+    return await _team_out(db, team, user)
+
+
+async def _invites_out(db: Db, team_id: uuid.UUID) -> InvitesOut:
+    now = _now()
+    invites = await open_invites(db, team_id, now)
+    link = next((i for i in invites if i.kind == InviteKind.LINK.value), None)
+    return InvitesOut(
+        invites=[InviteOut.of(i) for i in invites if i.kind == InviteKind.EMAIL.value],
+        join_link=None
+        if link is None
+        else JoinLinkOut(
+            id=link.id,
+            created_at=link.created_at,
+            expires_at=link.expires_at,
+            expired=link.expires_at <= now,
+        ),
+    )
+
+
+async def _require_leader(db: Db, team_id: uuid.UUID, user: Principal) -> Team:
+    """For reads only; every change checks leadership again under the team's row lock."""
+    team = await get_team(db, team_id)
+    if team is None:
+        raise _not_found()
+    if team.leader_user_id != user.user_id:
+        await _team_out(db, team, user)  # 404 for strangers, so ids reveal nothing
+        raise _http(TeamError("forbidden", "Only the team leader can do this."))
+    return team
+
+
+# --- registering and listing --------------------------------------------------------------
+
+
+@router.get(
+    "/open-events",
+    summary="Events you can register a team for (not started yet), soonest first",
+    response_model=list[OpenEventOut],
+)
+async def read_open_events(user: CurrentUser, db: Db) -> list[OpenEventOut]:
+    return [OpenEventOut.of(row) for row in await open_events(db, user.user_id, _now())]
+
+
+@router.get("/mine", summary="The teams you're on", response_model=list[TeamSummaryOut])
+async def read_my_teams(user: CurrentUser, db: Db) -> list[TeamSummaryOut]:
+    out: list[TeamSummaryOut] = []
+    for team, event in await teams_of_user(db, user.user_id):
+        membership = await membership_of(db, team.id, user.user_id)
+        out.append(
+            TeamSummaryOut(
+                id=team.id,
+                name=team.name,
+                status=TeamStatus(team.status),
+                event=EventBriefOut.of(event),
+                my_role=MemberRole(membership.role if membership else MemberRole.MEMBER.value),
+            )
+        )
+    return out
+
+
+@router.post(
+    "",
+    summary="Register a team for an event; you become its leader",
+    response_model=TeamOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def register(body: TeamIn, user: CurrentUser, db: Db) -> TeamOut:
+    try:
+        team = await register_team(
+            db,
+            event_id=body.event_id,
+            name=body.name,
+            user_id=user.user_id,
+            is_builder=body.is_builder,
+            now=_now(),
+        )
+    except TeamError as problem:
+        raise _http(problem) from None
+    await db.commit()
+    return await _team_out(db, team, user)
+
+
+# --- joining (no team id: the token says which team) --------------------------------------
+
+
+@router.post(
+    "/invites/preview",
+    summary="What an invite or join link is for (no sign-in needed)",
+    response_model=InvitePreviewOut,
+    dependencies=[Depends(csrf_protect)],
+)
+async def preview(body: TokenIn, db: Db) -> InvitePreviewOut:
+    try:
+        found = await preview_invite(db, body.token, _now())
+    except TeamError as problem:
+        raise _http(problem) from None
+    return InvitePreviewOut(
+        kind=InviteKind(found.invite.kind),
+        team_name=found.team.name,
+        leader_name=found.leader_name,
+        event=EventBriefOut.of(found.event),
+        members=found.members,
+        full=found.members >= found.event.max_team_size,
+        sent_to=mask_email(found.invite.email) if found.invite.email else None,
+        expires_at=found.invite.expires_at,
+    )
+
+
+@router.post(
+    "/invites/accept",
+    summary="Join a team with an invite or join link",
+    response_model=AcceptOut,
+)
+async def accept(body: TokenIn, user: CurrentUser, db: Db) -> AcceptOut:
+    try:
+        team, joined = await accept_invite(
+            db, body.token, user_id=user.user_id, user_email=user.email, now=_now()
+        )
+    except TeamError as problem:
+        raise _http(problem) from None
+    await db.commit()
+    return AcceptOut(team_id=team.id, joined=joined)
+
+
+# --- one team ------------------------------------------------------------------------------
+
+
+@router.get("/{team_id}", summary="A team, its members and their roles", response_model=TeamOut)
+async def read_team(team_id: uuid.UUID, user: CurrentUser, db: Db) -> TeamOut:
+    team = await get_team(db, team_id)
+    if team is None:
+        raise _not_found()
+    return await _team_out(db, team, user)
+
+
+@router.get(
+    "/{team_id}/invites",
+    summary="Open email invites and the join link (leader)",
+    response_model=InvitesOut,
+)
+async def read_invites(team_id: uuid.UUID, user: CurrentUser, db: Db) -> InvitesOut:
+    await _require_leader(db, team_id, user)
+    return await _invites_out(db, team_id)
+
+
+@router.post(
+    "/{team_id}/invites",
+    summary="Invite someone by email (leader)",
+    response_model=InviteOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def invite_by_email(
+    team_id: uuid.UUID, body: InviteIn, user: CurrentUser, db: Db, auth: Auth
+) -> InviteOut:
+    await _require_leader(db, team_id, user)
+    try:
+        invite, token, event = await create_email_invite(
+            db,
+            team_id,
+            email=body.email,
+            actor_id=user.user_id,
+            now=_now(),
+            ttl_hours=_settings().teams_invite_ttl_hours,
+        )
+    except TeamError as problem:
+        raise _http(problem) from None
+    # Commit first, so the team's row lock isn't held while we talk to the mail server.
+    await db.commit()
+    try:
+        await send_invite(
+            auth.email,
+            to=invite.email or "",
+            event=event,
+            link=join_url(auth.config.public_base_url, token),
+            expires_at=invite.expires_at,
+        )
+    except EmailDeliveryError:
+        # Nobody received it, so it must not keep working: cancel it, with the reason audited.
+        try:
+            await revoke_invite(
+                db,
+                team_id,
+                invite.id,
+                actor_id=user.user_id,
+                now=_now(),
+                reason="email_not_sent",
+            )
+            await db.commit()
+        except TeamError:  # pragma: no cover - cancelled or used in the meantime
+            await db.rollback()
+        raise _http(
+            TeamError(
+                "email_not_sent",
+                "We couldn't send the invite email just now. Try again in a minute, or share "
+                "your team's join link instead.",
+            )
+        ) from None
+    return InviteOut.of(invite)
+
+
+@router.delete(
+    "/{team_id}/invites/{invite_id}",
+    summary="Cancel an email invite (leader)",
+    response_model=InvitesOut,
+)
+async def cancel_invite(
+    team_id: uuid.UUID, invite_id: uuid.UUID, user: CurrentUser, db: Db
+) -> InvitesOut:
+    await _require_leader(db, team_id, user)
+    try:
+        await revoke_invite(db, team_id, invite_id, actor_id=user.user_id, now=_now())
+    except TeamError as problem:
+        raise _http(problem) from None
+    await db.commit()
+    return await _invites_out(db, team_id)
+
+
+@router.post(
+    "/{team_id}/join-link",
+    summary="Make a new join link (leader). The old one stops working",
+    response_model=JoinLinkOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def make_join_link(team_id: uuid.UUID, user: CurrentUser, db: Db, auth: Auth) -> JoinLinkOut:
+    await _require_leader(db, team_id, user)
+    try:
+        link, token = await create_join_link(
+            db,
+            team_id,
+            actor_id=user.user_id,
+            now=_now(),
+            ttl_hours=_settings().teams_join_link_ttl_hours,
+        )
+    except TeamError as problem:
+        raise _http(problem) from None
+    await db.commit()
+    return JoinLinkOut(
+        id=link.id,
+        created_at=link.created_at,
+        expires_at=link.expires_at,
+        expired=False,
+        url=join_url(auth.config.public_base_url, token),
+    )
+
+
+@router.delete(
+    "/{team_id}/join-link",
+    summary="Turn off the join link (leader)",
+    response_model=InvitesOut,
+)
+async def turn_off_join_link(team_id: uuid.UUID, user: CurrentUser, db: Db) -> InvitesOut:
+    await _require_leader(db, team_id, user)
+    current = (await _invites_out(db, team_id)).join_link
+    if current is None:
+        raise _http(TeamError("not_found", "Your team doesn't have a join link."))
+    try:
+        await revoke_invite(db, team_id, current.id, actor_id=user.user_id, now=_now())
+    except TeamError as problem:
+        raise _http(problem) from None
+    await db.commit()
+    return await _invites_out(db, team_id)
+
+
+@router.patch(
+    "/{team_id}/members/{user_id}",
+    summary="Mark a member as builder or participant (yourself, or anyone as leader)",
+    response_model=TeamOut,
+)
+async def change_member(
+    team_id: uuid.UUID, user_id: uuid.UUID, body: MemberPatch, user: CurrentUser, db: Db
+) -> TeamOut:
+    try:
+        await set_builder(
+            db,
+            team_id,
+            target_user_id=user_id,
+            is_builder=body.is_builder,
+            actor_id=user.user_id,
+            now=_now(),
+        )
+    except TeamError as problem:
+        raise _http(problem) from None
+    await db.commit()
+    return await _reload(db, team_id, user)
+
+
+@router.delete(
+    "/{team_id}/members/{user_id}",
+    summary="Leave the team (your own id), or remove a member (leader)",
+    response_model=MemberRemovedOut,
+)
+async def remove(
+    team_id: uuid.UUID, user_id: uuid.UUID, user: CurrentUser, db: Db, auth: Auth
+) -> MemberRemovedOut:
+    try:
+        replaced = await remove_member(
+            db,
+            team_id,
+            target_user_id=user_id,
+            actor_id=user.user_id,
+            now=_now(),
+            ttl_hours=_settings().teams_join_link_ttl_hours,
+        )
+    except TeamError as problem:
+        raise _http(problem) from None
+    await db.commit()
+    link = None
+    if replaced is not None:
+        new, token = replaced
+        link = JoinLinkOut(
+            id=new.id,
+            created_at=new.created_at,
+            expires_at=new.expires_at,
+            expired=False,
+            url=join_url(auth.config.public_base_url, token),
+        )
+    return MemberRemovedOut(team_id=team_id, user_id=user_id, join_link=link)
+
+
+@router.post(
+    "/{team_id}/leader",
+    summary="Hand leadership to another member (leader)",
+    response_model=TeamOut,
+)
+async def hand_over(team_id: uuid.UUID, body: LeaderIn, user: CurrentUser, db: Db) -> TeamOut:
+    try:
+        await transfer_leadership(
+            db, team_id, new_leader_id=body.user_id, actor_id=user.user_id, now=_now()
+        )
+    except TeamError as problem:
+        raise _http(problem) from None
+    await db.commit()
+    return await _reload(db, team_id, user)
+
+
+@router.post(
+    "/{team_id}/withdraw",
+    summary="Withdraw the team before the event (leader). Members are told by email",
+    response_model=TeamOut,
+)
+async def withdraw(team_id: uuid.UUID, user: CurrentUser, db: Db, auth: Auth) -> TeamOut:
+    try:
+        withdrawal = await withdraw_team(db, team_id, actor_id=user.user_id, now=_now())
+    except TeamError as problem:
+        raise _http(problem) from None
+    await db.commit()
+    sent = await send_withdrawn(
+        auth.email,
+        to=withdrawal.notify,
+        event=withdrawal.event,
+        team_name=withdrawal.team.name,
+        public_base_url=auth.config.public_base_url,
+    )
+    log.info("teams.withdrawn", team_id=str(team_id), notified=sent)
+    return await _reload(db, team_id, user)

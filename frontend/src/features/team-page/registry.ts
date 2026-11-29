@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 
 import { collectEntries, type CollectOptions } from '../../lib/registry'
+import type { Team } from '../teams/api'
 
 /**
  * Team-page section extension point.
@@ -11,7 +12,12 @@ import { collectEntries, type CollectOptions } from '../../lib/registry'
  *
  *   export const section: TeamPageSection = {
  *     id: 'install-claude', title: 'Install Claude Code', order: 30, Component: InstallClaude,
+ *     visible: (team) => team.members.some((m) => m.user_id === team.my_user_id && m.is_builder),
  *   }
+ *
+ * `visible` (optional) hides the whole section, heading included, from people it isn't for.
+ * The section reads the team itself with `useTeam(teamId)` from `features/teams/api`: the page
+ * has already loaded it, so that is a cache read, not a second request.
  */
 export interface TeamPageSectionProps {
   teamId: string
@@ -22,6 +28,8 @@ export interface TeamPageSection {
   title: string
   order: number
   Component: ComponentType<TeamPageSectionProps>
+  /** Show the section to this person for this team? Omit to show it to everyone. */
+  visible?: (team: Team) => boolean
 }
 
 interface SectionModule {

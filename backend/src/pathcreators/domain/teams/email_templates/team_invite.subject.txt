@@ -1,0 +1,1 @@
+You're invited to join a team for {{ event_name }}

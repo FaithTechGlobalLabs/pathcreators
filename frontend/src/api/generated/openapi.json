@@ -1,6 +1,26 @@
 {
   "components": {
     "schemas": {
+      "AcceptOut": {
+        "properties": {
+          "joined": {
+            "description": "False if you were already on the team",
+            "title": "Joined",
+            "type": "boolean"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "joined"
+        ],
+        "title": "AcceptOut",
+        "type": "object"
+      },
       "AuditActorOut": {
         "properties": {
           "name": {
@@ -325,6 +345,47 @@
         ],
         "title": "EstimateStatus",
         "type": "string"
+      },
+      "EventBriefOut": {
+        "properties": {
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "max_team_size": {
+            "title": "Max Team Size",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "timezone",
+          "starts_at",
+          "ends_at",
+          "max_team_size"
+        ],
+        "title": "EventBriefOut",
+        "type": "object"
       },
       "EventDefaultsOut": {
         "description": "What a new event starts with.",
@@ -734,6 +795,203 @@
         "title": "HealthResponse",
         "type": "object"
       },
+      "InviteIn": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "InviteIn",
+        "type": "object"
+      },
+      "InviteKind": {
+        "enum": [
+          "email",
+          "link"
+        ],
+        "title": "InviteKind",
+        "type": "string"
+      },
+      "InviteOut": {
+        "description": "An open email invite. Only the leader sees these, and they typed the address.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "created_at",
+          "expires_at"
+        ],
+        "title": "InviteOut",
+        "type": "object"
+      },
+      "InvitePreviewOut": {
+        "description": "What an invite is for. Shown on the join page, before and after sign-in.",
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/EventBriefOut"
+          },
+          "expires_at": {
+            "description": "When the invite stops working",
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "full": {
+            "title": "Full",
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/InviteKind"
+          },
+          "leader_name": {
+            "title": "Leader Name",
+            "type": "string"
+          },
+          "members": {
+            "title": "Members",
+            "type": "integer"
+          },
+          "sent_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Email invites: the address it was sent to, masked (m***@example.org)",
+            "title": "Sent To"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "team_name",
+          "leader_name",
+          "event",
+          "members",
+          "full",
+          "sent_to",
+          "expires_at"
+        ],
+        "title": "InvitePreviewOut",
+        "type": "object"
+      },
+      "InvitesOut": {
+        "properties": {
+          "invites": {
+            "items": {
+              "$ref": "#/components/schemas/InviteOut"
+            },
+            "title": "Invites",
+            "type": "array"
+          },
+          "join_link": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JoinLinkOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "invites",
+          "join_link"
+        ],
+        "title": "InvitesOut",
+        "type": "object"
+      },
+      "JoinLinkOut": {
+        "description": "The team's join link. ``url`` is only present right after it is made: we keep a hash,\nnever the link itself.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "expired": {
+            "title": "Expired",
+            "type": "boolean"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "expires_at",
+          "expired"
+        ],
+        "title": "JoinLinkOut",
+        "type": "object"
+      },
+      "LeaderIn": {
+        "additionalProperties": false,
+        "properties": {
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "title": "LeaderIn",
+        "type": "object"
+      },
       "LinkIn": {
         "properties": {
           "token": {
@@ -771,6 +1029,138 @@
         ],
         "title": "Measure",
         "type": "string"
+      },
+      "MemberOut": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "is_builder": {
+            "title": "Is Builder",
+            "type": "boolean"
+          },
+          "joined_at": {
+            "format": "date-time",
+            "title": "Joined At",
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/MemberRole"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "display_name",
+          "role",
+          "is_builder",
+          "joined_at"
+        ],
+        "title": "MemberOut",
+        "type": "object"
+      },
+      "MemberPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "is_builder": {
+            "title": "Is Builder",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "is_builder"
+        ],
+        "title": "MemberPatch",
+        "type": "object"
+      },
+      "MemberRemovedOut": {
+        "properties": {
+          "join_link": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JoinLinkOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Removing someone replaces the live join link so they can't use it to come back: the new link (with its `url`, shown only now), or null if the team had none"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "user_id",
+          "join_link"
+        ],
+        "title": "MemberRemovedOut",
+        "type": "object"
+      },
+      "MemberRole": {
+        "enum": [
+          "leader",
+          "member"
+        ],
+        "title": "MemberRole",
+        "type": "string"
+      },
+      "OpenEventOut": {
+        "description": "An event still open for registration.",
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/EventBriefOut"
+          },
+          "full": {
+            "description": "No room for another team",
+            "title": "Full",
+            "type": "boolean"
+          },
+          "max_teams": {
+            "title": "Max Teams",
+            "type": "integer"
+          },
+          "my_team_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your team at this event, if you have one",
+            "title": "My Team Id"
+          },
+          "teams": {
+            "description": "Teams registered so far (withdrawn ones don't count)",
+            "title": "Teams",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event",
+          "max_teams",
+          "teams",
+          "full",
+          "my_team_id"
+        ],
+        "title": "OpenEventOut",
+        "type": "object"
       },
       "ProfileIn": {
         "properties": {
@@ -1017,6 +1407,202 @@
           }
         },
         "title": "StartOut",
+        "type": "object"
+      },
+      "TeamIn": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "is_builder": {
+            "default": false,
+            "description": "Whether the leader will also build with Claude Code",
+            "title": "Is Builder",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 160,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "name"
+        ],
+        "title": "TeamIn",
+        "type": "object"
+      },
+      "TeamOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "event": {
+            "$ref": "#/components/schemas/EventBriefOut"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "leader_user_id": {
+            "format": "uuid",
+            "title": "Leader User Id",
+            "type": "string"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberOut"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "my_role": {
+            "description": "`viewer`: an event manager or admin who isn't on the team",
+            "enum": [
+              "leader",
+              "member",
+              "viewer"
+            ],
+            "title": "My Role",
+            "type": "string"
+          },
+          "my_user_id": {
+            "format": "uuid",
+            "title": "My User Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "permissions": {
+            "$ref": "#/components/schemas/TeamPermissionsOut"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TeamStatus"
+          },
+          "withdrawn_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn At"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "event",
+          "leader_user_id",
+          "members",
+          "my_user_id",
+          "my_role",
+          "permissions",
+          "created_at",
+          "withdrawn_at"
+        ],
+        "title": "TeamOut",
+        "type": "object"
+      },
+      "TeamPermissionsOut": {
+        "description": "What the person asking may do, so the page shows only what will work. The API checks\nevery action again.",
+        "properties": {
+          "changes_open": {
+            "description": "Registration is open (the event hasn't started)",
+            "title": "Changes Open",
+            "type": "boolean"
+          },
+          "edit_own_flag": {
+            "title": "Edit Own Flag",
+            "type": "boolean"
+          },
+          "leave": {
+            "title": "Leave",
+            "type": "boolean"
+          },
+          "manage": {
+            "description": "Leader actions: invite, remove, hand over, withdraw",
+            "title": "Manage",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "manage",
+          "edit_own_flag",
+          "leave",
+          "changes_open"
+        ],
+        "title": "TeamPermissionsOut",
+        "type": "object"
+      },
+      "TeamStatus": {
+        "enum": [
+          "pending",
+          "approved",
+          "withdrawn"
+        ],
+        "title": "TeamStatus",
+        "type": "string"
+      },
+      "TeamSummaryOut": {
+        "description": "A team you're on, for the list of your teams.",
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/EventBriefOut"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "my_role": {
+            "$ref": "#/components/schemas/MemberRole"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TeamStatus"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "event",
+          "my_role"
+        ],
+        "title": "TeamSummaryOut",
+        "type": "object"
+      },
+      "TokenIn": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "maxLength": 128,
+            "minLength": 16,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "TokenIn",
         "type": "object"
       },
       "UserOut": {
@@ -1810,6 +2396,663 @@
         "summary": "API and database health",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/teams": {
+      "post": {
+        "operationId": "register_api_teams_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Register a team for an event; you become its leader",
+        "tags": [
+          "teams"
+        ]
+      }
+    },
+    "/api/teams/invites/accept": {
+      "post": {
+        "operationId": "accept_api_teams_invites_accept_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Join a team with an invite or join link",
+        "tags": [
+          "teams"
+        ]
+      }
+    },
+    "/api/teams/invites/preview": {
+      "post": {
+        "operationId": "preview_api_teams_invites_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitePreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "What an invite or join link is for (no sign-in needed)",
+        "tags": [
+          "teams"
+        ]
+      }
+    },
+    "/api/teams/mine": {
+      "get": {
+        "operationId": "read_my_teams_api_teams_mine_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TeamSummaryOut"
+                  },
+                  "title": "Response Read My Teams Api Teams Mine Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "The teams you're on",
+        "tags": [
+          "teams"
+        ]
+      }
+    },
+    "/api/teams/open-events": {
+      "get": {
+        "operationId": "read_open_events_api_teams_open_events_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OpenEventOut"
+                  },
+                  "title": "Response Read Open Events Api Teams Open Events Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Events you can register a team for (not started yet), soonest first",
+        "tags": [
+          "teams"
+        ]
+      }
+    },
+    "/api/teams/{team_id}": {
+      "get": {
+        "operationId": "read_team_api_teams__team_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "A team, its members and their roles",
+        "tags": [
+          "teams"
+        ]
+      }
+    },
+    "/api/teams/{team_id}/invites": {
+      "get": {
+        "operationId": "read_invites_api_teams__team_id__invites_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open email invites and the join link (leader)",
+        "tags": [
+          "teams"
+        ]
+      },
+      "post": {
+        "operationId": "invite_by_email_api_teams__team_id__invites_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Invite someone by email (leader)",
+        "tags": [
+          "teams"
+        ]
+      }
+    },
+    "/api/teams/{team_id}/invites/{invite_id}": {
+      "delete": {
+        "operationId": "cancel_invite_api_teams__team_id__invites__invite_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "invite_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invite Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel an email invite (leader)",
+        "tags": [
+          "teams"
+        ]
+      }
+    },
+    "/api/teams/{team_id}/join-link": {
+      "delete": {
+        "operationId": "turn_off_join_link_api_teams__team_id__join_link_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Turn off the join link (leader)",
+        "tags": [
+          "teams"
+        ]
+      },
+      "post": {
+        "operationId": "make_join_link_api_teams__team_id__join_link_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinLinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Make a new join link (leader). The old one stops working",
+        "tags": [
+          "teams"
+        ]
+      }
+    },
+    "/api/teams/{team_id}/leader": {
+      "post": {
+        "operationId": "hand_over_api_teams__team_id__leader_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeaderIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hand leadership to another member (leader)",
+        "tags": [
+          "teams"
+        ]
+      }
+    },
+    "/api/teams/{team_id}/members/{user_id}": {
+      "delete": {
+        "operationId": "remove_api_teams__team_id__members__user_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberRemovedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Leave the team (your own id), or remove a member (leader)",
+        "tags": [
+          "teams"
+        ]
+      },
+      "patch": {
+        "operationId": "change_member_api_teams__team_id__members__user_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark a member as builder or participant (yourself, or anyone as leader)",
+        "tags": [
+          "teams"
+        ]
+      }
+    },
+    "/api/teams/{team_id}/withdraw": {
+      "post": {
+        "operationId": "withdraw_api_teams__team_id__withdraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Withdraw the team before the event (leader). Members are told by email",
+        "tags": [
+          "teams"
         ]
       }
     },

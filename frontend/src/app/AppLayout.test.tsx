@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axePage } from '../test/axe'
 import { THEME_STORAGE_KEY } from '../theme/theme'
 import { AppLayout, MAIN_CONTENT_ID, PATHFINDER_URL } from './AppLayout'
+import { UNTIL_SIGN_OUT_PREFIX } from './auth/session'
 import { callTo, CSRF, signedIn, signedOut, stubApi } from './auth/testing'
 
 function renderShell(path = '/') {
@@ -140,11 +141,16 @@ describe('<AppLayout> (the shell)', () => {
 
   it('signs out with the CSRF token and goes to the sign-in page', async () => {
     const api = stubApi(signedIn(), { 'POST /api/auth/sign-out': () => ({ body: signedOut }) })
+    localStorage.setItem(`${UNTIL_SIGN_OUT_PREFIX}pending-invite`, '{}')
+    localStorage.setItem(THEME_STORAGE_KEY, 'dark')
     const { router } = renderShell()
     await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
     expect(await screen.findByRole('heading', { name: 'Sign-in page' })).toBeInTheDocument()
     expect(router.state.location.state).toEqual({ signedOut: true })
     expect(callTo(api, '/api/auth/sign-out').headers.get('X-CSRF-Token')).toBe(CSRF)
+    // What belongs to the signed-in person goes; the theme stays.
+    expect(localStorage.getItem(`${UNTIL_SIGN_OUT_PREFIX}pending-invite`)).toBeNull()
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
   })
 
   it('says so after a sign-in replaced a different account', async () => {

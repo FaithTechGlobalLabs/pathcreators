@@ -155,6 +155,26 @@ export async function sendJson<T>(
   }
 }
 
+/**
+ * localStorage keys that start with this belong to whoever is using this browser and are
+ * removed when they sign out (`clearUntilSignOut`). A feature that keeps something that must
+ * not outlive the session names its key `${UNTIL_SIGN_OUT_PREFIX}<name>`.
+ */
+export const UNTIL_SIGN_OUT_PREFIX = 'pathcreators-until-sign-out:'
+
+export function clearUntilSignOut() {
+  try {
+    const keys: string[] = []
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i)
+      if (key?.startsWith(UNTIL_SIGN_OUT_PREFIX)) keys.push(key)
+    }
+    for (const key of keys) localStorage.removeItem(key)
+  } catch {
+    // Storage blocked: nothing was kept.
+  }
+}
+
 export function createQueryClient() {
   return new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 5_000 } } })
 }

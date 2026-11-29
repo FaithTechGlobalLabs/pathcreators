@@ -8,7 +8,13 @@ import { Button } from '../../components/ui/button'
 import { focusRing } from '../../components/ui/styles'
 import { SIGN_IN_PATH, signInPath } from './paths'
 import { primaryRole, roleLabel } from './roles'
-import { SESSION_QUERY_KEY, sendJson, useSession, type SessionState } from './session'
+import {
+  clearUntilSignOut,
+  SESSION_QUERY_KEY,
+  sendJson,
+  useSession,
+  type SessionState,
+} from './session'
 
 /** Header corner: who is signed in, with their role and a way to sign out; or a sign-in link. */
 export function UserMenu({ onNavigate }: { onNavigate?: () => void }) {
@@ -22,6 +28,7 @@ export function UserMenu({ onNavigate }: { onNavigate?: () => void }) {
         updateSession: false,
       }),
     onSuccess: async (signedOut) => {
+      clearUntilSignOut()
       onNavigate?.()
       // Leave the page first: a guarded page would otherwise send you to sign in by itself,
       // without the "You've signed out" note.

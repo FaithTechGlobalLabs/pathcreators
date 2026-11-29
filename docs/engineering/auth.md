@@ -20,8 +20,16 @@ Guards are FastAPI dependencies in `pathcreators.security.auth.dependencies`:
 - Every guard checks the CSRF token on POST, PUT, PATCH and DELETE. A public route that changes
   state adds `dependencies=[Depends(csrf_protect)]`.
 - Team roles (participant, builder, leader per event) come from an `EventRoleSource` that the
-  teams feature registers (`security/auth/roles.py`); event managers and admins are granted
-  with `python -m pathcreators.domain.users grant`.
+  teams feature registers (`domain/teams/roles.py`, hook in `security/auth/roles.py`); event
+  managers and admins are granted with `python -m pathcreators.domain.users grant`.
+  - Any team member is a `participant` of the event, and the team leader is also `leader`,
+    from the moment the team is registered.
+  - **`builder` needs an approved team.** A member marked as a builder only gets the
+    `builder` role once an event manager approves the team (E05.S4). On a pending team the
+    flag shows on the team page but grants nothing, so `require_event_role(Role.BUILDER)`
+    (installer, builder tokens, gateway access) refuses them. Any team role that unlocks
+    gateway access must follow the same rule.
+  - A withdrawn team gives nobody a role.
 - The web app's role hints only hide links. **The API is the authority**: check event scope in
   every endpoint (an event manager of one event sees the console, but may act only on theirs).
 

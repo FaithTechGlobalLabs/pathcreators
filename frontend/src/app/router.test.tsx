@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { makeTeam } from '../features/teams/testing'
 import { signedIn, signedOut, stubApi } from './auth/testing'
 import { buildRoutes } from './router'
 
@@ -31,9 +32,13 @@ describe('app routes (auto-registered from src/features/*/routes.tsx)', () => {
     expect(await screen.findByText('API: healthy · DB: connected')).toBeInTheDocument()
   })
 
-  it('team page renders registered sections', () => {
+  it('team page renders registered sections', async () => {
+    // The team page needs sign-in (E04.S3) and loads its team before the sections.
+    stubApi(signedIn(), {
+      'GET /api/teams/team-123': () => ({ body: makeTeam({ id: 'team-123' }) }),
+    })
     renderAt('/teams/team-123')
-    expect(screen.getByRole('heading', { name: 'Getting started' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Getting started' })).toBeInTheDocument()
   })
 
   it('console renders registered panels for an event manager', async () => {

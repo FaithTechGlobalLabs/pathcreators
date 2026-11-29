@@ -1,0 +1,9 @@
+Hello,
+
+Your team leader withdrew {{ team_name }} from {{ event_name }}, so you're no longer on a team for this event.
+
+If you still want to take part, you can join another team or register your own until the event starts:
+
+{{ link }}
+
+PathCreators, from FaithTech

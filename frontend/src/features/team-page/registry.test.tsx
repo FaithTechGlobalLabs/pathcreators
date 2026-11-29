@@ -1,9 +1,16 @@
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { renderWithQuery, stubFetch } from '../../test/utils'
+import { makeTeam } from '../teams/testing'
 
 import { collectSections, teamPageSections, type TeamPageSectionProps } from './registry'
 import { TeamPage } from './TeamPage'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 const Stub = ({ teamId }: TeamPageSectionProps) => <p>team {teamId}</p>
 
@@ -44,8 +51,9 @@ describe('team-page section registry', () => {
     expect(warn.mock.calls[0]?.[0]).toMatch(/bad\.tsx does not export `section`/)
   })
 
-  it('passes the team id from the URL to each section', () => {
-    render(
+  it('passes the team id from the URL to each section', async () => {
+    stubFetch(makeTeam({ id: 't-42' }))
+    renderWithQuery(
       <MemoryRouter initialEntries={['/teams/t-42']}>
         <Routes>
           <Route
@@ -57,6 +65,27 @@ describe('team-page section registry', () => {
         </Routes>
       </MemoryRouter>,
     )
-    expect(screen.getByText('team t-42')).toBeInTheDocument()
+    expect(await screen.findByText('team t-42')).toBeInTheDocument()
+  })
+
+  it('hides a section whose `visible` says no, heading included', async () => {
+    stubFetch(makeTeam({ id: 't-42' }))
+    const hidden = { id: 'h', title: 'Hidden', order: 1, Component: Stub, visible: () => false }
+    renderWithQuery(
+      <MemoryRouter initialEntries={['/teams/t-42']}>
+        <Routes>
+          <Route
+            path="/teams/:teamId"
+            element={
+              <TeamPage
+                sections={[{ id: 's', title: 'Shown', order: 0, Component: Stub }, hidden]}
+              />
+            }
+          />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('heading', { name: 'Shown' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Hidden' })).not.toBeInTheDocument()
   })
 })
