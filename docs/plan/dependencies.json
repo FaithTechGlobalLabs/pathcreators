@@ -712,14 +712,14 @@
         "domain-teams",
         "fe-events"
       ],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E05.S4.T1",
           "title": "Approval API (manual + auto-approve setting) emitting `team.approved`",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E05.S4.T2",
@@ -728,7 +728,7 @@
           "deps": [
             "E05.S4.T1"
           ],
-          "status": "todo"
+          "status": "done"
         }
       ]
     },

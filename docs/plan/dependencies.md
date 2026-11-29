@@ -272,8 +272,8 @@ flowchart LR
   classDef done fill:#2a9d8f,stroke:#1d6b62,color:#fff
   classDef run fill:#9ad1ff,stroke:#2c6ea3,color:#0f1b2d
   class E01_S1,E03_S1,E03_S2,E04_S1,E04_S2,E04_S3,E05_S4,E06_S1,E06_S2,E06_S3,E06_S6,E09_S1,E09_S2,E15_S2,E15_S3 crit
-  class E01_S1,E01_S2,E02_S1,E02_S2,E02_S3,E02_S4,E02_S5,E03_S1,E03_S2,E04_S1,E04_S2,E04_S3,E05_S1,E14_S3 done
-  class E05_S2,E05_S4,E06_S2,E07_S1 run
+  class E01_S1,E01_S2,E02_S1,E02_S2,E02_S3,E02_S4,E02_S5,E03_S1,E03_S2,E04_S1,E04_S2,E04_S3,E05_S1,E05_S4,E14_S3 done
+  class E05_S2,E06_S2,E07_S1 run
 ```
 
 ### Epic dependency overview
@@ -452,7 +452,7 @@ These pairs are independent by dependency, so they *could* be dispatched togethe
 | [E02.S5](./epics/E02-proven-foundations.md) Go / no-go on the architecture (M0) | S1 | 4 | E02.S1, E02.S2, E02.S3, E02.S4 | docs-requirements | 0.5 | 0.5 | done |
 | [E04.S2](./epics/E04-events-and-teams.md) An event manager sets up an event | S1 | 5 | E04.S1 | domain-events, be-audit, fe-events | 5 | 58.5 | done |
 | [E04.S3](./epics/E04-events-and-teams.md) A leader forms a team and invites membe… | S1 | 6 | E04.S2 | domain-teams, fe-team-page-shell | 6 | 53.5 | done |
-| [E05.S4](./epics/E05-teams-arrive-prepared.md) The event manager approves teams | S2 | 7 | E04.S3 | domain-teams, fe-events | 1.5 | 47.5 | running |
+| [E05.S4](./epics/E05-teams-arrive-prepared.md) The event manager approves teams | S2 | 7 | E04.S3 | domain-teams, fe-events | 1.5 | 47.5 | done |
 | [E05.S1](./epics/E05-teams-arrive-prepared.md) I complete my intake | S2 | 7 | E04.S3 | domain-intake, fe-intake | 3 | 34.5 | done |
 | [E06.S1](./epics/E06-build-with-claude.md) A builder signs in from the terminal | S2 | 8 | E05.S4 | be-device-auth, cli-core | 7 | 46 | todo |
 | [E07.S1](./epics/E07-teams-ship-their-app.md) An approved team gets its environment a… | S3 | 8 | E01.S2, E02.S3, E04.S3 | orchestrator-core, int-k8s, helm-team | 11.5 | 41.5 | running |

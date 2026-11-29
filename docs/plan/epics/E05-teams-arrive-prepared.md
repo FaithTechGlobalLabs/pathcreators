@@ -103,5 +103,5 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [~] **E05.S4.T1** Approval API (manual + auto-approve setting) emitting `team.approved` · 1d · deps: —
-- [ ] **E05.S4.T2** Frontend: approve/reject on the event's team list · 0.5d · deps: E05.S4.T1
+- [x] **E05.S4.T1** Approval API (manual + auto-approve setting) emitting `team.approved` · 1d · deps: —
+- [x] **E05.S4.T2** Frontend: approve/reject on the event's team list · 0.5d · deps: E05.S4.T1
