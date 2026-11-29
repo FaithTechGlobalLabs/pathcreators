@@ -17,7 +17,13 @@ class TeamRepoSettings(ModuleSettings):
     """The same registry as the cluster names it, if different (the k3d registry locally:
     ``k3d-pc-e01s2-registry:5000/teams``)."""
     team_repo_apps_domain: str = "apps.pathcreators.localtest.me"
-    """Team apps live at ``<team>.<event>.<this>`` (ADR-005); set to ``apps.<zone>``."""
+    """Team apps live at ``<team>.<event>.<this>`` (ADR-005); set to ``apps.<zone>``. Only the
+    fallback for ``PC_APP_HOST``: the ``web_address`` part claims the real hostname under
+    ``team_namespace_apps_domain`` (keep both the same)."""
+    team_repo_api_url: str | None = None
+    """PathCreators' public address for ``PC_API_URL`` (where workflows report deploys, E07.S4).
+    Unset: ``auth_public_base_url``, where people open the web app (the API is on the same
+    host)."""
     team_repo_kubernetes_api_url: str | None = None
     """The Kubernetes API address GitHub's runners use in ``PC_KUBECONFIG``. Unset: the
     address the orchestrator itself uses (fine locally; in a cluster that is an internal

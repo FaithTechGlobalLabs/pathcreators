@@ -7,6 +7,12 @@ code path (or concurrent edit) can store an event that breaks them.
 
 ``miro_mode`` (E08.S1) picks the Miro board model for the event's teams.
 
+``slug`` (E07.S4) names the event in team app hostnames (``<team>.<slug>.apps.<zone>``). It is
+unique: a database trigger (migration ``099e187d890c``) makes it from the name (or the base the
+service passes) and adds ``-2``, ``-3``… on a collision, under an advisory lock so concurrent
+inserts can't both take one. It follows renames only until a team environment exists, and the
+trigger refuses any change once AI access has opened.
+
 ``skill_version``, ``close_policy`` and a stored ``status`` arrive with the stories that use
 them (E09, E13, EVT-03). Until then the status is worked out from the times (``service.py``).
 
@@ -25,6 +31,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
+    FetchedValue,
     ForeignKey,
     Integer,
     String,
@@ -36,6 +43,8 @@ from pathcreators.db.base import Base, Timestamps, UUIDPrimaryKey
 
 NAME_MAX_LENGTH = 120
 TIMEZONE_MAX_LENGTH = 64
+SLUG_MAX_LENGTH = 40
+SLUG_BASE_LENGTH = 30
 
 
 class Event(UUIDPrimaryKey, Timestamps, Base):
@@ -64,6 +73,10 @@ class Event(UUIDPrimaryKey, Timestamps, Base):
     )
 
     name: Mapped[str] = mapped_column(String(NAME_MAX_LENGTH))
+    slug: Mapped[str] = mapped_column(
+        String(SLUG_MAX_LENGTH), unique=True, server_default=FetchedValue()
+    )
+    """One DNS label, unique across events (see the module docstring). Read-only in the API."""
     timezone: Mapped[str] = mapped_column(String(TIMEZONE_MAX_LENGTH))
     """IANA zone the event happens in, e.g. ``Asia/Beirut``. Times are entered and shown in it."""
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

@@ -1,9 +1,12 @@
 # Team namespace template (ADR-005). Sizes are configuration (NFR-07).
 #
-#   mode: team     one team's namespace and everything in it (needs team.*)
+#   mode: team     one team's namespace and everything in it (needs team.*), plus its web
+#                  address (an HTTPRoute) when route.host is set
+#   mode: event    once per event: the wildcard certificate *.<event>.apps.<zone> and the
+#                  ListenerSet that serves it on the shared Gateway (needs event.*)
 #   mode: cluster  once per cluster: the admission policies for team namespaces and for the
 #                  orchestrator, and the least-privilege RBAC (team-deploy, team-admin,
-#                  orchestrator ClusterRoles) that team namespaces bind to
+#                  orchestrator ClusterRoles, the listeners Role) that the others rely on
 #
 # The orchestrator does not run Helm: it renders the same objects in code and applies them
 # with server-side apply. Keep both in step: backend/tests/unit/orchestrator/test_team_namespace.py
@@ -37,6 +40,32 @@ container:
   defaultRequest: { cpu: 50m, memory: 128Mi }
   defaultLimit: { cpu: 500m, memory: 256Mi }
   max: { cpu: "1", memory: 512Mi }
+
+# The team's web address (HOST-02, E07.S4): HTTPRoute "web" for <team>.<event>.apps.<zone>
+# to Service web:80, on its event's listener (<listeners.prefix><team.eventId without dashes>).
+# Not rendered while host is empty. The route is the platform's: the deploy identity can't
+# change it, so a team can't claim another address.
+route:
+  host: ""      # e.g. lumen.bn1.apps.<zone>
+
+# mode=event: one event's TLS entry point (ADR-005 "URL and TLS"). A wildcard certificate covers
+# one label, so *.apps.<zone> can't serve lumen.bn1.apps.<zone>: each event gets its own,
+# *.<slug>.<listeners.appsDomain>, named <listeners.prefix><id without dashes>.
+event:
+  id: ""        # the event's UUID: only namespaces labelled with it may attach routes
+  slug: ""      # the event's slug (unique, one DNS label)
+
+# The shared Gateway (ADR-012) and the per-event listeners next to it. The Gateway accepts
+# ListenerSets from its own namespace only (platform-gateway chart: allowedListeners). In
+# mode=cluster these are also the listeners policy's parameters: what the orchestrator may
+# write there.
+listeners:
+  namespace: pathcreators-gateway
+  gateway: pathcreators
+  prefix: apps-
+  appsDomain: apps.pathcreators.localtest.me  # apps.<zone>
+  issuers: [letsencrypt]                      # ClusterIssuers per-event certificates may use
+  issuer: letsencrypt                         # the one mode=event uses (local: pathcreators-local-ca)
 
 # Only the shared Envoy proxies may connect in (ADR-012).
 gateway:

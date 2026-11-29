@@ -21,7 +21,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from pathcreators.domain import audit
@@ -32,7 +32,7 @@ from pathcreators.domain.events.capacity import (
     get_capacity_provider,
     peak_factor,
 )
-from pathcreators.domain.events.models import Event
+from pathcreators.domain.events.models import SLUG_BASE_LENGTH, Event
 from pathcreators.domain.events.validation import (
     EventDraft,
     api_field,
@@ -141,6 +141,26 @@ def _audit_fields(draft: EventDraft) -> dict[str, Any]:
     return {api_field(k): _audit_value(v) for k, v in dataclasses.asdict(draft).items()}
 
 
+def slug_base(name: str) -> str:
+    """The event's name as one DNS label (ASCII, lower case); the database adds ``-2``… on a
+    collision (migration ``099e187d890c``)."""
+    from pathcreators.orchestrator.state.names import slug
+
+    return slug(name, SLUG_BASE_LENGTH) or "event"
+
+
+async def _slug_may_follow_name(db: AsyncSession, event: Event, now: datetime) -> bool:
+    """A rename changes the slug only while nothing has been handed out under it: before AI
+    access opens and before any team environment (web address) exists."""
+    if now >= event.window_opens_at:
+        return False
+    handed_out = await db.scalar(
+        text("SELECT EXISTS (SELECT 1 FROM team_environments WHERE event_id = :id)"),
+        {"id": event.id},
+    )
+    return not handed_out
+
+
 async def create_event(
     db: AsyncSession, draft: EventDraft, *, actor_id: uuid.UUID, now: datetime
 ) -> Event:
@@ -149,7 +169,12 @@ async def create_event(
     problems = validate(draft, now)
     if problems:
         raise EventValidationError(problems)
-    event = Event(id=uuid.uuid4(), created_by_user_id=actor_id, **dataclasses.asdict(draft))
+    event = Event(
+        id=uuid.uuid4(),
+        created_by_user_id=actor_id,
+        slug=slug_base(draft.name),  # the database makes it unique
+        **dataclasses.asdict(draft),
+    )
     db.add(event)
     await audit.record(
         db,
@@ -204,6 +229,8 @@ async def update_event(
         raise EventValidationError(problems)
     for name, (_, new) in changed.items():
         setattr(event, name, new)
+    if "name" in changed and await _slug_may_follow_name(db, event, now):
+        event.slug = slug_base(merged.name)
     diff = {
         api_field(name): {"from": _audit_value(old), "to": _audit_value(new)}
         for name, (old, new) in changed.items()

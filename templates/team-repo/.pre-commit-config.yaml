@@ -1,0 +1,13 @@
+# Optional: check for passwords and keys on your laptop, before every commit (GIT-08). The
+# deploy runs the same check (deploy/check-secrets.sh); this only catches a mistake earlier,
+# before it reaches GitHub. To switch it on, once per computer:
+#
+#   pip install pre-commit
+#   pre-commit install
+#
+# The hook is pinned to a commit; the comment says which gitleaks release it is.
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e # frozen: v8.30.1
+    hooks:
+      - id: gitleaks

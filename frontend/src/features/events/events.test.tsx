@@ -74,6 +74,7 @@ function makeEvent(overrides: Partial<EventItem> = {}): EventItem {
   return {
     id: 'ev-1',
     name: 'Build Night Beirut',
+    slug: 'build-night-beirut',
     timezone: 'Asia/Beirut',
     starts_at: '2030-03-10T16:00:00Z',
     ends_at: '2030-03-10T22:00:00Z',

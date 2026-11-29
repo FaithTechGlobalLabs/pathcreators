@@ -79,6 +79,10 @@ class TeamEnvironment(UUIDPrimaryKey, Timestamps, Base):
             name="known_maintenance_action",
         ),
         Index("ix_team_environments_event_id_state", "event_id", "state"),
+        # One team per web address within an event (E07.S4); the reconciler claims app_host
+        # first and takes a numbered team label on a collision.
+        UniqueConstraint("event_id", "app_host", name="uq_team_environments_event_app_host"),
+        UniqueConstraint("event_id", "app_url", name="uq_team_environments_event_app_url"),
     )
 
     team_id: Mapped[uuid.UUID] = mapped_column(
@@ -101,6 +105,11 @@ class TeamEnvironment(UUIDPrimaryKey, Timestamps, Base):
     )
     repo_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     app_url: Mapped[str | None] = mapped_column(String(300))
+    """The team's public address, set by the ``web_address`` part once the Gateway serves it."""
+    app_host: Mapped[str | None] = mapped_column(String(253))
+    """The hostname the ``web_address`` part claimed for the team (``<team>.<event
+    slug>.apps.<zone>``), unique within the event. Kept across retries; the repository's
+    ``PC_APP_HOST``."""
 
     database_size_limit_mb: Mapped[int | None] = mapped_column(Integer)
     """This team's limit, if not the default (``teams_database_size_limit_mb``)."""

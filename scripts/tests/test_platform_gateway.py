@@ -53,6 +53,12 @@ def test_platform_listeners_admit_only_platform_routes_and_apps_only_team_routes
     assert listeners["http"]["allowedRoutes"]["namespaces"]["from"] == "Same"
 
 
+def test_per_event_listener_sets_attach_only_from_the_gateways_namespace() -> None:
+    gateway = by_kind(render(), "Gateway")["pathcreators"]
+    # E07.S4 / ADR-005: each event's ListenerSet lives next to the Gateway, nowhere else.
+    assert gateway["spec"]["allowedListeners"] == {"namespaces": {"from": "Same"}}
+
+
 def test_certificates_cover_the_zone_and_team_apps() -> None:
     certs = by_kind(render(), "Certificate")
     assert certs["pathcreators-wildcard"]["spec"]["dnsNames"] == [ZONE, f"*.{ZONE}"]

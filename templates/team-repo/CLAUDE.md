@@ -16,10 +16,12 @@ software for the first time. Explain what you change and why, in plain words, an
 
 ## How it goes live
 
-Every push to `main` runs `.github/workflows/deploy.yml`: it builds the image from the
-`Dockerfile`, pushes it, and runs `deploy/deploy.sh`, which updates the Deployment `web` in the
-team's own Kubernetes namespace and waits until it is running. The team's web address is in the
-Actions variable `PC_APP_HOST`.
+Every push to `main` runs `.github/workflows/deploy.yml`: it reports the start to
+PathCreators (`deploy/report.sh`), scans the code for secrets (`deploy/check-secrets.sh`,
+gitleaks), builds the image from the `Dockerfile`, pushes it, runs `deploy/deploy.sh`, which
+updates the Deployment `web` in the team's own Kubernetes namespace and waits until it is
+running, and reports the outcome. The team page shows the status. The team's web address is in
+the Actions variable `PC_APP_HOST`; HTTPS and the address itself are set up by PathCreators.
 
 Rules the platform enforces (a deploy that breaks them fails):
 
@@ -40,5 +42,9 @@ Rules the platform enforces (a deploy that breaks them fails):
 ## Never
 
 - Commit passwords, tokens, keys, a `.env` file or a kubeconfig. The deploy settings live in
-  GitHub (Actions secrets and variables) and Kubernetes, never in this repository.
+  GitHub (Actions secrets and variables) and Kubernetes, never in this repository. The deploy
+  stops if the secret scan finds one. Mark a genuine false alarm with a `gitleaks:allow`
+  comment on that line, never by weakening the scan.
+- Remove `id-token: write` from the workflow: it is how the deploy tells PathCreators which
+  repository it is, without any stored password.
 - Print `PC_KUBECONFIG` or `DATABASE_URL` in logs.

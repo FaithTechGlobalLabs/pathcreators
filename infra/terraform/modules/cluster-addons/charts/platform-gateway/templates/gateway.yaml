@@ -47,6 +47,11 @@ spec:
 # pathcreators-system; the apps listener only from namespaces labelled
 # pathcreators.io/team-routes=allowed (team namespaces, E07), so a team can never claim a
 # platform hostname.
+#
+# Each event's HTTPS listener for *.<event>.apps.<zone> is a ListenerSet the orchestrator adds
+# (ADR-005 "URL and TLS", E07.S4), so this Gateway is never edited per event. Only ListenerSets
+# in this Gateway's own namespace may attach; teams can't create objects here, and an admission
+# policy limits what the orchestrator may write here (infra/helm/team-namespace, mode=cluster).
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
@@ -54,6 +59,8 @@ metadata:
   namespace: {{ .Release.Namespace }}
 spec:
   gatewayClassName: {{ .Values.gatewayName }}
+  allowedListeners:
+    namespaces: { from: Same }
   listeners:
     - name: http
       protocol: HTTP

@@ -889,6 +889,89 @@
         "title": "DeletionIn",
         "type": "object"
       },
+      "DeploymentOut": {
+        "properties": {
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor"
+          },
+          "commit_sha": {
+            "title": "Commit Sha",
+            "type": "string"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "log_url": {
+            "title": "Log Url",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "short_sha": {
+            "title": "Short Sha",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "in_progress",
+              "succeeded",
+              "failed",
+              "stalled"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "commit_sha",
+          "short_sha",
+          "status",
+          "started_at",
+          "finished_at",
+          "log_url",
+          "actor",
+          "message"
+        ],
+        "title": "DeploymentOut",
+        "type": "object"
+      },
       "DeviceCodeOut": {
         "description": "RFC 8628 \u00a73.2 device authorization response.",
         "properties": {
@@ -1391,6 +1474,11 @@
             "title": "Name",
             "type": "string"
           },
+          "slug": {
+            "description": "The event in team web addresses (<team>.<slug>.apps.<zone>); read-only",
+            "title": "Slug",
+            "type": "string"
+          },
           "spend_cap_usd": {
             "title": "Spend Cap Usd",
             "type": "integer"
@@ -1426,6 +1514,7 @@
         "required": [
           "id",
           "name",
+          "slug",
           "timezone",
           "starts_at",
           "ends_at",
@@ -3838,6 +3927,74 @@
         "title": "TeamChoiceOut",
         "type": "object"
       },
+      "TeamDeploymentsOut": {
+        "properties": {
+          "app_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Url"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeploymentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "live": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeploymentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/DeploymentOut"
+            },
+            "title": "Recent",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "no_address",
+              "never_deployed",
+              "deploying",
+              "live",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "state",
+          "app_url",
+          "live",
+          "latest",
+          "recent"
+        ],
+        "title": "TeamDeploymentsOut",
+        "type": "object"
+      },
       "TeamEnvironmentOut": {
         "properties": {
           "database_name": {
@@ -5545,6 +5702,49 @@
         "summary": "The public key that signs Creator releases (to check a download by hand)",
         "tags": [
           "creator"
+        ]
+      }
+    },
+    "/api/deployments/teams/{team_id}": {
+      "get": {
+        "operationId": "team_deployments_api_deployments_teams__team_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamDeploymentsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Team Deployments",
+        "tags": [
+          "deployments"
         ]
       }
     },

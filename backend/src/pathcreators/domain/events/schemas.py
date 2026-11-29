@@ -208,6 +208,9 @@ class CapacityOut(BaseModel):
 class EventOut(BaseModel):
     id: uuid.UUID
     name: str
+    slug: str = Field(
+        description="The event in team web addresses (<team>.<slug>.apps.<zone>); read-only"
+    )
     timezone: str
     starts_at: datetime
     ends_at: datetime
@@ -236,6 +239,7 @@ class EventOut(BaseModel):
         return cls(
             id=event.id,
             name=event.name,
+            slug=event.slug,
             timezone=event.timezone,
             starts_at=event.starts_at,
             ends_at=event.ends_at,

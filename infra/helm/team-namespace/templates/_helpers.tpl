@@ -5,8 +5,8 @@ app.kubernetes.io/managed-by: {{ .Values.managedBy | quote }}
 {{- end }}
 
 {{- define "team.mode" -}}
-{{- if not (has .Values.mode (list "team" "cluster")) -}}
-{{- fail (printf "mode must be team or cluster, not %q" .Values.mode) -}}
+{{- if not (has .Values.mode (list "team" "event" "cluster")) -}}
+{{- fail (printf "mode must be team, event or cluster, not %q" .Values.mode) -}}
 {{- end -}}
 {{- .Values.mode -}}
 {{- end }}

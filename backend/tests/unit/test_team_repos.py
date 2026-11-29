@@ -34,6 +34,7 @@ from pathcreators.integrations.github.webhooks import (
 )
 from pathcreators.integrations.kubernetes.fake import FakeKubernetesApi
 from pathcreators.orchestrator.framework import EnvironmentSpec
+from pathcreators.settings import get_settings
 from pathcreators.team_repos.models import TeamRepository
 from pathcreators.team_repos.names import RepoNameError, clean_name, suggest_name, with_suffix
 from pathcreators.team_repos.registry import (
@@ -137,6 +138,29 @@ def test_deploy_variables_for_the_local_registry() -> None:
     assert values["PC_IMAGE_PULL"] == "k3d-pc-e01s2-registry:5000/teams/bn1-lumen"
 
 
+def test_deploy_variables_carry_the_claimed_address_and_where_to_report(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """E07.S4: PC_APP_HOST is the hostname the web_address part claimed (a numbered team label
+    on a collision), PC_API_URL is PathCreators' public address."""
+    monkeypatch.setenv("PATHCREATORS_AUTH_PUBLIC_BASE_URL", "https://pathcreators.example.org/")
+    get_settings.cache_clear()
+    try:
+        settings = TeamRepoSettings(team_repo_apps_domain="apps.example.test")
+        values = deploy_variables(
+            settings, org="x", repo="r", spec=spec(), host="lumen-2.bn1.apps.example.test"
+        )
+        assert values["PC_APP_HOST"] == "lumen-2.bn1.apps.example.test"
+        assert values["PC_API_URL"] == "https://pathcreators.example.org"
+        assert set(values) == set(VARIABLES)
+        override = TeamRepoSettings(team_repo_api_url="https://api.example.org")
+        assert deploy_variables(override, org="x", repo="r", spec=spec())["PC_API_URL"] == (
+            "https://api.example.org"
+        )
+    finally:
+        get_settings.cache_clear()
+
+
 # --- webhooks -----------------------------------------------------------------------------------
 
 
@@ -223,7 +247,14 @@ def test_the_workflow_reads_exactly_what_the_platform_writes() -> None:
     text = (TEMPLATE / ".github/workflows/deploy.yml").read_text()
     workflow = yaml.safe_load(text)
     assert workflow[True]["push"]["branches"] == ["main"]  # "on:" parses as True
-    assert workflow["permissions"] == {"contents": "read", "packages": "write"}
+    assert workflow["permissions"] == {"contents": "read"}
+    # Only the deploy job may push its package and ask for an identity token (the deploy-status
+    # report proves which repository it is, E07.S4, ADR-014).
+    assert workflow["jobs"]["deploy"]["permissions"] == {
+        "contents": "read",
+        "packages": "write",
+        "id-token": "write",
+    }
     secrets = set(re.findall(r"secrets\.([A-Z_]+)", text)) - {"GITHUB_TOKEN"}
     variables = set(re.findall(r"vars\.([A-Z_]+)", text))
     assert secrets == {SECRET_KUBECONFIG}

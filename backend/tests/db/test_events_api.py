@@ -193,6 +193,18 @@ async def test_edit_changes_only_what_was_sent(auth: AuthHarness) -> None:
     }
 
 
+async def test_the_slug_is_shown_unique_and_read_only(auth: AuthHarness) -> None:
+    """E07.S4: the event in team web addresses; made by the platform, never set by people."""
+    await _sign_in_as(auth, "sam@example.org", Role.EVENT_MANAGER)
+    first = await _create(auth, name="Build Night Beirut")
+    second = await _create(auth, name="Build Night: Beirut")
+    assert (first["slug"], second["slug"]) == ("build-night-beirut", "build-night-beirut-2")
+    response = await _send(auth, "PATCH", f"/api/events/{first['id']}", {"slug": "mine"})
+    assert response.status_code == 422
+    renamed = await _send(auth, "PATCH", f"/api/events/{first['id']}", {"name": "Amman"})
+    assert renamed.json()["slug"] == "amman"  # follows the name until anything is handed out
+
+
 async def test_an_edit_that_changes_nothing_writes_nothing(auth: AuthHarness) -> None:
     await _sign_in_as(auth, "sam@example.org", Role.EVENT_MANAGER)
     event = await _create(auth)

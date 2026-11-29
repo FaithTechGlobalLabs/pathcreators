@@ -33,4 +33,14 @@ image="${PC_IMAGE_PULL:-$PC_IMAGE}@$digest"
 echo "Deploying $image"
 export IMAGE="$image" TEAM_NAME="$PC_TEAM"
 envsubst '${IMAGE} ${TEAM_NAME}' <deploy/k8s/app.yaml | k apply -f -
-k rollout status deployment/web --timeout=180s
+if ! k rollout status deployment/web --timeout=180s; then
+  # Show why, so you (or Claude) can fix it: what the app printed, and what Kubernetes says.
+  echo "::error::Your app didn't start. Below: the last lines it printed, then the cluster's notes."
+  echo "::group::What your app printed"
+  k logs deployment/web --tail=40 --all-containers 2>&1 || true
+  echo "::endgroup::"
+  echo "::group::What Kubernetes says"
+  k get events --sort-by=.lastTimestamp 2>&1 | tail -n 15 || true
+  echo "::endgroup::"
+  exit 1
+fi

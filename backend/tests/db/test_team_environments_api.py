@@ -4,7 +4,7 @@ and that every action reaches the orchestrator and the audit log (PROV-03, OPS-0
 from __future__ import annotations
 
 import uuid
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Iterator, Sequence
 from typing import Any
 
 import pytest
@@ -42,12 +42,20 @@ def database(auth: AuthHarness) -> Database:
     return db
 
 
+def with_web_address(reconcilers: Sequence[Scripted]) -> list[Scripted]:
+    """Every registered part has a row, so the orchestrator must run each: the web address
+    (E07.S4) succeeds here, it isn't what these tests are about."""
+    if any(r.part == "web_address" for r in reconcilers):
+        return list(reconcilers)
+    return [*reconcilers, Scripted("web_address", ("namespace",))]
+
+
 def attach(auth: AuthHarness, *reconcilers: Scripted) -> Orchestrator:
     """Run an orchestrator with scripted parts in the app (the lifespan leaves it off)."""
     orch = Orchestrator(
         database(auth),
         RecordingRunner(),
-        reconcilers,
+        with_web_address(reconcilers),
         OrchestratorSettings(orchestrator_max_attempts=1),
         clock=Clock(),
     )
@@ -102,7 +110,8 @@ async def test_manager_provisions_retries_and_reprovisions(auth: AuthHarness) ->
     started = await call(client, "POST", f"/api/team-environments/teams/{team_id}/provision")
     assert started.status_code == 200, started.text
     assert started.json()["state"] == "approved"
-    assert [p["part"] for p in started.json()["parts"]] == ["namespace", "database"]
+    # Every registered part gets a row (web_address: E07.S4); this test scripts two of them.
+    assert [p["part"] for p in started.json()["parts"]] == ["namespace", "database", "web_address"]
 
     await orch.reconcile_team(team_id)  # the job; max 1 attempt, so the database fails
     listing = (await call(client, "GET", f"/api/team-environments/events/{event_id}")).json()
@@ -220,7 +229,7 @@ async def test_requests_are_recorded_for_the_worker(auth: AuthHarness) -> None:
     worker = Orchestrator(
         database(auth),
         RecordingRunner(),
-        [Scripted("namespace"), Scripted("database", ("namespace",))],
+        with_web_address([Scripted("namespace"), Scripted("database", ("namespace",))]),
         OrchestratorSettings(),
         clock=Clock(),
     )

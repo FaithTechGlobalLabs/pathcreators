@@ -2,6 +2,7 @@
 {{- $deploy := printf "%steam-deploy" .Values.rbac.prefix }}
 {{- $admin := printf "%steam-admin" .Values.rbac.prefix }}
 {{- $orch := printf "%sorchestrator" .Values.rbac.prefix }}
+{{- $listeners := printf "%sorchestrator-listeners" .Values.rbac.prefix }}
 # The deploy identity's rights, bound per team namespace (RoleBinding "deploy").
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -58,6 +59,10 @@ rules:
     resources: [serviceaccounts/token]
     resourceNames: [deploy]
     verbs: [create]
+  # The team's route on its event's listener (E07.S4). The deploy identity has no such right.
+  - apiGroups: [gateway.networking.k8s.io]
+    resources: [httproutes]
+    verbs: [get, list, watch, create, update, patch, delete]
 ---
 # Cluster-wide, the orchestrator may only manage namespaces, create RoleBindings and bind the
 # two roles above (the orchestrator-scope policy confines all of it to team namespaces), and
@@ -82,6 +87,37 @@ rules:
   - apiGroups: [admissionregistration.k8s.io]
     resources: [validatingadmissionpolicies, validatingadmissionpolicybindings]
     verbs: [get]
+---
+# Each event's ListenerSet and wildcard Certificate in the shared Gateway's namespace (E07.S4,
+# ADR-005): server-side apply and read back, never list, update or delete. The scope policy
+# allows only these two kinds there, and the listeners policy only per-event ones.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $listeners }}
+  namespace: {{ .Values.listeners.namespace }}
+  labels:
+    {{- include "team.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [gateway.networking.k8s.io]
+    resources: [listenersets]
+    verbs: [get, create, patch]
+  - apiGroups: [cert-manager.io]
+    resources: [certificates]
+    verbs: [get, create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $listeners }}
+  namespace: {{ .Values.listeners.namespace }}
+  labels:
+    {{- include "team.labels" . | nindent 4 }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Values.orchestrator.serviceAccount }}
+    namespace: {{ .Values.orchestrator.namespace }}
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ $listeners }} }
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding

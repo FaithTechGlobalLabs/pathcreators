@@ -18,6 +18,7 @@ with your idea.
 | `Dockerfile` | How your app is packaged to run on the internet. |
 | `deploy/` | How it goes live. You don't need to touch this. |
 | `.github/workflows/deploy.yml` | Runs on every push to `main` and puts your app live. |
+| `.pre-commit-config.yaml` | Optional: checks for passwords and keys before each commit. |
 
 ## Make a change and see it live
 
@@ -25,8 +26,16 @@ with your idea.
    our team members".
 2. Try it on your laptop (see below).
 3. Commit and push to `main`. Ask Claude: "commit and push my changes".
-4. Watch it go live under the **Actions** tab of this repository on GitHub. When the run is
-   green, your change is on your team's web address (your team page on PathCreators shows it).
+4. Watch it go live. Your team page on PathCreators shows **Deploying…**, then **Live** with
+   a link to your web address, within a few minutes. The **Actions** tab of this repository on
+   GitHub shows every step, if you want the details.
+
+What a deploy does, in order: it checks the code for passwords and keys, builds your app,
+puts it live, and tells PathCreators how it went.
+
+To deploy `main` again without a new push (say, after a failure that wasn't the code's fault),
+open the **Actions** tab on GitHub, pick **deploy** and press **Run workflow**. It deploys
+`main` as it is now and shows on your team page like any other deploy.
 
 ## Try it on your laptop
 
@@ -49,10 +58,39 @@ variable. PathCreators puts it there for you; it is never written in this reposi
 - Don't copy passwords or keys into the code, and don't commit a `.env` file. GitHub and
   PathCreators keep them safe for you.
 
+## Keep passwords and keys out of the code
+
+Every deploy first checks the new commits for passwords, tokens and keys
+(`deploy/check-secrets.sh`, using [gitleaks](https://github.com/gitleaks/gitleaks) with its own
+rules) and stops if it finds one. You can check your files yourself with
+`deploy/check-secrets.sh` (it needs Docker).
+
+To catch a mistake before it even leaves your laptop, switch on the check for every commit,
+once per computer:
+
+```
+pip install pre-commit
+pre-commit install
+```
+
+The settings your app and its deploy need are never in this repository. They are kept by
+GitHub and PathCreators and handed over when needed, by name:
+
+| Name | Where it lives | What it is |
+| --- | --- | --- |
+| `DATABASE_URL` | Your app's environment, on the internet | Your team's database address |
+| `PC_KUBECONFIG` | GitHub: Actions secret | Lets the deploy update your app, and nothing else |
+| `PC_IMAGE`, `PC_IMAGE_PULL` | GitHub: Actions variables | Where your packaged app is stored |
+| `PC_TEAM`, `PC_APP_HOST` | GitHub: Actions variables | Your team's short name and web address |
+| `PC_API_URL` | GitHub: Actions variable | PathCreators' address, to report each deploy |
+
 ## When something goes wrong
 
-- **The Actions run is red.** Open it and read the step that failed. Ask Claude: "my deploy
-  failed, here is the error", and paste it.
+- **Your team page says the deploy failed.** Open the run (the **See what happened** link)
+  and read the step that failed. Ask Claude: "my deploy failed, here is the error", and paste
+  it. If your app didn't start, the step shows what it printed.
+- **"A password, token or key is in your code".** Take it out of that file and tell whoever
+  made it, so they can replace it: it stays in the repository's history.
 - **The page shows "database unavailable".** Your app is running, but it can't reach the
   database. Ask your event manager for help from your team page.
 - **Stuck?** Use **Get help** on your team page. A person will help.

@@ -97,7 +97,7 @@ log = structlog.get_logger(__name__)
 ACTOR = audit.Actor.system("team-repos")
 DEPLOY_SERVICE_ACCOUNT = "deploy"
 SECRET_KUBECONFIG = "PC_KUBECONFIG"  # noqa: S105  (the secret's name, not a value)
-VARIABLES = ("PC_IMAGE", "PC_IMAGE_PULL", "PC_TEAM", "PC_NAMESPACE", "PC_APP_HOST")
+VARIABLES = ("PC_IMAGE", "PC_IMAGE_PULL", "PC_TEAM", "PC_NAMESPACE", "PC_APP_HOST", "PC_API_URL")
 """The Actions variables the template's workflow reads (checked by a test against it)."""
 MAX_NAME_TRIES = 9
 REMOVAL_BACKOFF_BASE = timedelta(minutes=15)
@@ -115,16 +115,32 @@ def utcnow() -> datetime:
 
 
 def app_host(settings: TeamRepoSettings, *, event_name: str, team_name: str) -> str:
-    """``<team>.<event>.<apps domain>`` (ADR-005 "URL and TLS")."""
+    """``<team>.<event>.<apps domain>`` (ADR-005 "URL and TLS"): only a fallback. The real
+    hostname is the one the ``web_address`` part claimed (``team_environments.app_host``, with
+    the event's unique slug and a numbered team label on a collision, E07.S4)."""
     team = slug(team_name, 30) or "team"
     event = slug(event_name, 30) or "event"
     return f"{team}.{event}.{settings.team_repo_apps_domain}"
 
 
+def api_url(settings: TeamRepoSettings) -> str:
+    """PathCreators' public address, where the workflow reports deploys (``PC_API_URL``)."""
+    from pathcreators.security.auth.settings import AuthSettings
+
+    url = settings.team_repo_api_url or get_settings(AuthSettings).auth_public_base_url
+    return url.rstrip("/")
+
+
 def deploy_variables(
-    settings: TeamRepoSettings, *, org: str, repo: str, spec: EnvironmentSpec
+    settings: TeamRepoSettings,
+    *,
+    org: str,
+    repo: str,
+    spec: EnvironmentSpec,
+    host: str | None = None,
 ) -> dict[str, str]:
-    """The non-secret deploy settings, as the template's workflow reads them."""
+    """The non-secret deploy settings, as the template's workflow reads them. ``host``: the
+    environment's claimed hostname (``app_host``), if it has one yet."""
     push = settings.team_repo_image_registry.format(org=org.lower()).rstrip("/")
     pull = (settings.team_repo_image_pull_registry or push).format(org=org.lower()).rstrip("/")
     return {
@@ -132,7 +148,9 @@ def deploy_variables(
         "PC_IMAGE_PULL": f"{pull}/{repo}",
         "PC_TEAM": slug(spec.team_name, 30) or "team",
         "PC_NAMESPACE": spec.namespace,
-        "PC_APP_HOST": app_host(settings, event_name=spec.event_name, team_name=spec.team_name),
+        "PC_APP_HOST": host
+        or app_host(settings, event_name=spec.event_name, team_name=spec.team_name),
+        "PC_API_URL": api_url(settings),
     }
 
 
@@ -449,6 +467,9 @@ class RepositoryWorker:
             event = await s.get(Event, spec.event_id)
             assert event is not None  # noqa: S101 - foreign key
             event_end = event.ends_at
+            host = await s.scalar(
+                select(TeamEnvironment.app_host).where(TeamEnvironment.id == spec.environment_id)
+            )
         now = self.clock()
         deploy_expires: datetime | None = None
         pull_expires: datetime | None = None
@@ -472,7 +493,9 @@ class RepositoryWorker:
                 deploy_expires = now + timedelta(seconds=seconds)
                 written.append(SECRET_KUBECONFIG)
             if variables:
-                names = deploy_variables(self.settings, org=self.org, repo=repo_name, spec=spec)
+                names = deploy_variables(
+                    self.settings, org=self.org, repo=repo_name, spec=spec, host=host
+                )
                 for name, value in names.items():
                     await self.github.set_actions_variable(repo_name, name, value)
             if pull:

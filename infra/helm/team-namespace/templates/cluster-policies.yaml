@@ -2,6 +2,7 @@
 {{- $pods := printf "%spods" .Values.policies.prefix }}
 {{- $services := printf "%sservices" .Values.policies.prefix }}
 {{- $scope := printf "%sorchestrator-scope" .Values.policies.prefix }}
+{{- $listeners := printf "%sorchestrator-listeners" .Values.policies.prefix }}
 {{- $sel := .Values.policies.namespaceSelector }}
 # Team workloads run on the tainted teams node pool, never next to the platform, and get no
 # Kubernetes API token.
@@ -86,7 +87,8 @@ spec:
   policyName: {{ $services }}
   validationActions: [Deny]
 ---
-# The orchestrator's ServiceAccount writes only in team namespaces. It may create a namespace
+# The orchestrator's ServiceAccount writes only in team namespaces, plus each event's
+# ListenerSet and Certificate in the shared Gateway's namespace. It may create a namespace
 # only with the team labels, never relabel another namespace into one, and may create
 # RoleBindings (its only namespaced write outside its team-admin binding) nowhere else.
 apiVersion: admissionregistration.k8s.io/v1
@@ -107,7 +109,10 @@ spec:
     - name: orchestrator
       expression: {{ printf "request.userInfo.username == 'system:serviceaccount:%s:%s'" .Values.orchestrator.namespace .Values.orchestrator.serviceAccount | quote }}
   validations:
-    - expression: {{ printf "request.resource.resource == 'namespaces' ? ((request.operation == 'CREATE' || %s) && (request.operation == 'DELETE' || %s)) : (namespaceObject != null && %s)" (include "team.labelsMatch" (dict "var" "oldObject" "labels" $sel)) (include "team.labelsMatch" (dict "var" "object" "labels" $sel)) (include "team.labelsMatch" (dict "var" "namespaceObject" "labels" $sel)) | quote }}
+    {{- /* The only writes outside team namespaces: each event's ListenerSet and Certificate in
+           the shared Gateway's namespace (E07.S4). Must match _event_listeners() in code. */}}
+    {{- $eventListeners := printf "(request.namespace == '%s' && ((request.resource.group == 'gateway.networking.k8s.io' && request.resource.resource == 'listenersets') || (request.resource.group == 'cert-manager.io' && request.resource.resource == 'certificates')))" .Values.listeners.namespace }}
+    - expression: {{ printf "request.resource.resource == 'namespaces' ? ((request.operation == 'CREATE' || %s) && (request.operation == 'DELETE' || %s)) : (namespaceObject != null && (%s || %s))" (include "team.labelsMatch" (dict "var" "oldObject" "labels" $sel)) (include "team.labelsMatch" (dict "var" "object" "labels" $sel)) (include "team.labelsMatch" (dict "var" "namespaceObject" "labels" $sel)) $eventListeners | quote }}
       message: "The orchestrator may only change team namespaces."
       reason: Forbidden
 ---
@@ -120,4 +125,90 @@ metadata:
 spec:
   policyName: {{ $scope }}
   validationActions: [Deny]
+---
+# What the orchestrator may write in the shared Gateway's namespace (E07.S4): only per-event
+# ListenerSets and Certificates, by name (never the platform's own certificates), for exactly
+# *.<event slug>.<apps domain>, stored in <name>-tls, on the shared Gateway, admitting only that
+# event's team namespaces, from an allowed ClusterIssuer. Parameters: the ConfigMap below.
+# Must match _listeners_policy() in pathcreators/integrations/kubernetes/team_namespace.py.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ $listeners }}
+  labels:
+    {{- include "team.labels" . | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  paramKind: { apiVersion: v1, kind: ConfigMap }
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: {{ .Values.listeners.namespace }}
+    resourceRules:
+      - apiGroups: [gateway.networking.k8s.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE, DELETE]
+        resources: [listenersets]
+      - apiGroups: [cert-manager.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE, DELETE]
+        resources: [certificates]
+  matchConditions:
+    - name: orchestrator
+      expression: {{ printf "request.userInfo.username == 'system:serviceaccount:%s:%s'" .Values.orchestrator.namespace .Values.orchestrator.serviceAccount | quote }}
+  variables:
+    - name: obj
+      expression: "request.operation == 'DELETE' ? oldObject : object"
+    - name: event
+      expression: "has(variables.obj.metadata.labels) && 'pathcreators.io/event' in variables.obj.metadata.labels ? variables.obj.metadata.labels['pathcreators.io/event'] : ''"
+    - name: slug
+      expression: "has(variables.obj.metadata.labels) && 'pathcreators.io/event-slug' in variables.obj.metadata.labels ? variables.obj.metadata.labels['pathcreators.io/event-slug'] : ''"
+    - name: host
+      expression: "'*.' + variables.slug + '.' + params.data.appsDomain"
+    - name: secret
+      expression: "variables.obj.metadata.name + '-tls'"
+  validations:
+    - expression: "(object == null || object.metadata.name.startsWith(params.data.listenerPrefix)) && (oldObject == null || oldObject.metadata.name.startsWith(params.data.listenerPrefix))"
+      message: "The orchestrator may only change the per-event listeners (names starting with the listener prefix)."
+      reason: Forbidden
+    - expression: "request.operation == 'DELETE' || (variables.event != '' && variables.slug.matches('^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$') && object.metadata.name == params.data.listenerPrefix + variables.event.replace('-', ''))"
+      message: "A per-event listener carries its event's id and slug labels and is named after the event's id."
+      reason: Forbidden
+    - expression: "request.operation == 'DELETE' || request.resource.resource != 'certificates' || (has(object.spec.dnsNames) && object.spec.dnsNames == [variables.host] && has(object.spec.secretName) && object.spec.secretName == variables.secret && !has(object.spec.commonName) && !has(object.spec.ipAddresses) && !has(object.spec.uris) && !has(object.spec.emailAddresses) && object.spec.issuerRef.kind == 'ClusterIssuer' && (!has(object.spec.issuerRef.group) || object.spec.issuerRef.group == 'cert-manager.io') && object.spec.issuerRef.name in params.data.issuers.split(','))"
+      message: "A per-event certificate covers only *.<event slug>.<apps domain>, is stored in <name>-tls and comes from an allowed ClusterIssuer."
+      reason: Forbidden
+    - expression: "request.operation == 'DELETE' || request.resource.resource != 'listenersets' || (object.spec.parentRef.name == params.data.gateway && (!has(object.spec.parentRef.kind) || object.spec.parentRef.kind == 'Gateway') && (!has(object.spec.parentRef.group) || object.spec.parentRef.group == 'gateway.networking.k8s.io') && (!has(object.spec.parentRef.namespace) || object.spec.parentRef.namespace == request.namespace))"
+      message: "A per-event listener attaches only to the shared Gateway."
+      reason: Forbidden
+    - expression: "request.operation == 'DELETE' || request.resource.resource != 'listenersets' || object.spec.listeners.all(l, has(l.hostname) && l.hostname == variables.host && l.protocol == 'HTTPS' && has(l.tls) && has(l.tls.certificateRefs) && l.tls.certificateRefs.all(c, c.name == variables.secret && (!has(c.namespace) || c.namespace == request.namespace) && (!has(c.kind) || c.kind == 'Secret')) && has(l.allowedRoutes) && has(l.allowedRoutes.namespaces) && has(l.allowedRoutes.namespaces.from) && l.allowedRoutes.namespaces.from == 'Selector' && has(l.allowedRoutes.namespaces.selector) && has(l.allowedRoutes.namespaces.selector.matchLabels) && 'pathcreators.io/team-routes' in l.allowedRoutes.namespaces.selector.matchLabels && l.allowedRoutes.namespaces.selector.matchLabels['pathcreators.io/team-routes'] == 'allowed' && 'pathcreators.io/event' in l.allowedRoutes.namespaces.selector.matchLabels && l.allowedRoutes.namespaces.selector.matchLabels['pathcreators.io/event'] == variables.event)"
+      message: "A per-event listener serves only *.<event slug>.<apps domain> over HTTPS with its own certificate, to team namespaces of that event."
+      reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ $listeners }}
+  labels:
+    {{- include "team.labels" . | nindent 4 }}
+spec:
+  policyName: {{ $listeners }}
+  validationActions: [Deny]
+  paramRef:
+    name: {{ $listeners }}
+    namespace: {{ .Values.listeners.namespace }}
+    parameterNotFoundAction: Deny
+---
+# The listeners policy's parameters. The orchestrator can't write ConfigMaps here.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $listeners }}
+  namespace: {{ .Values.listeners.namespace }}
+  labels:
+    {{- include "team.labels" . | nindent 4 }}
+data:
+  appsDomain: {{ required "listeners.appsDomain is required" .Values.listeners.appsDomain | quote }}
+  gateway: {{ .Values.listeners.gateway | quote }}
+  issuers: {{ join "," .Values.listeners.issuers | quote }}
+  listenerPrefix: {{ .Values.listeners.prefix | quote }}
 {{- end }}

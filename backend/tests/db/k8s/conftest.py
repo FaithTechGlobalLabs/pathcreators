@@ -10,7 +10,8 @@ Everything this creates is scoped to the run and removed afterwards, even on fai
 * namespaces ``pc-e07s1-…`` only (team namespaces, the teams-Postgres stand-in, a "not a
   team" namespace), all labelled ``pathcreators.io/test-run=pc-e07s1``;
 * the three admission policies and the orchestrator's three ClusterRoles and ClusterRoleBinding
-  under test names (``pc-e07s1-…``); the team policies' namespace selector also requires that
+  under test names (``pc-e07s1-…``), and its listeners Role and RoleBinding in the shared
+  Gateway's namespace (E07.S4); the team policies' namespace selector also requires that
   label and the scope policy matches only the test's ServiceAccount, so nothing else on the
   shared cluster is affected;
 * the orchestrator runs as ServiceAccount ``pc-e07s1-system/pc-e07s1-orchestrator`` with a
@@ -197,6 +198,17 @@ def cleanup(*, wait: bool = True) -> None:
     )
     for name in ("team-deploy", "team-admin", "orchestrator"):
         kubectl("delete", "clusterrole", f"{PREFIX}{name}", "--ignore-not-found", check=False)
+    # The listeners Role in the shared Gateway's namespace (render_cluster_rbac, E07.S4).
+    for kind in ("rolebinding", "role"):
+        kubectl(
+            "-n",
+            TeamNamespaceSettings().team_namespace_listener_namespace,
+            "delete",
+            kind,
+            f"{PREFIX}orchestrator-listeners",
+            "--ignore-not-found",
+            check=False,
+        )
 
 
 @pytest.fixture(scope="session")

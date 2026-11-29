@@ -16,7 +16,9 @@ write access (GIT-01 … GIT-06, D-14, ADR-004).
 3. The worker runs `orchestrator/reconcilers/repository.py` → `sync.RepositoryWorker.create`:
    generate from the template (private); wait for GitHub's copy; store `PC_KUBECONFIG` (a
    72-hour token of the namespace's `deploy` ServiceAccount) as an Actions secret and
-   `PC_IMAGE`, `PC_IMAGE_PULL`, `PC_TEAM`, `PC_NAMESPACE`, `PC_APP_HOST` as Actions variables;
+   `PC_IMAGE`, `PC_IMAGE_PULL`, `PC_TEAM`, `PC_NAMESPACE`, `PC_APP_HOST` (the hostname the
+   `web_address` part claimed) and `PC_API_URL` (where deploys are reported, E07.S4) as Actions
+   variables;
    invite every member whose intake has a `github_verified` id (re-resolved by id first).
    Success: `Ready`. Failure: retries with backoff, then `Failed`; the leader's button tries
    again. A name GitHub already has for something else gets `-2`, `-3`...
@@ -75,7 +77,8 @@ pin is a tag.
 | --- | --- | --- |
 | `team_repo_image_registry` | `ghcr.io/{org}` | Where workflows push (`<this>/<repo>`). Local: `127.0.0.1:59021/teams` |
 | `team_repo_image_pull_registry` | same | The registry as the cluster names it. Local: `k3d-pc-e01s2-registry:5000/teams` |
-| `team_repo_apps_domain` | `apps.pathcreators.localtest.me` | Apps at `<team>.<event>.<this>`; set `apps.<zone>` |
+| `team_repo_apps_domain` | `apps.pathcreators.localtest.me` | Fallback for `PC_APP_HOST` (`<team>.<event>.<this>`); set `apps.<zone>` |
+| `team_repo_api_url` | `auth_public_base_url` | `PC_API_URL`: PathCreators' public address, where workflows report deploys |
 | `team_repo_kubernetes_api_url` | the orchestrator's | The API address runners use in `PC_KUBECONFIG`; set the cluster's public endpoint |
 | `team_repo_deploy_token_hours` | 72 | Longest deploy token |
 | `team_repo_credential_grace_hours` | 24 | Credentials are renewed until this long after the event ends |

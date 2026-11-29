@@ -397,6 +397,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/deployments/teams/{team_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Team Deployments */
+        get: operations["team_deployments_api_deployments_teams__team_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/events": {
         parameters: {
             query?: never;
@@ -1495,6 +1512,36 @@ export interface components {
              */
             code: string;
         };
+        /** DeploymentOut */
+        DeploymentOut: {
+            /** Actor */
+            actor: string | null;
+            /** Commit Sha */
+            commit_sha: string;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Log Url */
+            log_url: string;
+            /** Message */
+            message: string | null;
+            /** Short Sha */
+            short_sha: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "in_progress" | "succeeded" | "failed" | "stalled";
+        };
         /**
          * DeviceCodeOut
          * @description RFC 8628 §3.2 device authorization response.
@@ -1777,6 +1824,11 @@ export interface components {
             miro_mode: "board_per_team" | "frame_per_team";
             /** Name */
             name: string;
+            /**
+             * Slug
+             * @description The event in team web addresses (<team>.<slug>.apps.<zone>); read-only
+             */
+            slug: string;
             /** Spend Cap Usd */
             spend_cap_usd: number;
             /**
@@ -2803,6 +2855,25 @@ export interface components {
              * Format: date-time
              */
             window_opens_at: string;
+        };
+        /** TeamDeploymentsOut */
+        TeamDeploymentsOut: {
+            /** App Url */
+            app_url: string | null;
+            latest: components["schemas"]["DeploymentOut"] | null;
+            live: components["schemas"]["DeploymentOut"] | null;
+            /** Recent */
+            recent: components["schemas"]["DeploymentOut"][];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "no_address" | "never_deployed" | "deploying" | "live" | "failed";
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
         };
         /** TeamEnvironmentOut */
         TeamEnvironmentOut: {
@@ -3878,6 +3949,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    team_deployments_api_deployments_teams__team_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamDeploymentsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

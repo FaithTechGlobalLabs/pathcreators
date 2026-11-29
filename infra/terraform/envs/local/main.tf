@@ -158,5 +158,11 @@ resource "helm_release" "team_policies" {
       serviceAccount = "pathcreators-worker"
       namespace      = kubernetes_namespace_v1.platform.metadata[0].name
     }
+    # What the orchestrator may write next to the Gateway: per-event listeners for
+    # *.<event slug>.apps.<zone>, certificates from the local CA (E07.S4).
+    listeners = {
+      appsDomain = "apps.${var.base_domain}"
+      issuers    = [module.addons.cluster_issuer]
+    }
   })]
 }

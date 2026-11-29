@@ -200,7 +200,12 @@ async def make_world(
     orch = Orchestrator(
         database,
         RecordingRunner(),
-        [namespace, Scripted("database", ("namespace",)), repo_part],
+        [
+            namespace,
+            Scripted("database", ("namespace",)),
+            Scripted("web_address", ("namespace",)),  # E07.S4; every registered part has a row
+            repo_part,
+        ],
         OrchestratorSettings(orchestrator_max_attempts=max_attempts),
         clock=Clock(),
     )

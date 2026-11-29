@@ -56,7 +56,11 @@ async def environment(auth: AuthHarness, team_id: str) -> TeamEnvironment | None
 
 async def setup(auth: AuthHarness, people: People) -> tuple[Orchestrator, Scripted, str, str]:
     database = await _db(auth)
-    parts = [Scripted("namespace"), Scripted("database", ("namespace",))]
+    parts = [
+        Scripted("namespace"),
+        Scripted("database", ("namespace",)),
+        Scripted("web_address", ("namespace",)),  # E07.S4; every registered part has a row
+    ]
     orch = Orchestrator(database, RecordingRunner(), parts, OrchestratorSettings(), clock=Clock())
     orch.install()
     event_id = await make_event(auth)
