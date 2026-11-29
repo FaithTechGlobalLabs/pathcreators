@@ -1039,21 +1039,21 @@
         "int-github",
         "template-repo"
       ],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E07.S2.T1",
           "title": "GitHub App on the FaithTech org: permissions, installation, webhook endpoint with signature verification",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E07.S2.T2",
           "title": "Starter template repo v1: skill-friendly structure, Dockerfile, beginner README",
           "estimate_days": 1.5,
           "deps": [],
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "E07.S2.T3",
@@ -1063,7 +1063,7 @@
             "E07.S2.T1",
             "E07.S2.T2"
           ],
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "E07.S2.T4",
@@ -1072,7 +1072,7 @@
           "deps": [
             "E07.S2.T3"
           ],
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "E07.S2.T5",
@@ -1081,7 +1081,7 @@
           "deps": [
             "E07.S2.T3"
           ],
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "E07.S2.T6",
@@ -1091,7 +1091,7 @@
             "E07.S2.T3",
             "E07.S2.T5"
           ],
-          "status": "todo"
+          "status": "done"
         }
       ]
     },
