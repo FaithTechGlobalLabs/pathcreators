@@ -279,7 +279,15 @@ stateDiagram-v2
     Active --> Closed: event window ends (gateway access off)
     Closed --> Archived: close policy applied (D-10)
     Archived --> [*]
+    Provisioning --> Removing: team withdrawn or rejected before the event
+    AwaitingRepo --> Removing: team withdrawn or rejected before the event
+    Ready --> Removing: team withdrawn or rejected before the event
+    Failed --> Removing: team withdrawn or rejected before the event
+    Removing --> Provisioning: team approved again
+    Removing --> [*]: database and namespace removed
 ```
+
+**Removing** (added at E07.S1): if a team is withdrawn or rejected before the event starts, its environment is removed straight away through the domain-event outbox. A re-approval provisions it again. After the event starts, the close policy (E13) applies instead.
 
 ### 6.3 Repo creation sequence
 
