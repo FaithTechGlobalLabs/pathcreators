@@ -41,16 +41,18 @@ output "registry_name" {
 }
 
 output "platform_db" {
-  description = "Platform database connection (app user)."
+  description = "Platform database connection: the app role (user) and the schema owner that runs migrations (owner_user)."
   sensitive   = true
   value = {
-    host         = module.databases.platform.host
-    private_host = module.databases.platform.private_host
-    port         = module.databases.platform.port
-    database     = module.databases.platform.database
-    user         = module.databases.platform.user
-    password     = module.databases.platform.password
-    sslmode      = module.databases.platform.sslmode
+    host           = module.databases.platform.host
+    private_host   = module.databases.platform.private_host
+    port           = module.databases.platform.port
+    database       = module.databases.platform.database
+    user           = module.databases.platform.user
+    password       = module.databases.platform.password
+    owner_user     = module.databases.platform.owner_user
+    owner_password = module.databases.platform.owner_password
+    sslmode        = module.databases.platform.sslmode
   }
 }
 

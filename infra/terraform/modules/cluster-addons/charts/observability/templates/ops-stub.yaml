@@ -1,0 +1,105 @@
+{{- if .Values.opsStub.enabled }}
+# LOCAL STAGING ONLY. Stands in for Alertmanager's go-live receivers (email, Slack) and for
+# Sentry's ingest, and remembers what it got:
+#   kubectl -n monitoring port-forward svc/ops-stub 8080:8080; curl localhost:8080/events
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ops-stub
+  labels:
+    app.kubernetes.io/name: ops-stub
+    app.kubernetes.io/part-of: pathcreators
+data:
+  ops_stub.py: {{ .Files.Get "files/ops_stub.py" | toJson }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ops-stub
+  labels:
+    app.kubernetes.io/name: ops-stub
+    app.kubernetes.io/part-of: pathcreators
+spec:
+  selector:
+    app.kubernetes.io/name: ops-stub
+  ports:
+    - name: http
+      port: {{ .Values.opsStub.port }}
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ops-stub
+  labels:
+    app.kubernetes.io/name: ops-stub
+    app.kubernetes.io/part-of: pathcreators
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ops-stub
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ops-stub
+        app.kubernetes.io/part-of: pathcreators
+      annotations:
+        checksum/code: {{ .Files.Get "files/ops_stub.py" | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: ops-stub
+          image: {{ .Values.opsStub.image }}
+          command: ["python", "-u", "/app/ops_stub.py", "{{ .Values.opsStub.port }}"]
+          env:
+            - { name: PYTHONDONTWRITEBYTECODE, value: "1" }
+          ports:
+            - { name: http, containerPort: {{ .Values.opsStub.port }} }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 10m, memory: 24Mi }
+            limits: { memory: 96Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: code, mountPath: /app, readOnly: true }
+      volumes:
+        - name: code
+          configMap: { name: ops-stub }
+---
+# Who may send to it: Alertmanager (same namespace) and the platform API (Sentry envelopes).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ops-stub
+  labels:
+    app.kubernetes.io/part-of: pathcreators
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: ops-stub
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+        {{- range .Values.opsStub.clientNamespaces }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ . }}
+        {{- end }}
+      ports:
+        - { protocol: TCP, port: {{ .Values.opsStub.port }} }
+{{- end }}

@@ -12,7 +12,7 @@
 | Frontend | `just ci-frontend` | ESLint, Prettier, tsc, Vitest, Playwright + axe (Chromium), production build, **API contract** (`just api-client-check`), **pnpm audit** |
 | CLI | `just ci-cli` | gofmt, go vet, staticcheck, `go test -race`, **govulncheck** |
 | Scripts | `just ci-scripts` | secret guards, script portability (bash 3.2), tests for the deploy/secrets/CI tooling (`scripts/tests`) |
-| Infrastructure | `just ci-infra` | actionlint, Terraform (fmt, validate, mocked `terraform test`, tflint), `helm lint --strict` + render for every environment |
+| Infrastructure | `just ci-infra` | actionlint, Terraform (fmt, validate, mocked `terraform test`, tflint), `helm lint --strict` + render for every environment, alert rules (`promtool check`/`test rules`, in Docker) and dashboards (`infra/helm/pathcreators/tests/check-observability.sh`) |
 
 Helm is pinned to 3.22.1 (`azure/setup-helm`). The other tools CI downloads (gitleaks, actionlint, tflint) are pinned and checked against a SHA-256 in `scripts/ci/install-tools.sh`. Developers can install them the same way: `scripts/ci/install-tools.sh gitleaks actionlint tflint`. Every third-party action is pinned to a commit SHA.
 
@@ -76,5 +76,5 @@ The GitHub org (H2) and DigitalOcean (H3) need these, after [infrastructure.md](
 3. **Repository secret** `DIGITALOCEAN_ACCESS_TOKEN`. Use a token that can read the cluster and push to the registry, ideally not the Terraform one.
 4. **Environments** `staging` and `production`. Give `production` required reviewers and a deployment rule for `v*` tags. In each environment set:
    - variables: `DOKS_CLUSTER` (`pathcreators-staging` or `pathcreators-production`, from the 10-infra output `cluster_name`) and `APP_HOST` (`staging.pathcreators.faithtech.com` or `pathcreators.faithtech.com`);
-   - secrets: `PC_SESSION_SECRET`, `PC_CREDENTIALS_MASTER_KEY`, `PC_BUILDER_TOKEN_PEPPER`, `PC_MAGIC_LINK_SECRET`, `PC_MOBBIN_API_KEY`, `PC_GITHUB_APP_ID`, `PC_GITHUB_APP_PRIVATE_KEY`, `PC_GITHUB_WEBHOOK_SECRET`, `PC_MIRO_ACCESS_TOKEN`, `PC_SMTP_PASSWORD`. Generate the first three with `openssl rand -base64 32`, different for each environment. The rest come from their owners. Empty ones are skipped and listed by name in the log.
+   - secrets: `PC_SESSION_SECRET`, `PC_CREDENTIALS_MASTER_KEY`, `PC_BUILDER_TOKEN_PEPPER`, `PC_MAGIC_LINK_SECRET`, `PC_MOBBIN_API_KEY`, `PC_GITHUB_APP_ID`, `PC_GITHUB_APP_PRIVATE_KEY`, `PC_GITHUB_WEBHOOK_SECRET`, `PC_MIRO_ACCESS_TOKEN`, `PC_SMTP_PASSWORD`, `PC_SENTRY_DSN` (see [observability.md](./observability.md#go-live)). Generate the first three with `openssl rand -base64 32`, different for each environment. The rest come from their owners. Empty ones are skipped and listed by name in the log.
 5. Merge to `main`, then watch the CD run and https://staging.pathcreators.faithtech.com.

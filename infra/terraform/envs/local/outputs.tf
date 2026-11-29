@@ -17,3 +17,18 @@ output "postgres_service" {
   description = "In-cluster Postgres, for backups (scripts/db-backup.sh)."
   value       = module.data.postgres_service
 }
+
+output "public_base_url" {
+  description = "Where the web app is served (sign-in links point here)."
+  value       = kubernetes_config_map_v1.environment.data["PATHCREATORS_AUTH_PUBLIC_BASE_URL"]
+}
+
+output "smtp" {
+  description = "In-cluster Mailpit (the email provider stand-in) and its web UI port."
+  value       = module.data.smtp
+}
+
+output "monitoring" {
+  description = "Monitoring add-on: namespace, services and the Grafana admin Secret (port-forward to reach them)."
+  value       = module.addons.monitoring
+}

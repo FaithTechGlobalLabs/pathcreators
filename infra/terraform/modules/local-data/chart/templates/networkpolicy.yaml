@@ -1,4 +1,4 @@
-# Postgres and Redis accept connections only from pods in their own namespace
+# Postgres, Redis and Mailpit accept connections only from pods in their own namespace
 # (pathcreators-system), never from team namespaces, the same isolation the DigitalOcean
 # database firewalls give the managed services.
 apiVersion: networking.k8s.io/v1
@@ -19,3 +19,5 @@ spec:
       ports:
         - { protocol: TCP, port: 5432 }
         - { protocol: TCP, port: 6379 }
+        - { protocol: TCP, port: 1025 }
+        - { protocol: TCP, port: 8025 }

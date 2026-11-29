@@ -16,6 +16,7 @@ from pathcreators.db.session import Database
 from pathcreators.db.settings import DatabaseSettings
 from pathcreators.observability.logging import configure_logging
 from pathcreators.observability.request_id import RequestContextMiddleware
+from pathcreators.observability.setup import install_observability
 from pathcreators.settings import Settings, check_deployment, get_settings
 
 log = structlog.get_logger(__name__)
@@ -51,6 +52,7 @@ def create_app(
         lifespan=lifespan,
     )
     app.state.settings = settings
+    install_observability(app, settings, component="api")
     app.add_middleware(RequestContextMiddleware)
     if settings.trusted_proxies:
         # Outermost, so every layer (logs, rate limits) sees the real client address.

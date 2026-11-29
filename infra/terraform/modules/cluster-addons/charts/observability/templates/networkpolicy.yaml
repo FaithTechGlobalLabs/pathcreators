@@ -1,0 +1,41 @@
+# Prometheus, Alertmanager, Grafana and the blackbox exporter answer only inside the
+# monitoring namespace (and kubectl port-forward, which policies do not see). Team
+# namespaces (E07) can never read metrics or dashboards, which carry team labels.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: monitoring-internal-only
+  labels:
+    app.kubernetes.io/part-of: pathcreators
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [prometheus, alertmanager, grafana, prometheus-blackbox-exporter]
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+---
+# Exporters and the operator answer Prometheus only: kube-state-metrics, node-exporter (on
+# the pod network, not the host's) and the operator (no admission webhook, so the API
+# server never needs to call it).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: monitoring-exporters-prometheus-only
+  labels:
+    app.kubernetes.io/part-of: pathcreators
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [kube-state-metrics, prometheus-node-exporter, kube-prometheus-stack-prometheus-operator]
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus

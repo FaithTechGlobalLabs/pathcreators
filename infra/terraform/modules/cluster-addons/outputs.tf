@@ -22,3 +22,22 @@ output "gateway_service" {
   description = "Envoy LoadBalancer Service (namespace/name); its load balancer is the DNS target."
   value       = { namespace = helm_release.envoy_gateway.namespace, name = local.gateway_service }
 }
+
+output "monitoring" {
+  description = "Where the monitoring add-on lives and how to reach it (kubectl port-forward; nothing is public)."
+  value = var.monitoring_enabled ? {
+    namespace            = local.monitoring_namespace
+    grafana_service      = "grafana"
+    grafana_admin_secret = local.grafana_admin_secret
+    prometheus_service   = "kps-prometheus"
+    alertmanager_service = "kps-alertmanager"
+    blackbox_exporter    = "blackbox-exporter.${local.monitoring_namespace}.svc:9115"
+    ops_stub             = var.ops_stub_enabled ? "http://ops-stub.${local.monitoring_namespace}.svc:8080" : null
+  } : null
+  depends_on = [helm_release.observability]
+}
+
+output "monitoring_namespace_label" {
+  description = "Label for platform namespaces that may add monitoring objects (put it on pathcreators-system; never on a team namespace)."
+  value       = local.monitoring_namespace_label
+}

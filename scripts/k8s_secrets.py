@@ -25,7 +25,7 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = REPO_ROOT / "config" / "secrets.manifest.yaml"
 # Written by Terraform into the pathcreators-infra Secret (managed DB / in-cluster outputs).
-INFRA_OWNED = frozenset({"database_url", "redis_url"})
+INFRA_OWNED = frozenset({"database_url", "database_migrations_url", "redis_url"})
 
 
 def wanted_names(manifest_path: Path, environment: str) -> list[str]:

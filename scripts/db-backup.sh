@@ -8,7 +8,8 @@
 #   scripts/db-backup.sh cleanup                         delete the helper pod
 #
 # A short-lived helper pod (postgres:16-alpine, same major as the server) mounts the
-# pathcreators-infra Secret and reads database_url, so the same commands work on local
+# pathcreators-infra Secret and reads database_migrations_url (the schema owner; falls back
+# to database_url), so the same commands work on local
 # staging and on DigitalOcean; no password ever reaches this machine. Dumps are written to
 # .run/backups/ by default (git-ignored). Uses the current KUBECONFIG; PC_DB_NAMESPACE
 # overrides the namespace (pathcreators-system).
@@ -28,7 +29,7 @@ context=$(kubectl config current-context 2>/dev/null) || {
 }
 
 # libpq DSN from the app's SQLAlchemy URL, computed inside the pod.
-dsn_snippet='u=$(cat /run/secrets/database_url); u=$(printf %s "$u" | sed -e "s#^postgresql+asyncpg://#postgresql://#" -e "s#ssl=require#sslmode=require#")'
+dsn_snippet='f=/run/secrets/database_migrations_url; [ -f "$f" ] || f=/run/secrets/database_url; u=$(cat "$f"); u=$(printf %s "$u" | sed -e "s#^postgresql+asyncpg://#postgresql://#" -e "s#ssl=require#sslmode=require#")'
 
 ensure_pod() {
   if kubectl -n "$namespace" get pod "$pod" >/dev/null 2>&1; then

@@ -59,12 +59,12 @@ run "outputs_for_20_cluster" {
   }
 
   assert {
-    condition     = toset(keys(output.platform_db)) == toset(["host", "private_host", "port", "database", "user", "password", "sslmode"])
+    condition     = toset(keys(output.platform_db)) == toset(["host", "private_host", "port", "database", "user", "password", "owner_user", "owner_password", "sslmode"])
     error_message = "platform_db output has the wrong keys."
   }
 
   assert {
-    condition     = output.platform_db.database == "pathcreators" && output.platform_db.user == "pathcreators" && output.platform_db.sslmode == "require" && output.platform_db.port == 25060
+    condition     = output.platform_db.database == "pathcreators" && output.platform_db.user == "pathcreators_app" && output.platform_db.sslmode == "require" && output.platform_db.port == 25060
     error_message = "platform_db output values are wrong."
   }
 

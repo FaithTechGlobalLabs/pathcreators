@@ -93,7 +93,7 @@ def test_wanted_names_follow_the_manifest() -> None:
     finally:
         sys.path.pop(0)
     wanted = set(k8s_secrets.wanted_names(MANIFEST, "staging"))
-    assert wanted == staging_names() - {"database_url", "redis_url"}
+    assert wanted == staging_names() - {"database_url", "database_migrations_url", "redis_url"}
 
 
 @pytest.mark.parametrize("env", ["local", "dev", ""])

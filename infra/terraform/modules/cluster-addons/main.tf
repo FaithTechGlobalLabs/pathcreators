@@ -1,9 +1,22 @@
 # Cluster add-ons shared by every Kubernetes environment: Envoy Gateway with the shared
 # Gateway (Gateway API, ADR-012), cert-manager (ClusterIssuer + the listeners' wildcard
-# certificates) and metrics-server. Used by envs/local (k3d) and envs/*/20-cluster (DOKS),
-# so local staging runs the same charts, versions and values as DigitalOcean.
+# certificates), metrics-server and monitoring (monitoring.tf). Used by envs/local (k3d)
+# and envs/*/20-cluster (DOKS), so local staging runs the same charts, versions and values
+# as DigitalOcean.
 
 locals {
+  chart_checksums = {
+    for c in ["cluster-issuers", "platform-gateway", "observability"] :
+    c => sha256(join("", [for f in sort(fileset("${path.module}/charts/${c}", "**")) : filesha256("${path.module}/charts/${c}/${f}")]))
+  }
+  cluster_issuers_chart_checksum  = local.chart_checksums["cluster-issuers"]
+  platform_gateway_chart_checksum = local.chart_checksums["platform-gateway"]
+  observability_chart_checksum    = local.chart_checksums["observability"]
+
+  # Namespaces that may add monitoring objects (monitoring.tf). Output for the platform
+  # namespace, which the environment roots create.
+  monitoring_namespace_label = { "pathcreators.io/monitoring" = "platform" }
+
   labels = {
     "app.kubernetes.io/part-of"    = "pathcreators"
     "app.kubernetes.io/managed-by" = "terraform"
@@ -23,7 +36,7 @@ locals {
 resource "kubernetes_namespace_v1" "envoy_gateway" {
   metadata {
     name   = "envoy-gateway-system"
-    labels = local.labels
+    labels = merge(local.labels, local.monitoring_namespace_label) # Envoy PodMonitor lives here
   }
 }
 
@@ -127,7 +140,9 @@ resource "helm_release" "cluster_issuers" {
   namespace = kubernetes_namespace_v1.cert_manager.metadata[0].name
 
   values = [yamlencode({
-    mode = var.issuer_mode
+    # Terraform does not notice edits to a local chart's files; this value does.
+    chartChecksum = local.cluster_issuers_chart_checksum
+    mode          = var.issuer_mode
     localCA = {
       name       = "pathcreators-local-ca"
       secretName = "pathcreators-local-ca"
@@ -156,6 +171,8 @@ resource "helm_release" "platform_gateway" {
   timeout   = 600
 
   values = [yamlencode({
+    # Terraform does not notice edits to a local chart's files; this value does.
+    chartChecksum      = local.platform_gateway_chart_checksum
     environment        = var.environment
     domain             = var.domain
     clusterIssuer      = local.cluster_issuer

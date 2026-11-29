@@ -26,3 +26,15 @@ variable "postgres_storage" {
   type        = string
   default     = "2Gi"
 }
+
+variable "mailpit_enabled" {
+  description = "Run Mailpit as the stand-in for the email provider (the API's SMTP host on local staging)."
+  type        = bool
+  default     = true
+}
+
+variable "mailpit_image" {
+  description = "Mailpit image (same version as docker-compose.yml)."
+  type        = string
+  default     = "axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e"
+}

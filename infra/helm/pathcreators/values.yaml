@@ -3,7 +3,8 @@
 #
 # Secrets are never Helm values. The pods mount existing Kubernetes Secrets as files in
 # /run/secrets/<name>, the same names as ./.secrets/ locally (implementation-plan §6):
-#   pathcreators-infra  database_url, redis_url               (written by Terraform)
+#   pathcreators-infra  database_url (app role), redis_url, database_migrations_url
+#                       (schema owner, migration Job only)    (written by Terraform)
 #   pathcreators-app    session_secret, credentials_master_key, … (scripts/k8s-secrets.sh)
 
 # Environment reported by the app (PATHCREATORS_ENVIRONMENT): staging | production.
@@ -34,11 +35,40 @@ secrets:
   sources:
     - name: pathcreators-infra
       optional: false
+      # api, gateway and worker get only these keys (files keep their names). The migration
+      # Job also gets database_migrations_url, the schema owner's URL (E04.S2).
+      podKeys: [database_url, redis_url]
     - name: pathcreators-app
       optional: false
 
 # DNS zone of this environment. The web app is served on the apex, services on subdomains.
 domain: pathcreators.faithtech.com
+
+# Where people open the web app; sign-in links point here (PATHCREATORS_AUTH_PUBLIC_BASE_URL).
+# "" means https://<domain>, unless environmentConfigMap is set: then that ConfigMap
+# provides it (local staging, where only Terraform knows the gateway's published port).
+publicBaseUrl: ""
+# Optional ConfigMap of extra PATHCREATORS_* variables written by Terraform, loaded with
+# envFrom into every backend container. Explicit env entries in this chart win over it.
+environmentConfigMap: ""
+
+# Outgoing email (sign-in links, notifications). The password is never a value: it is the
+# secret file smtp_password in the pathcreators-app Secret. Staging and production refuse
+# to start with the default (Mailpit) host, a placeholder host or the default from-address,
+# or with a password over plain SMTP. GO-LIVE: set host, port and username to the email
+# provider's, in values-<env>.yaml.
+email:
+  fromAddress: no-reply@pathcreators.faithtech.com
+  fromName: PathCreators
+  smtp:
+    # GO-LIVE: the provider's SMTP host. Empty until then, so the API refuses to start in
+    # staging/production (fails closed) instead of pretending to send. The chart also
+    # refuses placeholder hosts (*.invalid, *.test, *.example, localhost) there.
+    host: ""
+    port: 587
+    username: ""
+    starttls: true
+    ssl: false
 
 # The shared Gateway (Gateway API, Envoy Gateway; ADR-012) created by Terraform
 # (cluster-addons). The chart attaches HTTPRoutes to its listeners; TLS is terminated there
@@ -64,6 +94,51 @@ routes:
   # Largest request body the AI gateway accepts (bigger requests get 413 at the edge).
   gatewayMaxRequestBody: 32Mi
   hsts: max-age=31536000; includeSubDomains
+
+# Metrics and error reporting (E14.S3, docs/engineering/observability.md).
+observability:
+  # Prometheus metrics port of the backend processes (not routed, NetworkPolicy: Prometheus
+  # only). null turns the metrics server off.
+  metricsPort: 9100
+  sentry:
+    # Share of requests traced for Sentry performance; 0 = errors only. The DSN is the
+    # secret file sentry_dsn (pathcreators-app); without it Sentry is off.
+    tracesSampleRate: 0
+  # POST /api/observability/debug/error raises on purpose (to test error reporting).
+  # Local staging only; the chart and the API both refuse it in production.
+  debugEndpoints: false
+
+# Optional event defaults (E04.S2). null/"" leaves the app's default. Capacities are what the
+# shared upstream accounts can serve; the peak factor sizes for bursts (EVT-02).
+events:
+  defaultTimezone: ""             # PATHCREATORS_EVENTS_DEFAULT_TIMEZONE (app default UTC)
+  capacity:
+    aiTokensPerHour: null         # PATHCREATORS_CAPACITY_AI_TOKENS_PER_HOUR
+    aiRequestsPerHour: null       # PATHCREATORS_CAPACITY_AI_REQUESTS_PER_HOUR
+    aiConcurrentBuilders: null    # PATHCREATORS_CAPACITY_AI_CONCURRENT_BUILDERS
+    designRequestsPerHour: null   # PATHCREATORS_CAPACITY_DESIGN_REQUESTS_PER_HOUR
+    peakFactor: null              # PATHCREATORS_CAPACITY_PEAK_FACTOR (app default 2.0)
+
+# Prometheus Operator resources for kube-prometheus-stack, which Terraform installs as a
+# cluster add-on (cluster-addons/monitoring.tf) in the "monitoring" namespace.
+monitoring:
+  enabled: true
+  namespace: monitoring
+  scrapeInterval: 30s
+  # Components whose metrics port Prometheus scrapes. Add gateway (E06) and worker
+  # (E05.S3) when their processes call install_observability / start_metrics_server.
+  scrape: [api]
+  # Alert rules (files/alerts) and dashboards (dashboards/).
+  rules: true
+  dashboards: true
+  # Uptime checks through the public edge (blackbox exporter, cluster-addons).
+  probes:
+    enabled: true
+    prober: blackbox-exporter.monitoring.svc:9115
+    module: http_2xx
+    healthyModule: http_healthy
+    interval: 30s
+    timeout: 10s
 
 # Requests reach the pods only through the Envoy proxies, which append the real client
 # address to X-Forwarded-For. uvicorn believes X-Forwarded-* only from these ranges (the

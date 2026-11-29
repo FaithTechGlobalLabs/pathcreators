@@ -32,4 +32,28 @@ module "platform" {
   acme_email               = var.acme_email
   acme_server              = var.acme_server
   dns01_digitalocean_token = var.dns01_digitalocean_token
+
+  # On-call alerts (go-live, docs/engineering/observability.md). Without either, alerts
+  # are evaluated and visible in Alertmanager but notify nobody.
+  alert_email = var.alert_email_to == null ? null : {
+    to        = var.alert_email_to
+    from      = var.alert_email_from
+    smarthost = var.alert_smtp_smarthost
+    username  = var.alert_smtp_username
+    password  = var.alert_smtp_password
+  }
+  alert_slack = var.alert_slack_webhook_url == null ? null : {
+    channel     = var.alert_slack_channel
+    webhook_url = var.alert_slack_webhook_url
+  }
+}
+
+# Production never runs with alerts that notify nobody: refuse to apply without a receiver.
+resource "terraform_data" "alert_receiver_required" {
+  lifecycle {
+    precondition {
+      condition     = var.alert_email_to != null || var.alert_slack_webhook_url != null
+      error_message = "Production needs an alert receiver: set alert_email_to (+ SMTP settings) and/or TF_VAR_alert_slack_webhook_url. See docs/engineering/observability.md#go-live."
+    }
+  }
 }

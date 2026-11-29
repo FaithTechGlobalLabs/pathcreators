@@ -1,0 +1,120 @@
+{{- if .Values.monitoring.enabled }}
+{{- $domain := required "domain is required" .Values.domain }}
+{{- /* Prometheus Operator resources (kube-prometheus-stack, installed by Terraform
+cluster-addons). Prometheus picks these up from every namespace. */}}
+{{- range $name := .Values.monitoring.scrape }}
+---
+# Prometheus scrapes {{ $name }}'s /metrics on its own port (never the public one).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "pathcreators.fullname" (list $ $name) }}
+  labels:
+    {{- include "pathcreators.labels" $ | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "pathcreators.selector" (list $ $name) | nindent 6 }}
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: {{ $.Values.monitoring.scrapeInterval }}
+{{- end }}
+{{- if .Values.monitoring.rules }}
+{{- range $path, $_ := .Files.Glob "files/alerts/*.yaml" }}
+---
+# Alert and recording rules from {{ $path }} (unit-tested with promtool, tests/).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ printf "%s-%s" $.Release.Name (base $path | trimSuffix ".yaml") }}
+  labels:
+    {{- include "pathcreators.labels" $ | nindent 4 }}
+spec:
+  {{- include "pathcreators.monitoringNames" (list $ ($.Files.Get $path)) | fromYaml | toYaml | nindent 2 }}
+{{- end }}
+{{- end }}
+{{- with .Values.monitoring.probes }}
+{{- if .enabled }}
+---
+# Uptime checks through the public edge: the web app, API health and gateway health. The
+# blackbox exporter (cluster-addons) resolves the zone like a client would.
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: {{ $.Release.Name }}-uptime
+  labels:
+    {{- include "pathcreators.labels" $ | nindent 4 }}
+spec:
+  jobName: probe/{{ $.Release.Namespace }}/{{ $.Release.Name }}-uptime
+  prober:
+    url: {{ .prober }}
+  interval: {{ .interval }}
+  scrapeTimeout: {{ .timeout }}
+  module: {{ .module }}
+  targets:
+    staticConfig:
+      static: [{{ printf "https://%s/" $domain | quote }}]
+      labels:
+        target: web
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: {{ $.Release.Name }}-uptime-api
+  labels:
+    {{- include "pathcreators.labels" $ | nindent 4 }}
+spec:
+  jobName: probe/{{ $.Release.Namespace }}/{{ $.Release.Name }}-uptime
+  prober:
+    url: {{ .prober }}
+  interval: {{ .interval }}
+  scrapeTimeout: {{ .timeout }}
+  # 200 and "status":"healthy" (a 200 with "degraded" means the database is unreachable).
+  module: {{ .healthyModule }}
+  targets:
+    staticConfig:
+      static: [{{ printf "https://%s/api/health" $domain | quote }}]
+      labels:
+        target: api
+{{- if and $.Values.gateway.enabled $.Values.routes.gatewaySubdomain }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: {{ $.Release.Name }}-uptime-gateway
+  labels:
+    {{- include "pathcreators.labels" $ | nindent 4 }}
+spec:
+  jobName: probe/{{ $.Release.Namespace }}/{{ $.Release.Name }}-uptime
+  prober:
+    url: {{ .prober }}
+  interval: {{ .interval }}
+  scrapeTimeout: {{ .timeout }}
+  module: {{ .module }}
+  targets:
+    staticConfig:
+      static: [{{ printf "https://%s.%s/healthz" $.Values.routes.gatewaySubdomain $domain | quote }}]
+      labels:
+        target: gateway
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if .Values.monitoring.dashboards }}
+{{- range $path, $_ := .Files.Glob "dashboards/*.json" }}
+---
+# Grafana dashboard as code; Grafana's sidecar loads ConfigMaps labelled grafana_dashboard.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ printf "%s-dashboard-%s" $.Release.Name (base $path | trimSuffix ".json") }}
+  labels:
+    {{- include "pathcreators.labels" $ | nindent 4 }}
+    grafana_dashboard: "1"
+  annotations:
+    grafana_folder: PathCreators
+data:
+  {{ base $path }}: {{ include "pathcreators.monitoringNames" (list $ ($.Files.Get $path)) | toJson }}
+{{- end }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,256 @@
+# Unit tests for the alert rules: promtool test rules tests/alerts.test.yaml
+# (run by tests/check-observability.sh, from the chart directory).
+rule_files:
+  - ../files/alerts/slo.yaml
+  - ../files/alerts/ops.yaml
+evaluation_interval: 15s
+
+tests:
+  - name: a dead API pod pages on-call
+    interval: 15s
+    input_series:
+      - series: 'probe_success{job="probe/pathcreators-system/pathcreators-uptime",target="api",instance="https://example.test/api/health"}'
+        values: "1 1 1 0 0 0 0 0 0 0 0"
+      - series: 'up{namespace="pathcreators-system",job="pathcreators-api"}'
+        values: "1 1 1 0 0 0 0 0 0 0 0"
+    alert_rule_test:
+      - eval_time: 45s
+        alertname: PathCreatorsEndpointDown
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: PathCreatorsEndpointDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: probe/pathcreators-system/pathcreators-uptime
+              target: api
+              instance: https://example.test/api/health
+            exp_annotations:
+              summary: "api is down: https://example.test/api/health has failed its uptime check for 1 minute"
+              description: "The blackbox probe through the gateway gets no healthy answer. Check the pods (kubectl -n pathcreators-system get pods) and the Gateway routes."
+      - eval_time: 2m
+        alertname: PathCreatorsApiDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: "No API pod has answered Prometheus for 1 minute"
+              description: "Every pathcreators-api target is down or missing. The web app cannot sign anyone in or show anything."
+
+  - name: a blip shorter than a minute does not page
+    interval: 15s
+    input_series:
+      - series: 'probe_success{job="probe/pathcreators-system/pathcreators-uptime",target="web",instance="https://example.test/"}'
+        values: "1 1 0 0 1 1 1 1 1 1"
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: PathCreatorsEndpointDown
+        exp_alerts: []
+
+  - name: 2.5% API errors burn the budget fast
+    interval: 1m
+    input_series:
+      - series: 'pathcreators_http_requests_total{component="api",method="GET",route="/api/x",status="200"}'
+        values: "0+950x90"
+      - series: 'pathcreators_http_requests_total{component="api",method="GET",route="/api/x",status="500"}'
+        values: "0+50x90"
+      - series: 'pathcreators_http_requests_total{component="api",method="GET",route="/api/y",status="200"}'
+        values: "0+1000x90"
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: PathCreatorsApiErrorBudgetFastBurn
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: "API 5xx rate is burning the 99.9% error budget 14x too fast (2.5% errors over 1h)"
+              description: "At this rate the month's error budget is gone in about two days. Look at the Platform API dashboard, errors by route."
+    promql_expr_test:
+      - expr: round(pathcreators:api_error_ratio:rate5m, 0.001)
+        eval_time: 80m
+        exp_samples:
+          - labels: '{}'
+            value: 0.025
+
+  - name: 0.05% API errors raise nothing
+    interval: 1m
+    input_series:
+      - series: 'pathcreators_http_requests_total{component="api",method="GET",route="/api/x",status="200"}'
+        values: "0+9995x90"
+      - series: 'pathcreators_http_requests_total{component="api",method="GET",route="/api/x",status="500"}'
+        values: "0+5x90"
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: PathCreatorsApiErrorBudgetFastBurn
+        exp_alerts: []
+
+  - name: the AI gateway on one pod is critical (NFR-05)
+    interval: 30s
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{namespace="pathcreators-system",deployment="pathcreators-gateway"}'
+        values: "2 2 1 1 1 1 1 1 1"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: PathCreatorsGatewayNotRedundant
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              namespace: pathcreators-system
+              deployment: pathcreators-gateway
+            exp_annotations:
+              summary: "The AI gateway has 1 ready pod(s); one more failure takes Claude away from every builder"
+
+  - name: OPS-04 team quota at 80% and 100%
+    interval: 1m
+    input_series:
+      - series: 'pathcreators_team_quota_used_ratio{event="ev1",team="alpha",quota="ai_cost"}'
+        values: "0.5 0.85 0.85 1.0"
+      - series: 'pathcreators_team_quota_used_ratio{event="ev1",team="beta",quota="design_requests"}'
+        values: "0.1 0.1 0.1 0.1"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: PathCreatorsTeamQuotaHigh
+        exp_alerts:
+          - exp_labels:
+              severity: info
+              audience: event-managers
+              event: ev1
+              team: alpha
+              quota: ai_cost
+            exp_annotations:
+              summary: "Team alpha has used 85% of its ai_cost quota"
+      - eval_time: 3m
+        alertname: PathCreatorsTeamQuotaHigh
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: PathCreatorsTeamQuotaExhausted
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              audience: event-managers
+              event: ev1
+              team: alpha
+              quota: ai_cost
+            exp_annotations:
+              summary: "Team alpha has used all of its ai_cost quota"
+
+  - name: OPS-04 provisioning failure, upstream capacity and upstream errors
+    interval: 1m
+    input_series:
+      # Declared at start-up (0), then one failure.
+      - series: 'pathcreators_provisioning_failures_total{step="team_repo"}'
+        values: "0 0 1 1 1"
+      # Never declared: the series first appears already at 1.
+      - series: 'pathcreators_provisioning_failures_total{step="team_database"}'
+        values: "_ _ 1 1 1"
+      - series: 'pathcreators_gateway_upstream_capacity_used_ratio{upstream="claude-org-1"}'
+        values: "0.9x10"
+      - series: 'pathcreators_gateway_upstream_requests_total{gateway="ai",upstream="claude-org-1",outcome="ok"}'
+        values: "0+100x10"
+      - series: 'pathcreators_gateway_upstream_errors_total{gateway="ai",upstream="claude-org-1",reason="5xx"}'
+        values: "0+10x10"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: PathCreatorsProvisioningFailed
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              audience: event-managers
+              step: team_repo
+            exp_annotations:
+              summary: "Provisioning step team_repo failed after all retries"
+              description: "The console shows the team and the last error; re-run it from there."
+          - exp_labels:
+              severity: warning
+              audience: event-managers
+              step: team_database
+            exp_annotations:
+              summary: "Provisioning step team_database failed after all retries"
+              description: "The console shows the team and the last error; re-run it from there."
+      - eval_time: 6m
+        alertname: PathCreatorsUpstreamCapacityHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              audience: event-managers
+              upstream: claude-org-1
+            exp_annotations:
+              summary: "claude-org-1 is at 90% of its limit"
+              description: "Add capacity (another upstream account) or slow teams down before builders see throttling."
+      - eval_time: 10m
+        alertname: PathCreatorsUpstreamErrors
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              audience: event-managers
+              gateway: ai
+              upstream: claude-org-1
+            exp_annotations:
+              summary: "claude-org-1 fails 10% of ai gateway requests"
+
+  - name: edge 5xx to the gateway route (live Envoy metrics)
+    interval: 1m
+    input_series:
+      - series: 'envoy_cluster_upstream_rq_total{envoy_cluster_name="httproute/pathcreators-system/pathcreators-gateway/rule/0"}'
+        values: "0+100x15"
+      - series: 'envoy_cluster_upstream_rq_xx{envoy_cluster_name="httproute/pathcreators-system/pathcreators-gateway/rule/0",envoy_response_code_class="5"}'
+        values: "0+20x15"
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: PathCreatorsGatewayEdgeErrors
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              envoy_cluster_name: httproute/pathcreators-system/pathcreators-gateway/rule/0
+            exp_annotations:
+              summary: "More than 5% of requests to httproute/pathcreators-system/pathcreators-gateway/rule/0 fail with 5xx at the edge"
+
+  - name: no 5xx at all means an error ratio of 0, not "no data"
+    interval: 1m
+    input_series:
+      - series: 'pathcreators_http_requests_total{component="api",method="GET",route="/api/x",status="200"}'
+        values: "0+60x20"
+    promql_expr_test:
+      - expr: pathcreators:api_error_ratio:rate5m
+        eval_time: 15m
+        exp_samples:
+          - labels: 'pathcreators:api_error_ratio:rate5m'
+            value: 0
+
+  - name: a job whose first runs fail alerts, declared or not
+    interval: 1m
+    input_series:
+      - series: 'pathcreators_job_runs_total{job_name="sync_members",outcome="failed"}'
+        values: "0 1 2 3 3"
+      - series: 'pathcreators_job_runs_total{job_name="create_repo",outcome="failed"}'
+        values: "_ _ 3 3 3"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: PathCreatorsJobFailing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job_name: create_repo
+            exp_annotations:
+              summary: "Job create_repo failed 3 times in 15 minutes"
+          - exp_labels:
+              severity: warning
+              job_name: sync_members
+            exp_annotations:
+              summary: "Job sync_members failed 3 times in 15 minutes"
+
+  - name: probe traffic does not count, and a trickle does not page
+    interval: 1m
+    input_series:
+      # /healthz failing would page if it counted; it is not user traffic.
+      - series: 'pathcreators_http_requests_total{component="api",method="GET",route="/healthz",status="503"}'
+        values: "0+100x90"
+      - series: 'pathcreators_http_requests_total{component="api",method="GET",route="/api/x",status="200"}'
+        values: "0+1000x90"
+      # 1 request a minute, all failing: below the minimum-traffic guard.
+      - series: 'pathcreators_http_requests_total{component="api",method="GET",route="/api/rare",status="500"}'
+        values: "0+1x90"
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: PathCreatorsApiErrorBudgetFastBurn
+        exp_alerts: []

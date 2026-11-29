@@ -7,6 +7,7 @@ import re
 import time
 import uuid
 
+import sentry_sdk
 import structlog
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -47,6 +48,9 @@ class RequestContextMiddleware:
 
         structlog.contextvars.clear_contextvars()
         structlog.contextvars.bind_contextvars(request_id=request_id)
+        # Error reports carry the id too (a no-op when Sentry is off). Sentry's integration
+        # gives every request its own scope, so this never leaks into another request.
+        sentry_sdk.set_tag("request_id", request_id)
         started = time.perf_counter()
         status_code = 500
 

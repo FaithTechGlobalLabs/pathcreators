@@ -67,6 +67,11 @@ local-staging-status:
 deploy-local-staging *args:
     ./scripts/deploy-local-staging.sh {{ args }}
 
+# Observability demo on local staging: errors reach the Sentry stand-in, killing the API or a
+# gateway pod fires alerts at the webhook receiver (errors|alerts|gateway|all)
+observability-demo *args:
+    ./scripts/observability-demo.sh {{ args }}
+
 # Back up the local staging platform DB to .run/backups/
 db-backup:
     KUBECONFIG="$(./scripts/local-staging.sh kubeconfig)" ./scripts/db-backup.sh backup
@@ -186,11 +191,12 @@ ci-scripts:
     just test-dev-stack
     just test-scripts
 
-# Infrastructure: actionlint, Terraform (fmt, validate, mocked tests, tflint), Helm
+# Infrastructure: actionlint, Terraform (fmt, validate, mocked tests, tflint), Helm, alert rules + dashboards
 ci-infra:
     actionlint
     ./scripts/ci/terraform-check.sh
     ./scripts/ci/helm-check.sh
+    ./infra/helm/pathcreators/tests/check-observability.sh
 
 # Tests for the deploy, secrets and CI tooling in scripts/ (pytest + ruff)
 test-scripts:

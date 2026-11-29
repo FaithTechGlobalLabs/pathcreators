@@ -1,0 +1,127 @@
+# Availability and latency SLOs for the platform (NFR-05, NFR-12). Plain Prometheus rule
+# files: the chart wraps each in a PrometheusRule, and `promtool test rules` checks them
+# (tests/alerts.test.yaml). Runbook: docs/engineering/observability.md#alerts
+# Names are written for the default release (namespace pathcreators-system, release
+# pathcreators); the chart rewrites them for the actual release (templates/monitoring.yaml).
+groups:
+  - name: pathcreators-slo-recording
+    rules:
+      # Share of API requests answered with a 5xx, over the windows the burn-rate alerts use.
+      # Probe endpoints (/healthz, /readyz) are left out: they are kubelet and Prometheus
+      # traffic, not users, and would dilute the ratio.
+      - record: pathcreators:api_error_ratio:rate5m
+        expr: |
+          (sum(rate(pathcreators_http_requests_total{component="api",route!~"/healthz|/readyz",status=~"5.."}[5m])) or vector(0))
+          / clamp_min(sum(rate(pathcreators_http_requests_total{component="api",route!~"/healthz|/readyz"}[5m])), 1e-9)
+      - record: pathcreators:api_error_ratio:rate30m
+        expr: |
+          (sum(rate(pathcreators_http_requests_total{component="api",route!~"/healthz|/readyz",status=~"5.."}[30m])) or vector(0))
+          / clamp_min(sum(rate(pathcreators_http_requests_total{component="api",route!~"/healthz|/readyz"}[30m])), 1e-9)
+      - record: pathcreators:api_error_ratio:rate1h
+        expr: |
+          (sum(rate(pathcreators_http_requests_total{component="api",route!~"/healthz|/readyz",status=~"5.."}[1h])) or vector(0))
+          / clamp_min(sum(rate(pathcreators_http_requests_total{component="api",route!~"/healthz|/readyz"}[1h])), 1e-9)
+      - record: pathcreators:api_error_ratio:rate6h
+        expr: |
+          (sum(rate(pathcreators_http_requests_total{component="api",route!~"/healthz|/readyz",status=~"5.."}[6h])) or vector(0))
+          / clamp_min(sum(rate(pathcreators_http_requests_total{component="api",route!~"/healthz|/readyz"}[6h])), 1e-9)
+      # Share of API requests slower than 1 s (the latency SLO: 95% under 1 s).
+      - record: pathcreators:api_slow_ratio:rate10m
+        expr: |
+          1 - (
+            sum(rate(pathcreators_http_request_duration_seconds_bucket{component="api",route!~"/healthz|/readyz",le="1.0"}[10m]))
+            / clamp_min(sum(rate(pathcreators_http_request_duration_seconds_count{component="api",route!~"/healthz|/readyz"}[10m])), 1e-9)
+          )
+
+  - name: pathcreators-slo
+    rules:
+      # Uptime checks (blackbox exporter through the public edge): web, API health, gateway health.
+      - alert: PathCreatorsEndpointDown
+        expr: probe_success{job="probe/pathcreators-system/pathcreators-uptime"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.target }} is down: {{ $labels.instance }} has failed its uptime check for 1 minute"
+          description: "The blackbox probe through the gateway gets no healthy answer. Check the pods (kubectl -n pathcreators-system get pods) and the Gateway routes."
+
+      - alert: PathCreatorsApiDown
+        expr: absent(up{namespace="pathcreators-system",job="pathcreators-api"} == 1)
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "No API pod has answered Prometheus for 1 minute"
+          description: "Every pathcreators-api target is down or missing. The web app cannot sign anyone in or show anything."
+
+      # Multi-window burn rates for a 99.9% availability objective (error budget 0.1%).
+      - alert: PathCreatorsApiErrorBudgetFastBurn
+        expr: |
+          pathcreators:api_error_ratio:rate1h > (14.4 * 0.001)
+          and pathcreators:api_error_ratio:rate5m > (14.4 * 0.001)
+          and sum(rate(pathcreators_http_requests_total{component="api",route!~"/healthz|/readyz"}[5m])) > 0.1
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "API 5xx rate is burning the 99.9% error budget 14x too fast ({{ $value | humanizePercentage }} errors over 1h)"
+          description: "At this rate the month's error budget is gone in about two days. Look at the Platform API dashboard, errors by route."
+
+      - alert: PathCreatorsApiErrorBudgetSlowBurn
+        expr: |
+          pathcreators:api_error_ratio:rate6h > (6 * 0.001)
+          and pathcreators:api_error_ratio:rate30m > (6 * 0.001)
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "API 5xx rate is burning the error budget 6x too fast ({{ $value | humanizePercentage }} over 6h)"
+
+      - alert: PathCreatorsApiSlow
+        expr: |
+          pathcreators:api_slow_ratio:rate10m > 0.05
+          and sum(rate(pathcreators_http_request_duration_seconds_count{component="api",route!~"/healthz|/readyz"}[10m])) > 0.05
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 5% of API requests take over 1 s ({{ $value | humanizePercentage }})"
+
+      - alert: PathCreatorsDeploymentDegraded
+        expr: |
+          kube_deployment_status_replicas_available{namespace="pathcreators-system"}
+          < kube_deployment_spec_replicas{namespace="pathcreators-system"}
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.deployment }} has fewer ready pods than it should for 5 minutes"
+
+      # NFR-05: the AI gateway never runs on a single instance.
+      - alert: PathCreatorsGatewayNotRedundant
+        expr: |
+          kube_deployment_status_replicas_available{namespace="pathcreators-system",deployment="pathcreators-gateway"} < 2
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The AI gateway has {{ $value }} ready pod(s); one more failure takes Claude away from every builder"
+
+      - alert: PathCreatorsCertificateExpiringSoon
+        expr: probe_ssl_earliest_cert_expiry{job="probe/pathcreators-system/pathcreators-uptime"} - time() < 14 * 86400
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "The certificate for {{ $labels.instance }} expires in less than 14 days"
+          description: "cert-manager should have renewed it. kubectl get certificate -A; kubectl -n cert-manager logs deploy/cert-manager"
+
+      # Gateway latency (NFR-06). Uses the E06 metric; silent until it is emitted.
+      - alert: PathCreatorsGatewayFirstTokenSlow
+        expr: |
+          histogram_quantile(0.95, sum by (le, gateway) (rate(pathcreators_gateway_time_to_first_token_seconds_bucket[10m]))) > 2
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.gateway }} gateway p95 time to first token is {{ $value | humanizeDuration }}"

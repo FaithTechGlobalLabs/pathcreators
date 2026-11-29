@@ -5,6 +5,21 @@
 
 locals {
   load_balancer_name = "${var.cluster_name}-gateway"
+  # The app connects as its least-privilege role; only the migration Job uses the owner.
+  platform_db_urls = {
+    for k, cred in {
+      app   = [var.platform_db.user, var.platform_db.password]
+      owner = [var.platform_db.owner_user, var.platform_db.owner_password]
+      } : k => format(
+      "postgresql+asyncpg://%s:%s@%s:%d/%s?ssl=%s",
+      cred[0],
+      urlencode(cred[1]),
+      var.platform_db.private_host,
+      var.platform_db.port,
+      var.platform_db.database,
+      var.platform_db.sslmode,
+    )
+  }
 }
 
 module "addons" {
@@ -26,19 +41,28 @@ module "addons" {
     # It also means the Service status carries this hostname, not the LB's IP.
     "service.beta.kubernetes.io/do-loadbalancer-hostname" = var.dns_zone
   }
+
+  # Monitoring: a volume so history survives pod moves, and the go-live receivers.
+  prometheus_retention      = var.prometheus_retention
+  prometheus_storage_size   = var.prometheus_storage_size
+  prometheus_retention_size = var.prometheus_retention_size
+  alert_email               = var.alert_email
+  alert_slack               = var.alert_slack
 }
 
 resource "kubernetes_namespace_v1" "platform" {
   metadata {
     name = var.namespace
-    labels = {
+    # The platform chart's ServiceMonitor, rules, probes and dashboards live here.
+    labels = merge({
       "app.kubernetes.io/part-of"   = "pathcreators"
       "pathcreators.io/environment" = var.environment
-    }
+    }, module.addons.monitoring_namespace_label)
   }
 }
 
-# Mounted by the chart as /run/secrets/database_url and /run/secrets/redis_url.
+# Mounted by the chart as /run/secrets/<key>. database_migrations_url only reaches the
+# migration Job; api, gateway and worker get database_url and redis_url.
 # The pods reach the managed databases over the VPC (private hosts) with TLS required.
 resource "kubernetes_secret_v1" "infra" {
   metadata {
@@ -50,16 +74,9 @@ resource "kubernetes_secret_v1" "infra" {
     }
   }
   data = {
-    database_url = format(
-      "postgresql+asyncpg://%s:%s@%s:%d/%s?ssl=%s",
-      var.platform_db.user,
-      urlencode(var.platform_db.password),
-      var.platform_db.private_host,
-      var.platform_db.port,
-      var.platform_db.database,
-      var.platform_db.sslmode,
-    )
-    redis_url = var.cache_uri_private
+    database_url            = local.platform_db_urls.app
+    database_migrations_url = local.platform_db_urls.owner
+    redis_url               = var.cache_uri_private
   }
 }
 

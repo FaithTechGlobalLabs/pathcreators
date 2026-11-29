@@ -1,0 +1,16 @@
+# Cluster dashboards as code. Grafana's sidecar loads every ConfigMap labelled
+# grafana_dashboard=1 in any namespace; the folder comes from the annotation.
+{{- range $path, $_ := .Files.Glob "dashboards/*.json" }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ printf "pathcreators-dashboard-%s" (base $path | trimSuffix ".json") }}
+  labels:
+    grafana_dashboard: "1"
+    app.kubernetes.io/part-of: pathcreators
+  annotations:
+    grafana_folder: PathCreators
+data:
+  {{ base $path }}: {{ $.Files.Get $path | toJson }}
+{{- end }}

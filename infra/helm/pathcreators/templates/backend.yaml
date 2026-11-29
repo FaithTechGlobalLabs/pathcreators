@@ -43,11 +43,20 @@ spec:
           args: {{- toYaml $c.args | nindent 12 }}
           env:
             {{- include "pathcreators.backendEnv" $ | nindent 12 }}
+            {{- include "pathcreators.observabilityEnv" $ | nindent 12 }}
+            {{- include "pathcreators.eventsEnv" $ | nindent 12 }}
             - name: PORT
               value: {{ $c.port | quote }}
+          {{- with (include "pathcreators.backendEnvFrom" $) }}
+          {{- . | nindent 10 }}
+          {{- end }}
           ports:
             - name: http
               containerPort: {{ $c.port }}
+            {{- with $.Values.observability.metricsPort }}
+            - name: metrics
+              containerPort: {{ . }}
+            {{- end }}
           startupProbe:
             httpGet: { path: {{ $c.livenessPath }}, port: http }
             periodSeconds: 2
@@ -65,7 +74,7 @@ spec:
           volumeMounts:
             {{- include "pathcreators.secretsMount" $ | nindent 12 }}
       volumes:
-        {{- include "pathcreators.secretsVolume" $ | nindent 8 }}
+        {{- include "pathcreators.secretsVolume" (list $ false) | nindent 8 }}
 ---
 apiVersion: v1
 kind: Service
@@ -81,6 +90,11 @@ spec:
     - name: http
       port: 80
       targetPort: http
+    {{- with $.Values.observability.metricsPort }}
+    - name: metrics
+      port: {{ . }}
+      targetPort: metrics
+    {{- end }}
 {{- if gt (int $c.replicas) 1 }}
 ---
 apiVersion: policy/v1

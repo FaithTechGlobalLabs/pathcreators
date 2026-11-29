@@ -26,3 +26,48 @@ variable "dns01_digitalocean_token" {
   type        = string
   sensitive   = true
 }
+
+variable "alert_email_to" {
+  description = "On-call mailbox for alerts (go-live). null = no email receiver."
+  type        = string
+  default     = null
+}
+
+variable "alert_email_from" {
+  description = "Sender address of alert emails."
+  type        = string
+  default     = null
+}
+
+variable "alert_smtp_smarthost" {
+  description = "SMTP host:port for alert emails (STARTTLS)."
+  type        = string
+  default     = null
+}
+
+variable "alert_smtp_username" {
+  description = "SMTP username for alert emails."
+  type        = string
+  default     = null
+}
+
+variable "alert_smtp_password" {
+  description = "SMTP password: TF_VAR_alert_smtp_password=$(cat .secrets/smtp_password)."
+  type        = string
+  default     = null
+  sensitive   = true
+}
+
+variable "alert_slack_channel" {
+  description = "Slack channel for alerts, e.g. #pathcreators-oncall."
+  type        = string
+  default     = null
+}
+
+variable "alert_slack_webhook_url" {
+  description = "Slack incoming webhook: TF_VAR_alert_slack_webhook_url=$(cat .secrets/alertmanager_slack_webhook_url). null = no Slack receiver."
+  type        = string
+  default     = null
+  sensitive   = true
+}
+

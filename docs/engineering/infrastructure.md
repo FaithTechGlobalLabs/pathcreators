@@ -10,9 +10,10 @@ infra/terraform/
 │   ├── do-registry/          DOCR (one per account; production reuses staging's)
 │   ├── do-databases/         Managed Postgres ×2 (platform, teams) + Managed Valkey; platform DB + cache trust only the system pool
 │   ├── do-dns/               the environment's DNS zone
-│   ├── cluster-addons/       Envoy Gateway + the shared Gateway (ADR-012), cert-manager + ClusterIssuer, metrics-server   (DO and k3d)
+│   ├── cluster-addons/       Envoy Gateway + the shared Gateway (ADR-012), cert-manager + ClusterIssuer, metrics-server,
+│   │                         monitoring: kube-prometheus-stack + blackbox exporter (observability.md)   (DO and k3d)
 │   ├── do-platform-cluster/  add-ons + namespace + pathcreators-infra Secret + DNS records for the gateway LB
-│   └── local-data/           in-cluster Postgres + Redis, the stand-in for the managed DBs (k3d only)
+│   └── local-data/           in-cluster Postgres + Redis + Mailpit, stand-ins for the managed DBs and email (k3d only)
 └── envs/
     ├── local/                k3d stand-in: cluster-addons + local-data + namespace + Secret  (applied)
     ├── staging/10-infra      DO resources                     (validated, never applied by agents)
@@ -34,7 +35,8 @@ Staging and production use **separate buckets** (`pathcreators-tfstate`, `pathcr
 
 - the ClusterIssuer: a local CA on k3d, Let's Encrypt DNS-01 on DO;
 - the PROXY protocol: on at the DO load balancer, off on k3d;
-- the source range allowed to reach Envoy: the VPC on DO, private ranges on k3d. So `just local-staging-up` really applies everything "terraform apply builds staging" means, except the paid DigitalOcean resources.
+- the source range allowed to reach Envoy: the VPC on DO, private ranges on k3d;
+- monitoring: on DO Prometheus keeps 15 days on a 10 Gi volume and alerts go to email/Slack; on k3d it keeps 12 hours in memory, alerts go to the in-cluster ops stub, and the uptime probes skip verifying the local CA ([observability.md](./observability.md)). So `just local-staging-up` really applies everything "terraform apply builds staging" means, except the paid DigitalOcean resources.
 
 ## How it is checked
 

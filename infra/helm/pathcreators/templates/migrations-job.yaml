@@ -31,10 +31,13 @@ spec:
           args: [migrate]
           env:
             {{- include "pathcreators.backendEnv" . | nindent 12 }}
+          {{- with (include "pathcreators.backendEnvFrom" .) }}
+          {{- . | nindent 10 }}
+          {{- end }}
           resources: {{- toYaml .Values.migrations.resources | nindent 12 }}
           securityContext: {{- toYaml .Values.containerSecurityContext | nindent 12 }}
           volumeMounts:
             {{- include "pathcreators.secretsMount" . | nindent 12 }}
       volumes:
-        {{- include "pathcreators.secretsVolume" . | nindent 8 }}
+        {{- include "pathcreators.secretsVolume" (list . true) | nindent 8 }}
 {{- end }}

@@ -1,0 +1,17 @@
+# Set by the cluster-addons Terraform module (monitoring.tf).
+nodeSelector: {}
+# Namespace and pod label of the shared Gateway's Envoy proxies.
+envoy:
+  namespace: envoy-gateway-system
+  podLabels:
+    pathcreators.io/role: gateway-proxy
+  controllerNamespace: envoy-gateway-system
+scrapeInterval: 30s
+# Local staging only: a stand-in for Alertmanager's receivers (email/Slack at go-live) and
+# for Sentry's ingest. It records what it receives; GET /events lists it.
+opsStub:
+  enabled: false
+  image: python:3.12-slim
+  port: 8080
+  # Namespaces whose pods may send to it (the platform API sends Sentry envelopes).
+  clientNamespaces: [pathcreators-system]

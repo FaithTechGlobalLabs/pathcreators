@@ -6,6 +6,17 @@ logLevel: INFO
 image:
   registry: k3d-pc-staging-registry:58451
 domain: staging.pathcreators.localtest.me
+# PATHCREATORS_AUTH_PUBLIC_BASE_URL (https://<domain>:<published port>) comes from
+# Terraform (infra/terraform/envs/local).
+environmentConfigMap: pathcreators-environment
+# In-cluster Mailpit from the local-data module: no password, no TLS. Read the mail with
+#   kubectl -n pathcreators-system port-forward svc/pathcreators-mailpit 8025:8025
+email:
+  fromAddress: no-reply@staging.pathcreators.localtest.me
+  smtp:
+    host: pathcreators-mailpit
+    port: 1025
+    starttls: false
 # k3s pod network.
 trustedProxyCIDRs: [10.42.0.0/16]
 api:
@@ -21,3 +32,25 @@ worker:
     requests: { cpu: 50m, memory: 128Mi }
 web:
   replicas: 1
+# Observability on the k3d stand-in: faster scrapes and probes, the debug endpoint for the
+# error-reporting demo, and egress to the in-cluster ops stub that stands in for Sentry
+# (sentry_dsn = http://<key>@ops-stub.monitoring.svc:8080/<project>).
+observability:
+  debugEndpoints: true
+monitoring:
+  scrapeInterval: 15s
+  probes:
+    interval: 15s
+    timeout: 5s
+networkPolicy:
+  egress:
+    extraRules:
+      - to:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: monitoring
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: ops-stub
+        ports:
+          - { protocol: TCP, port: 8080 }

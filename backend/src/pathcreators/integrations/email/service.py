@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 from collections.abc import Callable
 from typing import Any
 
@@ -25,6 +26,21 @@ from pathcreators.settings import Environment
 log = structlog.get_logger(__name__)
 
 DEV_ENVIRONMENTS = (Environment.LOCAL, Environment.TEST)
+# Reserved names that never reach a mail server (RFC 2606, RFC 6761): go-live placeholders.
+PLACEHOLDER_TLDS = (".invalid", ".test", ".example", ".localhost")
+
+
+def is_placeholder_smtp_host(host: str) -> bool:
+    """True for hosts no mail can go to: reserved TLDs, localhost, loopback, link-local or
+    unspecified addresses. A bare service name (``pathcreators-mailpit``) is routable."""
+    name = host.strip().rstrip(".").lower()
+    if not name or name == "localhost" or name.endswith(PLACEHOLDER_TLDS):
+        return True
+    try:
+        address = ipaddress.ip_address(name.strip("[]"))
+    except ValueError:
+        return False
+    return address.is_loopback or address.is_unspecified or address.is_link_local
 
 
 class EmailConfigError(ValueError):
@@ -45,6 +61,11 @@ def check_email_settings(settings: EmailSettings, environment: Environment) -> N
         )
     if settings.smtp_host == DEFAULT_SMTP_HOST:
         raise EmailConfigError(f"Set PATHCREATORS_SMTP_HOST in {where} (default is Mailpit)")
+    if is_placeholder_smtp_host(settings.smtp_host):
+        raise EmailConfigError(
+            f"PATHCREATORS_SMTP_HOST={settings.smtp_host!r} is a placeholder no mail can reach; "
+            f"set the email provider's host in {where}"
+        )
     if settings.email_from_address == DEFAULT_FROM_ADDRESS:
         raise EmailConfigError(f"Set PATHCREATORS_EMAIL_FROM_ADDRESS in {where}")
 

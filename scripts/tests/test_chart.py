@@ -33,9 +33,16 @@ def test_backend_pods_mount_both_secrets_as_files_in_run_secrets(env: str) -> No
         volume = next(v for v in pod["volumes"] if v["name"] == "secrets")
         sources = [s["secret"]["name"] for s in volume["projected"]["sources"]]
         assert sources == ["pathcreators-infra", "pathcreators-app"]
-        # No `items:` remapping: each key keeps its name, so /run/secrets/<name> matches
-        # .secrets/<name> locally.
-        assert all("items" not in s["secret"] for s in volume["projected"]["sources"])
+        # Each key keeps its name, so /run/secrets/<name> matches .secrets/<name> locally.
+        # Only the migration Job gets the schema owner's database_migrations_url; api,
+        # gateway and worker get the app role's database_url and redis_url (E04.S2).
+        by_name = {s["secret"]["name"]: s["secret"] for s in volume["projected"]["sources"]}
+        assert "items" not in by_name["pathcreators-app"]
+        if pod["containers"][0]["args"] == ["migrate"]:
+            assert "items" not in by_name["pathcreators-infra"]
+        else:
+            items = by_name["pathcreators-infra"]["items"]
+            assert items == [{"key": k, "path": k} for k in ("database_url", "redis_url")]
         container = pod["containers"][0]
         mount = next(m for m in container["volumeMounts"] if m["name"] == "secrets")
         assert mount == {"name": "secrets", "mountPath": "/run/secrets", "readOnly": True}

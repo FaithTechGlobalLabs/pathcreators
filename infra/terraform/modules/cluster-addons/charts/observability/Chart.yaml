@@ -1,0 +1,5 @@
+apiVersion: v2
+name: pathcreators-observability
+description: Cluster-level observability that sits beside kube-prometheus-stack (Envoy scraping, the cluster dashboard, network policy) and, on local staging only, the ops stand-in that receives alerts and Sentry envelopes
+type: application
+version: 0.1.0

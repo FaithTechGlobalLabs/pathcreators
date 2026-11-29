@@ -86,9 +86,9 @@ variable "platform_database_name" {
 }
 
 variable "platform_user_name" {
-  description = "Application user created on the platform cluster."
+  description = "The app's least-privilege role on the platform cluster (database_url). Migrations run as the cluster admin and grant it table access."
   type        = string
-  default     = "pathcreators"
+  default     = "pathcreators_app"
 }
 
 variable "cache_engine" {

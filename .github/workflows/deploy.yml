@@ -85,13 +85,14 @@ jobs:
           github_webhook_secret: ${{ secrets.PC_GITHUB_WEBHOOK_SECRET }}
           miro_access_token: ${{ secrets.PC_MIRO_ACCESS_TOKEN }}
           smtp_password: ${{ secrets.PC_SMTP_PASSWORD }}
+          sentry_dsn: ${{ secrets.PC_SENTRY_DSN }}
           ENVIRONMENT: ${{ inputs.environment }}
         run: |
           dir="$RUNNER_TEMP/pc-secrets"
           mkdir -m 700 "$dir"
           for name in session_secret credentials_master_key builder_token_pepper magic_link_secret \
               mobbin_api_key github_app_id github_app_private_key github_webhook_secret \
-              miro_access_token smtp_password; do
+              miro_access_token smtp_password sentry_dsn; do
             value="${!name}"
             if [ -n "$value" ]; then printf '%s' "$value" > "$dir/$name"; fi
           done

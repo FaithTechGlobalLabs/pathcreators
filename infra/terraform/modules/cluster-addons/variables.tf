@@ -116,3 +116,128 @@ variable "metrics_server_chart_version" {
   type        = string
   default     = "3.14.0"
 }
+
+# --- Monitoring (E14.S3, monitoring.tf) ---------------------------------------------------
+
+variable "monitoring_enabled" {
+  description = "Install the monitoring add-on (kube-prometheus-stack, blackbox exporter, PathCreators observability chart)."
+  type        = bool
+  default     = true
+}
+
+variable "kube_prometheus_stack_chart_version" {
+  description = "kube-prometheus-stack Helm chart (prometheus-community). Brings the Prometheus Operator CRDs."
+  type        = string
+  default     = "93.3.0"
+}
+
+variable "blackbox_exporter_chart_version" {
+  description = "prometheus-blackbox-exporter Helm chart (prometheus-community), for uptime checks."
+  type        = string
+  default     = "11.21.3"
+}
+
+variable "scrape_interval" {
+  description = "Prometheus scrape and rule evaluation interval."
+  type        = string
+  default     = "30s"
+}
+
+variable "prometheus_retention" {
+  description = "How long Prometheus keeps samples."
+  type        = string
+  default     = "15d"
+}
+
+variable "prometheus_retention_size" {
+  description = "Upper bound on the TSDB size (e.g. 8GB); \"\" for none. Keep it below prometheus_storage_size."
+  type        = string
+  default     = ""
+}
+
+variable "prometheus_storage_size" {
+  description = "Persistent volume for Prometheus (e.g. 10Gi on DigitalOcean block storage). null = emptyDir: data is lost when the pod moves (local staging)."
+  type        = string
+  default     = null
+  nullable    = true
+}
+
+variable "prometheus_memory_request" {
+  description = "Prometheus memory request."
+  type        = string
+  default     = "512Mi"
+}
+
+variable "prometheus_memory_limit" {
+  description = "Prometheus memory limit."
+  type        = string
+  default     = "2Gi"
+}
+
+variable "blackbox_insecure_tls" {
+  description = "Skip certificate verification in uptime probes. Only for the local CA on k3d; on DigitalOcean the probes also check the Let's Encrypt certificates."
+  type        = bool
+  default     = false
+}
+
+variable "alert_group_wait" {
+  description = "Alertmanager group_wait: how long to wait to batch the first notification of a group."
+  type        = string
+  default     = "30s"
+}
+
+variable "alert_group_interval" {
+  description = "Alertmanager group_interval: how long to wait before notifying about new alerts in a group."
+  type        = string
+  default     = "5m"
+}
+
+variable "alert_webhook_url" {
+  description = "Alertmanager webhook receiver URL. Local staging: the ops stub. null = none."
+  type        = string
+  default     = null
+  nullable    = true
+}
+
+variable "alert_slack" {
+  description = "Slack receiver for on-call alerts (go-live). webhook_url from .secrets/alertmanager_slack_webhook_url."
+  type = object({
+    channel     = string
+    webhook_url = string
+  })
+  default   = null
+  nullable  = true
+  sensitive = true
+}
+
+variable "alert_email" {
+  description = "Email receiver for on-call alerts (go-live). password from .secrets/smtp_password."
+  type = object({
+    to        = string
+    from      = string
+    smarthost = string # host:port, STARTTLS required
+    username  = string
+    password  = string
+  })
+  default   = null
+  nullable  = true
+  sensitive = true
+}
+
+variable "ops_stub_enabled" {
+  description = "Local staging only: run the ops stub (records Alertmanager webhooks and Sentry envelopes)."
+  type        = bool
+  default     = false
+}
+
+variable "ops_stub_image" {
+  description = "Python image for the ops stub (the backend's base image)."
+  type        = string
+  default     = "python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016"
+}
+
+variable "monitoring_platform_namespaces" {
+  description = "Namespaces whose Grafana dashboards are loaded. Each must carry pathcreators.io/monitoring=platform (output monitoring_namespace_label), which also gates ServiceMonitors, PodMonitors, Probes, rules and scrape configs. Never a team namespace."
+  type        = list(string)
+  default     = ["monitoring", "envoy-gateway-system", "pathcreators-system"]
+}

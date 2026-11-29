@@ -9,3 +9,6 @@ postgres:
 redis:
   image: redis:7.4-alpine
   password: "" # set_sensitive from Terraform
+mailpit:
+  enabled: true
+  image: axllent/mailpit:v1.34.0

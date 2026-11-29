@@ -85,11 +85,28 @@ def test_production_email_settings_are_checked(environment: Environment) -> None
         ({**PRODUCTION_EMAIL, "smtp_password": SecretStr("x")}, "unencrypted"),
         ({**PRODUCTION_EMAIL, "smtp_host": "127.0.0.1"}, "SMTP_HOST"),
         ({"smtp_host": "smtp.example.org"}, "EMAIL_FROM_ADDRESS"),
+        ({**PRODUCTION_EMAIL, "smtp_host": "smtp.invalid"}, "placeholder"),
+        ({**PRODUCTION_EMAIL, "smtp_host": "mail.go-live.test"}, "placeholder"),
+        ({**PRODUCTION_EMAIL, "smtp_host": "localhost"}, "placeholder"),
+        ({**PRODUCTION_EMAIL, "smtp_host": "::1"}, "placeholder"),
+        ({**PRODUCTION_EMAIL, "smtp_host": "169.254.169.254"}, "placeholder"),
         ({**PRODUCTION_EMAIL, "email_transport": "memory"}, "memory"),
     ]
     for values, message in bad:
         with pytest.raises(EmailConfigError, match=message):
             check_email_settings(EmailSettings(**values), environment)
+
+
+def test_an_in_cluster_service_name_is_a_real_smtp_host() -> None:
+    # Local staging runs with environment=staging and sends to the in-cluster Mailpit.
+    check_email_settings(
+        EmailSettings(**{**PRODUCTION_EMAIL, "smtp_host": "pathcreators-mailpit"}),
+        Environment.STAGING,
+    )
+
+
+def test_placeholders_are_fine_locally() -> None:
+    check_email_settings(EmailSettings(smtp_host="smtp.invalid"), Environment.LOCAL)
 
 
 def test_development_email_defaults_are_fine() -> None:

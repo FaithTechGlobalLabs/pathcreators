@@ -5,6 +5,17 @@ environmentLabel: production
 image:
   registry: registry.digitalocean.com/pathcreators
 domain: pathcreators.faithtech.com
+# Sign-in links: https://<domain> (publicBaseUrl left empty).
+# GO-LIVE: the email provider's SMTP host, port and username (docs/engineering/environments.md).
+# Until host is set the API refuses to start here (no silent mail loss), so CD fails. The
+# password is the secret file smtp_password (GitHub environment secret PC_SMTP_PASSWORD).
+email:
+  fromAddress: no-reply@pathcreators.faithtech.com
+  smtp:
+    host: ""
+    port: 587
+    username: ""
+    starttls: true
 networkPolicy:
   egress:
     # VPC range of 10-infra (output vpc_ip_range); the managed databases live there.

@@ -1,15 +1,22 @@
 output "platform" {
-  description = "Connection details for the platform database (app user). DigitalOcean requires TLS."
+  description = <<-EOT
+    Connection details for the platform database. DigitalOcean requires TLS. user/password is
+    the app's least-privilege role (database_url); owner_user/owner_password is the cluster's
+    admin, which owns the schema and runs the migrations (database_migrations_url) and grants
+    the app role what it needs.
+  EOT
   sensitive   = true
   value = {
-    cluster_id   = digitalocean_database_cluster.platform.id
-    host         = digitalocean_database_cluster.platform.host
-    private_host = digitalocean_database_cluster.platform.private_host
-    port         = digitalocean_database_cluster.platform.port
-    database     = digitalocean_database_db.platform.name
-    user         = digitalocean_database_user.platform.name
-    password     = digitalocean_database_user.platform.password
-    sslmode      = "require"
+    cluster_id     = digitalocean_database_cluster.platform.id
+    host           = digitalocean_database_cluster.platform.host
+    private_host   = digitalocean_database_cluster.platform.private_host
+    port           = digitalocean_database_cluster.platform.port
+    database       = digitalocean_database_db.platform.name
+    user           = digitalocean_database_user.platform.name
+    password       = digitalocean_database_user.platform.password
+    owner_user     = digitalocean_database_cluster.platform.user
+    owner_password = digitalocean_database_cluster.platform.password
+    sslmode        = "require"
   }
 }
 

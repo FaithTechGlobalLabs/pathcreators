@@ -32,4 +32,18 @@ module "platform" {
   acme_email               = var.acme_email
   acme_server              = var.acme_server
   dns01_digitalocean_token = var.dns01_digitalocean_token
+
+  # On-call alerts (go-live, docs/engineering/observability.md). Without either, alerts
+  # are evaluated and visible in Alertmanager but notify nobody.
+  alert_email = var.alert_email_to == null ? null : {
+    to        = var.alert_email_to
+    from      = var.alert_email_from
+    smarthost = var.alert_smtp_smarthost
+    username  = var.alert_smtp_username
+    password  = var.alert_smtp_password
+  }
+  alert_slack = var.alert_slack_webhook_url == null ? null : {
+    channel     = var.alert_slack_channel
+    webhook_url = var.alert_slack_webhook_url
+  }
 }

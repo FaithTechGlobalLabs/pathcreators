@@ -1,0 +1,62 @@
+# Envoy proxies of the shared Gateway (ADR-012): request rate, upstream errors and latency
+# per route at the edge. Envoy serves Prometheus stats on its "metrics" port (19001).
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: envoy-proxies
+  namespace: {{ .Values.envoy.namespace }}
+  labels:
+    app.kubernetes.io/part-of: pathcreators
+spec:
+  selector:
+    matchLabels: {{- toYaml .Values.envoy.podLabels | nindent 6 }}
+  podMetricsEndpoints:
+    - port: metrics
+      path: /stats/prometheus
+      interval: {{ .Values.scrapeInterval }}
+      # Keep the series the dashboards and alerts use; Envoy exposes thousands.
+      metricRelabelings:
+        - sourceLabels: [__name__]
+          regex: "envoy_(cluster_upstream_rq_total|cluster_upstream_rq_xx|cluster_upstream_rq_time_bucket|cluster_upstream_rq_time_count|cluster_upstream_rq_time_sum|cluster_upstream_cx_connect_fail|cluster_upstream_rq_timeout|cluster_upstream_rq_retry|cluster_membership_healthy|cluster_membership_total|http_downstream_rq_xx|http_downstream_rq_total|http_downstream_cx_active|server_live|server_uptime)"
+          action: keep
+---
+# The Envoy Gateway controller (xDS translation, status updates).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: envoy-gateway-controller
+  namespace: {{ .Values.envoy.controllerNamespace }}
+  labels:
+    app.kubernetes.io/part-of: pathcreators
+spec:
+  selector:
+    matchLabels:
+      control-plane: envoy-gateway
+  endpoints:
+    - port: metrics
+      interval: {{ .Values.scrapeInterval }}
+---
+# The shared Gateway admits only the load balancer to the Envoy pods
+# (pathcreators-gateway-sources). NetworkPolicies add up: this one also lets Prometheus
+# read Envoy's stats port, and nothing else.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: envoy-metrics-from-prometheus
+  namespace: {{ .Values.envoy.namespace }}
+  labels:
+    app.kubernetes.io/part-of: pathcreators
+spec:
+  podSelector:
+    matchLabels: {{- toYaml .Values.envoy.podLabels | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Release.Namespace }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - { protocol: TCP, port: 19001 }

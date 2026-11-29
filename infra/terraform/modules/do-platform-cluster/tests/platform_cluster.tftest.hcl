@@ -12,6 +12,7 @@ mock_provider "digitalocean" {
 mock_provider "helm" {}
 mock_provider "kubernetes" {}
 mock_provider "time" {}
+mock_provider "random" {}
 
 variables {
   environment  = "staging"
@@ -19,13 +20,15 @@ variables {
   vpc_ip_range = "10.110.0.0/20"
   dns_zone     = "staging.pathcreators.faithtech.com"
   platform_db = {
-    host         = "db.example.test"
-    private_host = "private-db.example.test"
-    port         = 25060
-    database     = "pathcreators"
-    user         = "pathcreators"
-    password     = "not/a@secret" # dummy with characters that need URL-encoding
-    sslmode      = "require"
+    host           = "db.example.test"
+    private_host   = "private-db.example.test"
+    port           = 25060
+    database       = "pathcreators"
+    user           = "pathcreators_app"
+    password       = "not/a@secret" # dummy with characters that need URL-encoding
+    owner_user     = "doadmin"
+    owner_password = "own/er@dummy"
+    sslmode        = "require"
   }
   cache_uri_private        = "rediss://default:<dummy>@private-cache.example.test:25061"
   acme_email               = "ops@example.test"
@@ -36,8 +39,16 @@ run "infra_secret_points_at_private_hosts_with_tls" {
   command = apply
 
   assert {
-    condition     = startswith(kubernetes_secret_v1.infra.data["database_url"], "postgresql+asyncpg://pathcreators:")
-    error_message = "database_url must be an asyncpg URL for the app user"
+    condition     = startswith(kubernetes_secret_v1.infra.data["database_url"], "postgresql+asyncpg://pathcreators_app:")
+    error_message = "database_url must be an asyncpg URL for the app's least-privilege role"
+  }
+  assert {
+    condition = alltrue([
+      startswith(kubernetes_secret_v1.infra.data["database_migrations_url"], "postgresql+asyncpg://doadmin:"),
+      strcontains(kubernetes_secret_v1.infra.data["database_migrations_url"], "own%2Fer%40dummy"),
+      endswith(kubernetes_secret_v1.infra.data["database_migrations_url"], "@private-db.example.test:25060/pathcreators?ssl=require"),
+    ])
+    error_message = "database_migrations_url must be the schema owner's private, TLS, URL-encoded URL"
   }
   assert {
     condition     = strcontains(kubernetes_secret_v1.infra.data["database_url"], "@private-db.example.test:25060/pathcreators?ssl=require")

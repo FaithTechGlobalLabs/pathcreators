@@ -80,8 +80,8 @@ run "platform_database_and_user" {
   }
 
   assert {
-    condition     = digitalocean_database_user.platform.cluster_id == digitalocean_database_cluster.platform.id && digitalocean_database_user.platform.name == "pathcreators"
-    error_message = "User pathcreators must be created on the platform cluster."
+    condition     = digitalocean_database_user.platform.cluster_id == digitalocean_database_cluster.platform.id && digitalocean_database_user.platform.name == "pathcreators_app"
+    error_message = "The app role pathcreators_app must be created on the platform cluster."
   }
 }
 
@@ -144,12 +144,12 @@ run "output_shapes" {
   command = apply
 
   assert {
-    condition     = toset(keys(output.platform)) == toset(["cluster_id", "host", "private_host", "port", "database", "user", "password", "sslmode"])
+    condition     = toset(keys(output.platform)) == toset(["cluster_id", "host", "private_host", "port", "database", "user", "password", "owner_user", "owner_password", "sslmode"])
     error_message = "platform output has the wrong keys."
   }
 
   assert {
-    condition     = output.platform.sslmode == "require" && output.platform.database == "pathcreators" && output.platform.user == "pathcreators"
+    condition     = output.platform.sslmode == "require" && output.platform.database == "pathcreators" && output.platform.user == "pathcreators_app"
     error_message = "platform output values are wrong."
   }
 

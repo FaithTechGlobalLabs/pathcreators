@@ -27,13 +27,15 @@ variable "namespace" {
 variable "platform_db" {
   description = "10-infra output platform_db."
   type = object({
-    host         = string
-    private_host = string
-    port         = number
-    database     = string
-    user         = string
-    password     = string
-    sslmode      = string
+    host           = string
+    private_host   = string
+    port           = number
+    database       = string
+    user           = string
+    password       = string
+    owner_user     = string
+    owner_password = string
+    sslmode        = string
   })
   sensitive = true
 }
@@ -83,3 +85,47 @@ variable "record_ttl" {
   type        = number
   default     = 300
 }
+
+variable "prometheus_retention" {
+  description = "How long Prometheus keeps samples."
+  type        = string
+  default     = "15d"
+}
+
+variable "prometheus_storage_size" {
+  description = "Prometheus volume (DigitalOcean block storage)."
+  type        = string
+  default     = "10Gi"
+}
+
+variable "prometheus_retention_size" {
+  description = "TSDB size cap, below the volume size."
+  type        = string
+  default     = "8GB"
+}
+
+variable "alert_email" {
+  description = "On-call email receiver (go-live). See cluster-addons alert_email."
+  type = object({
+    to        = string
+    from      = string
+    smarthost = string
+    username  = string
+    password  = string
+  })
+  default   = null
+  nullable  = true
+  sensitive = true
+}
+
+variable "alert_slack" {
+  description = "On-call Slack receiver (go-live). See cluster-addons alert_slack."
+  type = object({
+    channel     = string
+    webhook_url = string
+  })
+  default   = null
+  nullable  = true
+  sensitive = true
+}
+

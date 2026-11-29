@@ -15,15 +15,58 @@ module "addons" {
   proxy_protocol       = false
   gateway_source_cidrs = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
   https_redirect_port  = var.https_port
+
+  # Monitoring sized for a shared laptop: short retention, no volume, fast scrapes so the
+  # demo alerts fire quickly. The ops stub stands in for the go-live receivers (email,
+  # Slack) and for Sentry.
+  scrape_interval           = "15s"
+  prometheus_retention      = "12h"
+  prometheus_retention_size = "1GB"
+  prometheus_memory_request = "256Mi"
+  prometheus_memory_limit   = "1Gi"
+  blackbox_insecure_tls     = true # the local CA; DigitalOcean verifies Let's Encrypt certs
+  alert_group_wait          = "10s"
+  alert_group_interval      = "1m"
+  ops_stub_enabled          = true
+  alert_webhook_url         = "http://ops-stub.monitoring.svc:8080/alertmanager"
+}
+
+# Pods resolve the zone to the Envoy gateway Service, as clients outside resolve it to the
+# load balancer. On k3d *.localtest.me means 127.0.0.1, which inside a pod is the pod
+# itself; this lets the uptime probes (and any in-cluster caller) go through the real edge.
+# On DigitalOcean the LB hostname annotation gives the same effect. k3s imports
+# coredns-custom *.override into its Corefile.
+locals {
+  zone_regex = replace(var.base_domain, ".", "\\.")
+}
+
+resource "kubernetes_config_map_v1" "coredns_custom" {
+  metadata {
+    name      = "coredns-custom"
+    namespace = "kube-system"
+    labels = {
+      "app.kubernetes.io/part-of"    = "pathcreators"
+      "app.kubernetes.io/managed-by" = "terraform"
+    }
+  }
+  data = {
+    "pathcreators-zone.override" = <<-EOT
+      rewrite stop {
+        name regex (.*\.)?${local.zone_regex}\.$ ${module.addons.gateway_service.name}.${module.addons.gateway_service.namespace}.svc.cluster.local.
+        answer auto
+      }
+    EOT
+  }
 }
 
 resource "kubernetes_namespace_v1" "platform" {
   metadata {
     name = var.namespace
-    labels = {
+    # The platform chart's ServiceMonitor, rules, probes and dashboards live here.
+    labels = merge({
       "app.kubernetes.io/part-of"   = "pathcreators"
       "pathcreators.io/environment" = "local-staging"
-    }
+    }, module.addons.monitoring_namespace_label)
   }
 }
 
@@ -33,7 +76,8 @@ module "data" {
   namespace = kubernetes_namespace_v1.platform.metadata[0].name
 }
 
-# database_url and redis_url, mounted by the chart as /run/secrets/<name> next to the app
+# database_url (the app's role), database_migrations_url (the schema owner, migration Job
+# only) and redis_url, mounted by the chart as /run/secrets/<name> next to the app
 # secrets. On DigitalOcean the same Secret is built from the managed database outputs.
 resource "kubernetes_secret_v1" "infra" {
   metadata {
@@ -45,7 +89,34 @@ resource "kubernetes_secret_v1" "infra" {
     }
   }
   data = {
-    database_url = module.data.database_url
-    redis_url    = module.data.redis_url
+    database_url            = module.data.database_url
+    database_migrations_url = module.data.database_migrations_url
+    redis_url               = module.data.redis_url
+  }
+}
+
+# The stand-in accepts any key; a random one keeps the DSN shaped like a real one.
+resource "random_id" "sentry_key" {
+  byte_length = 16
+}
+
+# Facts only Terraform knows about this environment, handed to the platform chart as
+# environment variables (values-local-staging.yaml: environmentConfigMap). Sign-in links
+# must carry the k3d gateway's published HTTPS port, which the chart cannot know. On
+# DigitalOcean the chart derives the same URL from its domain (https://<zone>).
+resource "kubernetes_config_map_v1" "environment" {
+  metadata {
+    name      = "pathcreators-environment"
+    namespace = kubernetes_namespace_v1.platform.metadata[0].name
+    labels = {
+      "app.kubernetes.io/part-of"    = "pathcreators"
+      "app.kubernetes.io/managed-by" = "terraform"
+    }
+  }
+  data = {
+    PATHCREATORS_AUTH_PUBLIC_BASE_URL = "https://${var.base_domain}:${var.https_port}"
+    # Errors go to the in-cluster Sentry stand-in (the ops stub). An env var, so it beats a
+    # sentry_dsn secret file; on DigitalOcean the real DSN is the sentry_dsn secret (CD).
+    PATHCREATORS_SENTRY_DSN = "http://${random_id.sentry_key.hex}@ops-stub.monitoring.svc:8080/1"
   }
 }

@@ -10,6 +10,8 @@ Local staging stands in for DigitalOcean staging until the account exists (ADR-0
 | `staging.pathcreators.faithtech.com` | `staging.pathcreators.localtest.me` (always resolves to 127.0.0.1) |
 | DOCR | k3d registry `k3d-<cluster>-registry` on `127.0.0.1:<registry port>` |
 | Managed Postgres + Valkey | Postgres 16 + Redis 7 in the cluster (Terraform `local-data`) |
+| Email provider (SMTP) | Mailpit in the cluster (`local-data`): `kubectl -n pathcreators-system port-forward svc/pathcreators-mailpit 8025:8025` |
+| Sentry, on-call email/Slack | the ops stub in `monitoring` records Sentry envelopes and Alertmanager webhooks ([observability.md](./observability.md)) |
 | CD on merge to main | `just deploy-local-staging`, or the post-receive hook on a local bare remote |
 
 Needs Docker, k3d 5.x, kubectl, Helm 3, Terraform ≥ 1.11 and jq. `--browser` smoke tests also need Chrome or Chromium.
@@ -53,7 +55,7 @@ Everything binds to 127.0.0.1. `up` checks every port before it creates anything
 ## What `up` does
 
 1. It creates the registry and the cluster. Traefik and the bundled metrics-server are disabled, because the add-ons come from Terraform as they do on DigitalOcean.
-2. It runs `terraform apply` on `infra/terraform/envs/local`. This installs Envoy Gateway with the shared Gateway and its wildcard certificates (ADR-012), cert-manager with the local CA issuer, metrics-server, Postgres and Redis, the `pathcreators-system` namespace and the `pathcreators-infra` Secret (`database_url` and `redis_url`, with generated passwords). The state is stored in the cluster.
+2. It runs `terraform apply` on `infra/terraform/envs/local`. This installs Envoy Gateway with the shared Gateway and its wildcard certificates (ADR-012), cert-manager with the local CA issuer, metrics-server, the monitoring add-on (Prometheus, Alertmanager, Grafana, blackbox exporter and the ops stub; see [observability.md](./observability.md)), Postgres, Redis and Mailpit, the `pathcreators-system` namespace, the `pathcreators-infra` Secret (`database_url` for the app's own role, `database_migrations_url` for the schema owner and `redis_url`, with generated passwords) and the `pathcreators-environment` ConfigMap (the public URL with the gateway port, for sign-in links, and the Sentry DSN of the ops stub). It also adds a CoreDNS override so pods resolve the zone to the Envoy Service. The state is stored in the cluster.
 3. It runs `scripts/k8s-secrets.sh` to copy the app secrets that staging needs (`session_secret`, `credentials_master_key`, …) from `.secrets/` into the `pathcreators-app` Secret. It runs `just init-secrets` first if they are missing. Only names are printed.
 
 ## Deploying

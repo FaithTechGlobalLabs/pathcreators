@@ -1,0 +1,107 @@
+# OPS-04: provisioning failures, team quotas at 80% / 100%, upstream capacity, gateway and
+# upstream errors. The edge rules use Envoy metrics and work today; the others use metrics
+# that E05/E06/E07/E13 will emit (backend/src/pathcreators/observability/catalog.py) and
+# stay silent until then. audience=event-managers marks alerts OPS-04 sends to the event's
+# managers once the console can route them (E13); until then they go to on-call.
+groups:
+  - name: pathcreators-ops
+    rules:
+      # Live now: errors between the edge (Envoy) and the platform's pods.
+      - alert: PathCreatorsGatewayEdgeErrors
+        expr: |
+          sum by (envoy_cluster_name) (rate(envoy_cluster_upstream_rq_xx{envoy_cluster_name=~"httproute/pathcreators-system/.*",envoy_response_code_class="5"}[5m]))
+          / clamp_min(sum by (envoy_cluster_name) (rate(envoy_cluster_upstream_rq_total{envoy_cluster_name=~"httproute/pathcreators-system/.*"}[5m])), 1e-9)
+          > 0.05
+          and sum by (envoy_cluster_name) (rate(envoy_cluster_upstream_rq_total{envoy_cluster_name=~"httproute/pathcreators-system/.*"}[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "More than 5% of requests to {{ $labels.envoy_cluster_name }} fail with 5xx at the edge"
+
+      - alert: PathCreatorsEdgeUpstreamUnreachable
+        expr: |
+          sum by (envoy_cluster_name) (rate(envoy_cluster_upstream_cx_connect_fail{envoy_cluster_name=~"httproute/pathcreators-system/.*"}[5m])) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Envoy keeps failing to connect to {{ $labels.envoy_cluster_name }}"
+
+      # E06/E12: the gateway's own error rate (5xx it answers, not access-check refusals).
+      - alert: PathCreatorsGatewayErrors
+        expr: |
+          sum by (gateway) (rate(pathcreators_gateway_requests_total{status_class="5xx"}[5m]))
+          / clamp_min(sum by (gateway) (rate(pathcreators_gateway_requests_total[5m])), 1e-9)
+          > 0.02
+        for: 5m
+        labels:
+          severity: critical
+          audience: event-managers
+        annotations:
+          summary: "The {{ $labels.gateway }} gateway answers {{ $value | humanizePercentage }} of requests with an error"
+
+      - alert: PathCreatorsUpstreamErrors
+        expr: |
+          sum by (gateway, upstream) (rate(pathcreators_gateway_upstream_errors_total[5m]))
+          / clamp_min(sum by (gateway, upstream) (rate(pathcreators_gateway_upstream_requests_total[5m])), 1e-9)
+          > 0.05
+        for: 5m
+        labels:
+          severity: warning
+          audience: event-managers
+        annotations:
+          summary: "{{ $labels.upstream }} fails {{ $value | humanizePercentage }} of {{ $labels.gateway }} gateway requests"
+
+      - alert: PathCreatorsUpstreamCapacityHigh
+        expr: max by (upstream) (pathcreators_gateway_upstream_capacity_used_ratio) > 0.8
+        for: 5m
+        labels:
+          severity: warning
+          audience: event-managers
+        annotations:
+          summary: "{{ $labels.upstream }} is at {{ $value | humanizePercentage }} of its limit"
+          description: "Add capacity (another upstream account) or slow teams down before builders see throttling."
+
+      # E05/E07: a provisioning step that gave up after its retries (PROV-02).
+      - alert: PathCreatorsProvisioningFailed
+        # The second half catches a series that first appears already failed (a process that
+        # did not declare its steps at start-up), which increase() cannot see.
+        expr: |
+          sum by (step) (increase(pathcreators_provisioning_failures_total[15m])) > 0
+          or sum by (step) (pathcreators_provisioning_failures_total unless pathcreators_provisioning_failures_total offset 15m) > 0
+        labels:
+          severity: warning
+          audience: event-managers
+        annotations:
+          summary: "Provisioning step {{ $labels.step }} failed after all retries"
+          description: "The console shows the team and the last error; re-run it from there."
+
+      # E06/E13: team quota or spend cap (D-06: 80% and 100%).
+      - alert: PathCreatorsTeamQuotaHigh
+        expr: |
+          max by (event, team, quota) (pathcreators_team_quota_used_ratio) >= 0.8
+          < 1
+        labels:
+          severity: info
+          audience: event-managers
+        annotations:
+          summary: "Team {{ $labels.team }} has used {{ $value | humanizePercentage }} of its {{ $labels.quota }} quota"
+
+      - alert: PathCreatorsTeamQuotaExhausted
+        expr: max by (event, team, quota) (pathcreators_team_quota_used_ratio) >= 1
+        labels:
+          severity: warning
+          audience: event-managers
+        annotations:
+          summary: "Team {{ $labels.team }} has used all of its {{ $labels.quota }} quota"
+
+      # E05.S3: background jobs failing repeatedly.
+      - alert: PathCreatorsJobFailing
+        expr: |
+          sum by (job_name) (increase(pathcreators_job_runs_total{outcome="failed"}[15m])) >= 3
+          or sum by (job_name) (pathcreators_job_runs_total{outcome="failed"} unless pathcreators_job_runs_total{outcome="failed"} offset 15m) >= 3
+        labels:
+          severity: warning
+        annotations:
+          summary: "Job {{ $labels.job_name }} failed {{ $value }} times in 15 minutes"
