@@ -971,7 +971,7 @@
         "gateway-proxy",
         "gateway-providers"
       ],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E06.S2.T1",
@@ -988,7 +988,7 @@
             "E06.S1.T1",
             "E05.S4.T1"
           ],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E06.S2.T3",
@@ -1007,7 +1007,7 @@
             "E06.S2.T3",
             "E06.S1.T2"
           ],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E06.S2.T5",
