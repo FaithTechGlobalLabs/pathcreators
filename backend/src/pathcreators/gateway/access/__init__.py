@@ -2,8 +2,9 @@
 
 ``pipeline.py`` defines the pipeline (token → builder → team approved → event window) and the
 lookup protocols each step needs. ``directory.py`` answers the builder and team steps from
-team membership (E04.S3); ``gateway/window`` the window step. ``stub.py`` holds the
-fail-closed token lookup used until E06.S1.T1 (builder tokens) lands, and the test double.
+team membership (E04.S3); ``gateway/window`` the window step. Builder tokens are
+checked by E06.S1's verifier (``security/device/lookup.py``). ``stub.py`` holds the
+fail-closed fallback and the test double.
 """
 
 from pathcreators.gateway.access.pipeline import (

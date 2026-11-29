@@ -2,8 +2,8 @@
 
 Every request runs these steps in order; the first one that refuses ends it:
 
-1. ``TokenStep``: the builder token is valid (``TokenVerifier``; E06.S1.T1 provides the real
-   one). No token or a bad token: **401**.
+1. ``TokenStep``: the builder token is valid (``TokenVerifier``; the real one is E06.S1's
+   ``security/device/lookup.py``). No token or a bad token: **401**.
 2. ``BuilderStep``: the builder is still a builder on the team (``BuilderDirectory``; real,
    from team membership, in ``directory.py``).
 3. ``TeamApprovedStep``: the team is approved and not suspended (``TeamDirectory``; real, from
@@ -54,6 +54,10 @@ MESSAGES = {
     "talk to an organiser at the help desk.",
     "team_not_approved": "PathCreators: your team is not approved for this event yet, so AI "
     "access is off. Your team leader can check the team page.",
+    "team_rejected": "PathCreators: your team wasn't approved for this event, so AI access "
+    "is off. Your team leader can see why on the team page.",
+    "team_withdrawn": "PathCreators: your team was withdrawn from this event, so AI access "
+    "is off. If that's a mistake, talk to your team leader or an organiser.",
     "team_suspended": "PathCreators: your team's AI access is paused by the event team. "
     "Please talk to an organiser at the help desk.",
     "window_not_open": "PathCreators: the build window for {event} has not opened yet. It "
@@ -85,6 +89,8 @@ class BuilderStatus:
 class TeamStatus:
     approved: bool
     suspended: bool = False
+    rejected: bool = False
+    withdrawn: bool = False
 
 
 @dataclass(frozen=True)
@@ -191,6 +197,10 @@ class TeamApprovedStep:
 
     async def check(self, ctx: AccessContext) -> None:
         status = await self.directory.team_status(ctx.verified.team_id)
+        if status is not None and status.withdrawn:
+            raise AccessDenied("team_withdrawn", MESSAGES["team_withdrawn"])
+        if status is not None and status.rejected:
+            raise AccessDenied("team_rejected", MESSAGES["team_rejected"])
         if status is None or not status.approved:
             raise AccessDenied("team_not_approved", MESSAGES["team_not_approved"])
         if status.suspended:

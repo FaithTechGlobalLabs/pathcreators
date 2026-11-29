@@ -1,8 +1,8 @@
 """Event AI windows from the ``events`` table (``window_opens_at`` / ``window_closes_at``).
 
-Cached in memory for ``ttl_seconds`` (30 s by default), so a changed window applies within a
-minute (GW-07 "event closed" needs no device action). E06.S4 adds event-driven invalidation
-over Redis for close-early and extend.
+Cached in memory for ``ttl_seconds`` (10 s by default, the builder-token cache time), so a
+changed window applies within seconds (GW-07 "event closed" needs no device action).
+E06.S4 adds event-driven invalidation over Redis for close-early and extend.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ class DbEventWindows:
         self,
         session: Callable[[], AbstractAsyncContextManager[AsyncSession]],
         *,
-        ttl_seconds: float = 30.0,
+        ttl_seconds: float = 10.0,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._session = session

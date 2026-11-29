@@ -11,9 +11,9 @@ Run it locally (it reads ``.secrets/`` like the API)::
     cd backend
     uv run uvicorn pathcreators.gateway.app:create_app --factory --host 127.0.0.1 --port 58100
 
-In containers, ``docker/entrypoint.sh gateway`` starts it. Builder, team and window checks read
-the database; until E06.S1.T1 (builder tokens) lands, the token lookup fails closed: every
-token is refused with 401. Tests and the local Claude Code demo pass ``access=`` with a test double.
+In containers, ``docker/entrypoint.sh gateway`` starts it. Every check reads the database:
+builder tokens through E06.S1's verifier, then the builder, the team and the event window
+(``default_pipeline``). Tests can pass ``access=`` with a test double.
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ from pathcreators.domain.upstreams.service import (
     UpstreamSource,
 )
 from pathcreators.gateway.access.directory import DbBuilderDirectory, DbTeamDirectory
-from pathcreators.gateway.access.pipeline import AccessPipeline, standard_pipeline
+from pathcreators.gateway.access.pipeline import AccessPipeline, TokenVerifier, standard_pipeline
 from pathcreators.gateway.access.stub import UnavailableLookups
 from pathcreators.gateway.providers.base import (
     AdapterContext,
@@ -62,6 +62,8 @@ from pathcreators.observability.request_id import RequestContextMiddleware
 from pathcreators.observability.setup import install_observability
 from pathcreators.security.credentials import CredentialStore, MasterKeyError
 from pathcreators.security.credentials.settings import CredentialSettings
+from pathcreators.security.device.lookup import builder_token_verifier
+from pathcreators.security.device.settings import DeviceAuthConfigError, DeviceAuthSettings
 from pathcreators.settings import Environment, Settings, check_deployment, get_settings
 
 log = structlog.get_logger(__name__)
@@ -91,6 +93,46 @@ def check_gateway_deployment(settings: Settings) -> None:
             f"redis_url is required for the gateway in {settings.environment.value}: replicas "
             "share upstream health through it"
         )
+
+
+def default_pipeline(settings: Settings, database: Database | None) -> AccessPipeline:
+    """token → builder → team approved → event window, all from the database.
+
+    Builder tokens are checked by E06.S1's verifier (``security/device/lookup.py``), which
+    caches a good answer for ``builder_token_cache_seconds`` (10 s). The builder, team and
+    window answers are cached for **the same time**, never longer, so a revocation, a
+    rejected team or a removed builder takes effect within that bound, whichever check
+    notices it first.
+
+    Without a database, or without the ``builder_token_pepper`` secret, tokens can't be
+    checked: locally the gateway fails closed (every token gets 401); in staging and
+    production it refuses to start.
+    """
+    deployed = settings.environment in (Environment.STAGING, Environment.PRODUCTION)
+    pending = UnavailableLookups()
+    if database is None:
+        if deployed:
+            raise GatewayConfigError("database_url is required to check builder tokens")
+        log.error("gateway.tokens_unchecked", reason="database_url is not configured")
+        return standard_pipeline(
+            tokens=pending, builders=pending, teams=pending, windows=_NoWindows()
+        )
+    device = get_settings(DeviceAuthSettings)
+    ttl = device.builder_token_cache_seconds
+    tokens: TokenVerifier
+    try:
+        tokens = builder_token_verifier(database.session, device)
+    except DeviceAuthConfigError as error:
+        if deployed:
+            raise GatewayConfigError(str(error)) from None
+        log.error("gateway.tokens_unchecked", reason=str(error))
+        tokens = pending
+    return standard_pipeline(
+        tokens=tokens,
+        builders=DbBuilderDirectory(database.session, ttl_seconds=ttl),
+        teams=DbTeamDirectory(database.session, ttl_seconds=ttl),
+        windows=DbEventWindows(database.session, ttl_seconds=ttl),
+    )
 
 
 def _http_client(provider: GatewayProviderSettings) -> httpx.AsyncClient:
@@ -168,19 +210,7 @@ def create_app(
 
         pipeline = access
         if pipeline is None:
-            # Builder tokens arrive with E06.S1.T1: until then every token is refused (401).
-            pending = UnavailableLookups()
-            if database is not None:
-                pipeline = standard_pipeline(
-                    tokens=pending,
-                    builders=DbBuilderDirectory(database.session),
-                    teams=DbTeamDirectory(database.session),
-                    windows=DbEventWindows(database.session),
-                )
-            else:
-                pipeline = standard_pipeline(
-                    tokens=pending, builders=pending, teams=pending, windows=_NoWindows()
-                )
+            pipeline = default_pipeline(settings, database)
 
         app.state.database = database
         app.state.redis = redis_client

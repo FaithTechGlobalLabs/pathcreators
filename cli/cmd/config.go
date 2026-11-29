@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/faithtech/pathcreators/cli/internal/config"
+	"github.com/faithtech/pathcreators/cli/internal/setup/steps"
 	"github.com/spf13/cobra"
 )
 
@@ -60,5 +61,51 @@ func newConfigCmd() *cobra.Command {
 			return nil
 		},
 	})
+	var clear bool
+	gateway := &cobra.Command{
+		Use:   "gateway [address]",
+		Short: "Show or override the AI gateway address setup writes into Claude Code (local development)",
+		Long: `Show or override the AI gateway address "creator setup" writes into Claude Code.
+
+Normally the PathCreators server says where its gateway is, and setup checks
+that it belongs to the server. An override skips that check: use it only for
+local development, with an address you trust. --clear removes it.`,
+		Args: cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			dir, err := config.Dir()
+			if err != nil {
+				return err
+			}
+			out := cmd.OutOrStdout()
+			if clear {
+				if _, err := steps.SetGatewayOverride(dir, ""); err != nil {
+					return err
+				}
+				fmt.Fprintln(out, "Setup will ask the PathCreators server for the gateway address again.")
+				return nil
+			}
+			if len(args) == 0 {
+				current, err := steps.GatewayOverride(dir)
+				if err != nil {
+					return err
+				}
+				if current == "" {
+					fmt.Fprintln(out, "No override: setup asks the PathCreators server.")
+				} else {
+					fmt.Fprintln(out, current)
+				}
+				return nil
+			}
+			saved, err := steps.SetGatewayOverride(dir, args[0])
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(out, "Setup will use %s for the AI gateway.\n", saved)
+			fmt.Fprintln(out, "Warning: this address isn't checked against the PathCreators server. Use it only for local development.")
+			return nil
+		},
+	}
+	gateway.Flags().BoolVar(&clear, "clear", false, "remove the override")
+	cmd.AddCommand(gateway)
 	return cmd
 }

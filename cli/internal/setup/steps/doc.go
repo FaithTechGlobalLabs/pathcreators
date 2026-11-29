@@ -1,6 +1,7 @@
 // Package steps holds the individual steps run by "creator setup".
 //
-// There are no steps yet. To add one:
+// Steps so far: claude_install.go (Claude Code is installed) and claude_settings.go (Claude
+// Code points at the AI gateway), sharing claude_common.go. To add one:
 //
 //  1. Create one new file in this folder, for example claude_settings.go.
 //

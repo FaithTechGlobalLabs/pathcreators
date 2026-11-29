@@ -1,8 +1,8 @@
 """Stand-ins for the lookups that other stories own, until they merge.
 
-* ``UnavailableLookups``: the token lookup the gateway uses by default today. It **fails
-  closed**: every token is unknown (401). E06.S1.T1 (builder tokens) replaces it with the
-  real lookup via ``create_app(access=...)``.
+* ``UnavailableLookups``: the fail-closed fallback when tokens can't be checked (no database
+  or no ``builder_token_pepper``, local only; staging and production refuse to start):
+  every token is unknown (401).
 * ``StubAccess``: an in-memory test double for tests and the local Claude Code demo. Tokens
   are kept only as HMAC-SHA256 digests, like the real store will.
 

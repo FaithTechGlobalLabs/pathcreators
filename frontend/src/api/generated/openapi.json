@@ -1786,6 +1786,26 @@
         "title": "FlaggedMember",
         "type": "object"
       },
+      "GatewayClientConfigOut": {
+        "properties": {
+          "attribution": {
+            "description": "How Creator names Claude Code (ADR-009)",
+            "title": "Attribution",
+            "type": "string"
+          },
+          "base_url": {
+            "description": "The AI gateway, for Claude Code's ANTHROPIC_BASE_URL",
+            "title": "Base Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "base_url",
+          "attribution"
+        ],
+        "title": "GatewayClientConfigOut",
+        "type": "object"
+      },
       "GitHubAccountOut": {
         "description": "The member's GitHub account (INT-02).",
         "properties": {
@@ -5700,6 +5720,27 @@
         "summary": "The event's audit log, newest first",
         "tags": [
           "events"
+        ]
+      }
+    },
+    "/api/gateway/client-config": {
+      "get": {
+        "operationId": "client_config_api_gateway_client_config_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GatewayClientConfigOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Where Claude Code reaches the AI gateway (for `creator setup`)",
+        "tags": [
+          "gateway"
         ]
       }
     },

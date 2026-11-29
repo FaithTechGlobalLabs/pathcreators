@@ -234,3 +234,52 @@ func TestDefaultRegistry(t *testing.T) {
 	}()
 	Register(&fakeStep{id: "zz-test-late", log: &log})
 }
+
+type recordedStep struct {
+	memStepForRecorder
+	recorded bool
+	undone   bool
+}
+
+type memStepForRecorder struct{}
+
+func (memStepForRecorder) ID() string                          { return "recorded" }
+func (memStepForRecorder) Title() string                       { return "A recorded step" }
+func (memStepForRecorder) Order() int                          { return 0 }
+func (memStepForRecorder) Check(context.Context) (bool, error) { return false, errors.New("offline") }
+func (memStepForRecorder) Apply(context.Context) error         { return nil }
+
+func (r *recordedStep) Undo(context.Context) error { r.undone = true; return nil }
+func (r *recordedStep) HasRecord(context.Context) (bool, error) {
+	return r.recorded, nil
+}
+func (r *recordedStep) Preview(context.Context) ([]string, error) {
+	return []string{"change X", "then Y"}, nil
+}
+
+func TestUndoAllAsksARecorderNotCheck(t *testing.T) {
+	s := &recordedStep{recorded: true}
+	sum, err := UndoAll(context.Background(), []Step{s}, Options{})
+	if err != nil || !s.undone || len(sum.Changed) != 1 {
+		t.Fatalf("undo with a record: err=%v undone=%v sum=%+v", err, s.undone, sum)
+	}
+	s = &recordedStep{}
+	if _, err := UndoAll(context.Background(), []Step{s}, Options{}); err != nil || s.undone {
+		t.Fatalf("undo without a record: err=%v undone=%v", err, s.undone)
+	}
+}
+
+func TestDryRunShowsThePreview(t *testing.T) {
+	var out bytes.Buffer
+	s := &previewOnly{}
+	if _, err := Run(context.Background(), []Step{s}, Options{DryRun: true, Out: &out}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "      - change X\n      - then Y") {
+		t.Fatalf("preview missing:\n%s", out.String())
+	}
+}
+
+type previewOnly struct{ recordedStep }
+
+func (*previewOnly) Check(context.Context) (bool, error) { return false, nil }

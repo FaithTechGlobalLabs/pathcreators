@@ -126,6 +126,12 @@ and fail, so the token is projected here instead, at the path client libraries r
 - name: PATHCREATORS_AUTH_PUBLIC_BASE_URL
   value: {{ . | quote }}
 {{- end }}
+{{- if and .Values.routes.gatewaySubdomain (not .Values.environmentConfigMap) }}
+# The AI gateway's address, which `creator setup` writes into Claude Code (the gateway
+# HTTPRoute's host). With environmentConfigMap, that ConfigMap provides it.
+- name: PATHCREATORS_GATEWAY_PUBLIC_URL
+  value: {{ printf "https://%s.%s" .Values.routes.gatewaySubdomain .Values.domain | quote }}
+{{- end }}
 # Outgoing email (sign-in links). Without a host the API keeps its Mailpit default, which
 # staging and production refuse at start-up: unset means "not live yet", never "silently
 # dropping mail". The password is the secret file smtp_password; with one set, staging and

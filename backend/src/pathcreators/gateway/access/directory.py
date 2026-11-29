@@ -2,13 +2,13 @@
 
 * ``DbBuilderDirectory``: the builder is still a member of the team **and** marked as a
   builder (REG-03). Leaving the team or losing the builder flag ends AI access.
-* ``DbTeamDirectory``: the team's status is ``approved`` (the approval itself is E05.S4).
-  Withdrawn and pending teams are refused.
+* ``DbTeamDirectory``: the team's status is ``approved`` (E05.S4). Pending, rejected and
+  withdrawn teams are refused (rejected and withdrawn each with its own message).
 
 Suspension of a builder or a team (GW-08) is E06.S4: until it adds the flags, ``suspended`` is
-always false here. Answers are cached for ``ttl_seconds`` (30 s), so a change applies within
-a minute (GW-08's target) without a database query per request; E06.S4 adds event-driven
-invalidation.
+always false here. Answers are cached for ``ttl_seconds``; the gateway passes the builder-token
+verifier's cache time (10 s), so these checks never extend how long a revocation takes.
+E06.S4 adds event-driven invalidation.
 """
 
 from __future__ import annotations
@@ -50,7 +50,7 @@ class DbBuilderDirectory:
         self,
         session: SessionFactory,
         *,
-        ttl_seconds: float = 30.0,
+        ttl_seconds: float = 10.0,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._session = session
@@ -76,7 +76,7 @@ class DbTeamDirectory:
         self,
         session: SessionFactory,
         *,
-        ttl_seconds: float = 30.0,
+        ttl_seconds: float = 10.0,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._session = session
@@ -90,5 +90,13 @@ class DbTeamDirectory:
             status = (
                 await db.execute(select(Team.status).where(Team.id == team_id))
             ).scalar_one_or_none()
-        result = None if status is None else TeamStatus(approved=status == TeamState.APPROVED.value)
+        result = (
+            None
+            if status is None
+            else TeamStatus(
+                approved=status == TeamState.APPROVED.value,
+                rejected=status == TeamState.REJECTED.value,
+                withdrawn=status == TeamState.WITHDRAWN.value,
+            )
+        )
         return self._cache.put(team_id, result)

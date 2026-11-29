@@ -75,6 +75,12 @@ async def test_each_policy_check_has_its_own_message() -> None:
     paused_team = stub.add_team(suspended=True)
     stub.add_builder("pcb_team_paused", team_id=paused_team, event_id=event)
     stub.add_builder("pcb_no_team", team_id=uuid.uuid4(), event_id=event)
+    rejected = stub.add_team(approved=False)
+    stub.teams[rejected] = TeamStatus(approved=False, rejected=True)
+    stub.add_builder("pcb_rejected", team_id=rejected, event_id=event)
+    withdrawn = stub.add_team(approved=False)
+    stub.teams[withdrawn] = TeamStatus(approved=False, withdrawn=True)
+    stub.add_builder("pcb_withdrawn", team_id=withdrawn, event_id=event)
 
     cases = {
         "pcb_left": "builder_not_on_team",
@@ -82,6 +88,8 @@ async def test_each_policy_check_has_its_own_message() -> None:
         "pcb_pending": "team_not_approved",
         "pcb_team_paused": "team_suspended",
         "pcb_no_team": "team_not_approved",  # a team the directory doesn't know
+        "pcb_rejected": "team_rejected",
+        "pcb_withdrawn": "team_withdrawn",
     }
     for token, code in cases.items():
         denial = await _deny(stub, token)

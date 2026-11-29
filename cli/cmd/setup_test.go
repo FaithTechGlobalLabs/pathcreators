@@ -1,8 +1,10 @@
 package cmd
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 
@@ -58,12 +60,12 @@ func TestSetupApplyDryRunAndUndo(t *testing.T) {
 		t.Fatalf("dry run: code=%d a.done=%v\n%s", code, a.done, out)
 	}
 
-	code, out, _ = execute(t, "setup")
+	code, out, _ = execute(t, "setup", "--yes")
 	if code != 0 || !a.done || !strings.Contains(out, "Your computer is ready.") {
 		t.Fatalf("setup: code=%d a.done=%v\n%s", code, a.done, out)
 	}
 
-	code, out, _ = execute(t, "setup")
+	code, out, _ = execute(t, "setup", "--yes")
 	if code != 0 || !strings.Contains(out, "Everything was already set up.") {
 		t.Fatalf("second setup: code=%d\n%s", code, out)
 	}
@@ -76,7 +78,7 @@ func TestSetupApplyDryRunAndUndo(t *testing.T) {
 
 func TestSetupFailureExitsNonZero(t *testing.T) {
 	useSteps(t, &memStep{id: "a", applyErr: errors.New("no internet connection")})
-	code, out, errOut := execute(t, "setup")
+	code, out, errOut := execute(t, "setup", "--yes")
 	if code != 1 {
 		t.Fatalf("exit code = %d, want 1", code)
 	}
@@ -85,5 +87,48 @@ func TestSetupFailureExitsNonZero(t *testing.T) {
 	}
 	if strings.Contains(errOut, "Error:") {
 		t.Fatalf("failure was reported twice:\n%s", errOut)
+	}
+}
+
+// executeWithInput runs creator with stdin (the answer to "Make these changes?").
+func executeWithInput(t *testing.T, input string, args ...string) (int, string, string) {
+	t.Helper()
+	tmp := t.TempDir()
+	t.Setenv("HOME", tmp)
+	t.Setenv("XDG_CONFIG_HOME", tmp)
+	root := newRootCmd()
+	root.SetIn(strings.NewReader(input))
+	var out, errOut bytes.Buffer
+	code := run(context.Background(), root, args, &out, &errOut)
+	return code, out.String(), errOut.String()
+}
+
+func TestSetupShowsThePlanAndAsksFirst(t *testing.T) {
+	a := &memStep{id: "a"}
+	useSteps(t, a)
+	code, out, _ := executeWithInput(t, "n\n", "setup")
+	if code != 0 || a.done || !strings.Contains(out, "Would do: Step a") || !strings.Contains(out, "Make these changes? [y/N]") || !strings.Contains(out, "Nothing was changed.") {
+		t.Fatalf("declined: code=%d a.done=%v\n%s", code, a.done, out)
+	}
+	code, out, _ = executeWithInput(t, "yes\n", "setup")
+	if code != 0 || !a.done || !strings.Contains(out, "Your computer is ready.") {
+		t.Fatalf("agreed: code=%d a.done=%v\n%s", code, a.done, out)
+	}
+}
+
+func TestSetupWithoutATerminalNeedsYes(t *testing.T) {
+	a := &memStep{id: "a"}
+	useSteps(t, a)
+	devnull, err := os.Open(os.DevNull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer devnull.Close()
+	root := newRootCmd()
+	root.SetIn(devnull)
+	var out, errOut bytes.Buffer
+	code := run(context.Background(), root, []string{"setup"}, &out, &errOut)
+	if code != 1 || a.done || !strings.Contains(errOut.String(), "creator setup --yes") {
+		t.Fatalf("code=%d a.done=%v\nout: %s\nerr: %s", code, a.done, out.String(), errOut.String())
 	}
 }

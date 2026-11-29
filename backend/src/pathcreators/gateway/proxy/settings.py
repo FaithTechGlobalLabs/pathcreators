@@ -18,3 +18,8 @@ class GatewayProxySettings(ModuleSettings):
     gateway_dispatch_rounds: int = Field(default=3, ge=1, le=10)
     """How many times the proxy re-runs the pool when an upstream accepts a request and then
     dies before its first byte."""
+    gateway_public_url: str | None = None
+    """The AI gateway's public address, which ``creator setup`` writes into Claude Code as
+    ``ANTHROPIC_BASE_URL`` (served by ``GET /api/gateway/client-config``). Unset: derived from
+    ``auth_public_base_url`` as ``https://gateway.<host>`` (the chart's gateway route, ADR-012);
+    locally, with an http address, it must be set (e.g. ``http://127.0.0.1:58100``)."""

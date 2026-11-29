@@ -36,6 +36,21 @@ type Step interface {
 	Undo(ctx context.Context) error
 }
 
+// Recorder is optional. A step that keeps a local record of what it changed implements it,
+// and UndoAll asks it, instead of Check, whether there is anything to undo. Undo then works
+// offline, and still after the builder edited the values since (Check would say "not done").
+type Recorder interface {
+	// HasRecord reports whether the step recorded a change that Undo can reverse.
+	HasRecord(ctx context.Context) (bool, error)
+}
+
+// Previewer is optional: lines shown under a step that is about to run, saying exactly what
+// it will change and anything the builder should know first (a dry run is the preview
+// "creator setup" asks consent with).
+type Previewer interface {
+	Preview(ctx context.Context) ([]string, error)
+}
+
 var defaultRegistry = registry.New[Step]("setup step")
 
 // Register adds a step to the list "creator setup" runs. It panics if the
@@ -110,6 +125,9 @@ func Run(ctx context.Context, steps []Step, opts Options) (Summary, error) {
 		}
 		if opts.DryRun {
 			fmt.Fprintf(w, "%s Would do: %s\n", prefix, s.Title())
+			if err := preview(ctx, w, s); err != nil {
+				return sum, fail(w, s, "check", err)
+			}
 			sum.Changed = append(sum.Changed, s.ID())
 			continue
 		}
@@ -142,7 +160,13 @@ func UndoAll(ctx context.Context, steps []Step, opts Options) (Summary, error) {
 			return sum, errors.Join(append(errs, err)...)
 		}
 		s := steps[i]
-		done, err := s.Check(ctx)
+		var done bool
+		var err error
+		if r, ok := s.(Recorder); ok {
+			done, err = r.HasRecord(ctx)
+		} else {
+			done, err = s.Check(ctx)
+		}
 		if err != nil {
 			errs = append(errs, fail(w, s, "check", err))
 			continue
@@ -165,6 +189,21 @@ func UndoAll(ctx context.Context, steps []Step, opts Options) (Summary, error) {
 		sum.Changed = append(sum.Changed, s.ID())
 	}
 	return sum, errors.Join(errs...)
+}
+
+func preview(ctx context.Context, w io.Writer, s Step) error {
+	p, ok := s.(Previewer)
+	if !ok {
+		return nil
+	}
+	lines, err := p.Preview(ctx)
+	if err != nil {
+		return err
+	}
+	for _, line := range lines {
+		fmt.Fprintf(w, "      - %s\n", line)
+	}
+	return nil
 }
 
 func fail(w io.Writer, s Step, phase string, err error) error {
