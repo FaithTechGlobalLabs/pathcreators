@@ -99,6 +99,6 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [~] **E10.S4.T1** `/inspire` command (design gateway) · 1d · deps: —
-- [~] **E10.S4.T2** Put-it-live flow in the skill (commit, push, follow deploy via the PathCreators MCP, explain failures; no `/ship` command) · 1.5d · deps: —
-- [~] **E10.S4.T3** Status line: last deploy + app URL · 0.5d · deps: —
+- [x] **E10.S4.T1** `/inspire` command (design gateway) · 1d · deps: —
+- [x] **E10.S4.T2** Put-it-live flow in the skill (commit, push, follow deploy via the PathCreators MCP, explain failures; no `/ship` command) · 1.5d · deps: —
+- [x] **E10.S4.T3** Status line: last deploy + app URL · 0.5d · deps: —

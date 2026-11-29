@@ -1875,28 +1875,28 @@
       "zones": [
         "creator-plugin"
       ],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E10.S4.T1",
           "title": "`/inspire` command (design gateway)",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E10.S4.T2",
           "title": "Put-it-live flow in the skill (commit, push, follow deploy via the PathCreators MCP, explain failures; no `/ship` command)",
           "estimate_days": 1.5,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E10.S4.T3",
           "title": "Status line: last deploy + app URL",
           "estimate_days": 0.5,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         }
       ]
     },
