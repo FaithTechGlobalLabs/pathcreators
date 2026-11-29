@@ -66,7 +66,7 @@ The plan is cut into **vertical slices**, not technical layers.
 ## Progress
 
 <!-- progress:start -->
-_Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒ in progress · ░ to do_
+_Last regenerated: 2026-11-30 · effort-weighted (ideal days) · █ done · ▒ in progress · ░ to do_
 
 ### Overall
 
