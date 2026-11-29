@@ -37,7 +37,7 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [ ] **E06.S1.T1** BuilderToken model; device authorization endpoints (RFC 8628); browser approval page · 2.5d · deps: —
+- [~] **E06.S1.T1** BuilderToken model; device authorization endpoints (RFC 8628); browser approval page · 2.5d · deps: —
 - [ ] **E06.S1.T2** Creator `login` / `whoami` / `token`, keychain storage (go-keyring) · 2d · deps: E06.S1.T1
 - [ ] **E06.S1.T3** Bootstrap one-liners (`sh`, PowerShell) + download endpoint with checksums · 1.5d · deps: E06.S1.T2
 - [ ] **E06.S1.T4** Frontend: "Install / connect Claude Code" section on the team page, per OS · 1d · deps: E06.S1.T3

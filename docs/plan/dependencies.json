@@ -785,14 +785,14 @@
         "be-device-auth",
         "cli-core"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E06.S1.T1",
           "title": "BuilderToken model; device authorization endpoints (RFC 8628); browser approval page",
           "estimate_days": 2.5,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E06.S1.T2",
