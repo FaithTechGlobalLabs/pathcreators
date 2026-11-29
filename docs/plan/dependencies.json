@@ -1708,14 +1708,14 @@
       "zones": [
         "fe-console-shell"
       ],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E12.S1.T1",
           "title": "Overview API with aggregated per-team status (performance-tested at 50 teams)",
           "estimate_days": 1.5,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E12.S1.T2",
@@ -1724,7 +1724,7 @@
           "deps": [
             "E12.S1.T1"
           ],
-          "status": "todo"
+          "status": "done"
         }
       ]
     },
