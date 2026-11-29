@@ -37,10 +37,10 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [~] **E09.S1.T1** Skill outline and pedagogy (new vs. experienced builders), agreed with FaithTech · 1.5d · deps: —
-- [ ] **E09.S1.T2** Write SKILL.md and supporting files · 3d · deps: E09.S1.T1
-- [ ] **E09.S1.T3** Environment-specific guidance aligned with the template, pipeline and DB · 1d · deps: E09.S1.T2, E07.S5
-- [ ] **E09.S1.T4** Versioning: skill bundled in the FaithTech plugin at the event's pinned version, installed by Creator, + `doctor` check · 1.5d · deps: E09.S1.T2
+- [x] **E09.S1.T1** Skill outline and pedagogy (new vs. experienced builders), agreed with FaithTech · 1.5d · deps: —
+- [x] **E09.S1.T2** Write SKILL.md and supporting files · 3d · deps: E09.S1.T1
+- [x] **E09.S1.T3** Environment-specific guidance aligned with the template, pipeline and DB · 1d · deps: E09.S1.T2, E07.S5
+- [x] **E09.S1.T4** Versioning: skill bundled in the FaithTech plugin at the event's pinned version, installed by Creator, + `doctor` check · 1.5d · deps: E09.S1.T2
 
 ### E09.S2 — The skill is proven and approved
 

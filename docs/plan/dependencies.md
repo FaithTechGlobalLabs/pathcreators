@@ -272,8 +272,8 @@ flowchart LR
   classDef done fill:#2a9d8f,stroke:#1d6b62,color:#fff
   classDef run fill:#9ad1ff,stroke:#2c6ea3,color:#0f1b2d
   class E01_S1,E03_S1,E03_S2,E04_S1,E04_S2,E04_S3,E05_S4,E06_S1,E06_S2,E06_S3,E06_S6,E09_S1,E09_S2,E15_S2,E15_S3 crit
-  class E01_S1,E01_S2,E02_S1,E02_S2,E02_S3,E02_S4,E02_S5,E03_S1,E03_S2,E04_S1,E04_S2,E04_S3,E05_S1,E05_S2,E05_S3,E05_S4,E06_S1,E06_S2,E06_S3,E06_S4,E06_S5,E06_S6,E06_S7,E07_S1,E07_S2,E07_S3,E07_S4,E07_S5,E07_S6,E08_S1,E11_S1,E11_S2,E12_S1,E13_S1,E14_S3,E14_S5 done
-  class E09_S1,E12_S2,E12_S3,E12_S4,E13_S3,E14_S2,E14_S4 run
+  class E01_S1,E01_S2,E02_S1,E02_S2,E02_S3,E02_S4,E02_S5,E03_S1,E03_S2,E04_S1,E04_S2,E04_S3,E05_S1,E05_S2,E05_S3,E05_S4,E06_S1,E06_S2,E06_S3,E06_S4,E06_S5,E06_S6,E06_S7,E07_S1,E07_S2,E07_S3,E07_S4,E07_S5,E07_S6,E08_S1,E09_S1,E11_S1,E11_S2,E12_S1,E13_S1,E14_S3,E14_S5 done
+  class E12_S2,E12_S3,E12_S4,E13_S3,E14_S2,E14_S4 run
 ```
 
 ### Epic dependency overview
@@ -475,7 +475,7 @@ These pairs are independent by dependency, so they *could* be dispatched togethe
 | [E12.S1](./epics/E12-run-the-event.md) I see every team's readiness and usage | S5 | 11 | E05.S3, E06.S3, E07.S4 | fe-console-shell | 3 | 14 | done |
 | [E11.S2](./epics/E11-one-place-to-start.md) I can get help when I'm stuck | S5 | 11 | E06.S5 | fe-console-shell | 2 | 9.5 | done |
 | [E13.S3](./epics/E13-close-cleanly-within-budget.md) No team exceeds its budget | S5 | 11 | E06.S3, E07.S1 | domain-events, fe-events | 2.5 | 2.5 | running |
-| [E09.S1](./epics/E09-guided-by-the-skill.md) A new builder is guided by the FaithTec… | S4 | 12 | E03.S1, E06.S6 | skill, creator-plugin | 7 | 15.5 | running |
+| [E09.S1](./epics/E09-guided-by-the-skill.md) A new builder is guided by the FaithTec… | S4 | 12 | E03.S1, E06.S6 | skill, creator-plugin | 7 | 15.5 | done |
 | [E10.S2](./epics/E10-design-and-context-in-claude.md) Claude knows my team's environment | S5 | 12 | E07.S4, E10.S1 | int-k8s, int-github | 3.5 | 14 | todo |
 | [E13.S1](./epics/E13-close-cleanly-within-budget.md) Access ends when the event ends | S5 | 12 | E04.S3, E06.S4 | gateway-core | 1.5 | 14 | done |
 | [E14.S4](./epics/E14-safe-at-event-scale.md) Creator is trusted on every supported OS | S6 | 12 | E02.S4, E06.S6 | ci | 5 | 12.5 | running |

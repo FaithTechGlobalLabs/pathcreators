@@ -70,17 +70,17 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 
 ### Overall
 
-`███████████████▒░░░░` **76%** · 36/55 stories done · 122/163 tasks done, 7 in progress · 164/224.5 ideal days
+`███████████████▒░░░░` **78%** · 37/55 stories done · 126/163 tasks done, 6 in progress · 171/224.5 ideal days
 
 ### Milestones
 
 | Milestone | By end of | Progress | % | Stories done |
 | --- | --- | --- | ---: | ---: |
 | **M0** | S1 | `████████████████████` | 100% | 12/12 |
-| **M1** | S4 | `███████████████████░` | 96% | 30/31 |
-| **M2** | S5 | `█████████████████▒░░` | 87% | 34/40 |
-| **M3** | S6 | `███████████████▒░░░░` | 79% | 36/52 |
-| **M4** | S7 | `███████████████▒░░░░` | 76% | 36/55 |
+| **M1** | S4 | `████████████████████` | 100% | 31/31 |
+| **M2** | S5 | `██████████████████░░` | 91% | 35/40 |
+| **M3** | S6 | `████████████████▒░░░` | 81% | 37/52 |
+| **M4** | S7 | `███████████████▒░░░░` | 78% | 37/55 |
 
 ### Sprints
 
@@ -90,7 +90,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | [S1](./sprints.md#s1--proven-foundations-sign-in-events-and-teams) | Proven foundations; sign in, events and teams · **M0** | `████████████████████` | 100% | 6/6 | 27.5 | ✅ Done |
 | [S2](./sprints.md#s2--teams-arrive-prepared-a-builder-talks-to-claude) | Teams arrive prepared; a builder talks to Claude | `████████████████████` | 100% | 6/6 | 26.5 | ✅ Done |
 | [S3](./sprints.md#s3--fair-share-event-windows-and-creator-environments-appear-automatically) | Fair share, event windows and Creator; environments appear automatically | `████████████████████` | 100% | 5/5 | 32 | ✅ Done |
-| [S4](./sprints.md#s4--teams-ship-their-app-provider-pool-boards-the-skill-guides-them) | Teams ship their app; provider pool; boards; the skill guides them · **M1** | `████████████████▒░░░` | 84% | 7/8 | 39 | 🔄 In progress |
+| [S4](./sprints.md#s4--teams-ship-their-app-provider-pool-boards-the-skill-guides-them) | Teams ship their app; provider pool; boards; the skill guides them · **M1** | `████████████████████` | 100% | 8/8 | 39 | ✅ Done |
 | [S5](./sprints.md#s5--event-path-design-gateway-team-page-console-close-and-budget) | Event path: design gateway, team page, console, close and budget · **M2** | `███████▒▒░░░░░░░░░░░` | 41% | 4/9 | 29.5 | 🔄 In progress |
 | [S6](./sprints.md#s6--safe-at-scale-skill-approved-runbook-ready) | Safe at scale, skill approved, runbook ready · **M3** | `██▒▒▒▒▒░░░░░░░░░░░░░` | 22% | 2/12 | 29 | 🔄 In progress |
 | [S7](./sprints.md#s7--pilot-and-launch) | Pilot and launch · **M4** | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/3 | 8.5 | ⏳ Not started |
@@ -107,7 +107,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | [E06 — Builders build with Claude on their own devices](./epics/E06-build-with-claude.md) | `████████████████████` | 100% | 7/7 | 48 | ✅ Done |
 | [E07 — Teams ship their app](./epics/E07-teams-ship-their-app.md) | `████████████████████` | 100% | 6/6 | 30 | ✅ Done |
 | [E08 — Brainstorm together (Miro)](./epics/E08-brainstorm-together.md) | `████████████████████` | 100% | 1/1 | 2.5 | ✅ Done |
-| [E09 — Guided from idea to deployed app (FaithTech skill)](./epics/E09-guided-by-the-skill.md) | `▒▒▒░░░░░░░░░░░░░░░░░` | 8% | 0/2 | 9 | 🔄 In progress |
+| [E09 — Guided from idea to deployed app (FaithTech skill)](./epics/E09-guided-by-the-skill.md) | `████████████████░░░░` | 78% | 1/2 | 9 | 🔄 In progress |
 | [E10 — Design inspiration & team context in Claude](./epics/E10-design-and-context-in-claude.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/4 | 15.5 | ⏳ Not started |
 | [E11 — One place to start and get help](./epics/E11-one-place-to-start.md) | `█████████████████░░░` | 86% | 2/3 | 7 | 🔄 In progress |
 | [E12 — Run the event from one screen](./epics/E12-run-the-event.md) | `█████▒▒▒▒▒▒▒▒▒▒▒░░░░` | 55% | 1/4 | 11 | 🔄 In progress |
@@ -151,7 +151,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | [E07.S5 — Our app uses its own database](./epics/E07-teams-ship-their-app.md) | S4 | `████████████████████` | 100% | 2/2 | ✅ Done |
 | [E07.S6 — Repo access follows team membership](./epics/E07-teams-ship-their-app.md) | S4 | `████████████████████` | 100% | 1/1 | ✅ Done |
 | [E08.S1 — Each team has its own board](./epics/E08-brainstorm-together.md) | S4 | `████████████████████` | 100% | 2/2 | ✅ Done |
-| [E09.S1 — A new builder is guided by the FaithTech skill](./epics/E09-guided-by-the-skill.md) | S4 | `▒▒▒▒░░░░░░░░░░░░░░░░` | 11% | 0/4 | 🔄 In progress |
+| [E09.S1 — A new builder is guided by the FaithTech skill](./epics/E09-guided-by-the-skill.md) | S4 | `████████████████████` | 100% | 4/4 | ✅ Done |
 | [E10.S1 — I ask Claude for design inspiration](./epics/E10-design-and-context-in-claude.md) | S5 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/5 | ⏳ Not started |
 | [E10.S2 — Claude knows my team's environment](./epics/E10-design-and-context-in-claude.md) | S5 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/2 | ⏳ Not started |
 | [E10.S4 — Creator commands for inspiration and shipping](./epics/E10-design-and-context-in-claude.md) | S5 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/3 | ⏳ Not started |
@@ -181,7 +181,6 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 
 ### In progress now
 
-- **E09.S1.T1** Skill outline and pedagogy (new vs. experienced builders), agreed with FaithTech _(story E09.S1)_
 - **E12.S2.T1** Per-team action bar with confirmations (reusing story APIs) _(story E12.S2)_
 - **E12.S3.T1** Alert rules + delivery (email, chat webhook) _(story E12.S3)_
 - **E12.S4.T1** Admin screens: upstream pool, routing policies, models, prices, capacity, credential rotation _(story E12.S4)_
