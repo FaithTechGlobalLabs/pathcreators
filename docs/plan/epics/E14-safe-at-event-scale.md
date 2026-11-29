@@ -35,8 +35,8 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [~] **E14.S1.T1** Threat model and security review · 1.5d · deps: —
-- [ ] **E14.S1.T2** Isolation test suite · 1.5d · deps: E14.S1.T1, E10.S2.T2
+- [x] **E14.S1.T1** Threat model and security review · 1.5d · deps: —
+- [x] **E14.S1.T2** Isolation test suite · 1.5d · deps: E14.S1.T1, E10.S2.T2
 
 ### E14.S2 — The gateway stays fast under event load
 
