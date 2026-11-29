@@ -24,6 +24,7 @@ from sqlalchemy import select, text
 from pathcreators import outbox
 from pathcreators.app import create_app
 from pathcreators.db.settings import DatabaseSettings
+from pathcreators.gateway.access.pipeline import ExpiredToken, TokenClaims
 from pathcreators.security.device import router as device_router
 from pathcreators.security.device.lookup import BuilderTokenVerifier, builder_token_verifier
 from pathcreators.security.device.models import BuilderToken, DeviceAuthorization
@@ -278,7 +279,7 @@ async def test_demo_builder_signs_in_from_the_terminal(
     # The gateway's lookup agrees, and `creator logout` revokes it.
     verifier = builder_token_verifier((await _db(auth)).session)
     claims = await verifier.verify(token)
-    assert claims is not None
+    assert isinstance(claims, TokenClaims)
     assert (str(claims.team_id), str(claims.event_id), claims.token_id) == (
         team_id,
         event_id,
@@ -677,10 +678,11 @@ async def test_tokens_follow_the_current_window_within_the_hard_cap(
         token = (await sign_in_creator(terminal.client, daniel, team_id, clock))["access_token"]
         verifier = BuilderTokenVerifier((await _db(auth)).session, PEPPER.encode(), ttl_seconds=0)
 
-        # The window closed more than the grace period ago: the token stops, not revoked.
+        # The window closed more than the grace period ago: the token stops, not revoked. The
+        # gateway is told it expired with its event (it says "event closed", E06.S4).
         await set_window(auth, event_id, -timedelta(hours=2))
         assert (await me(terminal.client, token)).status_code == 401
-        assert await verifier.verify(token) is None
+        assert isinstance(await verifier.verify(token), ExpiredToken)
 
         # The event team extends the window again: the same token works, no new sign-in.
         await set_window(auth, event_id, timedelta(hours=3))

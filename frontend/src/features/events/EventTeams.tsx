@@ -13,9 +13,11 @@ import {
   TableRow,
 } from '../../components/ui/table'
 import { TeamStatusBadge } from '../teams/TeamStatusBadge'
+import { AccessDialog, OffTeamSuspensions, PausedNote, TeamMembers } from './AccessControls'
 import {
   errorMessage,
   eventTeamsQueryKey,
+  useEventAccess,
   useEventTeams,
   type EventItem,
   type EventTeam,
@@ -41,11 +43,15 @@ function decisionLine(team: EventTeam, timeZone: string): string | null {
 /**
  * The event's teams for its managers (E05.S4): approve or reject each one with a reason.
  * Waiting teams come first. Approving gives a team's builders access to Claude Code.
+ * Managers can also suspend and restore AI access for a team or one of its builders (GW-08):
+ * the members open under each team.
  */
 export function EventTeams({ event }: { event: EventItem }) {
   const client = useQueryClient()
   const teams = useEventTeams(event.id)
+  const access = useEventAccess(event.id)
   const [announcement, setAnnouncement] = useState('')
+  const accessOf = new Map((access.data?.teams ?? []).map((t) => [t.team_id, t]))
 
   const onDecided = (team: EventTeam) => {
     setAnnouncement(
@@ -120,9 +126,20 @@ export function EventTeams({ event }: { event: EventItem }) {
             {teams.data.teams.map((team) => {
               const line = decisionLine(team, event.timezone)
               const open = teams.data.decisions_open && team.status !== 'withdrawn'
+              const ai = accessOf.get(team.id)
               return (
                 <TableRow key={team.id} data-testid={`team-row-${team.id}`}>
-                  <TableCell className="font-medium">{team.name}</TableCell>
+                  <TableCell className="space-y-1 align-top">
+                    <p className="font-medium">{team.name}</p>
+                    {ai && ai.members.length > 0 && (
+                      <TeamMembers
+                        eventId={event.id}
+                        team={ai}
+                        timeZone={event.timezone}
+                        onChanged={setAnnouncement}
+                      />
+                    )}
+                  </TableCell>
                   <TableCell>{team.leader_name}</TableCell>
                   <TableCell>
                     {plural(team.members, 'person', 'people')},{' '}
@@ -131,6 +148,7 @@ export function EventTeams({ event }: { event: EventItem }) {
                   <TableCell className="space-y-1">
                     <TeamStatusBadge status={team.status} />
                     {line && <p className="text-xs text-muted-foreground">{line}</p>}
+                    {ai && <PausedNote suspension={ai.suspension} timeZone={event.timezone} />}
                     {team.decision_reason && (
                       <p className="max-w-prose text-xs whitespace-pre-line">
                         <span className="text-muted-foreground">
@@ -141,22 +159,37 @@ export function EventTeams({ event }: { event: EventItem }) {
                     )}
                   </TableCell>
                   <TableCell>
-                    {open && (
-                      <div className="flex flex-wrap justify-end gap-2">
-                        {team.status !== 'approved' && (
-                          <DecisionDialog team={team} decision="approve" onDecided={onDecided} />
-                        )}
-                        {team.status !== 'rejected' && (
-                          <DecisionDialog team={team} decision="reject" onDecided={onDecided} />
-                        )}
-                      </div>
-                    )}
+                    <div className="flex flex-wrap justify-end gap-2">
+                      {open && team.status !== 'approved' && (
+                        <DecisionDialog team={team} decision="approve" onDecided={onDecided} />
+                      )}
+                      {open && team.status !== 'rejected' && (
+                        <DecisionDialog team={team} decision="reject" onDecided={onDecided} />
+                      )}
+                      {ai && (team.status === 'approved' || ai.suspension) && (
+                        <AccessDialog
+                          target={{ eventId: event.id, teamId: team.id }}
+                          name={team.name}
+                          suspended={ai.suspension !== null}
+                          isTeam
+                          onChanged={setAnnouncement}
+                        />
+                      )}
+                    </div>
                   </TableCell>
                 </TableRow>
               )
             })}
           </TableBody>
         </Table>
+      )}
+      {access.data && (
+        <OffTeamSuspensions
+          eventId={event.id}
+          people={access.data.off_team}
+          timeZone={event.timezone}
+          onChanged={setAnnouncement}
+        />
       )}
     </section>
   )

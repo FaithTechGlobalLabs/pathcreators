@@ -21,6 +21,25 @@
         "title": "AcceptOut",
         "type": "object"
       },
+      "AccessChangeOut": {
+        "properties": {
+          "access": {
+            "$ref": "#/components/schemas/EventAccessOut",
+            "description": "The event's access as it now stands"
+          },
+          "changed": {
+            "description": "False if it already was that way (nothing was written)",
+            "title": "Changed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changed",
+          "access"
+        ],
+        "title": "AccessChangeOut",
+        "type": "object"
+      },
       "AnswersOut": {
         "description": "A member's answers. ``needs`` is sensitive: only the member, the leader (while the team is\nopen) and the event's managers ever receive it.",
         "properties": {
@@ -1384,6 +1403,38 @@
         "title": "EventAIUsageOut",
         "type": "object"
       },
+      "EventAccessOut": {
+        "description": "Who can use AI at this event right now, as far as suspensions go (GW-08).",
+        "properties": {
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "off_team": {
+            "description": "Suspended people who are on no team of the event right now (they left); their suspension still applies if they join a team again",
+            "items": {
+              "$ref": "#/components/schemas/OffTeamSuspensionOut"
+            },
+            "title": "Off Team",
+            "type": "array"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/TeamAccessOut"
+            },
+            "title": "Teams",
+            "type": "array"
+          }
+        },
+        "required": [
+          "event_id",
+          "teams",
+          "off_team"
+        ],
+        "title": "EventAccessOut",
+        "type": "object"
+      },
       "EventBriefOut": {
         "properties": {
           "ends_at": {
@@ -1692,9 +1743,28 @@
             "title": "Updated At",
             "type": "string"
           },
+          "window_closed_early_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a manager closed AI access early; null if it wasn't, or was extended since (EVT-03)",
+            "title": "Window Closed Early At"
+          },
           "window_closes_at": {
             "format": "date-time",
             "title": "Window Closes At",
+            "type": "string"
+          },
+          "window_latest_close": {
+            "description": "The latest AI access can be extended to (the event's end plus how long builders' sign-ins last after it)",
+            "format": "date-time",
+            "title": "Window Latest Close",
             "type": "string"
           },
           "window_opens_at": {
@@ -1713,6 +1783,8 @@
           "build_starts_at",
           "window_opens_at",
           "window_closes_at",
+          "window_closed_early_at",
+          "window_latest_close",
           "max_teams",
           "max_team_size",
           "default_quotas",
@@ -3342,6 +3414,49 @@
         "title": "Measure",
         "type": "string"
       },
+      "MemberAccessOut": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "is_builder": {
+            "description": "Uses Claude Code (only builders get AI access)",
+            "title": "Is Builder",
+            "type": "boolean"
+          },
+          "role": {
+            "description": "leader or member",
+            "title": "Role",
+            "type": "string"
+          },
+          "suspension": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SuspensionOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set while their AI access is paused"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "display_name",
+          "role",
+          "is_builder",
+          "suspension"
+        ],
+        "title": "MemberAccessOut",
+        "type": "object"
+      },
       "MemberIntakeOut": {
         "properties": {
           "answers": {
@@ -3918,6 +4033,36 @@
           "error"
         ],
         "title": "OAuthErrorOut",
+        "type": "object"
+      },
+      "OffTeamSuspensionOut": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "suspension": {
+            "$ref": "#/components/schemas/SuspensionOut"
+          },
+          "team_id": {
+            "description": "The team they were on when suspended",
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "display_name",
+          "team_id",
+          "suspension"
+        ],
+        "title": "OffTeamSuspensionOut",
         "type": "object"
       },
       "OpenEventOut": {
@@ -4646,6 +4791,65 @@
         "title": "Support",
         "type": "string"
       },
+      "SuspendIn": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional. Visible to the event's managers only, never sent to the builder and never copied to the audit log; deleted when the suspension is lifted or the account is deleted",
+            "title": "Reason"
+          }
+        },
+        "title": "SuspendIn",
+        "type": "object"
+      },
+      "SuspensionOut": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "suspended_at": {
+            "format": "date-time",
+            "title": "Suspended At",
+            "type": "string"
+          },
+          "suspended_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null if that account was deleted",
+            "title": "Suspended By Name"
+          }
+        },
+        "required": [
+          "suspended_at",
+          "suspended_by_name",
+          "reason"
+        ],
+        "title": "SuspensionOut",
+        "type": "object"
+      },
       "TeamAIUsageOut": {
         "properties": {
           "budget_percent_used": {
@@ -4784,6 +4988,50 @@
           "message"
         ],
         "title": "TeamAIUsageOut",
+        "type": "object"
+      },
+      "TeamAccessOut": {
+        "properties": {
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberAccessOut"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "suspension": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SuspensionOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set while the whole team is paused"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "name",
+          "status",
+          "suspension",
+          "members"
+        ],
+        "title": "TeamAccessOut",
         "type": "object"
       },
       "TeamBoardOut": {
@@ -5804,6 +6052,57 @@
           "ai_access"
         ],
         "title": "WhoAmIOut",
+        "type": "object"
+      },
+      "WindowCloseIn": {
+        "additionalProperties": false,
+        "description": "Close AI access now (EVT-03).",
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional; kept in the event's audit log",
+            "title": "Reason"
+          }
+        },
+        "title": "WindowCloseIn",
+        "type": "object"
+      },
+      "WindowExtendIn": {
+        "additionalProperties": false,
+        "description": "Move the close later (EVT-03); also reopens AI access after an early close.",
+        "properties": {
+          "closes_at": {
+            "description": "The new closing time, later than now and than the current close, and no later than window_latest_close",
+            "format": "date-time",
+            "title": "Closes At",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional; kept in the event's audit log",
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "closes_at"
+        ],
+        "title": "WindowExtendIn",
         "type": "object"
       }
     }
@@ -7111,6 +7410,49 @@
         ]
       }
     },
+    "/api/events/{event_id}/access": {
+      "get": {
+        "operationId": "read_access_api_events__event_id__access_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventAccessOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Teams, their members, and whose AI access is suspended",
+        "tags": [
+          "events"
+        ]
+      }
+    },
     "/api/events/{event_id}/audit": {
       "get": {
         "operationId": "read_event_audit_api_events__event_id__audit_get",
@@ -7195,6 +7537,364 @@
           }
         },
         "summary": "The event's audit log, newest first",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/events/{event_id}/teams/{team_id}/members/{user_id}/restore": {
+      "post": {
+        "operationId": "restore_member_api_events__event_id__teams__team_id__members__user_id__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessChangeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore one builder's AI access (GW-08)",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/events/{event_id}/teams/{team_id}/members/{user_id}/suspend": {
+      "post": {
+        "operationId": "suspend_member_api_events__event_id__teams__team_id__members__user_id__suspend_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuspendIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessChangeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Suspend one builder's AI access (GW-08)",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/events/{event_id}/teams/{team_id}/restore": {
+      "post": {
+        "operationId": "restore_team_api_events__event_id__teams__team_id__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessChangeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore a team's AI access (GW-08)",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/events/{event_id}/teams/{team_id}/suspend": {
+      "post": {
+        "operationId": "suspend_team_api_events__event_id__teams__team_id__suspend_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuspendIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessChangeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Suspend AI access for a whole team (GW-08)",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/events/{event_id}/window/close": {
+      "post": {
+        "operationId": "close_window_api_events__event_id__window_close_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WindowCloseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Close AI access now (EVT-03)",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/events/{event_id}/window/extend": {
+      "post": {
+        "operationId": "extend_window_api_events__event_id__window_extend_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WindowExtendIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Keep AI access open longer, or reopen it (EVT-03)",
         "tags": [
           "events"
         ]

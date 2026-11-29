@@ -33,6 +33,8 @@ function makeEvent(overrides: Partial<EventItem> = {}): EventItem {
     build_starts_at: '2030-03-10T16:30:00Z',
     window_opens_at: '2030-03-10T16:00:00Z',
     window_closes_at: '2030-03-10T21:30:00Z',
+    window_closed_early_at: null,
+    window_latest_close: '2030-03-11T22:00:00Z',
     max_teams: 10,
     max_team_size: 6,
     default_quotas: { ai_tokens: 2_000_000, ai_requests: 2_000, design_requests: 200 },

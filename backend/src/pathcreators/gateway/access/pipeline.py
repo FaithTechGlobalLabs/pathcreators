@@ -3,13 +3,19 @@
 Every request runs these steps in order; the first one that refuses ends it:
 
 1. ``TokenStep``: the builder token is valid (``TokenVerifier``; the real one is E06.S1's
-   ``security/device/lookup.py``). No token or a bad token: **401**.
+   ``security/device/lookup.py``). No token or a bad token: **401**. A token that only
+   expired because its event's window closed (plus grace) is "event closed", a policy denial.
 2. ``BuilderStep``: the builder is still a builder on the team (``BuilderDirectory``; real,
    from team membership, in ``directory.py``).
+   A builder suspended by an event manager (GW-08, ``suspensions.py``) is refused here.
 3. ``TeamApprovedStep``: the team is approved and not suspended (``TeamDirectory``; real, from
-   the team's status; E05.S4 sets it, E06.S4 adds suspension).
+   the team's status, E05.S4, and its suspension, E06.S4).
 4. ``EventWindowStep``: now is inside the event's AI window (``EventWindowSource``; real,
-   from the ``events`` table, in ``gateway/window``).
+   from the ``events`` table, in ``gateway/window``). Close early and extend (EVT-03) move the
+   window; "event closed" and "not open yet" are refused here.
+
+Cached answers in steps 1-4 are dropped on every gateway replica when access changes (Redis
+pub/sub, ``invalidation.py``); their short lifetime is the fallback.
 
 5. ``QuotaStep`` (``gateway/quota``, E06.S3): the team's AI quota, its event's spend cap and
    its rate limits (GW-02, GW-06). It is the last step, so a request it admits holds a lease
@@ -31,6 +37,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 from typing import Protocol
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
 class DenialKind(StrEnum):
@@ -78,7 +85,7 @@ MESSAGES = {
     "team_suspended": "PathCreators: your team's AI access is paused by the event team. "
     "Please talk to an organiser at the help desk.",
     "window_not_open": "PathCreators: the build window for {event} has not opened yet. It "
-    "opens at {opens} UTC.",
+    "opens {opens}.",
     "event_closed": "PathCreators: event closed. The build window for {event} has ended, so AI "
     "access is off. Your code is safe in your team repo.",
     "event_unknown": "PathCreators: we can't find the event your sign-in belongs to. Run "
@@ -120,6 +127,16 @@ class TokenClaims:
 
 
 @dataclass(frozen=True)
+class ExpiredToken:
+    """A real, unrevoked token whose event's AI window closed more than the grace period ago.
+    The gateway answers "event closed" (429, no retry), not "sign in again" (401): signing in
+    again wouldn't help, and Claude Code would retry a 401 for minutes (E06.S4)."""
+
+    claims: TokenClaims
+    event_name: str
+
+
+@dataclass(frozen=True)
 class BuilderStatus:
     on_team: bool
     suspended: bool = False
@@ -138,11 +155,24 @@ class EventWindow:
     name: str
     opens_at: datetime
     closes_at: datetime
+    timezone: str = "UTC"
+    """The event's IANA zone: builders read the opening time in it, as the event shows it."""
+
+    def opening_time(self) -> str:
+        """``on Fri 10 Mar at 18:00 (Asia/Beirut time)``; UTC if the zone is unknown."""
+        try:
+            zone = ZoneInfo(self.timezone)
+            label = self.timezone
+        except (ZoneInfoNotFoundError, ValueError):
+            zone, label = ZoneInfo("UTC"), "UTC"
+        local = self.opens_at.astimezone(zone)
+        return f"on {local:%a} {local.day} {local:%b} at {local:%H:%M} ({label} time)"
 
 
 class TokenVerifier(Protocol):
-    async def verify(self, token: str) -> TokenClaims | None:
-        """The claims of a valid token, or ``None`` (unknown, revoked or expired)."""
+    async def verify(self, token: str) -> TokenClaims | ExpiredToken | None:
+        """The claims of a valid token; ``ExpiredToken`` once its event's window has closed
+        (plus grace); ``None`` for anything else (malformed, unknown, revoked, disabled)."""
         ...
 
 
@@ -219,6 +249,10 @@ class TokenStep:
         claims = await self.verifier.verify(token)
         if claims is None:
             raise AccessDenied("bad_token", MESSAGES["bad_token"], DenialKind.AUTH)
+        if isinstance(claims, ExpiredToken):
+            raise AccessDenied(
+                "event_closed", MESSAGES["event_closed"].format(event=claims.event_name)
+            )
         ctx.claims = claims
 
 
@@ -269,9 +303,7 @@ class EventWindowStep:
         if now < window.opens_at:
             raise AccessDenied(
                 "window_not_open",
-                MESSAGES["window_not_open"].format(
-                    event=window.name, opens=window.opens_at.strftime("%Y-%m-%d %H:%M")
-                ),
+                MESSAGES["window_not_open"].format(event=window.name, opens=window.opening_time()),
             )
         if now >= window.closes_at:
             raise AccessDenied("event_closed", MESSAGES["event_closed"].format(event=window.name))

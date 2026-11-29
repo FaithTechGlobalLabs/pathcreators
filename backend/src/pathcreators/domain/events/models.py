@@ -14,7 +14,9 @@ inserts can't both take one. It follows renames only until a team environment ex
 trigger refuses any change once AI access has opened.
 
 ``skill_version``, ``close_policy`` and a stored ``status`` arrive with the stories that use
-them (E09, E13, EVT-03). Until then the status is worked out from the times (``service.py``).
+them (E09, E13). The status is worked out from the times (``service.py``); closing AI access
+early or extending it (EVT-03, E06.S4, ``window.py``) moves ``window_closes_at`` and records
+``window_closed_early_at``.
 
 Deleting an event deletes its per-event manager grants (``role_grants`` FK, ON DELETE
 CASCADE). A database trigger writes a ``role.revoked`` audit entry for each of those grants
@@ -56,10 +58,21 @@ class Event(UUIDPrimaryKey, Timestamps, Base):
             name="build_starts_during_event",
         ),
         CheckConstraint("window_opens_at <= build_starts_at", name="window_open_by_build_start"),
-        CheckConstraint("window_closes_at > build_starts_at", name="window_open_while_building"),
+        # A window closed early (E06.S4, EVT-03) may end before building starts or within its
+        # first hour; it still can't end before it opened.
         CheckConstraint(
-            "window_closes_at >= window_opens_at + interval '1 hour'",
+            "window_closes_at > build_starts_at OR window_closed_early_at IS NOT NULL",
+            name="window_open_while_building",
+        ),
+        CheckConstraint(
+            "window_closes_at >= window_opens_at + interval '1 hour'"
+            " OR window_closed_early_at IS NOT NULL",
             name="window_at_least_one_hour",
+        ),
+        CheckConstraint(
+            "window_closed_early_at IS NULL OR (window_closes_at = window_closed_early_at"
+            " AND window_closes_at >= window_opens_at)",
+            name="closed_early_after_opening",
         ),
         CheckConstraint("max_teams > 0 AND max_team_size > 0", name="positive_limits"),
         CheckConstraint(
@@ -85,7 +98,11 @@ class Event(UUIDPrimaryKey, Timestamps, Base):
     window_opens_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     """When the gateways start letting this event's builders in (EVT-01, GW-02)."""
     window_closes_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    """When the gateways stop (GW-07, DES-05)."""
+    """When the gateways stop (GW-07, DES-05). Close early and extend (EVT-03, ``window.py``)
+    move this time itself, so builder tokens, whose expiry is computed from it, follow."""
+    window_closed_early_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    """When a manager closed AI access early (EVT-03); cleared again by an extension. While set,
+    the window may be shorter than an hour or end before building starts."""
 
     max_teams: Mapped[int] = mapped_column(Integer)
     max_team_size: Mapped[int] = mapped_column(Integer)

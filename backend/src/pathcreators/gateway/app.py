@@ -45,6 +45,7 @@ from pathcreators.domain.upstreams.service import (
     UpstreamSource,
 )
 from pathcreators.gateway.access.directory import DbBuilderDirectory, DbTeamDirectory
+from pathcreators.gateway.access.invalidation import AccessCacheListener
 from pathcreators.gateway.access.pipeline import AccessPipeline, TokenVerifier, standard_pipeline
 from pathcreators.gateway.access.stub import UnavailableLookups
 from pathcreators.gateway.metering.settings import MeteringSettings
@@ -284,6 +285,13 @@ def create_app(
             writer=writer,
         )
 
+        # Close early, extend and suspensions reach every replica at once (E06.S4).
+        listener = None
+        if redis_client is not None:
+            listener = AccessCacheListener.for_pipeline(redis_client, pipeline)
+            await listener.start()
+        app.state.access_listener = listener
+
         app.state.database = database
         app.state.redis = redis_client
         app.state.usage_writer = writer
@@ -322,6 +330,8 @@ def create_app(
             if isinstance(price_source, DbPriceSource):
                 await price_source.close()
             await client.aclose()
+            if listener is not None:
+                await listener.stop()
             if owns_redis and redis_client is not None:
                 await redis_client.aclose()
             if database is not None:

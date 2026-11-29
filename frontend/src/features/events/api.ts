@@ -13,6 +13,11 @@ export type CapacityCheck = Schemas['CapacityCheckOut']
 export type EventTeams = Schemas['EventTeamsOut']
 export type EventTeam = Schemas['EventTeamOut']
 export type Decision = 'approve' | 'reject'
+/** Teams, their members and who is suspended (GW-08, E06.S4). */
+export type EventAccess = Schemas['EventAccessOut']
+export type TeamAccess = Schemas['TeamAccessOut']
+export type MemberAccess = Schemas['MemberAccessOut']
+export type AccessChange = Schemas['AccessChangeOut']
 
 export const EVENTS_QUERY_KEY = ['events'] as const
 
@@ -22,6 +27,10 @@ export function eventQueryKey(id: string) {
 
 export function eventTeamsQueryKey(id: string) {
   return ['events', id, 'teams'] as const
+}
+
+export function eventAccessQueryKey(id: string) {
+  return ['events', id, 'access'] as const
 }
 
 async function getJson<T>(url: string): Promise<T> {
@@ -107,6 +116,75 @@ export function decideTeam(
   )
 }
 
+function optional(reason: string): string | null {
+  const trimmed = reason.trim()
+  return trimmed === '' ? null : trimmed
+}
+
+/** Close AI access now (EVT-03). Answers the event as it now stands. */
+export function closeWindow(client: QueryClient, eventId: string, reason: string) {
+  return sendJson<EventItem>(
+    client,
+    'POST',
+    `/api/events/${encodeURIComponent(eventId)}/window/close`,
+    { reason: optional(reason) },
+    { updateSession: false },
+  )
+}
+
+/** Keep AI access open until `closesAt` (ISO), also after an early close (EVT-03). */
+export function extendWindow(
+  client: QueryClient,
+  eventId: string,
+  closesAt: string,
+  reason: string,
+) {
+  return sendJson<EventItem>(
+    client,
+    'POST',
+    `/api/events/${encodeURIComponent(eventId)}/window/extend`,
+    { closes_at: closesAt, reason: optional(reason) },
+    { updateSession: false },
+  )
+}
+
+/** Every team with its members, and whose AI access is suspended. */
+export function useEventAccess(id: string) {
+  return useQuery({
+    queryKey: eventAccessQueryKey(id),
+    queryFn: () => getJson<EventAccess>(`/api/events/${encodeURIComponent(id)}/access`),
+  })
+}
+
+/** Who a suspension is about: a whole team, or one person on it. */
+export interface AccessTarget {
+  eventId: string
+  teamId: string
+  userId?: string
+}
+
+function accessUrl({ eventId, teamId, userId }: AccessTarget, action: 'suspend' | 'restore') {
+  const team = `/api/events/${encodeURIComponent(eventId)}/teams/${encodeURIComponent(teamId)}`
+  return userId ? `${team}/members/${encodeURIComponent(userId)}/${action}` : `${team}/${action}`
+}
+
+/** Pause AI access for a team or one builder (GW-08). The reason is optional. */
+export function suspendAccess(client: QueryClient, target: AccessTarget, reason: string) {
+  return sendJson<AccessChange>(
+    client,
+    'POST',
+    accessUrl(target, 'suspend'),
+    { reason: optional(reason) },
+    { updateSession: false },
+  )
+}
+
+export function restoreAccess(client: QueryClient, target: AccessTarget) {
+  return sendJson<AccessChange>(client, 'POST', accessUrl(target, 'restore'), undefined, {
+    updateSession: false,
+  })
+}
+
 /** Codes whose API message already says what happened and what to do (voice guide §4). */
 const API_WORDS = new Set([
   'reason_required',
@@ -116,6 +194,11 @@ const API_WORDS = new Set([
   'team_withdrawn',
   'already_approved',
   'already_rejected',
+  'window_not_open',
+  'window_already_closed',
+  'invalid_window',
+  'team_not_found',
+  'member_not_found',
 ])
 
 const MESSAGES: Record<string, string> = {

@@ -552,6 +552,23 @@ export interface paths {
         patch: operations["change_event_api_events__event_id__patch"];
         trace?: never;
     };
+    "/api/events/{event_id}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Teams, their members, and whose AI access is suspended */
+        get: operations["read_access_api_events__event_id__access_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/events/{event_id}/audit": {
         parameters: {
             query?: never;
@@ -563,6 +580,108 @@ export interface paths {
         get: operations["read_event_audit_api_events__event_id__audit_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/{event_id}/teams/{team_id}/members/{user_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore one builder's AI access (GW-08) */
+        post: operations["restore_member_api_events__event_id__teams__team_id__members__user_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/{event_id}/teams/{team_id}/members/{user_id}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Suspend one builder's AI access (GW-08) */
+        post: operations["suspend_member_api_events__event_id__teams__team_id__members__user_id__suspend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/{event_id}/teams/{team_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore a team's AI access (GW-08) */
+        post: operations["restore_team_api_events__event_id__teams__team_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/{event_id}/teams/{team_id}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Suspend AI access for a whole team (GW-08) */
+        post: operations["suspend_team_api_events__event_id__teams__team_id__suspend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/{event_id}/window/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close AI access now (EVT-03) */
+        post: operations["close_window_api_events__event_id__window_close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/{event_id}/window/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keep AI access open longer, or reopen it (EVT-03) */
+        post: operations["extend_window_api_events__event_id__window_extend_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1311,6 +1430,16 @@ export interface components {
              */
             team_id: string;
         };
+        /** AccessChangeOut */
+        AccessChangeOut: {
+            /** @description The event's access as it now stands */
+            access: components["schemas"]["EventAccessOut"];
+            /**
+             * Changed
+             * @description False if it already was that way (nothing was written)
+             */
+            changed: boolean;
+        };
         /**
          * AnswersOut
          * @description A member's answers. ``needs`` is sensitive: only the member, the leader (while the team is
@@ -1889,6 +2018,24 @@ export interface components {
             /** Teams */
             teams: components["schemas"]["TeamAIUsageOut"][];
         };
+        /**
+         * EventAccessOut
+         * @description Who can use AI at this event right now, as far as suspensions go (GW-08).
+         */
+        EventAccessOut: {
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /**
+             * Off Team
+             * @description Suspended people who are on no team of the event right now (they left); their suspension still applies if they join a team again
+             */
+            off_team: components["schemas"]["OffTeamSuspensionOut"][];
+            /** Teams */
+            teams: components["schemas"]["TeamAccessOut"][];
+        };
         /** EventBriefOut */
         EventBriefOut: {
             /**
@@ -2095,10 +2242,21 @@ export interface components {
              */
             updated_at: string;
             /**
+             * Window Closed Early At
+             * @description When a manager closed AI access early; null if it wasn't, or was extended since (EVT-03)
+             */
+            window_closed_early_at: string | null;
+            /**
              * Window Closes At
              * Format: date-time
              */
             window_closes_at: string;
+            /**
+             * Window Latest Close
+             * Format: date-time
+             * @description The latest AI access can be extended to (the event's end plus how long builders' sign-ins last after it)
+             */
+            window_latest_close: string;
             /**
              * Window Opens At
              * Format: date-time
@@ -2751,6 +2909,28 @@ export interface components {
          * @enum {string}
          */
         Measure: "tokens_per_hour" | "requests_per_hour" | "concurrent_builders";
+        /** MemberAccessOut */
+        MemberAccessOut: {
+            /** Display Name */
+            display_name: string;
+            /**
+             * Is Builder
+             * @description Uses Claude Code (only builders get AI access)
+             */
+            is_builder: boolean;
+            /**
+             * Role
+             * @description leader or member
+             */
+            role: string;
+            /** @description Set while their AI access is paused */
+            suspension: components["schemas"]["SuspensionOut"] | null;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
         /** MemberIntakeOut */
         MemberIntakeOut: {
             answers: components["schemas"]["AnswersOut"];
@@ -2985,6 +3165,23 @@ export interface components {
             error: string;
             /** Error Description */
             error_description?: string | null;
+        };
+        /** OffTeamSuspensionOut */
+        OffTeamSuspensionOut: {
+            /** Display Name */
+            display_name: string;
+            suspension: components["schemas"]["SuspensionOut"];
+            /**
+             * Team Id
+             * Format: uuid
+             * @description The team they were on when suspended
+             */
+            team_id: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
         };
         /**
          * OpenEventOut
@@ -3271,6 +3468,29 @@ export interface components {
          * @enum {string}
          */
         Support: "supported" | "unsupported" | "unknown";
+        /** SuspendIn */
+        SuspendIn: {
+            /**
+             * Reason
+             * @description Optional. Visible to the event's managers only, never sent to the builder and never copied to the audit log; deleted when the suspension is lifted or the account is deleted
+             */
+            reason?: string | null;
+        };
+        /** SuspensionOut */
+        SuspensionOut: {
+            /** Reason */
+            reason: string | null;
+            /**
+             * Suspended At
+             * Format: date-time
+             */
+            suspended_at: string;
+            /**
+             * Suspended By Name
+             * @description Null if that account was deleted
+             */
+            suspended_by_name: string | null;
+        };
         /** TeamAIUsageOut */
         TeamAIUsageOut: {
             /**
@@ -3343,6 +3563,22 @@ export interface components {
              * @description AI spend so far, US dollars
              */
             used_usd: number;
+        };
+        /** TeamAccessOut */
+        TeamAccessOut: {
+            /** Members */
+            members: components["schemas"]["MemberAccessOut"][];
+            /** Name */
+            name: string;
+            /** Status */
+            status: string;
+            /** @description Set while the whole team is paused */
+            suspension: components["schemas"]["SuspensionOut"] | null;
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
         };
         /** TeamBoardOut */
         TeamBoardOut: {
@@ -3813,6 +4049,34 @@ export interface components {
              * Format: uuid
              */
             token_id: string;
+        };
+        /**
+         * WindowCloseIn
+         * @description Close AI access now (EVT-03).
+         */
+        WindowCloseIn: {
+            /**
+             * Reason
+             * @description Optional; kept in the event's audit log
+             */
+            reason?: string | null;
+        };
+        /**
+         * WindowExtendIn
+         * @description Move the close later (EVT-03); also reopens AI access after an early close.
+         */
+        WindowExtendIn: {
+            /**
+             * Closes At
+             * Format: date-time
+             * @description The new closing time, later than now and than the current close, and no later than window_latest_close
+             */
+            closes_at: string;
+            /**
+             * Reason
+             * @description Optional; kept in the event's audit log
+             */
+            reason?: string | null;
         };
     };
     responses: never;
@@ -4855,6 +5119,37 @@ export interface operations {
             };
         };
     };
+    read_access_api_events__event_id__access_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventAccessOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_event_audit_api_events__event_id__audit_get: {
         parameters: {
             query?: {
@@ -4877,6 +5172,214 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditPageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_member_api_events__event_id__teams__team_id__members__user_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+                team_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessChangeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suspend_member_api_events__event_id__teams__team_id__members__user_id__suspend_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+                team_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuspendIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessChangeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_team_api_events__event_id__teams__team_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessChangeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suspend_team_api_events__event_id__teams__team_id__suspend_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuspendIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessChangeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    close_window_api_events__event_id__window_close_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WindowCloseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    extend_window_api_events__event_id__window_extend_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WindowExtendIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventOut"];
                 };
             };
             /** @description Validation Error */

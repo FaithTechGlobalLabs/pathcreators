@@ -1,4 +1,4 @@
-# Events (EVT-01, EVT-02)
+# Events (EVT-01, EVT-02, EVT-03)
 
 An event has a name, an IANA time zone (times are stored in UTC and entered and shown in it),
 its start and end, when building starts, when AI access opens and closes (the "window",
@@ -15,6 +15,11 @@ tokens, AI requests, design searches) and a per-team spend cap in whole US dolla
 | `GET /api/events/{id}` | admins and managers of that event (or of every event) |
 | `PATCH /api/events/{id}` | the same; once AI access opens only name, team limits, spend cap and auto-approve (else 409 `event_locked` with `fields`) |
 | `GET /api/events/{id}/audit` | the same; the event's audit log |
+| `POST /api/events/{id}/window/close` | the same; AI access ends now (EVT-03). 409 `window_not_open` / `window_already_closed` |
+| `POST /api/events/{id}/window/extend` | the same; `{"closes_at"}` later than now and the current close, up to `window_latest_close` (also reopens after an early close). 422 `invalid_window` with `fields.closes_at` |
+| `GET /api/events/{id}/access` | the same; teams, members and who is suspended (GW-08) |
+| `POST /api/events/{id}/teams/{team}/suspend`, `/restore` | the same; a whole team (GW-08), optional `reason` |
+| `POST /api/events/{id}/teams/{team}/members/{user}/suspend`, `/restore` | the same; one person on that team |
 
 Every create and change is written to the audit log in the same transaction. An edit locks
 the event's row (`SELECT ... FOR UPDATE`) and is checked against it, and check constraints
@@ -23,6 +28,33 @@ time changes, so E06.S4's window extend/close path can reuse `validation.validat
 answers 422 with `{"code": "invalid_event", "message": "2 fields need attention.", "fields":
 {"window_closes_at": "AI access has to close after it opens.", ...}}`. The rules are in
 `validation.py`.
+
+## Close early, extend, suspend (E06.S4)
+
+Close early and extend (`window.py`) move `window_closes_at` itself; `window_closed_early_at`
+records an early close (while set, the window may be under an hour or end before building
+starts; the check constraints allow exactly that). Builder tokens expire from the current close
+plus grace, so they follow with no new sign-in. **`ends_at` never moves**: an extension may run
+past it up to `ends_at` + `builder_token_hard_cap_seconds` (24 h by default; no token works
+later than that), which `EventOut.window_latest_close` reports. Ordinary edits (`PATCH`) still
+can't close after the end (`validate(latest_close=None)`), and a saved close is not re-checked
+by edits that don't touch the times it is measured against.
+
+Suspensions (`gateway/access/suspensions.py`, table `access_suspensions`): a builder's is per
+person per event (`(event_id, user_id)`), so leaving and rejoining, or moving to another team of
+the event, doesn't escape it; a team's stays with that team (a leader who withdraws and
+registers a new team, approved at once with `auto_approve_teams`, starts unsuspended: suspend
+the new team too). Restoring deletes the row. The optional reason lives only on the row
+(visible to managers; the audit log records only that a reason was given) and is deleted on
+restore, on account deletion and 30 days after the event (`gateway/access/personal_data.py`).
+
+Once the window plus the 1-hour grace has passed, a builder token is "expired", not invalid:
+the gateway still answers "event closed" (429, no retry). Revoked or unknown tokens are 401. Every change here is
+audited (`event.window_closed_early`, `event.window_extended`, `team.ai_suspended`,
+`team.ai_restored`, `builder.ai_suspended`, `builder.ai_restored`) and emits `event.updated` or
+`access.suspended` / `access.restored`. The gateways drop their cached answers on every replica
+through Redis pub/sub as soon as the outbox dispatches (`gateway/access/invalidation.py`); the
+cache lifetime (`builder_token_cache_seconds`, 10 s) is the fallback.
 
 `auto_approve_teams` (D-11, E05.S4) approves teams as they register, up to `max_teams`;
 off (the default), an event manager approves each one. Approval itself lives in the teams

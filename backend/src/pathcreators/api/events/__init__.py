@@ -14,22 +14,25 @@ Who may do what (the API is the authority; the web app only hides links):
 Rule breaks answer 422 ``invalid_event`` with ``fields``: ``{api_field: message}``.
 
 A change writes ``event.updated`` to the outbox (``{"event_id", "changed": [api fields]}``),
-so features that copied event settings follow (team AI quotas, E06.S3).
+so features that copied event settings follow (team AI quotas, E06.S3) and the gateways drop
+their cached window.
+
+Also here, for the same people (E06.S4): close AI access early or extend it
+(``_window.py``, EVT-03), and suspend or restore a team or a builder (``_access.py``, GW-08).
 """
 
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 
 from pathcreators import outbox
-from pathcreators.db.session import Database, get_database
+from pathcreators.api.events import _access, _window
+from pathcreators.api.events._common import Databases, Manager, _event_or_404, _now
 from pathcreators.domain.audit import list_entries
 from pathcreators.domain.audit.schemas import AuditPageOut, page_out
-from pathcreators.domain.events.models import Event
 from pathcreators.domain.events.schemas import (
     EventDefaultsOut,
     EventIn,
@@ -43,7 +46,6 @@ from pathcreators.domain.events.service import (
     capacity_of,
     capacity_of_events,
     create_event,
-    get_event,
     list_events,
     update_event,
 )
@@ -52,8 +54,6 @@ from pathcreators.domain.users.roles import Role
 from pathcreators.security.auth.dependencies import (
     CurrentUser,
     Db,
-    problem,
-    require_event_role,
     require_role,
 )
 from pathcreators.security.auth.roles import Principal
@@ -62,12 +62,6 @@ from pathcreators.settings import get_settings
 router = APIRouter(prefix="/api/events", tags=["events"])
 
 Creator = Annotated[Principal, Depends(require_role(Role.EVENT_MANAGER))]
-Manager = Annotated[Principal, Depends(require_event_role(Role.EVENT_MANAGER))]
-Databases = Annotated[Database, Depends(get_database)]
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 def _invalid(error: EventValidationError) -> HTTPException:
@@ -89,13 +83,6 @@ def _locked(error: EventLockedError) -> HTTPException:
             "fields": dict.fromkeys(error.fields, "This can't change once AI access has opened."),
         },
     )
-
-
-async def _event_or_404(db: Db, event_id: uuid.UUID, *, for_update: bool = False) -> Event:
-    event = await get_event(db, event_id, for_update=for_update)
-    if event is None:
-        raise problem(status.HTTP_404_NOT_FOUND, "not_found", "We can't find that event.")
-    return event
 
 
 def managed_event_ids(principal: Principal) -> set[uuid.UUID] | None:
@@ -215,3 +202,7 @@ async def read_event_audit(
     await _event_or_404(db, event_id)
     entries = await list_entries(db, event_id=event_id, team_id=team_id, before=before, limit=limit)
     return await page_out(db, entries, limit)
+
+
+router.include_router(_window.router)
+router.include_router(_access.router)

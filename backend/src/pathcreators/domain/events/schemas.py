@@ -20,6 +20,7 @@ from pathcreators.domain.events.models import NAME_MAX_LENGTH, TIMEZONE_MAX_LENG
 from pathcreators.domain.events.service import EventStatus, locked_fields, status_of
 from pathcreators.domain.events.settings import EventSettings
 from pathcreators.domain.events.validation import EventDraft, api_field
+from pathcreators.domain.events.window import REASON_MAX_LENGTH, latest_close
 from pathcreators.integrations.miro.settings import MiroSettings
 from pathcreators.settings import get_settings
 
@@ -217,6 +218,14 @@ class EventOut(BaseModel):
     build_starts_at: datetime
     window_opens_at: datetime
     window_closes_at: datetime
+    window_closed_early_at: datetime | None = Field(
+        description="When a manager closed AI access early; null if it wasn't, or was "
+        "extended since (EVT-03)"
+    )
+    window_latest_close: datetime = Field(
+        description="The latest AI access can be extended to (the event's end plus how long "
+        "builders' sign-ins last after it)"
+    )
     max_teams: int
     max_team_size: int
     default_quotas: QuotasOut
@@ -246,6 +255,8 @@ class EventOut(BaseModel):
             build_starts_at=event.build_starts_at,
             window_opens_at=event.window_opens_at,
             window_closes_at=event.window_closes_at,
+            window_closed_early_at=event.window_closed_early_at,
+            window_latest_close=latest_close(event),
             max_teams=event.max_teams,
             max_team_size=event.max_team_size,
             default_quotas=QuotasOut(
@@ -270,3 +281,31 @@ class EventDefaultsOut(BaseModel):
 
     timezone: str = Field(description="IANA zone new events start with")
     miro_frame_mode_allowed: bool = Field(default=False, description=FRAME_ALLOWED_HELP)
+
+
+class WindowCloseIn(BaseModel):
+    """Close AI access now (EVT-03)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str | None = Field(
+        default=None,
+        max_length=REASON_MAX_LENGTH * 2,
+        description="Optional; kept in the event's audit log",
+    )
+
+
+class WindowExtendIn(BaseModel):
+    """Move the close later (EVT-03); also reopens AI access after an early close."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    closes_at: AwareDatetime = Field(
+        description="The new closing time, later than now and than the current close, and no "
+        "later than window_latest_close"
+    )
+    reason: str | None = Field(
+        default=None,
+        max_length=REASON_MAX_LENGTH * 2,
+        description="Optional; kept in the event's audit log",
+    )

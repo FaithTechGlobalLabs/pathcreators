@@ -17,7 +17,8 @@ is not being changed is not re-checked against the clock, so the window-extend p
 can reuse ``validate`` for an event whose window is already open.
 
 The database repeats the ordering rules as check constraints (``models.py``), except
-``window_closes_at <= ends_at``, which only this code enforces.
+``window_closes_at <= ends_at``, which only this code enforces: the window extend path
+(``latest_close``) may move AI access past the event's end, ordinary edits never can.
 """
 
 from __future__ import annotations
@@ -38,6 +39,7 @@ MAX_EVENT_LENGTH = timedelta(days=31)
 MAX_EARLY_ACCESS = timedelta(days=7)
 MIN_WINDOW = timedelta(hours=1)
 MIRO_MODES = ("board_per_team", "frame_per_team")
+_CLOSING_TIMES = ("window_opens_at", "window_closes_at", "build_starts_at", "ends_at")
 
 
 @dataclass(frozen=True)
@@ -88,12 +90,20 @@ def _whole_number(
 
 
 def validate(
-    draft: EventDraft, now: datetime, *, previous: EventDraft | None = None
+    draft: EventDraft,
+    now: datetime,
+    *,
+    previous: EventDraft | None = None,
+    latest_close: datetime | None = None,
 ) -> dict[str, str]:
     """Problems with ``draft`` as ``{api_field: message}``; empty when it is fine.
 
     ``previous`` is the saved event when this is a change (``None`` for a new event). Only a
     ``window_opens_at`` that is new or different must be in the future.
+
+    ``latest_close`` is for the window extend path only (E06.S4, ``window.py``): AI access may
+    then close after the event ends, up to that time. Ordinary edits (``PATCH``) leave it
+    ``None``, and AI access must close by the time the event ends.
     """
     problems: dict[str, str] = {}
 
@@ -126,17 +136,27 @@ def validate(
     elif draft.window_opens_at < draft.starts_at - MAX_EARLY_ACCESS:
         problems["window_opens_at"] = "AI access can open at most 7 days before the event starts."
 
-    if draft.window_closes_at <= draft.window_opens_at:
+    # A saved closing time is not re-checked while it and the times it is measured against
+    # stay put: the window path may have closed it early or moved it past the end (E06.S4).
+    closing_kept = previous is not None and all(
+        getattr(previous, f) == getattr(draft, f) for f in _CLOSING_TIMES
+    )
+    if closing_kept:
+        pass
+    elif draft.window_closes_at <= draft.window_opens_at:
         problems["window_closes_at"] = "AI access has to close after it opens."
     elif draft.window_closes_at - draft.window_opens_at < MIN_WINDOW:
         problems["window_closes_at"] = "AI access has to stay open for at least 1 hour."
     elif draft.window_closes_at <= draft.build_starts_at:
         problems["window_closes_at"] = "AI access has to stay open after building starts."
-    elif draft.window_closes_at > draft.ends_at:
-        # TODO(E06.S4): extending AI access past the event's end is allowed only through the
-        # window extend/close path. Give that path its own flag here; never loosen this rule
-        # for ordinary edits (PATCH /api/events/{id}).
+    elif latest_close is None and draft.window_closes_at > draft.ends_at:
         problems["window_closes_at"] = "AI access has to close by the time the event ends."
+    elif latest_close is not None and draft.window_closes_at > latest_close:
+        hours = max(1, round((latest_close - draft.ends_at).total_seconds() / 3600))
+        problems["window_closes_at"] = (
+            f"AI access can stay open at most {hours} hours after the event ends, because "
+            "builders' sign-ins run out then. Pick an earlier time."
+        )
 
     _whole_number(problems, "max_teams", draft.max_teams, 1, MAX_TEAMS, "The number of teams")
     _whole_number(problems, "max_team_size", draft.max_team_size, 1, MAX_TEAM_SIZE, "The team size")

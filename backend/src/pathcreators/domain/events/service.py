@@ -8,8 +8,8 @@ What can change when (EVT-01, coordinator decision 2026-11-29):
 * Until AI access opens, everything.
 * Once it has opened, only the name, the team limits, the spend cap and auto-approval
   (E05.S4). The times, the time zone, the default quotas and the Miro mode (E08.S1) are
-  locked; moving the window later is E06.S4's extend/close path, which reuses
-  ``validation.validate``.
+  locked; closing AI access early or extending it is ``window.py`` (E06.S4, EVT-03), which
+  reuses ``validation.validate``.
 """
 
 from __future__ import annotations

@@ -5,10 +5,12 @@
 * ``DbTeamDirectory``: the team's status is ``approved`` (E05.S4). Pending, rejected and
   withdrawn teams are refused (rejected and withdrawn each with its own message).
 
-Suspension of a builder or a team (GW-08) is E06.S4: until it adds the flags, ``suspended`` is
-always false here. Answers are cached for ``ttl_seconds``; the gateway passes the builder-token
-verifier's cache time (10 s), so these checks never extend how long a revocation takes.
-E06.S4 adds event-driven invalidation.
+A builder (for the whole event, on any team) or a whole team suspended by an event manager
+(GW-08, E06.S4) is ``suspended``: a row in ``access_suspensions`` (``models.py``). Answers are
+cached for ``ttl_seconds``; the gateway passes the builder-token verifier's cache time (10 s),
+so these checks never extend how long a revocation takes. ``forget_access`` drops entries when
+the Redis invalidation listener says access changed (``invalidation.py``), so a suspension or
+restore applies at once.
 """
 
 from __future__ import annotations
@@ -23,26 +25,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from pathcreators.domain.teams.models import Membership, Team
 from pathcreators.domain.teams.models import TeamStatus as TeamState
+from pathcreators.gateway.access.cache import VersionedCache
+from pathcreators.gateway.access.invalidation import Invalidation
+from pathcreators.gateway.access.models import AccessSuspension
 from pathcreators.gateway.access.pipeline import BuilderStatus, TeamStatus
 
 SessionFactory = Callable[[], AbstractAsyncContextManager[AsyncSession]]
-
-
-class _Cache[K, V]:
-    def __init__(self, ttl_seconds: float, clock: Callable[[], float]) -> None:
-        self._ttl = ttl_seconds
-        self._clock = clock
-        self._entries: dict[K, tuple[float, V]] = {}
-
-    def get(self, key: K) -> tuple[bool, V | None]:
-        hit = self._entries.get(key)
-        if hit is not None and self._clock() < hit[0]:
-            return True, hit[1]
-        return False, None
-
-    def put(self, key: K, value: V) -> V:
-        self._entries[key] = (self._clock() + self._ttl, value)
-        return value
 
 
 class DbBuilderDirectory:
@@ -54,21 +42,41 @@ class DbBuilderDirectory:
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._session = session
-        self._cache: _Cache[tuple[uuid.UUID, uuid.UUID], BuilderStatus] = _Cache(ttl_seconds, clock)
+        self._cache: VersionedCache[tuple[uuid.UUID, uuid.UUID], BuilderStatus] = VersionedCache(
+            ttl_seconds, clock
+        )
 
     async def builder_status(self, builder_id: uuid.UUID, team_id: uuid.UUID) -> BuilderStatus:
         found, cached = self._cache.get((builder_id, team_id))
         if found and cached is not None:
             return cached
+        ticket = self._cache.ticket()
         async with self._session() as db:
-            is_builder = (
+            row = (
                 await db.execute(
-                    select(Membership.is_builder).where(
-                        Membership.user_id == builder_id, Membership.team_id == team_id
+                    select(Membership.is_builder, AccessSuspension.id)
+                    .outerjoin(
+                        AccessSuspension,
+                        (AccessSuspension.event_id == Membership.event_id)
+                        & (AccessSuspension.user_id == Membership.user_id),
                     )
+                    .where(Membership.user_id == builder_id, Membership.team_id == team_id)
                 )
-            ).scalar_one_or_none()
-        return self._cache.put((builder_id, team_id), BuilderStatus(on_team=bool(is_builder)))
+            ).one_or_none()
+        status = (
+            BuilderStatus(on_team=False)
+            if row is None
+            else BuilderStatus(on_team=bool(row[0]), suspended=row[1] is not None)
+        )
+        return self._cache.put((builder_id, team_id), status, ticket)
+
+    def forget_access(self, change: Invalidation) -> None:
+        if change.scope == "all":
+            self._cache.drop()
+        elif change.scope == "team":
+            self._cache.drop(keep=lambda key: key[1] != change.team_id)
+        elif change.scope == "builder":  # suspensions are per person per event: every team
+            self._cache.drop(keep=lambda key: key[0] != change.user_id)
 
 
 class DbTeamDirectory:
@@ -80,23 +88,38 @@ class DbTeamDirectory:
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._session = session
-        self._cache: _Cache[uuid.UUID, TeamStatus | None] = _Cache(ttl_seconds, clock)
+        self._cache: VersionedCache[uuid.UUID, TeamStatus | None] = VersionedCache(
+            ttl_seconds, clock
+        )
 
     async def team_status(self, team_id: uuid.UUID) -> TeamStatus | None:
         found, cached = self._cache.get(team_id)
         if found:
             return cached
+        ticket = self._cache.ticket()
+        suspended = (
+            select(AccessSuspension.id)
+            .where(AccessSuspension.team_id == Team.id, AccessSuspension.user_id.is_(None))
+            .exists()
+        )
         async with self._session() as db:
-            status = (
-                await db.execute(select(Team.status).where(Team.id == team_id))
-            ).scalar_one_or_none()
+            row = (
+                await db.execute(select(Team.status, suspended).where(Team.id == team_id))
+            ).one_or_none()
         result = (
             None
-            if status is None
+            if row is None
             else TeamStatus(
-                approved=status == TeamState.APPROVED.value,
-                rejected=status == TeamState.REJECTED.value,
-                withdrawn=status == TeamState.WITHDRAWN.value,
+                approved=row[0] == TeamState.APPROVED.value,
+                rejected=row[0] == TeamState.REJECTED.value,
+                withdrawn=row[0] == TeamState.WITHDRAWN.value,
+                suspended=bool(row[1]),
             )
         )
-        return self._cache.put(team_id, result)
+        return self._cache.put(team_id, result, ticket)
+
+    def forget_access(self, change: Invalidation) -> None:
+        if change.scope == "all":
+            self._cache.drop()
+        elif change.scope in ("team", "builder"):
+            self._cache.drop(keep=lambda key: key != change.team_id)

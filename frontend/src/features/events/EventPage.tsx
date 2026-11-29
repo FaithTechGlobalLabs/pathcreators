@@ -9,6 +9,7 @@ import { EventStatusBadge } from './EventStatusBadge'
 import { EventTeams } from './EventTeams'
 import { formatDateTime, formatNumber } from './format'
 import { linkClass } from './helpers'
+import { WindowControls } from './WindowControls'
 
 /** Router state set after a save, so this page can say so (EVT-02: the warning shows on save). */
 export interface SavedState {
@@ -96,7 +97,10 @@ function EventDetails({ event, saved }: { event: EventItem; saved?: SavedState['
             <dt className="text-muted-foreground">AI access opens</dt>
             <dd>{formatDateTime(event.window_opens_at, event.timezone)}</dd>
             <dt className="text-muted-foreground">AI access closes</dt>
-            <dd>{formatDateTime(event.window_closes_at, event.timezone)}</dd>
+            <dd>
+              {formatDateTime(event.window_closes_at, event.timezone)}
+              {event.window_closed_early_at && ' (closed early)'}
+            </dd>
           </dl>
           <p className="text-sm text-muted-foreground" data-testid="time-zone-note">
             Times are in the event's time zone ({event.timezone}).
@@ -129,6 +133,8 @@ function EventDetails({ event, saved }: { event: EventItem; saved?: SavedState['
           </dl>
         </div>
       </div>
+
+      <WindowControls event={event} />
 
       <EventTeams event={event} />
 

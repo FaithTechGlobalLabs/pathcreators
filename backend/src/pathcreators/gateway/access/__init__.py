@@ -2,8 +2,10 @@
 
 ``pipeline.py`` defines the pipeline (token → builder → team approved → event window) and the
 lookup protocols each step needs. ``directory.py`` answers the builder and team steps from
-team membership (E04.S3); ``gateway/window`` the window step. Builder tokens are
-checked by E06.S1's verifier (``security/device/lookup.py``). ``stub.py`` holds the
+team membership (E04.S3) and suspensions (``models.py``, ``suspensions.py``, GW-08);
+``gateway/window`` the window step. Builder tokens are checked by E06.S1's verifier
+(``security/device/lookup.py``). ``invalidation.py`` and ``subscribers.py`` drop cached answers
+on every gateway replica when access changes (Redis pub/sub, E06.S4). ``stub.py`` holds the
 fail-closed fallback and the test double.
 """
 
@@ -19,6 +21,7 @@ from pathcreators.gateway.access.pipeline import (
     DenialKind,
     EventWindow,
     EventWindowSource,
+    ExpiredToken,
     TeamDirectory,
     TeamStatus,
     TokenClaims,
@@ -38,6 +41,7 @@ __all__ = [
     "DenialKind",
     "EventWindow",
     "EventWindowSource",
+    "ExpiredToken",
     "TeamDirectory",
     "TeamStatus",
     "TokenClaims",
