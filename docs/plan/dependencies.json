@@ -1886,7 +1886,7 @@
         },
         {
           "id": "E10.S4.T2",
-          "title": "`/ship` command (commit, push, follow deploy, explain failures)",
+          "title": "Put-it-live flow in the skill (commit, push, follow deploy via the PathCreators MCP, explain failures; no `/ship` command)",
           "estimate_days": 1.5,
           "deps": [],
           "status": "todo"

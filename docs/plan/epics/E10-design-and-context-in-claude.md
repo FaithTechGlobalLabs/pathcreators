@@ -83,7 +83,7 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 ### E10.S4 — Creator commands for inspiration and shipping
 
-> **As a** builder, **I want** `/inspire` and `/ship` right inside my Creator session, **so that** finding a design and getting it live are one command each.
+> **As a** builder, **I want** `/inspire` and a plain "put it live" request right inside my Creator session, **so that** finding a design and getting it live each take one step.
 
 **Sprint:** S5 · **Delivers:** CRT-04, CRT-03 (deploy status) · **Estimate:** 3d
 
@@ -92,13 +92,13 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 **Acceptance criteria**
 
 - `/inspire <topic>` pulls examples through the design gateway and suggests how to apply them
-- `/ship` commits, pushes and follows the deploy until it is live (or explains the failure using the PathCreators MCP)
+- Asking Claude to put a change live ("commit and push my changes"; no `/ship` command, CRT-04) commits, pushes and follows the deploy until it is live, or explains the failure using the PathCreators MCP. The FaithTech skill's shipping guidance uses the deploy-status tool.
 - The status line adds the last deploy status and app URL
 
-**Demo:** `/inspire onboarding`, apply a suggestion, `/ship`, and watch the status line turn green with the live URL.
+**Demo:** `/inspire onboarding`, apply a suggestion, say "put it live", and watch the status line turn green with the live URL.
 
 **Tasks**
 
 - [ ] **E10.S4.T1** `/inspire` command (design gateway) · 1d · deps: —
-- [ ] **E10.S4.T2** `/ship` command (commit, push, follow deploy, explain failures) · 1.5d · deps: —
+- [ ] **E10.S4.T2** Put-it-live flow in the skill (commit, push, follow deploy via the PathCreators MCP, explain failures; no `/ship` command) · 1.5d · deps: —
 - [ ] **E10.S4.T3** Status line: last deploy + app URL · 0.5d · deps: —
