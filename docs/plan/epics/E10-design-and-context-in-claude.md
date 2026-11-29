@@ -37,7 +37,7 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [ ] **E10.S1.T1** MCP server (official SDK, Streamable HTTP) in the gateway with builder-token auth · 1.5d · deps: —
+- [~] **E10.S1.T1** MCP server (official SDK, Streamable HTTP) in the gateway with builder-token auth · 1.5d · deps: —
 - [ ] **E10.S1.T2** Mobbin tools via the org account (ADR-003) · 3d · deps: E10.S1.T1
 - [ ] **E10.S1.T3** Design quotas, window checks, metering · 1d · deps: E10.S1.T2
 - [ ] **E10.S1.T4** Licence guardrails (aggregate limits, caching rules) · 0.5d · deps: E10.S1.T2

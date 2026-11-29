@@ -1609,14 +1609,14 @@
         "gateway-core",
         "gateway-metering"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E10.S1.T1",
           "title": "MCP server (official SDK, Streamable HTTP) in the gateway with builder-token auth",
           "estimate_days": 1.5,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E10.S1.T2",
