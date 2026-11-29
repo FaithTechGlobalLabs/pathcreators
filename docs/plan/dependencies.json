@@ -1294,14 +1294,14 @@
       "zones": [
         "int-github"
       ],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E07.S6.T1",
           "title": "Membership sync job (join / leave / username change)",
           "estimate_days": 1.5,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         }
       ]
     },

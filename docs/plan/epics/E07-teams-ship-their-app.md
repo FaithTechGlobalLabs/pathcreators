@@ -156,4 +156,4 @@ Plan change 2026-11-29: the reconcilers start once teams exist. Only the end-to-
 
 **Tasks**
 
-- [~] **E07.S6.T1** Membership sync job (join / leave / username change) · 1.5d · deps: —
+- [x] **E07.S6.T1** Membership sync job (join / leave / username change) · 1.5d · deps: —
