@@ -301,6 +301,40 @@
         "title": "BlockedOut",
         "type": "object"
       },
+      "BlockerOut": {
+        "properties": {
+          "code": {
+            "examples": [
+              "leads_team"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "description": "What to do first, in plain words",
+            "title": "Message",
+            "type": "string"
+          },
+          "team_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Id"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "BlockerOut",
+        "type": "object"
+      },
       "BuilderOut": {
         "properties": {
           "display_name": {
@@ -451,6 +485,18 @@
           "code"
         ],
         "title": "CodeIn",
+        "type": "object"
+      },
+      "CodeSentOut": {
+        "properties": {
+          "status": {
+            "default": "check_email",
+            "description": "Always the same, sent or not",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "CodeSentOut",
         "type": "object"
       },
       "CreateRepositoryIn": {
@@ -794,6 +840,53 @@
           "status"
         ],
         "title": "DecisionOut",
+        "type": "object"
+      },
+      "DeletedOut": {
+        "properties": {
+          "deleted": {
+            "default": true,
+            "title": "Deleted",
+            "type": "boolean"
+          }
+        },
+        "title": "DeletedOut",
+        "type": "object"
+      },
+      "DeletionCheckOut": {
+        "properties": {
+          "blockers": {
+            "items": {
+              "$ref": "#/components/schemas/BlockerOut"
+            },
+            "title": "Blockers",
+            "type": "array"
+          },
+          "can_delete": {
+            "title": "Can Delete",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "can_delete",
+          "blockers"
+        ],
+        "title": "DeletionCheckOut",
+        "type": "object"
+      },
+      "DeletionIn": {
+        "properties": {
+          "code": {
+            "description": "The 6-digit code from the email `POST /api/privacy/me/deletion/code` sent",
+            "maxLength": 20,
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "DeletionIn",
         "type": "object"
       },
       "DeviceCodeOut": {
@@ -6100,6 +6193,116 @@
         "summary": "Set what the team plans to build (leader). An empty summary removes it",
         "tags": [
           "intake"
+        ]
+      }
+    },
+    "/api/privacy/me/deletion": {
+      "get": {
+        "operationId": "check_deletion_api_privacy_me_deletion_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletionCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Can you delete your account now, and what to do first if not",
+        "tags": [
+          "privacy"
+        ]
+      },
+      "post": {
+        "operationId": "delete_my_account_api_privacy_me_deletion_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeletionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "Hand over first (`deletion_blocked`, with `blockers`)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete your account and your personal data",
+        "tags": [
+          "privacy"
+        ]
+      }
+    },
+    "/api/privacy/me/deletion/code": {
+      "post": {
+        "operationId": "send_deletion_code_api_privacy_me_deletion_code_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeSentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Email yourself a code to confirm deleting your account",
+        "tags": [
+          "privacy"
+        ]
+      }
+    },
+    "/api/privacy/me/export": {
+      "post": {
+        "operationId": "export_my_data_api_privacy_me_export_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Export My Data Api Privacy Me Export Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "429": {
+            "description": "Too many exports this hour (`too_many_exports`)"
+          }
+        },
+        "summary": "Download your personal data as JSON",
+        "tags": [
+          "privacy"
         ]
       }
     },

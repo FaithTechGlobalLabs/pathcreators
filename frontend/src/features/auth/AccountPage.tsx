@@ -7,6 +7,7 @@ import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
 import { FormField } from '../../components/ui/form-field'
 import { Input } from '../../components/ui/input'
+import { YourDataSection } from '../privacy/YourDataSection'
 import { errorMessage, updateName } from './api'
 
 /** Your name, email and roles. Behind the route guard, so there is always a user. */
@@ -38,6 +39,7 @@ export function AccountPage() {
         </dd>
       </dl>
       <NameForm current={user.display_name} />
+      <YourDataSection email={user.email} />
     </section>
   )
 }

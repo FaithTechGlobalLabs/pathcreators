@@ -605,6 +605,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/privacy/me/deletion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Can you delete your account now, and what to do first if not */
+        get: operations["check_deletion_api_privacy_me_deletion_get"];
+        put?: never;
+        /** Delete your account and your personal data */
+        post: operations["delete_my_account_api_privacy_me_deletion_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/privacy/me/deletion/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Email yourself a code to confirm deleting your account */
+        post: operations["send_deletion_code_api_privacy_me_deletion_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/privacy/me/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download your personal data as JSON */
+        post: operations["export_my_data_api_privacy_me_export_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/team-boards/{team_id}": {
         parameters: {
             query?: never;
@@ -1173,6 +1225,21 @@ export interface components {
             /** Team Name */
             team_name: string;
         };
+        /** BlockerOut */
+        BlockerOut: {
+            /**
+             * Code
+             * @example leads_team
+             */
+            code: string;
+            /**
+             * Message
+             * @description What to do first, in plain words
+             */
+            message: string;
+            /** Team Id */
+            team_id?: string | null;
+        };
         /** BuilderOut */
         BuilderOut: {
             /** Display Name */
@@ -1247,6 +1314,15 @@ export interface components {
             code: string;
             /** Email */
             email: string;
+        };
+        /** CodeSentOut */
+        CodeSentOut: {
+            /**
+             * Status
+             * @description Always the same, sent or not
+             * @default check_email
+             */
+            status: string;
         };
         /** CreateRepositoryIn */
         CreateRepositoryIn: {
@@ -1395,6 +1471,29 @@ export interface components {
             status: "approved" | "denied";
             /** Team Name */
             team_name?: string | null;
+        };
+        /** DeletedOut */
+        DeletedOut: {
+            /**
+             * Deleted
+             * @default true
+             */
+            deleted: boolean;
+        };
+        /** DeletionCheckOut */
+        DeletionCheckOut: {
+            /** Blockers */
+            blockers: components["schemas"]["BlockerOut"][];
+            /** Can Delete */
+            can_delete: boolean;
+        };
+        /** DeletionIn */
+        DeletionIn: {
+            /**
+             * Code
+             * @description The 6-digit code from the email `POST /api/privacy/me/deletion/code` sent
+             */
+            code: string;
         };
         /**
          * DeviceCodeOut
@@ -4238,6 +4337,115 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    check_deletion_api_privacy_me_deletion_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletionCheckOut"];
+                };
+            };
+        };
+    };
+    delete_my_account_api_privacy_me_deletion_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeletionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedOut"];
+                };
+            };
+            /** @description Hand over first (`deletion_blocked`, with `blockers`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_deletion_code_api_privacy_me_deletion_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeSentOut"];
+                };
+            };
+        };
+    };
+    export_my_data_api_privacy_me_export_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Too many exports this hour (`too_many_exports`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
