@@ -36,8 +36,8 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [~] **E05.S1.T1** Intake model + API (member intake, team project summary) · 1d · deps: —
-- [ ] **E05.S1.T2** Frontend: intake wizard (multi-step, save-as-you-go) · 2d · deps: E05.S1.T1
+- [x] **E05.S1.T1** Intake model + API (member intake, team project summary) · 1d · deps: —
+- [x] **E05.S1.T2** Frontend: intake wizard (multi-step, save-as-you-go) · 2d · deps: E05.S1.T1
 
 ### E05.S2 — I give my GitHub username
 

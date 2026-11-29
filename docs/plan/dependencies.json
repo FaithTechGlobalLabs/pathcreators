@@ -676,14 +676,14 @@
         "domain-intake",
         "fe-intake"
       ],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E05.S1.T1",
           "title": "Intake model + API (member intake, team project summary)",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E05.S1.T2",
@@ -692,7 +692,7 @@
           "deps": [
             "E05.S1.T1"
           ],
-          "status": "todo"
+          "status": "done"
         }
       ]
     },
