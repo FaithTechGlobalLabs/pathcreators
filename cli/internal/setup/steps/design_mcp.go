@@ -1,9 +1,10 @@
 package steps
 
-// designMCP registers PathCreators' design gateway (Mobbin inspiration, E10.S1, INS-05,
-// DES-02) as an MCP server in Claude Code, with Claude Code's own command:
+// designMCP registers PathCreators' MCP server (design inspiration from Mobbin, E10.S1, INS-05,
+// DES-02, and the team's environment: profile, app address, deploy status and logs, E10.S2)
+// in Claude Code, with Claude Code's own command:
 //
-//	claude mcp add-json --scope user pathcreators-design \
+//	claude mcp add-json --scope user pathcreators \
 //	  '{"type":"http","url":"<gateway>/design/mcp","headersHelper":"<this creator> mcp-headers"}'
 //
 // "claude mcp add --transport http" can only store fixed headers, which would put the builder
@@ -18,6 +19,10 @@ package steps
 // the server and puts back one the builder had under that name, unless the builder changed it
 // since. Uninstall without a record removes an entry only if it runs a creator's
 // "mcp-headers".
+//
+// The server used to be registered as "pathcreators-design". Setup removes such an entry when
+// a creator made it (its headersHelper runs "creator mcp-headers"), so Claude Code doesn't
+// connect twice; one the builder made themselves is left alone.
 
 import (
 	"context"
@@ -35,8 +40,11 @@ import (
 const (
 	designStepID = "design-mcp"
 	// DesignServerName is the MCP server's name in Claude Code: its tools show as
-	// mcp__pathcreators-design__search_screens and ...__search_flows.
-	DesignServerName = "pathcreators-design"
+	// mcp__pathcreators__search_screens, mcp__pathcreators__deploy_status and so on.
+	DesignServerName = "pathcreators"
+	// LegacyDesignServerName is the name it was registered under before (E10.S1). Setup and
+	// uninstall remove a creator-made entry of that name.
+	LegacyDesignServerName = "pathcreators-design"
 	// DesignPath is where the gateway serves the design MCP endpoint.
 	DesignPath = "/design/mcp"
 )
@@ -54,6 +62,9 @@ type designRecord struct {
 	HadPrevious bool            `json:"had_previous"`
 	Previous    json.RawMessage `json:"previous,omitempty"`
 	Wrote       json.RawMessage `json:"wrote"`
+	// RemovedLegacy: setup removed a creator-made "pathcreators-design" entry (the old name).
+	// Undo doesn't bring it back: it was PathCreators' own, now registered under the new name.
+	RemovedLegacy bool `json:"removed_legacy,omitempty"`
 }
 
 // designServer is the entry Claude Code keeps under mcpServers.
@@ -67,7 +78,7 @@ type designServer struct {
 func (s *designMCP) ID() string { return designStepID }
 func (s *designMCP) Order() int { return 35 }
 func (s *designMCP) Title() string {
-	return "Connect Claude Code to design inspiration (Mobbin, through PathCreators' design gateway)"
+	return "Connect Claude Code to PathCreators (design inspiration, and your app's deploys and logs)"
 }
 
 func (s *designMCP) machine() (*machine, error) {
@@ -89,8 +100,23 @@ func claudeJSON(m *machine) string {
 	return filepath.Join(m.home, ".claude.json")
 }
 
-// registeredDesign is the design server's entry in Claude Code's config now (nil if none).
+// registeredDesign is the server's entry in Claude Code's config now (nil if none).
 func registeredDesign(m *machine) (json.RawMessage, error) {
+	return registeredServer(m, DesignServerName)
+}
+
+// legacyDesign is a creator-made entry under the old name (nil if none, or if the builder made
+// it themselves).
+func legacyDesign(m *machine) (json.RawMessage, error) {
+	raw, err := registeredServer(m, LegacyDesignServerName)
+	if err != nil || !isCreatorDesignServer(raw) {
+		return nil, err
+	}
+	return raw, nil
+}
+
+// registeredServer is one user-scope MCP server's entry in Claude Code's config (nil if none).
+func registeredServer(m *machine, name string) (json.RawMessage, error) {
 	path := claudeJSON(m)
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -105,7 +131,7 @@ func registeredDesign(m *machine) (json.RawMessage, error) {
 	if err := json.Unmarshal(data, &config); err != nil {
 		return nil, fmt.Errorf("%s isn't valid JSON (%v); start Claude Code once to repair it, then run creator setup again", path, err)
 	}
-	return config.MCPServers[DesignServerName], nil
+	return config.MCPServers[name], nil
 }
 
 func (s *designMCP) want(ctx context.Context, m *machine) (designServer, gatewayTarget, string, error) {
@@ -174,6 +200,9 @@ func (s *designMCP) Preview(ctx context.Context) ([]string, error) {
 	if current, err := registeredDesign(m); err == nil && current != nil && !isCreatorDesignServer(current) {
 		lines = append(lines, fmt.Sprintf("replace your own %q MCP server in Claude Code (undo puts it back)", DesignServerName))
 	}
+	if legacy, err := legacyDesign(m); err == nil && legacy != nil {
+		lines = append(lines, fmt.Sprintf("remove the old %q MCP server from Claude Code (it is now called %q)", LegacyDesignServerName, DesignServerName))
+	}
 	if target.override {
 		lines = append(lines, "warning: that gateway address is your local override (creator config gateway), not checked against the server")
 	}
@@ -196,7 +225,11 @@ func (s *designMCP) Check(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return matches(current, want), nil
+	legacy, err := legacyDesign(m)
+	if err != nil {
+		return false, err
+	}
+	return matches(current, want) && legacy == nil, nil
 }
 
 func (s *designMCP) claude(ctx context.Context, m *machine, args ...string) error {
@@ -244,6 +277,13 @@ func (s *designMCP) Apply(ctx context.Context) error {
 		rec.HadPrevious, rec.Previous = true, current
 	}
 	rec.Wrote = wrote
+	legacy, err := legacyDesign(m)
+	if err != nil {
+		return err
+	}
+	if legacy != nil {
+		rec.RemovedLegacy = true
+	}
 	// Record first: if Claude Code's command fails half way, undo still knows what to do.
 	if err := saveRecord(m.creatorDir, designStepID, rec); err != nil {
 		return err
@@ -256,7 +296,13 @@ func (s *designMCP) Apply(ctx context.Context) error {
 	if warning != "" {
 		note("warning: %s", warning)
 	}
-	return s.claude(ctx, m, "mcp", "add-json", "--scope", "user", DesignServerName, string(wrote))
+	if err := s.claude(ctx, m, "mcp", "add-json", "--scope", "user", DesignServerName, string(wrote)); err != nil {
+		return err
+	}
+	if legacy != nil {
+		return s.claude(ctx, m, "mcp", "remove", "--scope", "user", LegacyDesignServerName)
+	}
+	return nil
 }
 
 func (s *designMCP) HasRecord(context.Context) (bool, error) {
@@ -310,26 +356,34 @@ func (s *designMCP) Remove(ctx context.Context, opts framework.RemoveOptions) ([
 	if err != nil {
 		return nil, err
 	}
-	current, err := registeredDesign(m)
-	if err != nil || current == nil || !isCreatorDesignServer(current) {
-		return nil, err
+	var removed []string
+	for _, name := range []string{DesignServerName, LegacyDesignServerName} {
+		current, err := registeredServer(m, name)
+		if err != nil {
+			return removed, err
+		}
+		if current == nil || !isCreatorDesignServer(current) {
+			continue
+		}
+		line := fmt.Sprintf("the %q MCP server from Claude Code", name)
+		if !opts.DryRun {
+			if err := s.claude(ctx, m, "mcp", "remove", "--scope", "user", name); err != nil {
+				return removed, err
+			}
+		}
+		removed = append(removed, line)
 	}
-	line := fmt.Sprintf("the %q MCP server from Claude Code", DesignServerName)
-	if opts.DryRun {
-		return []string{line}, nil
-	}
-	if err := s.claude(ctx, m, "mcp", "remove", "--scope", "user", DesignServerName); err != nil {
-		return nil, err
-	}
-	return []string{line}, nil
+	return removed, nil
 }
 
 // DesignMCPReport is what "creator doctor" reads about the design server (it changes nothing).
 type DesignMCPReport struct {
 	// File is Claude Code's config file holding user-scope MCP servers.
 	File string
-	// Registered: Claude Code has a server named pathcreators-design.
+	// Registered: Claude Code has a server named pathcreators.
 	Registered bool
+	// Legacy: Claude Code still has a creator-made "pathcreators-design" entry (the old name).
+	Legacy bool
 	// ReadErr is set when the file can't be read.
 	ReadErr error
 	// URL and Helper are what is registered now.
@@ -365,6 +419,9 @@ func (s *designMCP) inspect(ctx context.Context) (DesignMCPReport, error) {
 		rep.Registered, rep.URL, rep.Helper = true, got.URL, got.HeadersHelper
 		rep.StoredHeaders = len(got.Headers) > 0
 		rep.ByCreator = isCreatorDesignServer(current)
+	}
+	if legacy, err := legacyDesign(m); err == nil && legacy != nil {
+		rep.Legacy = true
 	}
 	if want, _, _, err := s.want(ctx, m); err == nil {
 		rep.WantURL = want.URL

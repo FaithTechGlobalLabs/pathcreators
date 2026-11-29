@@ -135,6 +135,20 @@ class RepoInvitation:
     created_at: datetime | None = None
 
 
+@dataclass(frozen=True)
+class WorkflowJob:
+    """One job of a GitHub Actions run (E10.S2: why a deploy failed, GIT-09)."""
+
+    id: int
+    name: str
+    status: str
+    """``queued``, ``in_progress`` or ``completed``."""
+    conclusion: str | None
+    """``success``, ``failure``, ``cancelled``... once completed."""
+    failed_steps: tuple[str, ...] = ()
+    """The names of the steps that failed, in order."""
+
+
 class GitHubClient(Protocol):
     """What PathCreators asks of GitHub. Every method is safe to retry.
 
@@ -240,6 +254,19 @@ class GitHubClient(Protocol):
         check with ``get_repo_by_id``. ``RepoTransferRefusedError`` when GitHub refuses (the
         account already has a repository with that name, for example). Needs the App's
         Administration (write) permission."""
+        ...
+
+    # --- deploy runs (E10.S2, GIT-09) --------------------------------------------------------
+
+    async def list_run_jobs(self, repo: str, run_id: int, attempt: int) -> list[WorkflowJob]:
+        """The jobs of one attempt of an Actions run in the org's repository (first page,
+        enough for the one-job deploy workflow). Empty if the run is gone. Needs the App's
+        Actions (read) permission."""
+        ...
+
+    async def job_log_tail(self, repo: str, job_id: int, max_bytes: int) -> str:
+        """The last ``max_bytes`` of a job's plain-text log ("" if it is gone or not written
+        yet). Never holds more than about twice that in memory, however long the log."""
         ...
 
 
@@ -661,6 +688,50 @@ class GitHubAppClient:
             refused,
         )
         return _repo(resp.parsed_data, created=False)
+
+    # --- deploy runs (E10.S2) -------------------------------------------------------------
+
+    async def list_run_jobs(self, repo: str, run_id: int, attempt: int) -> list[WorkflowJob]:
+        resp = await self._get(
+            lambda gh: gh.rest.actions.async_list_jobs_for_workflow_run_attempt(
+                self.org, repo, int(run_id), int(attempt), per_page=30
+            )
+        )
+        if resp is None:
+            return []
+        return [_job(j) for j in resp.parsed_data.jobs]
+
+    async def job_log_tail(self, repo: str, job_id: int, max_bytes: int) -> str:
+        async def tail(gh: GitHub[Any]) -> str:
+            # GitHub answers with a redirect to a short-lived download link; githubkit follows
+            # it. Streamed, keeping only the end.
+            resp = await gh.arequest(
+                "GET", f"/repos/{self.org}/{repo}/actions/jobs/{int(job_id)}/logs", stream=True
+            )
+            raw = resp.raw_response
+            kept = bytearray()
+            try:
+                async for chunk in raw.aiter_bytes():
+                    kept += chunk
+                    if len(kept) > 2 * max_bytes:
+                        del kept[: len(kept) - max_bytes]
+            finally:
+                await raw.aclose()
+            return bytes(kept[-max_bytes:]).decode("utf-8", errors="replace")
+
+        result = await self._get(tail)
+        return result or ""
+
+
+def _job(j: Any) -> WorkflowJob:
+    steps = getattr(j, "steps", None) or []
+    return WorkflowJob(
+        id=int(j.id),
+        name=str(j.name),
+        status=str(j.status),
+        conclusion=str(j.conclusion) if j.conclusion else None,
+        failed_steps=tuple(str(s.name) for s in steps if s.conclusion == "failure"),
+    )
 
 
 class _StillEmptyError(GitHubError):

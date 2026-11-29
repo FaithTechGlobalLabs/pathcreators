@@ -85,6 +85,14 @@ func TestDesignGatewayCheck(t *testing.T) {
 			r.URL = "https://old.example/design/mcp"
 			return r, nil
 		}, signedInSession(), ok.URL, framework.Fail, "points at https://old.example/design/mcp"},
+		{"old name still there", func(context.Context) (steps.DesignMCPReport, error) {
+			r, _ := registered(ok.URL)(context.Background())
+			r.Legacy = true
+			return r, nil
+		}, signedInSession(), ok.URL, framework.Warn, `old "pathcreators-design" server`},
+		{"plain-text headers, by name", func(context.Context) (steps.DesignMCPReport, error) {
+			return steps.DesignMCPReport{Registered: true, URL: ok.URL + "/design/mcp"}, nil
+		}, signedInSession(), ok.URL, framework.Fail, `"pathcreators" server doesn't get your sign-in`},
 		{"unreadable config", func(context.Context) (steps.DesignMCPReport, error) {
 			return steps.DesignMCPReport{File: "/x/.claude.json", ReadErr: errors.New("bad JSON")}, nil
 		}, signedInSession(), ok.URL, framework.Fail, "can't be read"},

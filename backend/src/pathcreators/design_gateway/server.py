@@ -15,7 +15,9 @@ Code's config). Every HTTP request runs the shared access checks first:
 The server is **stateless** (``stateless=True``, JSON responses): any gateway replica answers
 any request, and nothing about a conversation is kept between requests.
 
-Tools: ``search_screens`` and ``search_flows`` (Mobbin, through ``service.DesignGateway``).
+Tools: ``search_screens`` and ``search_flows`` (Mobbin, through ``service.DesignGateway``),
+plus any registered through ``extensions.py`` (``<feature>/gateway_mcp.py``), behind the same
+access checks.
 Results come back as text (title, app, image link) plus the first images, so Claude can see
 them. ``GET /design/status`` answers how many searches the team has left (``creator
 doctor``), spending nothing.
@@ -36,6 +38,7 @@ from starlette.responses import JSONResponse
 from starlette.types import Receive, Scope, Send
 
 from pathcreators import __version__
+from pathcreators.design_gateway.extensions import ToolProvider, tool_table
 from pathcreators.design_gateway.messages import access_message
 from pathcreators.design_gateway.service import DesignGateway, DesignRefusal, SearchAnswer
 from pathcreators.gateway.access.pipeline import AccessDenied, AccessGrant, DenialKind
@@ -43,7 +46,7 @@ from pathcreators.integrations.mobbin import Kind
 
 log = structlog.get_logger(__name__)
 
-SERVER_NAME = "pathcreators-design"
+SERVER_NAME = "pathcreators"
 MCP_PATH = "/design/mcp"
 STATUS_PATH = "/design/status"
 GRANT = "design_grant"
@@ -156,11 +159,17 @@ def _error(text: str) -> types.CallToolResult:
     return types.CallToolResult(content=[types.TextContent(type="text", text=text)], isError=True)
 
 
-def build_server(gateway: DesignGateway) -> Server[Any, Request]:
+def build_server(
+    gateway: DesignGateway, providers: list[ToolProvider] | None = None
+) -> Server[Any, Request]:
+    design_tools = tool_definitions(gateway.settings.design_max_results)
+    extra = tool_table(design_tools, providers or [])
+    kept = list(dict.fromkeys(extra.values()))
+    tools = [*design_tools, *(t for p in kept for t in p.tools())]
+    instructions = " ".join([INSTRUCTIONS, *(p.instructions for p in kept)])
     server: Server[Any, Request] = Server(
-        SERVER_NAME, version=__version__, instructions=INSTRUCTIONS
+        SERVER_NAME, version=__version__, instructions=instructions
     )
-    tools = tool_definitions(gateway.settings.design_max_results)
 
     @server.list_tools()  # type: ignore[no-untyped-call, untyped-decorator]
     async def list_tools() -> list[types.Tool]:
@@ -168,17 +177,19 @@ def build_server(gateway: DesignGateway) -> Server[Any, Request]:
 
     @server.call_tool()  # type: ignore[untyped-decorator]
     async def call_tool(name: str, arguments: dict[str, Any]) -> types.CallToolResult:
-        if name not in ("search_screens", "search_flows"):
-            return _error(f"PathCreators: there is no design tool called {name[:40]!r}.")
+        if name not in ("search_screens", "search_flows") and name not in extra:
+            return _error(f"PathCreators: there is no tool called {name[:40]!r}.")
         request = server.request_context.request
         state = request.scope.get("state", {}) if request is not None else {}
         denial: AccessDenied | None = state.get(DENIAL)
         grant: AccessGrant | None = state.get(GRANT)
         if denial is not None or grant is None:
-            message = (
-                access_message(denial) if denial is not None else "PathCreators: not signed in."
-            )
-            return _error(message)
+            if denial is None:
+                return _error("PathCreators: not signed in.")
+            # Other features' tools: the AI gateway's own words (they aren't design inspiration).
+            return _error(denial.message if name in extra else access_message(denial))
+        if name in extra:
+            return await extra[name].call(name, arguments, grant)
         kind: Kind = "screen" if name == "search_screens" else "flow"
         query = str(arguments.get("query", ""))
         default = DEFAULT_LIMITS[kind]
@@ -225,9 +236,9 @@ def _unauthorized(denial: AccessDenied) -> JSONResponse:
 class DesignMCPEndpoint:
     """The ASGI app at ``/design/mcp``: access checks, then the SDK's session manager."""
 
-    def __init__(self, gateway: DesignGateway) -> None:
+    def __init__(self, gateway: DesignGateway, providers: list[ToolProvider] | None = None) -> None:
         self.gateway = gateway
-        self.server = build_server(gateway)
+        self.server = build_server(gateway, providers)
         # Bearer tokens, no cookies: a DNS-rebinding page gets nothing it can use, and the
         # gateway's own host names (behind the load balancer) vary per environment.
         self.manager = StreamableHTTPSessionManager(

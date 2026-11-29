@@ -2,7 +2,7 @@
 name: inspire
 description: Design inspiration from real apps through the PathCreators design gateway (Mobbin), for a screen or flow such as onboarding, sign up or a donation form, with suggestions for applying it to the team's screens. Use when the builder types /inspire or asks for design examples or inspiration.
 argument-hint: <screen or flow, e.g. onboarding>
-allowed-tools: mcp__pathcreators-design__search_screens, mcp__pathcreators-design__search_flows
+allowed-tools: mcp__pathcreators__search_screens, mcp__pathcreators__search_flows, mcp__pathcreators__team_profile
 ---
 
 # Design inspiration
@@ -13,7 +13,8 @@ If that is empty, ask one question ("Which screen or step are you designing? For
 onboarding, sign up, or a donation form.") and stop there.
 
 1. **Know their app first.** Read `docs/PLAN.md` (who it is for, the one thing it must do
-   tonight) and glance at `app/page.html`. Don't run anything.
+   tonight) and glance at `app/page.html`. Don't run anything. With no plan yet,
+   `team_profile` says what the team is building and who is on it.
 2. **Search once or twice, no more.** Each search uses one of the team's design searches.
    - A journey over several steps (onboarding, sign up, checkout, donating): call
      `search_flows` with the topic, then `search_screens` with the topic and `limit` 4.

@@ -63,9 +63,13 @@ deploy until it is live. After the push:
    "didn't go live" (exit 1) with what the run said, what is still live, the run's link and
    the command that shows the failed step. Exit 2: still going after 10 minutes;
    check the run's link. Exit 3: it couldn't check (no answer from PathCreators, or not
-   signed in). Say you couldn't check, never that the change failed, and try again later. If the session has PathCreators tools for deploy status and logs,
-   they give the same answer. Without `creator`: the team page shows **Deploying…**, then
-   **Live**, and `/team-status` shows "your latest change is going live".
+   signed in). Say you couldn't check, never that the change failed, and try again later.
+   The PathCreators tools give the same answer from inside the session: `deploy_status` (the
+   latest deploy, the commit that is live and, for a failure, the end of the run's log) and
+   `app_logs` (what the running app printed, crashes included). Use them to explain a failure;
+   keep `creator deploy-status --wait` for following a deploy. Without `creator`: the team page
+   shows **Deploying…**, then **Live**, and `/team-status` shows "your latest change is going
+   live".
 
    Meanwhile, offer to start the next item from the plan. Push the next change once this one
    is live: if several pushes queue up, GitHub puts only the newest live (every commit is
@@ -74,7 +78,8 @@ deploy until it is live. After the push:
    too.
 4. **If it didn't go live**, say so calmly: "Your latest change didn't go live. Your previous
    version is still live, so nothing is lost. Let's see what happened." Read the failed step
-   (the command it printed, or ask the builder for the lines with the red cross), explain
+   (`deploy_status` shows the end of its log; or the command it printed; or ask the builder
+   for the lines with the red cross), explain
    it in plain words, then go to [troubleshooting.md](troubleshooting.md).
 
 ## When it's live

@@ -3,7 +3,8 @@
 * ``client``    the ``GitHubClient`` protocol, ``GitHubUser``, ``RepoRef``, and ``GitHubAppClient``
                 (githubkit: App JWT, cached installation token, rate-limit handling,
                 repositories, Actions secrets and variables, collaborators; archiving and
-                transferring a repository after the event, E13.S2)
+                transferring a repository after the event, E13.S2; a deploy run's jobs and the
+                end of a job's log, E10.S2)
 * ``webhooks``  the webhook signature check and the ``member``/``organization`` events
 * ``memory``    ``InMemoryGitHubClient`` (fake mode) and ``UnconfiguredGitHubClient``
 * ``runtime``   picking the client from settings; the FastAPI dependency ``GitHubDep``
@@ -35,6 +36,7 @@ from pathcreators.integrations.github.client import (
     RepoInvitation,
     RepoRef,
     ScopedToken,
+    WorkflowJob,
 )
 from pathcreators.integrations.github.errors import (
     CollaboratorLimitError,
@@ -82,6 +84,7 @@ __all__ = [
     "RepoTransferRefusedError",
     "ScopedToken",
     "UnconfiguredGitHubClient",
+    "WorkflowJob",
     "build_github_client",
     "check_github_settings",
     "clean_username",

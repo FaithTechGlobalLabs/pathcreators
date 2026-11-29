@@ -15,6 +15,8 @@ quotas              ``DbDesignQuotaSource`` (the event's ``quota_design_requests
 Mobbin              ``make_client``: the real API with ``.secrets/mobbin_api_key``; the fake
                     locally without it; "not set up" in staging and production without it
 metering            ``DesignUsageWriter`` with a database; in memory without
+extra tools         every ``<feature>/gateway_mcp.py`` (``extensions.py``); a broken one is
+                    left out and logged, never stopping the gateway
 ==================  ===========================================================================
 
 Staging and production fail closed when the limits can't be checked (Redis down); local and
@@ -25,7 +27,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
@@ -38,6 +40,7 @@ from starlette.routing import Route
 from starlette.types import Receive, Scope, Send
 
 from pathcreators.db.session import Database
+from pathcreators.design_gateway.extensions import ToolHost, open_providers
 from pathcreators.design_gateway.limits import (
     DesignLimiter,
     MemoryDesignLimiter,
@@ -225,7 +228,11 @@ async def running(
         fail_open=not deployed,
         disabled=disabled,
     )
-    endpoint = DesignMCPEndpoint(gateway)
+    tools = AsyncExitStack()  # other features' tools (extensions.py); never raises
+    endpoint = DesignMCPEndpoint(
+        gateway,
+        await open_providers(tools, ToolHost(settings=settings, database=database, redis=redis)),
+    )
     app.state.design_gateway = gateway
     app.state.design_endpoint = endpoint
     if gateway.mobbin_mode == "not_configured" and deployed:
@@ -242,7 +249,7 @@ async def running(
         team_requests_per_minute=design.design_team_requests_per_minute,
     )
     try:
-        async with endpoint.manager.run():
+        async with tools, endpoint.manager.run():
             yield gateway
     finally:
         if writer is not None:

@@ -96,6 +96,22 @@ class Token:
 
 
 @dataclass
+class FakeJob:
+    """A job of an Actions run (E10.S2): its steps and its plain-text log."""
+
+    id: int
+    run_id: int
+    attempt: int
+    name: str
+    conclusion: str | None
+    steps: list[tuple[str, str | None]]
+    """(name, conclusion) per step, in order."""
+    log: str
+    head_sha: str = "0" * 40
+    status: str = "completed"
+
+
+@dataclass
 class Repo:
     id: int
     owner: str
@@ -120,6 +136,8 @@ class Repo:
         default_factory=dict
     )  # name -> (value, created, updated); plain text, unlike secrets
     invitation_times: list[float] = field(default_factory=list)  # for the 50 / 24 h limit
+    runs: dict[tuple[int, int], list[FakeJob]] = field(default_factory=dict)
+    """(run id, attempt) -> the run's jobs (E10.S2)."""
     archived: bool = False
     """Read-only for everyone: pushes are refused (GitHub: "This repository was archived so
     it is read-only")."""

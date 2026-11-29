@@ -1616,6 +1616,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/team-context/teams/{team_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Team Diagnostics */
+        get: operations["team_diagnostics_api_team_context_teams__team_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/team-environments/events/{event_id}": {
         parameters: {
             query?: never;
@@ -2275,6 +2292,42 @@ export interface components {
             message: string;
             /** Team Id */
             team_id?: string | null;
+        };
+        /**
+         * BuildOutput
+         * @description The end of a failed deploy's log from GitHub Actions, secrets removed.
+         */
+        BuildOutput: {
+            /** Commit Sha */
+            commit_sha: string;
+            /**
+             * Deployment Id
+             * Format: uuid
+             */
+            deployment_id: string;
+            /** Failed Steps */
+            failed_steps?: string[];
+            /**
+             * Fetched At
+             * Format: date-time
+             */
+            fetched_at: string;
+            /** Job */
+            job?: string | null;
+            /** Run Attempt */
+            run_attempt: number;
+            /** Run Id */
+            run_id: number;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * Truncated
+             * @default false
+             */
+            truncated: boolean;
         };
         /** BuilderOut */
         BuilderOut: {
@@ -4135,6 +4188,41 @@ export interface components {
              */
             email_hint: string;
         };
+        /** LogBlock */
+        LogBlock: {
+            /** Container */
+            container: string;
+            /**
+             * Init
+             * @default false
+             */
+            init: boolean;
+            /** Pod */
+            pod: string;
+            /**
+             * Previous
+             * @default false
+             */
+            previous: boolean;
+            /** Text */
+            text: string;
+            /**
+             * Truncated
+             * @default false
+             */
+            truncated: boolean;
+        };
+        /** LogsOut */
+        LogsOut: {
+            /** Collected At */
+            collected_at: string | null;
+            /** Error */
+            error?: string | null;
+            /** Logs */
+            logs?: components["schemas"]["LogBlock"][];
+            /** Pods */
+            pods?: components["schemas"]["PodStatus"][];
+        };
         /** MaintenanceIn */
         MaintenanceIn: {
             /**
@@ -4681,6 +4769,19 @@ export interface components {
             sha256?: string | null;
             /** Version */
             version?: string | null;
+        };
+        /** PodStatus */
+        PodStatus: {
+            /** Phase */
+            phase: string;
+            /** Pod */
+            pod: string;
+            /** Ready */
+            ready: boolean;
+            /** Reason */
+            reason?: string | null;
+            /** Restarts */
+            restarts: number;
         };
         /** PolicyIn */
         PolicyIn: {
@@ -5663,6 +5764,39 @@ export interface components {
             team_id: string;
             /** Team Name */
             team_name: string;
+        };
+        /**
+         * TeamDiagnosticsOut
+         * @description What the team page's "App logs and errors" section shows (HOST-05, GIT-09).
+         */
+        TeamDiagnosticsOut: {
+            app_logs: components["schemas"]["LogsOut"];
+            /** App Url */
+            app_url: string | null;
+            build?: components["schemas"]["BuildOutput"] | null;
+            /** Build Error */
+            build_error?: string | null;
+            /**
+             * Build Pending
+             * @default false
+             */
+            build_pending: boolean;
+            latest: components["schemas"]["DeploymentOut"] | null;
+            live: components["schemas"]["DeploymentOut"] | null;
+            /** Live Sha */
+            live_sha?: string | null;
+            /** Recent */
+            recent: components["schemas"]["DeploymentOut"][];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "no_address" | "never_deployed" | "deploying" | "live" | "failed";
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
         };
         /** TeamEnvironmentOut */
         TeamEnvironmentOut: {
@@ -9908,6 +10042,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TeamCloseOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    team_diagnostics_api_team_context_teams__team_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamDiagnosticsOut"];
                 };
             };
             /** @description Validation Error */

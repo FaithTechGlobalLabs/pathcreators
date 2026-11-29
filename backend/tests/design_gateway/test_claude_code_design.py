@@ -38,7 +38,7 @@ BACKEND = Path(__file__).resolve().parents[2]
 REPO = BACKEND.parent
 CLAUDE = os.environ.get("PC_CLAUDE_BIN") or shutil.which("claude")
 GO = shutil.which("go")
-SERVER = "pathcreators-design"
+SERVER = "pathcreators"
 TOOL = f"mcp__{SERVER}__search_screens"
 
 pytestmark = pytest.mark.skipif(

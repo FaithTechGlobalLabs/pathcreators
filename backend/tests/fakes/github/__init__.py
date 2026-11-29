@@ -23,6 +23,11 @@ limits or server errors, ``POST /_fake/limits`` changes the limits, ``POST
 After the event (E13.S2): ``PATCH /repos/{owner}/{repo}`` archives (pushes are then refused),
 ``POST /repos/{owner}/{repo}/transfer`` moves a repository to a person (collaborators with write
 access come along), ``GET /repositories/{id}`` finds it by id while the App can still see it.
+
+Deploy runs (E10.S2): ``GET /repos/{owner}/{repo}/actions/runs/{id}/attempts/{n}/jobs`` lists a
+run's jobs and ``GET /repos/{owner}/{repo}/actions/jobs/{id}/logs`` redirects to a one-minute
+download link, as GitHub does (both need the App's Actions read permission). Record a run with
+``POST /_fake/repos/{owner}/{repo}/actions/runs`` or ``FakeGitHub.add_run``.
 """
 
 from tests.fakes.github.state import FakeGitHubState, Limits

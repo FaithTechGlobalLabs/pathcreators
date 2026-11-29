@@ -171,6 +171,23 @@ async function mockTeamPage(page: Page, role: Role, checklist: () => unknown) {
       },
     }),
   )
+  await page.route('**/api/team-context/teams/team-1', (route) =>
+    route.fulfill({
+      json: {
+        team_id: 'team-1',
+        app_url: 'https://lamplight.apps.pathcreators.test',
+        state: 'never_deployed',
+        latest: null,
+        live: null,
+        recent: [],
+        live_sha: null,
+        build: null,
+        build_pending: false,
+        build_error: null,
+        app_logs: { collected_at: null, pods: [], logs: [], error: null },
+      },
+    }),
+  )
   await page.route('**/api/ai-usage/teams/team-1', (route) =>
     route.fulfill({
       json: {
@@ -259,6 +276,7 @@ const ORDER: Record<Role, string[]> = {
     'AI budget',
     'Brainstorming board',
     'Design inspiration',
+    'App logs and errors',
     'Get help',
     'Withdraw your team',
   ],
@@ -277,6 +295,7 @@ const ORDER: Record<Role, string[]> = {
     'Your team',
     'Intake and project',
     'Hosting and after the event',
+    'App logs and errors',
     'Get help',
   ],
   participant: [
@@ -292,6 +311,7 @@ const ORDER: Record<Role, string[]> = {
     'Your app',
     'AI access',
     'AI budget',
+    'App logs and errors',
     'Get help',
   ],
 }

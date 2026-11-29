@@ -23,7 +23,17 @@ from nacl.public import SealedBox
 from tests.fakes.github.gitstore import GitStore
 from tests.fakes.github.hooks import WebhookSender
 from tests.fakes.github.shapes import Shapes, error_body
-from tests.fakes.github.state import App, FakeError, FakeGitHubState, Fault, Token, User, iso, now
+from tests.fakes.github.state import (
+    App,
+    FakeError,
+    FakeGitHubState,
+    FakeJob,
+    Fault,
+    Token,
+    User,
+    iso,
+    now,
+)
 
 LEVEL = {"read": 1, "write": 2, "admin": 3}
 JWT_MAX_LIFETIME = 600  # GitHub: "no more than 10 minutes into the future"
@@ -563,6 +573,109 @@ def create_app(state: FakeGitHubState, store: GitStore, root_url: str) -> FastAP
         existed = name.upper() in r.actions_secrets
         r.actions_secrets[name.upper()] = (body["encrypted_value"], now())
         return Response(status_code=204 if existed else 201)
+
+    # --- Actions runs: a deploy's jobs and logs (why it failed, E10.S2, GIT-09) ---------------
+
+    log_links: dict[str, tuple[str, float]] = {}  # download token -> (log, expires)
+    # GitHub's download links are on another host (a blob store): here "localhost" instead of
+    # "127.0.0.1", another origin, so a client must not carry the App's token there.
+    log_origin = root_url.replace("127.0.0.1", "localhost")
+    app.state.log_download_headers = []
+
+    def _job_shape(r: Any, job: FakeJob) -> dict[str, Any]:
+        base = f"{root_url}/api/v3/repos/{r.full_name}/actions"
+        stamp = iso(now())
+        return {
+            "id": job.id,
+            "run_id": job.run_id,
+            "run_attempt": job.attempt,
+            "run_url": f"{base}/runs/{job.run_id}",
+            "node_id": f"J_{job.id}",
+            "head_sha": job.head_sha,
+            "url": f"{base}/jobs/{job.id}",
+            "html_url": f"{root_url}/{r.full_name}/actions/runs/{job.run_id}/job/{job.id}",
+            "status": job.status,
+            "conclusion": job.conclusion,
+            "created_at": stamp,
+            "started_at": stamp,
+            "completed_at": stamp if job.status == "completed" else None,
+            "name": job.name,
+            "steps": [
+                {
+                    "name": name,
+                    "status": "completed",
+                    "conclusion": conclusion,
+                    "number": i,
+                    "started_at": stamp,
+                    "completed_at": stamp,
+                }
+                for i, (name, conclusion) in enumerate(job.steps, start=1)
+            ],
+            "check_run_url": f"{root_url}/api/v3/repos/{r.full_name}/check-runs/{job.id}",
+            "labels": ["ubuntu-latest"],
+            "runner_id": 1,
+            "runner_name": "GitHub Actions 1",
+            "runner_group_id": 1,
+            "runner_group_name": "GitHub Actions",
+            "workflow_name": "deploy",
+            "head_branch": "main",
+        }
+
+    @app.get("/api/v3/repos/{owner}/{repo}/actions/runs/{run_id}/attempts/{attempt}/jobs")
+    async def list_run_jobs(
+        owner: str, repo: str, run_id: int, attempt: int, request: Request
+    ) -> Any:
+        need_installation(principal(request), owner, "actions", "read")
+        r = state.get_repo(owner, repo)
+        jobs = r.runs.get((run_id, attempt))
+        if jobs is None:
+            raise FakeError(404, "Not Found")
+        return {"total_count": len(jobs), "jobs": [_job_shape(r, j) for j in jobs]}
+
+    @app.get("/api/v3/repos/{owner}/{repo}/actions/jobs/{job_id}/logs")
+    async def job_logs(owner: str, repo: str, job_id: int, request: Request) -> Response:
+        need_installation(principal(request), owner, "actions", "read")
+        r = state.get_repo(owner, repo)
+        job = next((j for jobs in r.runs.values() for j in jobs if j.id == job_id), None)
+        if job is None:
+            raise FakeError(404, "Not Found")
+        # GitHub: a redirect to a download link that works for one minute, without auth.
+        link = secrets.token_urlsafe(16)
+        log_links[link] = (job.log, time.time() + 60)
+        return Response(
+            status_code=302, headers={"Location": f"{log_origin}/_fake/job-logs/{link}"}
+        )
+
+    @app.get("/_fake/job-logs/{link}")
+    async def job_log_download(link: str, request: Request) -> Response:
+        app.state.log_download_headers.append(dict(request.headers))
+        found = log_links.get(link)
+        if found is None or found[1] < time.time():
+            return Response("expired", status_code=404, media_type="text/plain")
+        return Response(found[0].encode(), media_type="text/plain; charset=utf-8")
+
+    @app.post("/_fake/repos/{owner}/{repo}/actions/runs", status_code=201)
+    async def fake_add_run(owner: str, repo: str, request: Request) -> Any:
+        """Record an Actions run: ``{"run_id", "attempt", "head_sha", "jobs": [{"name",
+        "conclusion", "steps": [{"name", "conclusion"}], "log"}]}``. Answers the job ids."""
+        r = state.get_repo(owner, repo)
+        body = await request.json()
+        run_id, attempt = int(body["run_id"]), int(body.get("attempt", 1))
+        jobs = [
+            FakeJob(
+                id=state.next_id(),
+                run_id=run_id,
+                attempt=attempt,
+                name=str(j.get("name", "deploy")),
+                conclusion=j.get("conclusion"),
+                steps=[(str(s["name"]), s.get("conclusion")) for s in j.get("steps", [])],
+                log=str(j.get("log", "")),
+                head_sha=str(body.get("head_sha", "0" * 40)),
+            )
+            for j in body.get("jobs", [])
+        ]
+        r.runs[(run_id, attempt)] = jobs
+        return {"job_ids": [j.id for j in jobs]}
 
     # --- Actions variables (non-secret deploy settings: image, app host, GIT-03) -----------
 

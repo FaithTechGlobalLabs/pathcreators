@@ -76,7 +76,7 @@ func (c designGatewayCheck) Run(ctx context.Context) framework.Result {
 	case !rep.Registered:
 		return framework.Result{Status: framework.Fail, Message: "Claude Code isn't connected to design inspiration yet.", Fix: `Run "creator setup".`}
 	case !rep.ByCreator:
-		msg := "Claude Code's \"pathcreators-design\" server doesn't get your sign-in from creator"
+		msg := fmt.Sprintf("Claude Code's %q server doesn't get your sign-in from creator", steps.DesignServerName)
 		if rep.StoredHeaders {
 			msg += " (it keeps fixed headers in Claude Code's config, which may hold a token in plain text)"
 		}
@@ -86,6 +86,13 @@ func (c designGatewayCheck) Run(ctx context.Context) framework.Result {
 			Status:  framework.Fail,
 			Message: fmt.Sprintf("Claude Code's design server points at %s, but the design gateway is %s.", plain(rep.URL), plain(rep.WantURL)),
 			Fix:     repairFix,
+		}
+	}
+	if rep.Legacy {
+		return framework.Result{
+			Status:  framework.Warn,
+			Message: fmt.Sprintf("Claude Code also has the old %q server, so it connects to PathCreators twice.", steps.LegacyDesignServerName),
+			Fix:     `Run "creator setup" to remove it.`,
 		}
 	}
 	gateway, _, err := c.address(ctx)

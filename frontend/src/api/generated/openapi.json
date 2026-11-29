@@ -580,6 +580,70 @@
         "title": "BlockerOut",
         "type": "object"
       },
+      "BuildOutput": {
+        "description": "The end of a failed deploy's log from GitHub Actions, secrets removed.",
+        "properties": {
+          "commit_sha": {
+            "title": "Commit Sha",
+            "type": "string"
+          },
+          "deployment_id": {
+            "format": "uuid",
+            "title": "Deployment Id",
+            "type": "string"
+          },
+          "failed_steps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Failed Steps",
+            "type": "array"
+          },
+          "fetched_at": {
+            "format": "date-time",
+            "title": "Fetched At",
+            "type": "string"
+          },
+          "job": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job"
+          },
+          "run_attempt": {
+            "title": "Run Attempt",
+            "type": "integer"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "integer"
+          },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          },
+          "truncated": {
+            "default": false,
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "deployment_id",
+          "run_id",
+          "run_attempt",
+          "commit_sha",
+          "fetched_at"
+        ],
+        "title": "BuildOutput",
+        "type": "object"
+      },
       "BuilderOut": {
         "properties": {
           "display_name": {
@@ -4927,6 +4991,90 @@
         "title": "LinkPreviewOut",
         "type": "object"
       },
+      "LogBlock": {
+        "properties": {
+          "container": {
+            "title": "Container",
+            "type": "string"
+          },
+          "init": {
+            "default": false,
+            "title": "Init",
+            "type": "boolean"
+          },
+          "pod": {
+            "title": "Pod",
+            "type": "string"
+          },
+          "previous": {
+            "default": false,
+            "title": "Previous",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "truncated": {
+            "default": false,
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "pod",
+          "container",
+          "text"
+        ],
+        "title": "LogBlock",
+        "type": "object"
+      },
+      "LogsOut": {
+        "properties": {
+          "collected_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collected At"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "logs": {
+            "items": {
+              "$ref": "#/components/schemas/LogBlock"
+            },
+            "title": "Logs",
+            "type": "array"
+          },
+          "pods": {
+            "items": {
+              "$ref": "#/components/schemas/PodStatus"
+            },
+            "title": "Pods",
+            "type": "array"
+          }
+        },
+        "required": [
+          "collected_at"
+        ],
+        "title": "LogsOut",
+        "type": "object"
+      },
       "MaintenanceIn": {
         "additionalProperties": false,
         "properties": {
@@ -6234,6 +6382,45 @@
           "available"
         ],
         "title": "PluginReleaseOut",
+        "type": "object"
+      },
+      "PodStatus": {
+        "properties": {
+          "phase": {
+            "title": "Phase",
+            "type": "string"
+          },
+          "pod": {
+            "title": "Pod",
+            "type": "string"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "restarts": {
+            "title": "Restarts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pod",
+          "phase",
+          "ready",
+          "restarts"
+        ],
+        "title": "PodStatus",
         "type": "object"
       },
       "PolicyIn": {
@@ -8662,6 +8849,116 @@
           "message"
         ],
         "title": "TeamDesignUsageOut",
+        "type": "object"
+      },
+      "TeamDiagnosticsOut": {
+        "description": "What the team page's \"App logs and errors\" section shows (HOST-05, GIT-09).",
+        "properties": {
+          "app_logs": {
+            "$ref": "#/components/schemas/LogsOut"
+          },
+          "app_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Url"
+          },
+          "build": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BuildOutput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "build_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Build Error"
+          },
+          "build_pending": {
+            "default": false,
+            "title": "Build Pending",
+            "type": "boolean"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeploymentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "live": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeploymentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "live_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Live Sha"
+          },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/DeploymentOut"
+            },
+            "title": "Recent",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "no_address",
+              "never_deployed",
+              "deploying",
+              "live",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "state",
+          "app_url",
+          "live",
+          "latest",
+          "recent",
+          "app_logs"
+        ],
+        "title": "TeamDiagnosticsOut",
         "type": "object"
       },
       "TeamEnvironmentOut": {
@@ -15005,6 +15302,49 @@
         "summary": "Cancel Transfer",
         "tags": [
           "team-close"
+        ]
+      }
+    },
+    "/api/team-context/teams/{team_id}": {
+      "get": {
+        "operationId": "team_diagnostics_api_team_context_teams__team_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamDiagnosticsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Team Diagnostics",
+        "tags": [
+          "team-context"
         ]
       }
     },

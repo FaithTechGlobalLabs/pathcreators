@@ -22,6 +22,7 @@ first, or ask the orchestrator (see [dependencies.md](../plan/dependencies.md)).
 | A `creator setup` step | `cli/internal/setup/steps/<name>.go` | type implementing `framework.Step`; `framework.Register(...)` in `init()` | `cli/internal/setup/framework` |
 | A `creator doctor` check | `cli/internal/doctor/checks/<name>.go` | type implementing `framework.Check`; `framework.Register(...)` in `init()` | `cli/internal/doctor/framework` |
 | Gateway request middleware (sightings, design usage...) | `backend/src/pathcreators/<feature>/gateway_middleware.py` | `def install(app: FastAPI) -> None`; a failing import stops the gateway from starting | `pathcreators.gateway.app.load_gateway_middlewares()` in `create_app` |
+| Tools on the hosted PathCreators MCP server (`/design/mcp`) | `backend/src/pathcreators/<feature>/gateway_mcp.py` | `def open_tools(host: ToolHost) -> AbstractAsyncContextManager[ToolProvider]`; calls arrive with the gateway's `AccessGrant` and act for `grant.team_id` only; a module that fails to import or open, or reuses a tool name, is left out and logged (the gateway keeps serving) | `pathcreators.design_gateway.extensions.open_providers()` in the design gateway's lifespan |
 | A secret | an entry at the end of `config/secrets.manifest.yaml` | name, purpose, environments, owner, local | `just check-secrets`, settings guard tests |
 
 Each registry fails loudly on mistakes: a duplicate route path, section id, panel id, nav

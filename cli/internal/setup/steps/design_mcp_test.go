@@ -95,7 +95,7 @@ func TestDesignMCPRegistersTheGatewayWithAHeadersHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 	preview := strings.Join(lines, "\n")
-	for _, want := range []string{"claude mcp add-json --scope user pathcreators-design", testGateway + "/design/mcp", "your token is not written into its config"} {
+	for _, want := range []string{"claude mcp add-json --scope user pathcreators ", testGateway + "/design/mcp", "your token is not written into its config"} {
 		if !strings.Contains(preview, want) {
 			t.Errorf("preview lacks %q:\n%s", want, preview)
 		}
@@ -179,7 +179,7 @@ func TestDesignMCPRepairsDriftAndUsesClaudeConfigDir(t *testing.T) {
 func TestDesignMCPGivesBackTheBuildersOwnServer(t *testing.T) {
 	m, run := testMachine(t)
 	fakeClaudeMCP(t, m, run)
-	own := `{"mcpServers":{"pathcreators-design":{"type":"http","url":"https://mine.example/mcp"},"other":{"type":"stdio","command":"x"}},"theme":"dark"}`
+	own := `{"mcpServers":{"pathcreators":{"type":"http","url":"https://mine.example/mcp"},"other":{"type":"stdio","command":"x"}},"theme":"dark"}`
 	writeRaw(t, filepath.Join(m.home, ".claude.json"), own)
 	s := designStep(m)
 	ctx := context.Background()
@@ -214,7 +214,7 @@ func TestDesignMCPLeavesAServerTheBuilderChangedSince(t *testing.T) {
 	if err := s.Apply(ctx); err != nil {
 		t.Fatal(err)
 	}
-	changed := `{"mcpServers":{"pathcreators-design":{"type":"http","url":"https://edited.example/mcp"}}}`
+	changed := `{"mcpServers":{"pathcreators":{"type":"http","url":"https://edited.example/mcp"}}}`
 	writeRaw(t, filepath.Join(m.home, ".claude.json"), changed)
 	if err := s.Undo(ctx); err != nil {
 		t.Fatal(err)
@@ -248,10 +248,68 @@ func TestDesignMCPUninstallWithoutARecord(t *testing.T) {
 	if entry(t, m) != nil {
 		t.Fatal("uninstall removes a server that runs creator mcp-headers")
 	}
-	writeRaw(t, filepath.Join(m.home, ".claude.json"), `{"mcpServers":{"pathcreators-design":{"type":"http","url":"https://mine.example/mcp"}}}`)
+	writeRaw(t, filepath.Join(m.home, ".claude.json"), `{"mcpServers":{"pathcreators":{"type":"http","url":"https://mine.example/mcp"}}}`)
 	if lines, _ := s.Remove(ctx, framework.RemoveOptions{}); len(lines) != 0 || entry(t, m) == nil {
 		t.Fatal("a server that isn't PathCreators' is never removed")
 	}
+}
+
+// The server used to be called "pathcreators-design" (E10.S1): setup removes a creator-made
+// entry of that name, leaves one the builder made, and uninstall removes the creator's.
+func TestDesignMCPRemovesTheOldName(t *testing.T) {
+	m, run := testMachine(t)
+	fakeClaudeMCP(t, m, run)
+	s := designStep(m)
+	ctx := context.Background()
+	old := `{"mcpServers":{"pathcreators-design":{"type":"http","url":"` + testGateway + `/design/mcp","headersHelper":"/usr/local/bin/creator mcp-headers"}}}`
+	writeRaw(t, claudeJSON(m), old)
+	lines, err := s.Preview(ctx)
+	if err != nil || !strings.Contains(strings.Join(lines, "\n"), `remove the old "pathcreators-design" MCP server`) {
+		t.Fatalf("preview: %v %v", lines, err)
+	}
+	if _, err := framework.Run(ctx, []framework.Step{s}, framework.Options{}); err != nil {
+		t.Fatal(err)
+	}
+	if entry(t, m) == nil {
+		t.Fatal("registered under the new name")
+	}
+	if raw, _ := registeredServer(m, LegacyDesignServerName); raw != nil {
+		t.Fatalf("the old creator-made entry is gone, got %s", raw)
+	}
+	var rec designRecord
+	if found, err := loadRecord(m.creatorDir, designStepID, &rec); err != nil || !found || !rec.RemovedLegacy {
+		t.Fatalf("record: %+v %v %v", rec, found, err)
+	}
+	if done, err := s.Check(ctx); err != nil || !done {
+		t.Fatalf("after: done=%v err=%v", done, err)
+	}
+
+	// The builder's own server of the old name is theirs: left alone, and setup is done.
+	mine := `{"type":"http","url":"https://mine.example/mcp"}`
+	run.onRun("/usr/local/bin/claude", []string{"mcp", "add-json", "--scope", "user", LegacyDesignServerName, mine})
+	if done, err := s.Check(ctx); err != nil || !done {
+		t.Fatalf("a builder's own old-name server doesn't count: done=%v err=%v", done, err)
+	}
+
+	// Uninstall removes both names when a creator made them.
+	writeRaw(t, claudeJSON(m), old)
+	if _, err := framework.Run(ctx, []framework.Step{s}, framework.Options{}); err != nil {
+		t.Fatal(err)
+	}
+	writeRaw(t, claudeJSON(m), strings.Replace(string(mustRead(t, claudeJSON(m))), `"mcpServers": {`, `"mcpServers": {"pathcreators-design":{"type":"http","url":"u","headersHelper":"creator mcp-headers"},`, 1))
+	removed, err := s.Remove(ctx, framework.RemoveOptions{})
+	if err != nil || len(removed) != 2 {
+		t.Fatalf("uninstall: %v %v", removed, err)
+	}
+}
+
+func mustRead(t *testing.T, path string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
 }
 
 func TestDesignMCPNeedsClaudeCode(t *testing.T) {

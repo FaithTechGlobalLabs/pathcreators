@@ -40,7 +40,7 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from tests.gateway.fakes import anthropic_upstream as upstream
 from tests.gateway.fakes.scenario import Conversation, Step, ToolCall, next_step
 
-SERVER = "pathcreators-design"
+SERVER = "pathcreators"
 FLOWS = f"mcp__{SERVER}__search_flows"
 SCREENS = f"mcp__{SERVER}__search_screens"
 SKILL = "faithtech:faithtech"

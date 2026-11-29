@@ -28,6 +28,7 @@ from pathcreators.integrations.github.client import (
     RepoInvitation,
     RepoRef,
     ScopedToken,
+    WorkflowJob,
 )
 from pathcreators.integrations.github.errors import (
     GitHubError,
@@ -70,6 +71,9 @@ class MemoryRepo:
     """invitation id -> (user id, created)."""
     secrets: dict[str, str] = field(default_factory=dict)
     variables: dict[str, str] = field(default_factory=dict)
+    runs: dict[tuple[int, int], list[WorkflowJob]] = field(default_factory=dict)
+    """(run id, attempt) -> its jobs (``add_run``)."""
+    job_logs: dict[int, str] = field(default_factory=dict)
 
 
 class InMemoryGitHubClient:
@@ -309,6 +313,28 @@ class InMemoryGitHubClient:
         r.ref = replace(r.ref, owner=login, html_url=url, clone_url=f"{url}.git")
         self.transferred[repo_id] = r
 
+    # --- deploy runs (E10.S2) ------------------------------------------------------------
+
+    def add_run(
+        self, repo: str, run_id: int, attempt: int, jobs: list[tuple[WorkflowJob, str]]
+    ) -> None:
+        """A test control: an Actions run's jobs and each job's log."""
+        r = self._repo(repo)
+        r.runs[(run_id, attempt)] = [job for job, _ in jobs]
+        r.job_logs.update({job.id: log for job, log in jobs})
+
+    async def list_run_jobs(self, repo: str, run_id: int, attempt: int) -> list[WorkflowJob]:
+        self._check_outage()
+        r = self.repos.get(repo.lower())
+        return list(r.runs.get((run_id, attempt), [])) if r is not None else []
+
+    async def job_log_tail(self, repo: str, job_id: int, max_bytes: int) -> str:
+        self._check_outage()
+        r = self.repos.get(repo.lower())
+        if r is None:
+            return ""
+        return r.job_logs.get(job_id, "").encode()[-max_bytes:].decode("utf-8", errors="replace")
+
 
 class UnconfiguredGitHubClient:
     """``GitHubClient`` for a server without the GitHub App: GitHub is never available."""
@@ -372,6 +398,12 @@ class UnconfiguredGitHubClient:
         raise _not_set_up()
 
     async def transfer_repo(self, repo: str, new_owner: str) -> RepoRef:
+        raise _not_set_up()
+
+    async def list_run_jobs(self, repo: str, run_id: int, attempt: int) -> list[WorkflowJob]:
+        raise _not_set_up()
+
+    async def job_log_tail(self, repo: str, job_id: int, max_bytes: int) -> str:
         raise _not_set_up()
 
 

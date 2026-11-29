@@ -31,7 +31,7 @@ from starlette.types import ASGIApp
 from tests.fakes.github.gitstore import GitStore
 from tests.fakes.github.hooks import Delivery, WebhookSender
 from tests.fakes.github.server import create_app
-from tests.fakes.github.state import FakeGitHubState, Fault, Limits, User
+from tests.fakes.github.state import FakeGitHubState, FakeJob, Fault, Limits, User
 from tests.ports import bound_socket
 
 # The permissions ADR-004 asks for. Tests run the client with exactly these.
@@ -43,6 +43,8 @@ APP_PERMISSIONS = {
     "actions_variables": "write",
     "packages": "read",
     "members": "read",
+    # E10.S2: a failed deploy's jobs and log (GIT-09). GO-LIVE: add to the GitHub App.
+    "actions": "read",
 }
 APP_EVENTS = ["member", "organization"]
 
@@ -59,6 +61,9 @@ class FakeGitHub:
     installation_id: int
     sender: WebhookSender | None = None
     """The fake's webhook sender: every delivery it built (signed), sent or not."""
+    app: ASGIApp | None = None
+    """The fake's FastAPI app (``app.state.log_download_headers``: each job-log download's
+    headers, E10.S2)."""
 
     @property
     def api_url(self) -> str:
@@ -89,6 +94,35 @@ class FakeGitHub:
         self.state.faults.append(
             Fault(kind, path_prefix, method, remaining=count, retry_after=retry_after)
         )
+
+    def add_run(
+        self,
+        repo: str,
+        run_id: int,
+        *,
+        attempt: int = 1,
+        jobs: list[FakeJob] | None = None,
+        name: str = "deploy",
+        conclusion: str | None = "failure",
+        steps: list[tuple[str, str | None]] | None = None,
+        log: str = "",
+    ) -> list[FakeJob]:
+        """Record an Actions run in the org's repository (one job unless ``jobs`` is given);
+        returns its jobs with their ids."""
+        r = self.state.get_repo(self.org, repo)
+        made = jobs or [
+            FakeJob(
+                id=self.state.next_id(),
+                run_id=run_id,
+                attempt=attempt,
+                name=name,
+                conclusion=conclusion,
+                steps=steps or [],
+                log=log,
+            )
+        ]
+        r.runs[(run_id, attempt)] = made
+        return made
 
     def accept_transfer(self, repo_id: int) -> None:
         """The new owner accepts a transfer that waits for them."""
@@ -233,4 +267,5 @@ def running_fake_github(
             org,
             inst_id,
             sender=app.state.sender,
+            app=app,
         )

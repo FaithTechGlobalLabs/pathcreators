@@ -48,7 +48,15 @@ async def test_tools_are_listed_with_the_builder_token() -> None:
         assert info is not None
         assert info.tools is not None
         tools = {t.name: t for t in (await session.list_tools()).tools}
-        assert set(tools) == {"search_screens", "search_flows"}
+        # The design tools, and the team-environment tools on the same server (E10.S2).
+        assert set(tools) == {
+            "search_screens",
+            "search_flows",
+            "team_profile",
+            "app_url",
+            "deploy_status",
+            "app_logs",
+        }
         assert tools["search_screens"].annotations is not None
         assert tools["search_screens"].annotations.readOnlyHint is True
         assert tools["search_screens"].inputSchema["required"] == ["query"]
@@ -177,8 +185,14 @@ async def test_the_ai_gateway_checks_apply_with_design_words(situation: str) -> 
     async with design_gateway() as h:
         _apply(h, situation)
         async with h.session() as session:
-            assert len((await session.list_tools()).tools) == 2
+            names = {t.name for t in (await session.list_tools()).tools}
+            assert {"search_screens", "search_flows"} <= names
             result = await session.call_tool("search_screens", {"query": "checkout"})
+            # E10.S2: the team tools on this server get the same refusal, in AI-gateway words.
+            team = await session.call_tool("deploy_status", {})
+        assert team.isError
+        assert text_of(team).startswith("PathCreators:"), text_of(team)
+        assert "design inspiration" not in text_of(team)
         assert result.isError
         assert text_of(result).startswith(ACCESS[situation]), text_of(result)
         assert h.mobbin.state.searches() == []

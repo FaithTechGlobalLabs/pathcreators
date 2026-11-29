@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from pathcreators.design_gateway.server import tool_definitions
+from pathcreators.team_context.gateway_mcp import tool_definitions as team_tools
 from tests.unit.test_faithtech_skill_trigger import candidates, frontmatter, pick
 
 REPO = Path(__file__).resolve().parents[3]
@@ -41,7 +42,10 @@ def test_inspire_may_use_exactly_the_design_gateways_tools() -> None:
     served = {t.name for t in tool_definitions(10)}
     assert served == {"search_screens", "search_flows"}
     allowed = {t.strip() for t in meta["allowed-tools"].split(",")}
-    assert allowed == {f"mcp__{server.group(1)}__{name}" for name in served}
+    # The two searches, and the team profile for step 1 (E10.S2's tools on the same server).
+    team = {t.name for t in team_tools()}
+    assert "team_profile" in team
+    assert allowed == {f"mcp__{server.group(1)}__{name}" for name in served | {"team_profile"}}
     body = INSPIRE.read_text()
     assert "$ARGUMENTS" in body, "the topic reaches the instructions"
     for name in served:

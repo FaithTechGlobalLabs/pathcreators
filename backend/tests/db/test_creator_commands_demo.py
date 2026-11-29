@@ -584,7 +584,7 @@ def test_demo_inspire_then_put_it_live(demo: Demo) -> None:
     setup = creator(demo, "setup", "--yes")
     assert setup.returncode == 0, setup.stdout + setup.stderr
     registered = json.loads((demo.home / ".claude" / ".claude.json").read_text())["mcpServers"]
-    design = registered["pathcreators-design"]
+    design = registered["pathcreators"]
     assert design["url"] == f"{demo.gateway}/design/mcp", design
     assert design["headersHelper"] == f"{demo.creator} mcp-headers", design
     asyncio.run(_github_created(demo.owner_url, demo.team_id))
@@ -603,7 +603,7 @@ def test_demo_inspire_then_put_it_live(demo: Demo) -> None:
     init = first(found, type="system", subtype="init")
     assert "faithtech:inspire" in init["slash_commands"], init["slash_commands"]
     servers = {s["name"]: s["status"] for s in init.get("mcp_servers", [])}
-    assert servers.get("pathcreators-design") == "connected", init.get("mcp_servers")
+    assert servers.get("pathcreators") == "connected", init.get("mcp_servers")
     calls = tool_calls(found)
     assert [c["name"] for c in calls] == ["Read", FLOWS, SCREENS], calls
     assert calls[0]["input"]["file_path"] == f"{demo.clone}/docs/PLAN.md"

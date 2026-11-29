@@ -165,13 +165,15 @@ Parity is checked three ways:
 - **Claude Code settings**: the gateway and the helper;
 - the demo test runs plain `claude` and checks the gateway, the plugin and the skill.
 
-### Design inspiration MCP server (E10.S1, INS-05)
+### The PathCreators MCP server (E10.S1, E10.S2, INS-05)
 
-The setup step `design-mcp` (order 35, after sign-in) registers the design gateway with Claude
-Code's own command, in user scope so plain `claude` gets it in every folder:
+The gateway's hosted MCP server carries design inspiration (Mobbin, E10.S1) and the team's
+environment (profile, app address, deploy status and logs, E10.S2). The setup step `design-mcp`
+(order 35, after sign-in) registers it with Claude Code's own command, in user scope so plain
+`claude` gets it in every folder:
 
 ```sh
-claude mcp add-json --scope user pathcreators-design \
+claude mcp add-json --scope user pathcreators \
   '{"type":"http","url":"<gateway>/design/mcp","headersHelper":"<creator> mcp-headers"}'
 ```
 
@@ -194,13 +196,19 @@ program could equally run `creator token`, so the check adds no new exposure.
 The step records what it did (`setup-state.json`, entry `design-mcp`); undo runs `claude mcp
 remove` and puts back a server of the builder's own under that name, unless it changed since.
 `creator uninstall` without a record removes the entry only if it runs a creator's
-`mcp-headers`. `creator doctor` → **Design inspiration (Mobbin)** checks the registration and
+`mcp-headers`. Until E10.S2 the server was registered as `pathcreators-design`: setup and
+uninstall remove a creator-made entry of that name (one the builder made is left alone), and
+`creator doctor` warns while one is there. `creator doctor` → **Design inspiration (Mobbin)**
+checks the registration and
 asks `GET <gateway>/design/status` (the access checks plus searches left; spends nothing,
 never calls Mobbin).
 
-Tools appear in Claude Code as `mcp__pathcreators-design__search_screens` and
-`mcp__pathcreators-design__search_flows`. The demo test is
-`backend/tests/design_gateway/test_claude_code_design.py`.
+Tools appear in Claude Code as `mcp__pathcreators__search_screens`,
+`mcp__pathcreators__search_flows`, `mcp__pathcreators__team_profile`, `…__app_url`,
+`…__deploy_status` and `…__app_logs` (see `backend/src/pathcreators/team_context/README.md`).
+The endpoint stays `/design/mcp`. The demo tests are
+`backend/tests/design_gateway/test_claude_code_design.py` and
+`backend/tests/team_context/test_claude_code_team_context.py`.
 
 ### Creator commands for inspiration and shipping (E10.S4, CRT-03, CRT-04)
 
