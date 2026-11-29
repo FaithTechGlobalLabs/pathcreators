@@ -129,7 +129,7 @@ function TeamStatus({ teamId }: { teamId: string }) {
       </Alert>
     )
   }
-  const { members, counts, needs_visible: needsVisible } = intakes.data
+  const { members, counts, needs_visible: needsVisible, team_open: teamOpen } = intakes.data
   return (
     <div className="space-y-3" data-testid="team-intake-status">
       <h3 className="font-semibold">Everyone’s intake</h3>
@@ -140,9 +140,11 @@ function TeamStatus({ teamId }: { teamId: string }) {
       </p>
       <p className="flex items-start gap-2 text-sm text-muted-foreground">
         <LockIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-        {needsVisible
+        {teamOpen
           ? 'Support needs are private: only the member, the team leader and the event managers can see them.'
-          : 'Support needs are private. While your team isn’t approved, only the event managers can see them.'}
+          : needsVisible
+            ? 'Support needs are private. This team is no longer taking part, so only the member and the event managers can see them.'
+            : 'Support needs are private. Your team is no longer taking part, so only the event managers can see them.'}
       </p>
       <ul className="grid gap-3" aria-label="Intake status">
         {members.map((member) => (
@@ -172,6 +174,9 @@ function MemberRow({ member }: { member: MemberIntake }) {
           <span className="font-medium">{member.display_name}</span>
           <Badge variant={STATUS_VARIANTS[member.status]}>{STATUS_LABELS[member.status]}</Badge>
           {member.is_builder && <Badge variant="outline">Builder</Badge>}
+          {member.attention.includes('github_username') && (
+            <Badge variant="info">GitHub not verified</Badge>
+          )}
           {flagged && (
             <Badge variant="warning">
               {answers.device?.support === 'unsupported' ? 'Laptop not supported' : 'Check laptop'}
@@ -182,6 +187,18 @@ function MemberRow({ member }: { member: MemberIntake }) {
           <Answer label="Experience" value={skillLabel(answers.skill_level)} />
           <Answer label="Would like to work on" value={roleLabels(answers.roles).join(', ')} />
           <Answer label="Laptop" value={answers.device?.label} />
+          <Answer
+            label="GitHub username"
+            value={
+              answers.github
+                ? answers.github.verified
+                  ? answers.github.username
+                  : `${answers.github.username} (not verified yet)`
+                : member.is_builder
+                  ? null
+                  : 'Skipped'
+            }
+          />
           <Answer
             label="Support needs"
             value={

@@ -34,6 +34,16 @@
               }
             ]
           },
+          "github": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GitHubAccountOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "needs": {
             "anyOf": [
               {
@@ -1228,6 +1238,87 @@
         "title": "EventTeamsOut",
         "type": "object"
       },
+      "GitHubAccountOut": {
+        "description": "The member's GitHub account (INT-02).",
+        "properties": {
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Url"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "state": {
+            "$ref": "#/components/schemas/GitHubState"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "GitHub's stable user id: the confirmed account when `verified`, a candidate waiting for the member's confirmation when `pending_confirmation`, null when unchecked",
+            "title": "User Id"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          },
+          "verified": {
+            "description": "The member saved it and GitHub confirmed the account then. Only verified accounts are ever invited to a team repository (E07.S2)",
+            "title": "Verified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "username",
+          "user_id",
+          "avatar_url",
+          "verified",
+          "state",
+          "checked_at"
+        ],
+        "title": "GitHubAccountOut",
+        "type": "object"
+      },
+      "GitHubNoticeCode": {
+        "description": "Why a username was saved without being checked.",
+        "enum": [
+          "github_busy",
+          "github_unreachable",
+          "github_check_limit"
+        ],
+        "title": "GitHubNoticeCode",
+        "type": "string"
+      },
+      "GitHubState": {
+        "enum": [
+          "verified",
+          "unchecked",
+          "pending_confirmation"
+        ],
+        "title": "GitHubState",
+        "type": "string"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1287,6 +1378,31 @@
               }
             ],
             "title": "Device Os"
+          },
+          "github_confirm_user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With `github_username`: the account id the member just confirmed (\"Is this you?\"). Refused with `github_account_changed` if the name now belongs to another account",
+            "title": "Github Confirm User Id"
+          },
+          "github_username": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A GitHub username (``@name`` and a github.com profile address work too). Checked with GitHub before it is saved: `github_username_invalid` or `github_username_not_found` if it can't be. Empty or null removes it",
+            "title": "Github Username"
           },
           "needs": {
             "anyOf": [
@@ -1590,6 +1706,13 @@
           "answers": {
             "$ref": "#/components/schemas/AnswersOut"
           },
+          "attention": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Attention",
+            "type": "array"
+          },
           "display_name": {
             "title": "Display Name",
             "type": "string"
@@ -1624,6 +1747,7 @@
           "is_builder",
           "status",
           "missing",
+          "attention",
           "answers"
         ],
         "title": "MemberIntakeOut",
@@ -1722,6 +1846,14 @@
           "answers": {
             "$ref": "#/components/schemas/AnswersOut"
           },
+          "attention": {
+            "description": "Answers given but worth another look (not blocking), by field name: a GitHub username that isn't verified",
+            "items": {
+              "type": "string"
+            },
+            "title": "Attention",
+            "type": "array"
+          },
           "closed_because": {
             "anyOf": [
               {
@@ -1755,6 +1887,17 @@
           "event_timezone": {
             "title": "Event Timezone",
             "type": "string"
+          },
+          "github_notice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NoticeOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only in the answer to a save: the GitHub username was saved but GitHub couldn't check it (busy or unreachable)"
           },
           "is_builder": {
             "title": "Is Builder",
@@ -1802,9 +1945,28 @@
           "closed_because",
           "status",
           "missing",
+          "attention",
           "answers"
         ],
         "title": "MyIntakeOut",
+        "type": "object"
+      },
+      "NoticeOut": {
+        "description": "Something the member should know about what was just saved.",
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/GitHubNoticeCode"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "NoticeOut",
         "type": "object"
       },
       "OpenEventOut": {
@@ -2247,7 +2409,7 @@
             "type": "array"
           },
           "needs_visible": {
-            "description": "False for the leader while the team isn't pending or approved: support needs are then for the event's managers only",
+            "description": "False for the leader once the team is no longer taking part (withdrawn): support needs are then for the event's managers only",
             "title": "Needs Visible",
             "type": "boolean"
           },
@@ -2255,6 +2417,11 @@
             "format": "uuid",
             "title": "Team Id",
             "type": "string"
+          },
+          "team_open": {
+            "description": "The team is taking part (pending, approved or rejected)",
+            "title": "Team Open",
+            "type": "boolean"
           },
           "viewer": {
             "$ref": "#/components/schemas/Viewer"
@@ -2264,6 +2431,7 @@
           "team_id",
           "viewer",
           "needs_visible",
+          "team_open",
           "members",
           "counts"
         ],

@@ -1,0 +1,213 @@
+"""Run the fake GitHub in-process (a uvicorn thread) for tests and demos.
+
+    with running_fake_github(tmp_path, webhook_url=...) as gh:
+        gh.api_url        # base URL for githubkit (…/api/v3)
+        gh.root_url       # git clone URLs live here: f"{gh.root_url}/{owner}/{repo}.git"
+        gh.state          # FakeGitHubState, for seeding and assertions
+        gh.app_id, gh.private_key_pem, gh.webhook_secret   # the App's generated credentials
+
+The App key pair and webhook secret are generated per run; nothing is read from disk.
+"""
+
+from __future__ import annotations
+
+import os
+import secrets
+import socket
+import threading
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal
+
+import httpx
+import uvicorn
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from starlette.types import ASGIApp
+
+from tests.fakes.github.gitstore import GitStore
+from tests.fakes.github.server import create_app
+from tests.fakes.github.state import FakeGitHubState, Fault, Limits, User
+
+# The permissions ADR-004 asks for. Tests run the client with exactly these.
+APP_PERMISSIONS = {
+    "administration": "write",
+    "contents": "read",
+    "metadata": "read",
+    "secrets": "write",
+    "members": "read",
+}
+APP_EVENTS = ["member", "organization"]
+
+
+@dataclass
+class FakeGitHub:
+    state: FakeGitHubState
+    store: GitStore
+    root_url: str
+    app_id: int
+    private_key_pem: str
+    webhook_secret: str
+    org: str
+    installation_id: int
+
+    @property
+    def api_url(self) -> str:
+        return f"{self.root_url}/api/v3"
+
+    def control(self) -> httpx.Client:
+        return httpx.Client(base_url=self.root_url, timeout=10)
+
+    def add_user(self, login: str, *, name: str | None = None) -> User:
+        """A person with a GitHub account (``type`` User)."""
+        return self.state.add_user(login, name=name)
+
+    def rename_user(self, login: str, new_login: str) -> User:
+        """The person renames their account: new login, same id."""
+        return self.state.rename_user(login, new_login)
+
+    def fail_next(
+        self,
+        kind: Literal["primary", "secondary", "server_error"],
+        *,
+        path_prefix: str = "",
+        count: int = 1,
+        retry_after: int = 1,
+    ) -> None:
+        """Answer the next ``count`` matching requests with a rate limit or a server error."""
+        self.state.faults.append(
+            Fault(kind, path_prefix, None, remaining=count, retry_after=retry_after)
+        )
+
+    def write_secrets(self, directory: Path) -> None:
+        """Write the App's credentials as secret files, named as the platform reads them."""
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        for name, value in (
+            ("github_app_id", str(self.app_id)),
+            ("github_app_private_key", self.private_key_pem),
+            ("github_webhook_secret", self.webhook_secret),
+        ):
+            path = directory / name
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w") as f:
+                f.write(value)
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port: int = s.getsockname()[1]
+        return port
+
+
+def generate_app_key() -> tuple[str, str]:
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    private = key.private_bytes(
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.TraditionalOpenSSL,
+        serialization.NoEncryption(),
+    ).decode()
+    public = (
+        key.public_key()
+        .public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
+        .decode()
+    )
+    return private, public
+
+
+def seed(
+    state: FakeGitHubState,
+    store: GitStore,
+    *,
+    org: str,
+    public_key_pem: str,
+    webhook_url: str | None,
+    webhook_secret: str,
+    template_dir: Path | None,
+    template_name: str = "pathcreators-template",
+    permissions: dict[str, str] | None = None,
+    app_id: int = 4242,
+) -> int:
+    """Org with an owner, the App registered and installed on the org, the template repo."""
+    state.add_user("faithtech-admin", name="FaithTech admin")
+    state.add_org(org, owners=["faithtech-admin"])
+    state.register_app(
+        app_id=app_id,
+        public_key_pem=public_key_pem,
+        webhook_url=webhook_url,
+        webhook_secret=webhook_secret,
+        permissions=permissions or APP_PERMISSIONS,
+        events=APP_EVENTS,
+    )
+    inst = state.install_app(org)
+    if template_dir is not None:
+        repo = state.add_repo(
+            org,
+            template_name,
+            private=True,
+            is_template=True,
+            description="PathCreators starter template",
+        )
+        store.init_bare(org, repo.name)
+        store.import_directory(org, repo.name, template_dir, "PathCreators starter template")
+    return inst.id
+
+
+@contextmanager
+def serving(app: ASGIApp, port: int | None = None) -> Iterator[str]:
+    """Serve an ASGI app on 127.0.0.1 in a thread; yields its base URL."""
+    port = port or free_port()
+    server = uvicorn.Server(
+        uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning", lifespan="off")
+    )
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    deadline = time.time() + 10
+    while not server.started:
+        if time.time() > deadline:
+            raise RuntimeError(f"server on port {port} did not start")
+        time.sleep(0.02)
+    try:
+        yield f"http://127.0.0.1:{port}"
+    finally:
+        server.should_exit = True
+        thread.join(timeout=5)
+
+
+@contextmanager
+def running_fake_github(
+    workdir: Path,
+    *,
+    webhook_url: str | None = None,
+    template_dir: Path | None = None,
+    org: str = "faithtech-sandbox",
+    limits: Limits | None = None,
+    permissions: dict[str, str] | None = None,
+    port: int | None = None,
+    webhook_secret: str | None = None,
+) -> Iterator[FakeGitHub]:
+    port = port or free_port()
+    root_url = f"http://127.0.0.1:{port}"
+    private_pem, public_pem = generate_app_key()
+    webhook_secret = webhook_secret or secrets.token_hex(20)
+    state = FakeGitHubState(limits)
+    store = GitStore(Path(workdir) / "git")
+    inst_id = seed(
+        state,
+        store,
+        org=org,
+        public_key_pem=public_pem,
+        webhook_url=webhook_url,
+        webhook_secret=webhook_secret,
+        template_dir=template_dir,
+        permissions=permissions,
+        # A fresh App id per run: githubkit caches JWTs per App id in a process-wide cache,
+        # so two fakes with the same id and different keys would see each other's tokens.
+        app_id=100_000 + secrets.randbelow(900_000),
+    )
+    with serving(create_app(state, store, root_url), port):
+        app_id = state.app.id if state.app else 0
+        yield FakeGitHub(state, store, root_url, app_id, private_pem, webhook_secret, org, inst_id)

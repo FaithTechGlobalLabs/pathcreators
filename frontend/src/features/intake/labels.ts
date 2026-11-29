@@ -53,4 +53,5 @@ export const MISSING_LABELS: Record<string, string> = {
   skill_level: 'your experience',
   roles: 'what you’d like to work on',
   device_os: 'your laptop',
+  github_username: 'your GitHub username',
 }

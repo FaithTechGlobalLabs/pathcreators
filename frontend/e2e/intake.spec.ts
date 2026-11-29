@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { eventManagerSession, gotoReady, preparePage, scan, THEMES } from './fixtures'
 
 /**
- * Intake screens (E05.S1) with the API answered by the test: every wizard step and the team
+ * Intake screens (E05.S1, E05.S2's GitHub step) with the API answered by the test: every wizard step and the team
  * page's intake section, axe in both themes at desktop and phone size. The live demo against a
  * running stack is intake-demo.spec.ts.
  */
@@ -83,10 +83,24 @@ const devices = {
   ],
 }
 
+// A 1x1 picture, so the avatar renders without the network.
+const AVATAR =
+  'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxIDEiPjxyZWN0IHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM1YjZiN2EiLz48L3N2Zz4='
+
+const github = {
+  username: 'Lina-Haddad',
+  user_id: 4242,
+  avatar_url: AVATAR,
+  verified: true,
+  state: 'verified',
+  checked_at: '2030-01-05T10:00:00Z',
+}
+
 const answers = {
   skill_level: 'some_experience',
   roles: ['design', 'back_end'],
   device: chromebook,
+  github,
   needs: 'Step-free access, please',
   updated_at: '2030-01-05T10:00:00Z',
 }
@@ -102,6 +116,7 @@ const myIntake = {
   editable: true,
   status: 'complete',
   missing: [],
+  attention: [],
   answers,
 }
 
@@ -115,23 +130,28 @@ const project = {
 const intakes = {
   team_id: 'team-1',
   viewer: 'leader',
+  needs_visible: true,
+  team_open: true,
   members: [
     {
       ...member(ME, 'Lina Haddad', { role: 'leader', is_builder: true }),
       status: 'complete',
       missing: [],
+      attention: [],
       answers,
     },
     {
       ...member('u-2', 'Maya Cohen'),
       status: 'in_progress',
       missing: ['roles'],
+      attention: [],
       answers: { ...answers, roles: [], device: null, needs: null },
     },
     {
       ...member('u-3', 'Daniel Saad', { is_builder: true }),
       status: 'not_started',
-      missing: ['skill_level', 'roles', 'device_os'],
+      missing: ['skill_level', 'roles', 'device_os', 'github_username'],
+      attention: [],
       answers: { skill_level: null, roles: [], device: null, needs: null, updated_at: null },
     },
   ],
@@ -157,6 +177,7 @@ const STEPS = [
   ['skill', 'Your experience'],
   ['roles', 'What you’d like to do'],
   ['device', 'Your laptop'],
+  ['github', 'Your GitHub username'],
   ['needs', 'Anything we should know'],
   ['project', 'Your team’s project'],
   ['review', 'Check your answers'],
@@ -170,6 +191,9 @@ for (const theme of THEMES) {
         await mockIntake(page)
         await gotoReady(page, `/teams/team-1/intake?step=${step}`, theme)
         await expect(page.getByRole('heading', { name: title, level: 2 })).toBeVisible()
+        if (step === 'github') {
+          await expect(page.getByText('GitHub found Lina-Haddad.')).toBeVisible()
+        }
         if (step === 'device') {
           await expect(page.getByTestId('device-flag')).toContainText(
             'Creator won’t run on this device.',
@@ -183,6 +207,62 @@ for (const theme of THEMES) {
         expect(overflow).toBeLessThanOrEqual(0)
       })
     }
+
+    test('GitHub step, username not found and GitHub busy: no axe violations', async ({ page }) => {
+      await preparePage(page, theme, { session: leaderSession })
+      await mockIntake(page)
+      const empty = { ...myIntake, answers: { ...answers, github: null } }
+      let busy = false
+      await page.route('**/api/intake/teams/team-1/me', async (route) => {
+        if (route.request().method() !== 'PATCH') return route.fulfill({ json: empty })
+        if (!busy) {
+          return route.fulfill({
+            status: 422,
+            json: {
+              detail: {
+                code: 'github_username_not_found',
+                message:
+                  'That GitHub username doesn’t exist. Check the spelling. You can find yours at github.com/settings/profile.',
+                field: 'github_username',
+              },
+            },
+          })
+        }
+        return route.fulfill({
+          json: {
+            ...myIntake,
+            answers: {
+              ...answers,
+              github: {
+                ...github,
+                user_id: null,
+                avatar_url: null,
+                verified: false,
+                state: 'unchecked',
+              },
+            },
+            github_notice: {
+              code: 'github_busy',
+              message:
+                'We saved your username, but GitHub is busy right now, so we couldn’t check it yet. You can carry on. Come back to this step later and check it again.',
+            },
+          },
+        })
+      })
+      await gotoReady(page, '/teams/team-1/intake?step=github', theme)
+      const field = page.getByRole('textbox', { name: /Your GitHub username/ })
+      await field.fill('lina-does-not-exist')
+      await page.getByRole('button', { name: 'Save and continue' }).click()
+      await expect(page.getByText(/That GitHub username doesn’t exist/)).toBeVisible()
+      await expect(field).toHaveAttribute('aria-invalid', 'true')
+      expect((await scan(page)).violations).toEqual([])
+
+      busy = true
+      await field.fill('Lina-Haddad')
+      await page.getByRole('button', { name: 'Save and continue' }).click()
+      await expect(page.getByText('We couldn’t check your username with GitHub yet.')).toBeVisible()
+      expect((await scan(page)).violations).toEqual([])
+    })
 
     test('team page intake section, opened: no axe violations', async ({ page }) => {
       await preparePage(page, theme, { session: leaderSession })

@@ -53,7 +53,7 @@ function useStepSave(onNext: () => void) {
 }
 
 /** The form around a step: its fields, a problem if saving failed, and Back / continue. */
-function StepFrame({
+export function StepFrame({
   onSubmit,
   onBack,
   pending,

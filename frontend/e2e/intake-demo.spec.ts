@@ -15,7 +15,7 @@ import { viewports } from '../playwright.config'
 import { scan } from './fixtures'
 
 /**
- * E05.S1 demo, against a running local stack. A builder fills the intake wizard on a phone over
+ * E05.S1 demo (with E05.S2's GitHub step), against a running local stack. A builder fills the intake wizard on a phone over
  * two sessions: the first stops after two steps, the second picks up at the laptop step, picks a
  * Chromebook and sees it flagged. The leader adds the project summary and sees it, with everyone's
  * intake status, on the team page.
@@ -183,15 +183,15 @@ test('a builder fills the intake on a phone over two sessions; the leader sees i
     }),
   ).toBeVisible()
   await first.getByRole('link', { name: 'Start your intake' }).click()
-  await expect(first.getByText('Step 1 of 5: Your experience')).toBeVisible()
+  await expect(first.getByText('Step 1 of 6: Your experience')).toBeVisible()
   await first.getByRole('radio', { name: /I’ve built a little/ }).check()
   await first.getByRole('button', { name: 'Save and continue' }).click()
-  await expect(first.getByText('Step 2 of 5: What you’d like to do')).toBeVisible()
+  await expect(first.getByText('Step 2 of 6: What you’d like to do')).toBeVisible()
   await first.getByRole('checkbox', { name: 'Back end' }).click()
   await first.getByRole('checkbox', { name: 'Design' }).click()
   expect((await scan(first)).violations).toEqual([])
   await first.getByRole('button', { name: 'Save and continue' }).click()
-  await expect(first.getByText('Step 3 of 5: Your laptop')).toBeVisible()
+  await expect(first.getByText('Step 3 of 6: Your laptop')).toBeVisible()
   await firstContext.close() // he puts his phone away
 
   // Session 2, a fresh sign-in: the wizard picks up at the laptop step.
@@ -200,7 +200,7 @@ test('a builder fills the intake on a phone over two sessions; the leader sees i
   await second.goto(`/teams/${teamId}`)
   await expect(second.getByTestId('my-intake')).toContainText('Started')
   await second.getByRole('link', { name: 'Finish your intake' }).click()
-  await expect(second.getByText('Step 3 of 5: Your laptop')).toBeVisible()
+  await expect(second.getByText('Step 3 of 6: Your laptop')).toBeVisible()
   // He picks a Chromebook and is told, before saving, that Creator won't run on it.
   await second.getByRole('radio', { name: /Chromebook/ }).check()
   const flag = second.getByTestId('device-flag')
@@ -208,7 +208,16 @@ test('a builder fills the intake on a phone over two sessions; the leader sees i
   await expect(flag).toContainText('loan laptop')
   expect((await scan(second)).violations).toEqual([])
   await second.getByRole('button', { name: 'Save and continue' }).click()
-  await expect(second.getByText('Step 4 of 5: Anything we should know')).toBeVisible()
+  // E05.S2: his GitHub username. The local stack's fake GitHub knows `octocat` (see
+  // PATHCREATORS_GITHUB_FAKE_USERS); a name it doesn't know is refused.
+  await expect(second.getByText('Step 4 of 6: Your GitHub username')).toBeVisible()
+  const github = second.getByRole('textbox', { name: /Your GitHub username/ })
+  await github.fill('no-such-builder-zz')
+  await second.getByRole('button', { name: 'Save and continue' }).click()
+  await expect(second.getByText(/That GitHub username doesn’t exist/)).toBeVisible()
+  await github.fill('octocat')
+  await second.getByRole('button', { name: 'Save and continue' }).click()
+  await expect(second.getByText('Step 5 of 6: Anything we should know')).toBeVisible()
   await second
     .getByRole('textbox', { name: /anything we should know/ })
     .fill('I may need to borrow a laptop.')

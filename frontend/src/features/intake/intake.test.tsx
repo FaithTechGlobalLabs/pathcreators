@@ -15,7 +15,9 @@ import { routes } from './routes'
 import {
   applyPatch,
   CHROMEBOOK,
+  DANIEL_GITHUB,
   DEVICES,
+  KNOWN_GITHUB_USERS,
   MAC,
   makeAnswers,
   makeIntake,
@@ -82,7 +84,7 @@ describe('intake wizard', () => {
     const { mock, container } = renderAt(WIZARD, api.handlers)
 
     // Step 1: experience. Continuing without an answer says what to do.
-    expect(await screen.findByText('Step 1 of 5: Your experience')).toBeVisible()
+    expect(await screen.findByText('Step 1 of 6: Your experience')).toBeVisible()
     expect((await axePage(container)).violations).toEqual([])
     await user.click(screen.getByRole('button', { name: 'Save and continue' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Pick the one that fits you best')
@@ -102,7 +104,7 @@ describe('intake wizard', () => {
     await user.click(screen.getByRole('button', { name: 'Save and continue' }))
 
     // Step 3: laptop. A Chromebook is flagged before it's even saved.
-    expect(await screen.findByText('Step 3 of 5: Your laptop')).toBeVisible()
+    expect(await screen.findByText('Step 3 of 6: Your laptop')).toBeVisible()
     expect(callTo(mock, '/api/intake/teams/team-1/me', 2).body).toEqual({
       roles: ['design', 'content'],
     })
@@ -113,9 +115,22 @@ describe('intake wizard', () => {
     expect((await axePage(container)).violations).toEqual([])
     await user.click(screen.getByRole('button', { name: 'Save and continue' }))
 
-    // Step 4: needs, with the privacy note.
-    expect(await screen.findByText('Step 4 of 5: Anything we should know')).toBeVisible()
+    // Step 4: GitHub username, with why we need it and where to get a free account.
+    expect(await screen.findByText('Step 4 of 6: Your GitHub username')).toBeVisible()
     expect(callTo(mock, '/api/intake/teams/team-1/me', 3).body).toEqual({ device_os: 'chromebook' })
+    expect(screen.getByRole('link', { name: /Create a free GitHub account/ })).toHaveAttribute(
+      'href',
+      'https://github.com/signup',
+    )
+    expect((await axePage(container)).violations).toEqual([])
+    await user.type(screen.getByRole('textbox', { name: /Your GitHub username/ }), 'daniel-dev')
+    await user.click(screen.getByRole('button', { name: 'Save and continue' }))
+
+    // Step 5: needs, with the privacy note.
+    expect(await screen.findByText('Step 5 of 6: Anything we should know')).toBeVisible()
+    expect(callTo(mock, '/api/intake/teams/team-1/me', 4).body).toEqual({
+      github_username: 'daniel-dev',
+    })
     expect(
       screen.getByText('Only you, your team leader and the event managers can see this answer.'),
     ).toBeVisible()
@@ -127,9 +142,10 @@ describe('intake wizard', () => {
 
     // Review: complete, with the flag still showing.
     expect(await screen.findByText('Your intake is complete. Thank you.')).toBeVisible()
-    expect(callTo(mock, '/api/intake/teams/team-1/me', 4).body).toEqual({
+    expect(callTo(mock, '/api/intake/teams/team-1/me', 5).body).toEqual({
       needs: 'Step-free access, please',
     })
+    expect(screen.getByText('daniel-dev')).toBeVisible()
     expect(screen.getByTestId('device-flag')).toBeVisible()
     expect(screen.getByText('Design, Content')).toBeVisible()
     expect((await axePage(container)).violations).toEqual([])
@@ -140,7 +156,7 @@ describe('intake wizard', () => {
       makeIntake({ answers: { skill_level: 'never_built', roles: ['design'] } }),
     )
     renderAt(WIZARD, api.handlers)
-    expect(await screen.findByText('Step 3 of 5: Your laptop')).toBeVisible()
+    expect(await screen.findByText('Step 3 of 6: Your laptop')).toBeVisible()
   })
 
   it('going back keeps what was saved, and an unchanged step is not saved again', async () => {
@@ -152,7 +168,7 @@ describe('intake wizard', () => {
     await user.click(await screen.findByRole('button', { name: 'Back' }))
     expect(await screen.findByRole('checkbox', { name: 'Design' })).toBeChecked()
     await user.click(screen.getByRole('button', { name: 'Save and continue' }))
-    await screen.findByText('Step 3 of 5: Your laptop')
+    await screen.findByText('Step 3 of 6: Your laptop')
     expect(callTo(mock, '/api/intake/teams/team-1/me').count).toBe(1) // only the GET
   })
 
@@ -166,7 +182,7 @@ describe('intake wizard', () => {
     )
     const { mock } = renderAt(`${WIZARD}?step=device`, api.handlers)
     await user.click(await screen.findByRole('button', { name: 'Skip this step' }))
-    expect(await screen.findByText('Step 4 of 5: Anything we should know')).toBeVisible()
+    expect(await screen.findByText('Step 4 of 6: Your GitHub username')).toBeVisible()
     expect(callTo(mock, '/api/intake/teams/team-1/me').count).toBe(1)
 
     await user.click(screen.getByRole('button', { name: 'Back' }))
@@ -211,7 +227,12 @@ describe('intake wizard', () => {
     const api = intakeApi(
       makeIntake({
         is_leader: true,
-        answers: { skill_level: 'experienced', roles: ['back_end'], device: MAC },
+        answers: {
+          skill_level: 'experienced',
+          roles: ['back_end'],
+          device: MAC,
+          github: DANIEL_GITHUB,
+        },
       }),
     )
     let project = makeProject({ can_edit: true })
@@ -224,7 +245,7 @@ describe('intake wizard', () => {
         return { body: project }
       },
     })
-    expect(await screen.findByText('Step 5 of 6: Your team’s project')).toBeVisible()
+    expect(await screen.findByText('Step 6 of 7: Your team’s project')).toBeVisible()
     await user.type(
       await screen.findByRole('textbox', { name: /What does your team plan to build/ }),
       '  A prayer-request app  ',
@@ -254,7 +275,7 @@ describe('intake wizard', () => {
     expect(screen.queryByText(/Step \d of/)).not.toBeInTheDocument()
   })
 
-  it('on a team that isn’t taking part, shows the answers read-only and says why', async () => {
+  it('on a team that is no longer taking part, shows the answers read-only and says why', async () => {
     renderAt(WIZARD, {
       'GET /api/intake/teams/team-1/me': () => ({
         body: makeIntake({
@@ -266,7 +287,7 @@ describe('intake wizard', () => {
     })
     expect(
       await screen.findByText(
-        'Your team isn’t taking part in Build Night Beirut right now, so your answers can’t change.',
+        'Your team is no longer taking part in Build Night Beirut, so your answers can’t change.',
       ),
     ).toBeVisible()
     expect(screen.getByText('Quiet room')).toBeVisible()
@@ -287,12 +308,12 @@ describe('intake wizard', () => {
     })
     const api = intakeApi({ ...start, status: 'in_progress', missing: ['device_os'] })
     const { mock } = renderAt(WIZARD, api.handlers)
-    expect(await screen.findByText('Step 3 of 5: Your laptop')).toBeVisible()
+    expect(await screen.findByText('Step 3 of 6: Your laptop')).toBeVisible()
     expect(await screen.findByText('Our list of laptops changed since you answered.')).toBeVisible()
     for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked()
     // A participant may skip, which clears the old answer.
     await user.click(screen.getByRole('button', { name: 'Skip this step' }))
-    await screen.findByText('Step 4 of 5: Anything we should know')
+    await screen.findByText('Step 4 of 6: Your GitHub username')
     expect(callTo(mock, '/api/intake/teams/team-1/me', 1).body).toEqual({ device_os: null })
   })
 
@@ -301,6 +322,194 @@ describe('intake wizard', () => {
     expect(
       await screen.findByText('You’re not on this team, so there’s no intake to fill in.'),
     ).toBeVisible()
+  })
+})
+
+describe('GitHub step', () => {
+  const STEP = `${WIZARD}?step=github`
+  const before = { skill_level: 'experienced' as const, roles: ['back_end' as const], device: MAC }
+
+  /** An intake API whose GitHub knows only KNOWN_GITHUB_USERS, like the fake GitHub. */
+  function githubApi(start: MyIntake, outage: 'busy' | null = null) {
+    const api = intakeApi(start)
+    let busy = outage
+    return {
+      api,
+      recover() {
+        busy = null
+      },
+      handlers: {
+        ...api.handlers,
+        'PATCH /api/intake/teams/team-1/me': (init?: RequestInit) => {
+          const body = JSON.parse(init?.body as string) as { github_username?: string | null }
+          const typed = (body.github_username ?? '').trim()
+          if (typed && !busy && !KNOWN_GITHUB_USERS.includes(typed.toLowerCase())) {
+            return {
+              status: 422,
+              body: {
+                detail: {
+                  code: 'github_username_not_found',
+                  message:
+                    'That GitHub username doesn’t exist. Check the spelling. You can find yours at github.com/settings/profile.',
+                  field: 'github_username',
+                },
+              },
+            }
+          }
+          const saved = api.handlers['PATCH /api/intake/teams/team-1/me'](init).body
+          if (busy && typed) {
+            const github = {
+              ...DANIEL_GITHUB,
+              username: typed,
+              user_id: null,
+              verified: false,
+              state: 'unchecked' as const,
+            }
+            const unchecked: MyIntake = {
+              ...saved,
+              answers: { ...saved.answers, github: { ...github, avatar_url: null } },
+              github_notice: {
+                code: 'github_busy',
+                message:
+                  'We saved your username, but GitHub is busy right now, so we couldn’t check it yet. You can carry on. Come back to this step later and check it again.',
+              },
+            }
+            return { body: unchecked }
+          }
+          return { body: saved }
+        },
+      } satisfies Record<string, Handler>,
+    }
+  }
+
+  it('explains why, links to a free account, and blocks a builder without a username', async () => {
+    const user = userEvent.setup()
+    const { handlers } = githubApi(makeIntake({ answers: before }))
+    const { mock, container } = renderAt(WIZARD, handlers)
+    expect(await screen.findByText('Step 4 of 6: Your GitHub username')).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Why we need this' })).toBeVisible()
+    expect(screen.getByText(/we use your username to invite you/)).toBeVisible()
+    const link = screen.getByRole('link', { name: /Create a free GitHub account/ })
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAccessibleName(/opens in a new tab/)
+    await user.click(screen.getByRole('button', { name: 'Save and continue' }))
+    const field = screen.getByRole('textbox', { name: /Your GitHub username/ })
+    expect(field).toHaveAttribute('aria-invalid', 'true')
+    expect(field).toHaveAccessibleDescription(/create a free one first/)
+    expect(callTo(mock, '/api/intake/teams/team-1/me').count).toBe(1) // only the GET
+    expect((await axePage(container)).violations).toEqual([])
+  })
+
+  it('a username GitHub doesn’t know stays on the step with the reason, then a real one saves', async () => {
+    const user = userEvent.setup()
+    const { handlers } = githubApi(makeIntake({ answers: before }))
+    const { container } = renderAt(STEP, handlers)
+    const field = await screen.findByRole('textbox', { name: /Your GitHub username/ })
+    await user.type(field, 'daniel-does-not-exist')
+    await user.click(screen.getByRole('button', { name: 'Save and continue' }))
+    expect(await screen.findByText(/That GitHub username doesn’t exist/)).toBeVisible()
+    expect(field).toHaveAttribute('aria-invalid', 'true')
+    expect(field).toHaveValue('daniel-does-not-exist') // kept, so it can be fixed
+    expect(screen.getByText('Step 4 of 6: Your GitHub username')).toBeVisible()
+    expect(screen.queryByText('We couldn’t save this step.')).not.toBeInTheDocument()
+    expect((await axePage(container)).violations).toEqual([])
+
+    await user.clear(field)
+    await user.type(field, 'daniel-dev')
+    await user.click(screen.getByRole('button', { name: 'Save and continue' }))
+    expect(await screen.findByText('Step 5 of 6: Anything we should know')).toBeVisible()
+  })
+
+  it('shows the account GitHub found, with its picture, when coming back to the step', async () => {
+    const { container } = renderAt(
+      STEP,
+      githubApi(makeIntake({ answers: { ...before, github: DANIEL_GITHUB } })).handlers,
+    )
+    const found = await screen.findByText(/GitHub found/)
+    expect(found).toHaveTextContent('GitHub found Daniel-Dev.')
+    const avatar = container.querySelector('img')
+    expect(avatar).toHaveAttribute('src', DANIEL_GITHUB.avatar_url)
+    expect(avatar).toHaveAttribute('alt', '')
+    expect((await axePage(container)).violations).toEqual([])
+  })
+
+  it('when GitHub is busy, says so honestly and lets the builder carry on', async () => {
+    const user = userEvent.setup()
+    const gh = githubApi(makeIntake({ answers: before }), 'busy')
+    const { mock, container } = renderAt(STEP, gh.handlers)
+    await user.type(
+      await screen.findByRole('textbox', { name: /Your GitHub username/ }),
+      'daniel-dev',
+    )
+    await user.click(screen.getByRole('button', { name: 'Save and continue' }))
+    expect(
+      await screen.findByText('We couldn’t check your username with GitHub yet.'),
+    ).toBeVisible()
+    expect(screen.getByText(/GitHub is busy right now/)).toBeVisible()
+    expect((await axePage(container)).violations).toEqual([])
+    // Not blocked: continuing moves on without saving again.
+    await user.click(screen.getByRole('button', { name: 'Save and continue' }))
+    expect(await screen.findByText('Step 5 of 6: Anything we should know')).toBeVisible()
+    expect(callTo(mock, '/api/intake/teams/team-1/me').count).toBe(2) // GET + one PATCH
+
+    // Later, back on the step, "Check again" asks GitHub once more.
+    gh.recover()
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    expect(
+      await screen.findByText('We haven’t been able to check daniel-dev with GitHub yet.'),
+    ).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Check again' }))
+    expect(await screen.findByText(/GitHub found/)).toBeVisible()
+    expect(callTo(mock, '/api/intake/teams/team-1/me', 2).body).toEqual({
+      github_username: 'daniel-dev',
+    })
+  })
+
+  it('asks the member to confirm an account found in the background, then verifies it', async () => {
+    const user = userEvent.setup()
+    const candidate = {
+      ...DANIEL_GITHUB,
+      verified: false,
+      state: 'pending_confirmation' as const,
+    }
+    const { handlers } = githubApi(makeIntake({ answers: { ...before, github: candidate } }))
+    const { mock, container } = renderAt(STEP, handlers)
+    expect(
+      await screen.findByRole('heading', { name: 'Is this your GitHub account?' }),
+    ).toBeVisible()
+    expect(container.querySelector('img')).toHaveAttribute('src', DANIEL_GITHUB.avatar_url)
+    expect((await axePage(container)).violations).toEqual([])
+    await user.click(screen.getByRole('button', { name: 'Yes, that’s me' }))
+    expect(await screen.findByText(/GitHub found/)).toBeVisible()
+    expect(callTo(mock, '/api/intake/teams/team-1/me', 1).body).toEqual({
+      github_username: 'Daniel-Dev',
+      github_confirm_user_id: DANIEL_GITHUB.user_id,
+    })
+  })
+
+  it('the review flags a username that isn’t verified, without blocking', async () => {
+    const unchecked = { ...DANIEL_GITHUB, verified: false, state: 'unchecked' as const }
+    renderAt(`${WIZARD}?step=review`, {
+      'GET /api/intake/teams/team-1/me': () => ({
+        body: makeIntake({ answers: { ...before, github: unchecked } }),
+      }),
+    })
+    expect(await screen.findByText('Your intake is complete. Thank you.')).toBeVisible()
+    expect(screen.getByText('Worth another look: your GitHub username.')).toBeVisible()
+    expect(screen.getByText('Daniel-Dev (not checked with GitHub yet)')).toBeVisible()
+  })
+
+  it('participants may skip it', async () => {
+    const user = userEvent.setup()
+    const { handlers } = githubApi(makeIntake({ is_builder: false, answers: before }))
+    const { mock } = renderAt(STEP, handlers)
+    expect(
+      await screen.findByText(/You’re joining as a participant, so this is optional/),
+    ).toBeVisible()
+    expect(screen.getByRole('textbox', { name: /Your GitHub username/ })).not.toBeRequired()
+    await user.click(screen.getByRole('button', { name: 'Skip this step' }))
+    expect(await screen.findByText(/Anything we should know/, { selector: 'p' })).toBeVisible()
+    expect(callTo(mock, '/api/intake/teams/team-1/me').count).toBe(1)
   })
 })
 
@@ -334,6 +543,7 @@ describe('team page intake section', () => {
           team_id: 'team-1',
           viewer: 'leader',
           needs_visible: true,
+          team_open: true,
           members: [
             makeMemberIntake({ user_id: LEADER.user_id, display_name: 'Lina Haddad' }),
             makeMemberIntake({
@@ -387,7 +597,12 @@ describe('team page intake section', () => {
       'GET /api/intake/teams/team-1/project': () => ({ body: makeProject({ summary: SUMMARY }) }),
       'GET /api/intake/teams/team-1/me': () => ({
         body: makeIntake({
-          answers: { skill_level: 'never_built', roles: ['design'], device: CHROMEBOOK },
+          answers: {
+            skill_level: 'never_built',
+            roles: ['design'],
+            device: CHROMEBOOK,
+            github: DANIEL_GITHUB,
+          },
         }),
       }),
     })
@@ -417,6 +632,7 @@ describe('team page intake section', () => {
           team_id: 'team-1',
           viewer: 'manager',
           needs_visible: true,
+          team_open: true,
           members: [makeMemberIntake()],
           counts: { complete: 0, in_progress: 0, not_started: 1, device_flags: 0 },
         },
@@ -428,9 +644,9 @@ describe('team page intake section', () => {
     expect(callTo(mock, '/api/intake/teams/team-1/me').count).toBe(0)
   })
 
-  it('on a team that isn’t approved, the leader sees that needs are for event managers only', async () => {
-    // The team page's own status badge learns `rejected` in E05.S4; this section only follows
-    // what the intake API says.
+  it('on a team that is no longer taking part, the leader sees that needs are for event managers only', async () => {
+    // A rejected team behaves like a pending one; only a closed team (withdrawn) hides needs.
+    // This section only follows what the intake API says.
     renderTeamPage(makeTeam({ status: 'approved' }), {
       'GET /api/intake/teams/team-1/project': () => ({ body: makeProject() }),
       'GET /api/intake/teams/team-1/me': () => ({
@@ -441,6 +657,7 @@ describe('team page intake section', () => {
           team_id: 'team-1',
           viewer: 'leader',
           needs_visible: false,
+          team_open: false,
           members: [
             makeMemberIntake({ answers: makeAnswers({ needs: null, needs_hidden: true }) }),
           ],
@@ -449,10 +666,46 @@ describe('team page intake section', () => {
       }),
     })
     expect(
-      await screen.findByText(/While your team isn’t approved, only the event managers/),
+      await screen.findByText(/Your team is no longer taking part, so only the event managers/),
     ).toBeVisible()
     expect(screen.getByText('Only the event managers can see this now')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'See your answers' })).toBeVisible()
+  })
+
+  it('on a team that is no longer taking part, a manager is told who can still see needs', async () => {
+    const viewer = makeTeam({
+      my_user_id: 'user-sam',
+      my_role: 'viewer',
+      permissions: { manage: false, edit_own_flag: false, leave: false, changes_open: false },
+    })
+    renderTeamPage(viewer, {
+      'GET /api/intake/teams/team-1/project': () => ({ body: makeProject() }),
+      'GET /api/intake/teams/team-1/members': () => ({
+        body: {
+          team_id: 'team-1',
+          viewer: 'manager',
+          needs_visible: true,
+          team_open: false,
+          members: [
+            makeMemberIntake({
+              is_builder: true,
+              attention: ['github_username'],
+              answers: makeAnswers({
+                github: { ...DANIEL_GITHUB, verified: false, state: 'unchecked', user_id: null },
+              }),
+            }),
+          ],
+          counts: { complete: 0, in_progress: 1, not_started: 0, device_flags: 0 },
+        },
+      }),
+    })
+    expect(
+      await screen.findByText(
+        /This team is no longer taking part, so only the member and the event managers/,
+      ),
+    ).toBeVisible()
+    expect(screen.queryByText(/Your team is no longer/)).not.toBeInTheDocument()
+    expect(screen.getByText('GitHub not verified')).toBeVisible()
   })
 
   it('an event manager who is also on the team gets the manager view', async () => {
@@ -464,6 +717,7 @@ describe('team page intake section', () => {
           team_id: 'team-1',
           viewer: 'manager',
           needs_visible: true,
+          team_open: true,
           members: [makeMemberIntake()],
           counts: { complete: 0, in_progress: 0, not_started: 1, device_flags: 0 },
         },

@@ -1,4 +1,4 @@
-"""Intake tables (requirements §9 ``Intake``; INT-01, INT-03).
+"""Intake tables (requirements §9 ``Intake``; INT-01, INT-02, INT-03).
 
 * ``intakes``: one row per membership, created by the member's first save. Leaving or being
   removed from a team deletes the membership and, with it, the intake (the answers belong to
@@ -10,6 +10,11 @@
 ``device_os`` holds an option id from the device matrix (``devices.yaml``). It is not
 constrained in the database: the matrix is configuration and can change, and an id that has
 since been removed reads as "not on the list any more" rather than breaking the row.
+
+The GitHub columns (INT-02, E05.S2) keep the username *and* GitHub's numeric user id. A login
+can be renamed; the id cannot, and webhooks and invitations key on it (ADR-004). Only
+``github_verified`` accounts may be invited (E07.S2); see ``domain/intake/github.py`` for the
+states.
 """
 
 from __future__ import annotations
@@ -18,7 +23,16 @@ import uuid
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, Text, func
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    String,
+    Text,
+    func,
+)
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -29,6 +43,8 @@ from pathcreators.db.base import Base, Timestamps, UUIDPrimaryKey
 NEEDS_MAX_LENGTH = 1000
 PROJECT_SUMMARY_MAX_LENGTH = 2000
 DEVICE_ID_MAX_LENGTH = 64
+GITHUB_USERNAME_MAX_LENGTH = 39
+GITHUB_AVATAR_URL_MAX_LENGTH = 500
 
 
 class SkillLevel(StrEnum):
@@ -65,6 +81,13 @@ class Intake(UUIDPrimaryKey, Timestamps, Base):
             name="known_roles",
         ),
         CheckConstraint(f"char_length(needs) <= {NEEDS_MAX_LENGTH}", name="needs_length"),
+        CheckConstraint(
+            "github_user_id IS NULL OR github_username IS NOT NULL",
+            name="github_id_has_username",
+        ),
+        CheckConstraint(
+            "NOT github_verified OR github_user_id IS NOT NULL", name="github_verified_has_id"
+        ),
     )
 
     membership_id: Mapped[uuid.UUID] = mapped_column(
@@ -76,6 +99,17 @@ class Intake(UUIDPrimaryKey, Timestamps, Base):
     """An option id from the device matrix (``devices.yaml``)."""
     needs: Mapped[str | None] = mapped_column(Text)
     """Support needs, in the member's words. Sensitive: see the package docstring."""
+    github_username: Mapped[str | None] = mapped_column(String(GITHUB_USERNAME_MAX_LENGTH))
+    """The GitHub login, in GitHub's case, as last confirmed (or as typed, while unchecked)."""
+    github_user_id: Mapped[int | None] = mapped_column(BigInteger, index=True)
+    """GitHub's stable user id: the confirmed account when ``github_verified``, otherwise a
+    candidate a background lookup found for the member to confirm (or None: unchecked)."""
+    github_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    """True only when the member saved the username and GitHub confirmed it then. E07.S2
+    invites only verified ids."""
+    github_avatar_url: Mapped[str | None] = mapped_column(String(GITHUB_AVATAR_URL_MAX_LENGTH))
+    github_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    """When GitHub last confirmed the account."""
 
 
 class TeamProject(Base):

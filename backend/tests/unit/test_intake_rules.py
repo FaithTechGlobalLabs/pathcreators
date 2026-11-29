@@ -36,6 +36,9 @@ def _intake(**kw: object) -> Intake:
         "roles": [],
         "device_os": None,
         "needs": None,
+        "github_username": None,
+        "github_user_id": None,
+        "github_verified": False,
         **kw,
     }
     return Intake(**values)
@@ -93,10 +96,14 @@ def test_required_answers_depend_on_being_a_builder() -> None:
         "skill_level",
         "roles",
         "device_os",
+        "github_username",
     ]
     answered = _intake(skill_level="never_built", roles=["design"])
     assert missing_answers(answered, is_builder=False, matrix=MATRIX) == []
-    assert missing_answers(answered, is_builder=True, matrix=MATRIX) == ["device_os"]
+    assert missing_answers(answered, is_builder=True, matrix=MATRIX) == [
+        "device_os",
+        "github_username",
+    ]
     # Support needs are optional.
     assert status_of(
         _intake(skill_level="experienced", roles=["other"]), is_builder=False, matrix=MATRIX
@@ -109,7 +116,14 @@ def test_status_moves_from_not_started_to_complete() -> None:
     assert status_of(_intake(needs="Step-free access"), is_builder=True, matrix=MATRIX) == (
         IntakeStatus.IN_PROGRESS
     )
-    full = _intake(skill_level="some_experience", roles=["front_end"], device_os="chromebook")
+    full = _intake(
+        skill_level="some_experience",
+        roles=["front_end"],
+        device_os="chromebook",
+        github_username="maya-builds",
+        github_user_id=42,
+        github_verified=True,
+    )
     # An unsupported device still completes the intake: the answer is what organisers need.
     assert status_of(full, is_builder=True, matrix=MATRIX) == IntakeStatus.COMPLETE
 
@@ -149,7 +163,10 @@ def test_clean_text_strips_only_control_characters() -> None:
 
 def test_a_device_that_left_the_matrix_counts_as_missing() -> None:
     retired = _intake(skill_level="experienced", roles=["design"], device_os="retired-laptop")
-    assert missing_answers(retired, is_builder=True, matrix=MATRIX) == ["device_os"]
+    assert missing_answers(retired, is_builder=True, matrix=MATRIX) == [
+        "device_os",
+        "github_username",
+    ]
     # Even for a participant, who must then pick again or skip (which clears it).
     assert missing_answers(retired, is_builder=False, matrix=MATRIX) == ["device_os"]
     assert status_of(retired, is_builder=False, matrix=MATRIX) == IntakeStatus.IN_PROGRESS

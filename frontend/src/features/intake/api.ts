@@ -12,6 +12,7 @@ export type Devices = Schemas['DevicesOut']
 export type TeamIntakes = Schemas['TeamIntakesOut']
 export type MemberIntake = Schemas['MemberIntakeOut']
 export type Project = Schemas['ProjectOut']
+export type GitHubAccount = Schemas['GitHubAccountOut']
 export type SkillLevel = Schemas['SkillLevel']
 export type IntakeRole = Schemas['IntakeRole']
 export type IntakeStatus = Schemas['IntakeStatus']
@@ -129,6 +130,10 @@ const API_WORDS = new Set([
   'unknown_device',
   'needs_too_long',
   'summary_too_long',
+  'github_username_invalid',
+  'github_username_not_found',
+  'github_account_taken',
+  'github_account_changed',
   'forbidden',
   'not_found',
 ])

@@ -1,5 +1,13 @@
 /** Test fixtures for the intake feature. Not used by the app. */
-import type { Answers, DeviceOption, Devices, MemberIntake, MyIntake, Project } from './api'
+import type {
+  Answers,
+  DeviceOption,
+  Devices,
+  GitHubAccount,
+  MemberIntake,
+  MyIntake,
+  Project,
+} from './api'
 
 export const MAC: DeviceOption = {
   id: 'macos-13-plus',
@@ -31,11 +39,25 @@ export const NOT_SURE: DeviceOption = {
 
 export const DEVICES: Devices = { options: [MAC, CHROMEBOOK, NOT_SURE] }
 
+/** A GitHub account GitHub confirmed. */
+export const DANIEL_GITHUB: GitHubAccount = {
+  username: 'Daniel-Dev',
+  user_id: 4242,
+  avatar_url: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=',
+  verified: true,
+  state: 'verified',
+  checked_at: '2030-03-01T12:00:00Z',
+}
+
+/** The GitHub usernames the fake GitHub in these tests knows (any case). */
+export const KNOWN_GITHUB_USERS = ['daniel-dev', 'maya-builds']
+
 export function makeAnswers(overrides: Partial<Answers> = {}): Answers {
   return {
     skill_level: null,
     roles: [],
     device: null,
+    github: null,
     needs: null,
     needs_hidden: false,
     updated_at: null,
@@ -54,9 +76,14 @@ export function makeIntake(
     ...(answers.skill_level ? [] : ['skill_level']),
     ...(answers.roles.length ? [] : ['roles']),
     ...(isBuilder && !answers.device ? ['device_os'] : []),
+    ...(isBuilder && !answers.github ? ['github_username'] : []),
   ]
   const answered = Boolean(
-    answers.skill_level || answers.roles.length || answers.device || answers.needs,
+    answers.skill_level ||
+    answers.roles.length ||
+    answers.device ||
+    answers.github ||
+    answers.needs,
   )
   return {
     team_id: 'team-1',
@@ -71,6 +98,7 @@ export function makeIntake(
     closed_because: null,
     status: missing.length === 0 ? 'complete' : answered ? 'in_progress' : 'not_started',
     missing,
+    attention: answers.github && !answers.github.verified ? ['github_username'] : [],
     answers,
     ...rest,
   }
@@ -85,6 +113,12 @@ export function applyPatch(intake: MyIntake, patch: Record<string, unknown>): My
     answers.device = DEVICES.options.find((o) => o.id === patch.device_os) ?? null
   }
   if ('needs' in patch) answers.needs = (patch.needs as string | null) ?? null
+  if ('github_username' in patch) {
+    const typed = ((patch.github_username as string | null) ?? '').trim().replace(/^@/, '')
+    answers.github = typed
+      ? { ...DANIEL_GITHUB, username: typed, user_id: KNOWN_GITHUB_USERS.indexOf(typed) + 1 }
+      : null
+  }
   return makeIntake({
     team_id: intake.team_id,
     team_name: intake.team_name,
@@ -118,6 +152,7 @@ export function makeMemberIntake(overrides: Partial<MemberIntake> = {}): MemberI
     is_builder: false,
     status: 'not_started',
     missing: ['skill_level', 'roles'],
+    attention: [],
     answers: makeAnswers(),
     ...overrides,
   }

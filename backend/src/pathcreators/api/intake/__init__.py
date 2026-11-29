@@ -1,17 +1,20 @@
-"""/api/intake: each member's intake and the team's project summary (INT-01, INT-03).
+"""/api/intake: each member's intake and the team's project summary (INT-01 to INT-03).
 
 Who may do what is in ``pathcreators.domain.intake.service``. In short:
 
 * ``GET /api/intake/devices``: the supported-device matrix (D-12), for anyone signed in.
 * ``GET`` / ``PATCH /api/intake/teams/{team_id}/me``: your own intake on that team. Send only
-  the answers you're changing (save-as-you-go). Editable until the event starts.
+  the answers you're changing (save-as-you-go). Editable until the event starts. A GitHub
+  username is checked with GitHub before it is saved (INT-02); if GitHub can't answer it is
+  saved unchecked and the answer carries a ``github_notice``.
 * ``GET /api/intake/teams/{team_id}/members``: everyone's intake, including support needs
   (leader and the event's managers only).
 * ``GET`` / ``PUT /api/intake/teams/{team_id}/project``: the project summary. Everyone on the
   team and the event's managers read it; the leader writes it.
 
-The device matrix is loaded and checked when the app starts (this router's lifespan), so a
-broken ``devices.yaml`` stops start-up with a message naming the problem.
+The device matrix is loaded and checked, and the GitHub client set up, when the app starts
+(this router's lifespan), so a broken ``devices.yaml`` or GitHub configuration stops start-up
+with a message naming the problem.
 
 Strangers get 404 for every team route, so team ids reveal nothing. Errors answer
 ``{"detail": {"code", "message"}}`` with words a person can act on.
@@ -25,15 +28,21 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
 import structlog
-from fastapi import APIRouter, FastAPI, HTTPException, status
+from fastapi import APIRouter, FastAPI, HTTPException, Request, status
 
 from pathcreators.domain.intake.devices import DeviceMatrix, Support, device_matrix
+from pathcreators.domain.intake.github import (
+    GitHubResolution,
+    GitHubUsernameError,
+    resolve_github_username,
+)
 from pathcreators.domain.intake.models import Intake
 from pathcreators.domain.intake.schemas import (
     AnswersOut,
     DevicesOut,
     IntakePatch,
     MyIntakeOut,
+    NoticeOut,
     ProjectIn,
     ProjectOut,
     StatusCountsOut,
@@ -43,17 +52,27 @@ from pathcreators.domain.intake.schemas import (
 from pathcreators.domain.intake.service import (
     IntakeError,
     IntakeStatus,
+    SavedIntake,
     TeamAccess,
+    ensure_can_save,
     intake_of,
     missing_answers,
+    needs_attention,
     project_of,
     save_own_intake,
     save_project,
     status_of,
     team_access,
     team_intakes,
+    team_is_open,
+)
+from pathcreators.integrations.github import (
+    GitHubDep,
+    close_github_client,
+    install_github_client,
 )
 from pathcreators.security.auth.dependencies import CurrentUser, Db
+from pathcreators.security.auth.ratelimit import InMemoryRateLimiter, RateLimiter
 
 
 @asynccontextmanager
@@ -62,7 +81,11 @@ async def _check_device_matrix(app: FastAPI) -> AsyncIterator[None]:
     starting instead of failing the first intake request."""
     matrix = device_matrix()
     log.info("intake.device_matrix_loaded", options=len(matrix.options))
-    yield
+    install_github_client(app)
+    try:
+        yield
+    finally:
+        await close_github_client(app)
 
 
 log = structlog.get_logger(__name__)
@@ -96,7 +119,12 @@ async def _access(db: Db, team_id: uuid.UUID, user: CurrentUser) -> TeamAccess:
         raise _http(problem) from None
 
 
-def _my_intake_out(access: TeamAccess, intake: Intake | None, matrix: DeviceMatrix) -> MyIntakeOut:
+def _my_intake_out(
+    access: TeamAccess,
+    intake: Intake | None,
+    matrix: DeviceMatrix,
+    saved: SavedIntake | None = None,
+) -> MyIntakeOut:
     membership = access.membership
     assert membership is not None  # noqa: S101 - checked by the callers
     return MyIntakeOut(
@@ -112,7 +140,9 @@ def _my_intake_out(access: TeamAccess, intake: Intake | None, matrix: DeviceMatr
         closed_because=access.closed_because(_now()),
         status=status_of(intake, is_builder=membership.is_builder, matrix=matrix),
         missing=missing_answers(intake, is_builder=membership.is_builder, matrix=matrix),
+        attention=needs_attention(intake),
         answers=AnswersOut.of(intake, matrix),
+        github_notice=NoticeOut.of(saved.github_notice) if saved else None,
     )
 
 
@@ -153,20 +183,57 @@ async def read_my_intake(team_id: uuid.UUID, user: CurrentUser, db: Db) -> MyInt
     response_model=MyIntakeOut,
 )
 async def save_my_intake(
-    team_id: uuid.UUID, body: IntakePatch, user: CurrentUser, db: Db
+    team_id: uuid.UUID,
+    body: IntakePatch,
+    user: CurrentUser,
+    db: Db,
+    github: GitHubDep,
+    request: Request,
 ) -> MyIntakeOut:
     access = await _access(db, team_id, user)
     if access.membership is None:
         raise _not_on_team()
     matrix = device_matrix()
+    changes = body.model_dump(exclude_unset=True)
+    confirm_id = changes.pop("github_confirm_user_id", None)
+    resolution: GitHubResolution | None = None
     try:
-        intake = await save_own_intake(
-            db, access, body.model_dump(exclude_unset=True), matrix=matrix, now=_now()
+        if "github_username" in changes:
+            ensure_can_save(access, _now())
+            # Never hold a database transaction open while waiting for GitHub: end the read,
+            # ask GitHub (within its own deadline), then read again and save.
+            await db.rollback()
+            resolution = await resolve_github_username(
+                changes["github_username"],
+                github,
+                now=_now(),
+                limiter=_limiter(request),
+                user_key=str(user.user_id),
+                expected_user_id=confirm_id,
+            )
+            access = await _access(db, team_id, user)
+        saved = await save_own_intake(
+            db, access, changes, matrix=matrix, now=_now(), github=resolution
         )
+    except GitHubUsernameError as problem:
+        raise _http(IntakeError(problem.code, problem.message, field="github_username")) from None
     except IntakeError as problem:
         raise _http(problem) from None
     await db.commit()
-    return _my_intake_out(access, intake, matrix)
+    return _my_intake_out(access, saved.intake, matrix, saved)
+
+
+def _limiter(request: Request) -> RateLimiter | None:
+    """The sign-in rate limiter (Redis in clusters), reused for GitHub checks per person. A
+    bare local or test app without the auth runtime gets a per-process one."""
+    auth = getattr(request.app.state, "auth", None)
+    if auth is not None:
+        limiter: RateLimiter = auth.limiter
+        return limiter
+    fallback: RateLimiter | None = getattr(request.app.state, "intake_github_limiter", None)
+    if fallback is None:
+        fallback = request.app.state.intake_github_limiter = InMemoryRateLimiter()
+    return fallback
 
 
 @router.get(
@@ -197,6 +264,7 @@ async def read_team_intakes(team_id: uuid.UUID, user: CurrentUser, db: Db) -> Te
         team_id=team_id,
         viewer=access.viewer,
         needs_visible=show_needs,
+        team_open=team_is_open(access.team),
         members=members,
         counts=StatusCountsOut(
             complete=sum(m.status == IntakeStatus.COMPLETE for m in members),

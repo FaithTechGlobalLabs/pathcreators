@@ -14,10 +14,10 @@ Intake status of every member    own only    read        read                  n
 Project summary                  read        read/edit   read                  read
 ===============================  ==========  ==========  ====================  =========
 
-[1] Only while the team is open (pending or approved). On a team in any other status (for
-example ``rejected``, E05.S4) support needs are shown to the event's managers only; the member
-still sees their own. The data is kept, because the team can be approved again; it is purged
-when the event closes (E13).
+[1] While the team is open: pending, approved, or rejected (a rejected team fixes its intake
+and asks again, so for intake it behaves exactly like a pending one). Once the team is out of
+the event (``withdrawn``) support needs are shown to the event's managers only; the member
+still sees their own. The data is purged when the event closes (E13).
 
 Admins count as managers of every event. An event manager of the team's event who is also on
 the team gets the manager view (and still has their own intake). Anyone else gets
@@ -49,6 +49,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from pathcreators.domain import audit
 from pathcreators.domain.events.models import Event
 from pathcreators.domain.intake.devices import DeviceMatrix
+from pathcreators.domain.intake.github import (
+    GitHubNotice,
+    GitHubResolution,
+    GitHubState,
+    github_state,
+)
 from pathcreators.domain.intake.models import (
     NEEDS_MAX_LENGTH,
     PROJECT_SUMMARY_MAX_LENGTH,
@@ -79,9 +85,12 @@ def _not_found() -> IntakeError:
 
 log = structlog.get_logger(__name__)
 
-OPEN_TEAM_STATUSES = frozenset({TeamStatus.PENDING.value, TeamStatus.APPROVED.value})
-"""Statuses in which a team's intakes can change. Any other status (``withdrawn``, and
-``rejected`` from E05.S4) closes them: read-only for members, needs for managers only."""
+OPEN_TEAM_STATUSES = frozenset(
+    {TeamStatus.PENDING.value, TeamStatus.APPROVED.value, TeamStatus.REJECTED.value}
+)
+"""Statuses in which a team's intakes can change. ``rejected`` is open: the leader is told to
+fix the intake and ask again (E05.S4). Only ``withdrawn`` (and any future terminal status)
+closes them: read-only for members, needs for managers only."""
 
 MEMBERSHIP_FK = "fk_intakes_membership_id_memberships"
 
@@ -94,8 +103,8 @@ def _closed(access: TeamAccess) -> IntakeError:
     if not team_is_open(access.team):
         return IntakeError(
             "intake_closed",
-            f"Your team isn't taking part in {access.event.name} right now, so answers can't "
-            "change. If the team is approved again, you can change them until the event starts.",
+            f"Your team is no longer taking part in {access.event.name}, so answers can't "
+            "change. Ask your event manager if you think this is a mistake.",
         )
     return IntakeError(
         "intake_closed",
@@ -185,10 +194,11 @@ async def team_access(db: AsyncSession, team_id: uuid.UUID, user: Principal) -> 
 def missing_answers(intake: Intake | None, *, is_builder: bool, matrix: DeviceMatrix) -> list[str]:
     """The required answers still missing, by field name, in wizard order.
 
-    Skill level and at least one role for everyone; the device for builders (INT-01). A device
-    that has since left the matrix counts as missing for anyone, so the wizard sends the member
-    back to pick again (or, for a participant, to skip). Support needs are optional.
-    E05.S2 adds ``github_username`` for builders here (INT-02).
+    Skill level and at least one role for everyone; the device and a GitHub username for
+    builders (INT-01, INT-02). A device that has since left the matrix counts as missing for
+    anyone, so the wizard sends the member back to pick again (or, for a participant, to skip).
+    A username GitHub hasn't verified isn't missing (nobody is blocked by an outage), but it
+    needs attention: see ``needs_attention``. Support needs are optional.
     """
     missing: list[str] = []
     if intake is None or intake.skill_level is None:
@@ -198,7 +208,22 @@ def missing_answers(intake: Intake | None, *, is_builder: bool, matrix: DeviceMa
     device = None if intake is None else intake.device_os
     if (is_builder and device is None) or (device is not None and matrix.find(device) is None):
         missing.append("device_os")
+    if is_builder and (intake is None or intake.github_username is None):
+        missing.append("github_username")
     return missing
+
+
+def needs_attention(intake: Intake | None) -> list[str]:
+    """Answers that are given but should be looked at again, by field name. They don't block
+    anything; the wizard and the organisers flag them. Today: a GitHub username that isn't
+    verified (unchecked, or found by a background lookup and waiting for the member to confirm
+    it)."""
+    if intake is not None and github_state(intake) in (
+        GitHubState.UNCHECKED,
+        GitHubState.PENDING_CONFIRMATION,
+    ):
+        return ["github_username"]
+    return []
 
 
 def status_of(intake: Intake | None, *, is_builder: bool, matrix: DeviceMatrix) -> IntakeStatus:
@@ -208,6 +233,7 @@ def status_of(intake: Intake | None, *, is_builder: bool, matrix: DeviceMatrix) 
         intake.skill_level is not None
         or bool(intake.roles)
         or intake.device_os is not None
+        or intake.github_username is not None
         or bool(intake.needs)
     )
     return IntakeStatus.IN_PROGRESS if answered else IntakeStatus.NOT_STARTED
@@ -265,6 +291,21 @@ def check_changes(changes: dict[str, Any], matrix: DeviceMatrix) -> dict[str, An
     return clean
 
 
+def ensure_can_save(access: TeamAccess, now: datetime) -> None:
+    """Raise unless ``access`` may save their own intake now (checked again when saving)."""
+    if access.membership is None:
+        raise _not_found()
+    if not access.open(now):
+        raise _closed(access)
+
+
+@dataclass(frozen=True)
+class SavedIntake:
+    intake: Intake
+    github_notice: GitHubNotice | None = None
+    """Set when the GitHub username was saved without GitHub confirming it."""
+
+
 async def save_own_intake(
     db: AsyncSession,
     access: TeamAccess,
@@ -272,14 +313,22 @@ async def save_own_intake(
     *,
     matrix: DeviceMatrix,
     now: datetime,
-) -> Intake:
-    """Save some answers (save-as-you-go): only the fields in ``changes`` change. Does not
-    commit."""
-    if access.membership is None:
-        raise _not_found()
-    if not access.open(now):
-        raise _closed(access)
+    github: GitHubResolution | None = None,
+) -> SavedIntake:
+    """Save some answers (save-as-you-go): only the fields in ``changes`` change. A GitHub
+    username must already be resolved (``github.resolve_github_username``, called with no
+    transaction open): ``github`` is what to store for it. Does not commit."""
+    ensure_can_save(access, now)
+    assert access.membership is not None  # noqa: S101 - ensure_can_save checked it
     clean = check_changes(changes, matrix)
+    notice: GitHubNotice | None = None
+    if "github_username" in changes:
+        if github is None:  # pragma: no cover - the API always resolves it first
+            raise ValueError("resolve the GitHub username before saving it")
+        if github.verified_id is not None:
+            await _check_github_unclaimed(db, access, github.verified_id)
+        clean.update(github.values)
+        notice = github.notice
     values: dict[str, Any] = {"membership_id": access.membership.id, **clean}
     try:
         await db.execute(
@@ -306,7 +355,38 @@ async def save_own_intake(
     if intake is None:  # pragma: no cover - just written
         raise _not_found()
     await db.refresh(intake)
-    return intake
+    return SavedIntake(intake, notice)
+
+
+async def _check_github_unclaimed(db: AsyncSession, access: TeamAccess, github_id: int) -> None:
+    """One verified GitHub account per event: refuse it if another member of the event already
+    has it. An advisory lock on (event, account) for the rest of the transaction makes two
+    simultaneous claims take turns, so the second one sees the first."""
+    assert access.membership is not None  # noqa: S101 - checked by the caller
+    event_id = access.team.event_id
+    await db.execute(
+        select(func.pg_advisory_xact_lock(func.hashtext(f"intake-github:{event_id}:{github_id}")))
+    )
+    taken = (
+        await db.execute(
+            select(Intake.id)
+            .join(Membership, Membership.id == Intake.membership_id)
+            .where(
+                Membership.event_id == event_id,
+                Intake.github_user_id == github_id,
+                Intake.github_verified.is_(True),
+                Intake.membership_id != access.membership.id,
+            )
+            .limit(1)
+        )
+    ).first()
+    if taken is not None:
+        raise IntakeError(
+            "github_account_taken",
+            "That GitHub account is already on another member's intake for this event. Check "
+            "the username, or ask your event manager for help if it really is yours.",
+            field="github_username",
+        )
 
 
 # --- every member's intake (leader, managers) -------------------------------------------------

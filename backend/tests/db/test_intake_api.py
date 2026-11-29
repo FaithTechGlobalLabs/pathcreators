@@ -21,6 +21,7 @@ from pathcreators.db.settings import DatabaseSettings
 from pathcreators.domain.intake.devices import load_matrix
 from pathcreators.domain.users.roles import Role
 from pathcreators.domain.users.service import find_user_by_email, grant_role
+from pathcreators.integrations.github import InMemoryGitHubClient
 from tests.db._auth_support import AuthHarness, auth_harness
 from tests.db.test_teams_api import (
     People,
@@ -99,18 +100,19 @@ async def test_demo_member_fills_intake_over_two_sessions(
 ) -> None:
     _, team_id = await team_with_members(auth, people)
     me_url = f"/api/intake/teams/{team_id}/me"
+    auth.app.state.github = InMemoryGitHubClient(["daniel-dev"])
 
     # Session 1: Daniel (a builder) answers the first two steps, then stops.
     daniel = await people(DANIEL)
     fresh = await ok(daniel, "GET", me_url)
     assert fresh["status"] == "not_started"
-    assert fresh["missing"] == ["skill_level", "roles", "device_os"]
+    assert fresh["missing"] == ["skill_level", "roles", "device_os", "github_username"]
     assert fresh["is_builder"] is True
     assert fresh["editable"] is True
     await ok(daniel, "PATCH", me_url, {"skill_level": "some_experience"})
     after_two = await ok(daniel, "PATCH", me_url, {"roles": ["back_end", "design"]})
     assert after_two["status"] == "in_progress"
-    assert after_two["missing"] == ["device_os"]
+    assert after_two["missing"] == ["device_os", "github_username"]
     # Roles come back in a stable order, whatever order they were sent in.
     assert after_two["answers"]["roles"] == ["design", "back_end"]
 
@@ -120,7 +122,7 @@ async def test_demo_member_fills_intake_over_two_sessions(
         resumed = await ok(again, "GET", me_url)
         assert resumed["answers"]["skill_level"] == "some_experience"
         assert resumed["answers"]["roles"] == ["design", "back_end"]
-        assert resumed["missing"] == ["device_os"]
+        assert resumed["missing"] == ["device_os", "github_username"]
 
         # He picks a Chromebook: saved, and flagged with what to do next (D-12).
         flagged = await ok(again, "PATCH", me_url, {"device_os": "chromebook"})
@@ -128,6 +130,9 @@ async def test_demo_member_fills_intake_over_two_sessions(
         assert device["support"] == "unsupported"
         assert "Chromebook" in device["message"]
         assert "loan laptop" in device["message"]
+        # His GitHub username (E05.S2; the full story is in test_intake_github.py).
+        github = await ok(again, "PATCH", me_url, {"github_username": "daniel-dev"})
+        assert github["answers"]["github"]["verified"] is True
         done = await ok(again, "PATCH", me_url, {"needs": NEEDS})
         assert done["status"] == "complete"
         assert done["answers"]["needs"] == NEEDS
@@ -310,7 +315,7 @@ async def test_participants_do_not_need_a_device(auth: AuthHarness, people: Peop
     await ok(maya, "PATCH", f"/api/teams/{team_id}/members/{me}", {"is_builder": True})
     again = await ok(maya, "GET", url)
     assert again["status"] == "in_progress"
-    assert again["missing"] == ["device_os"]
+    assert again["missing"] == ["device_os", "github_username"]
 
 
 async def test_nothing_changes_once_the_event_starts(auth: AuthHarness, people: People) -> None:
@@ -467,29 +472,55 @@ async def test_saving_after_the_membership_went_away_is_not_found(
 
 
 async def _set_team_status(migrated_database_url: str, team_id: str, status: str) -> None:
-    """Give the team a status directly (E05.S4's approval flow is tested in its own file)."""
+    """Give the team a status directly (E05.S4's approval flow is tested in its own file).
+
+    ``withdrawn`` keeps the memberships here, unlike a real withdrawal (which removes everyone):
+    it stands in for any terminal status that closes intake with members still on the team."""
     from sqlalchemy.ext.asyncio import create_async_engine
 
     engine = create_async_engine(migrated_database_url)
     async with engine.begin() as conn:
         await conn.execute(
-            text("UPDATE teams SET status = :s WHERE id = :t"),
+            text(
+                "UPDATE teams SET status = CAST(:s AS varchar),"
+                " withdrawn_at = CASE WHEN CAST(:s AS varchar) = 'withdrawn' THEN now() END"
+                " WHERE id = :t"
+            ),
             {"s": status, "t": uuid.UUID(team_id)},
         )
     await engine.dispose()
 
 
-async def _restore_team_status_constraint(migrated_database_url: str) -> None:
-    """Put rejected teams back to pending (stands in for a re-approval)."""
-    from sqlalchemy.ext.asyncio import create_async_engine
+async def test_a_rejected_team_can_fix_its_intake_like_a_pending_one(
+    auth: AuthHarness, people: People, migrated_database_url: str
+) -> None:
+    # E05.S4's rejection email tells the leader to fix the intake and ask again.
+    event_id, team_id = await team_with_members(auth, people)
+    maya = await people(MAYA)
+    leader = await people(LEADER)
+    me_url = f"/api/intake/teams/{team_id}/me"
+    members_url = f"/api/intake/teams/{team_id}/members"
+    await ok(maya, "PATCH", me_url, {"skill_level": "never_built", "needs": NEEDS})
+    sam = await people(SAM)
+    await make_manager(auth, SAM, event_id)
 
-    engine = create_async_engine(migrated_database_url)
-    async with engine.begin() as conn:
-        await conn.execute(text("UPDATE teams SET status = 'pending' WHERE status = 'rejected'"))
-    await engine.dispose()
+    await _set_team_status(migrated_database_url, team_id, "rejected")
+    mine = await ok(maya, "GET", me_url)
+    assert mine["editable"] is True
+    assert mine["closed_because"] is None
+    fixed = await ok(maya, "PATCH", me_url, {"roles": ["design"]})
+    assert fixed["answers"]["roles"] == ["design"]
+    project = await ok(leader, "PUT", f"/api/intake/teams/{team_id}/project", {"summary": "An app"})
+    assert project["can_edit"] is True
+
+    # Needs are seen exactly as on a pending team: the leader and the managers.
+    seen = await ok(leader, "GET", members_url)
+    assert seen["needs_visible"] is True
+    assert by_name(seen)["Maya"]["answers"]["needs"] == NEEDS
+    assert by_name(await ok(sam, "GET", members_url))["Maya"]["answers"]["needs"] == NEEDS
 
 
-async def test_a_rejected_team_is_read_only_and_needs_go_to_managers_only(
+async def test_a_withdrawn_team_is_read_only_and_needs_go_to_managers_only(
     auth: AuthHarness, people: People, migrated_database_url: str
 ) -> None:
     event_id, team_id = await team_with_members(auth, people)
@@ -502,41 +533,32 @@ async def test_a_rejected_team_is_read_only_and_needs_go_to_managers_only(
     sam = await people(SAM)
     await make_manager(auth, SAM, event_id)
 
-    await _set_team_status(migrated_database_url, team_id, "rejected")
-    try:
-        # Members can read their answers, needs included, but not change them.
-        mine = await ok(maya, "GET", me_url)
-        assert mine["editable"] is False
-        assert mine["closed_because"] == "team_not_open"
-        assert mine["answers"]["needs"] == NEEDS
-        closed = await send(maya, "PATCH", me_url, {"roles": ["design"]})
-        assert "isn't taking part" in problem(closed, 409, "intake_closed")
-        project = await send(
-            leader, "PUT", f"/api/intake/teams/{team_id}/project", {"summary": "x"}
-        )
-        problem(project, 409, "intake_closed")
+    await _set_team_status(migrated_database_url, team_id, "withdrawn")
+    # Members can read their answers, needs included, but not change them.
+    mine = await ok(maya, "GET", me_url)
+    assert mine["editable"] is False
+    assert mine["closed_because"] == "team_not_open"
+    assert mine["answers"]["needs"] == NEEDS
+    closed = await send(maya, "PATCH", me_url, {"roles": ["design"]})
+    assert "no longer taking part" in problem(closed, 409, "intake_closed")
+    project = await send(leader, "PUT", f"/api/intake/teams/{team_id}/project", {"summary": "x"})
+    problem(project, 409, "intake_closed")
 
-        # The leader still sees statuses, but not Maya's needs.
-        seen = await send(leader, "GET", members_url)
-        assert seen.status_code == 200
-        assert NEEDS not in seen.text
-        body = seen.json()
-        assert body["needs_visible"] is False
-        row = by_name(body)["Maya"]
-        assert row["answers"]["needs"] is None
-        assert row["answers"]["needs_hidden"] is True
-        assert row["answers"]["skill_level"] == "never_built"
+    # The leader still sees statuses, but not Maya's needs.
+    seen = await send(leader, "GET", members_url)
+    assert seen.status_code == 200
+    assert NEEDS not in seen.text
+    body = seen.json()
+    assert body["needs_visible"] is False
+    row = by_name(body)["Maya"]
+    assert row["answers"]["needs"] is None
+    assert row["answers"]["needs_hidden"] is True
+    assert row["answers"]["skill_level"] == "never_built"
 
-        # The event's managers still do, and the data is kept for a re-approval.
-        managed = await ok(sam, "GET", members_url)
-        assert managed["needs_visible"] is True
-        assert by_name(managed)["Maya"]["answers"]["needs"] == NEEDS
-    finally:
-        await _restore_team_status_constraint(migrated_database_url)
-
-    # Approved again (back to pending here): editable, and the leader sees needs again.
-    assert (await ok(maya, "GET", me_url))["editable"] is True
-    assert by_name(await ok(leader, "GET", members_url))["Maya"]["answers"]["needs"] == NEEDS
+    # The event's managers still do.
+    managed = await ok(sam, "GET", members_url)
+    assert managed["needs_visible"] is True
+    assert by_name(managed)["Maya"]["answers"]["needs"] == NEEDS
 
 
 async def test_an_event_manager_on_the_team_gets_the_manager_view(

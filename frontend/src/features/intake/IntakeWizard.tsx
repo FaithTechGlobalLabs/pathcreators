@@ -8,6 +8,7 @@ import { Progress } from '../../components/ui/progress'
 import { formatWhen, linkClass } from '../teams/format'
 import { errorMessage, useMyIntake, useProject, type MyIntake } from './api'
 import { DeviceFlag } from './DeviceFlag'
+import { GitHubAvatar, GitHubStep } from './GitHubStep'
 import { MISSING_LABELS, roleLabels, skillLabel } from './labels'
 import {
   DeviceStep,
@@ -23,6 +24,7 @@ const STEP_COMPONENTS: Record<Exclude<StepId, 'review'>, ComponentType<StepProps
   skill: SkillStep,
   roles: RolesStep,
   device: DeviceStep,
+  github: GitHubStep,
   needs: NeedsStep,
   project: ProjectStep,
 }
@@ -168,7 +170,7 @@ function Wizard({ teamId, intake, back }: { teamId: string; intake: MyIntake; ba
   )
 }
 
-/** Why the answers can't change: the event started, or the team isn't taking part now. */
+/** Why the answers can't change: the event started, or the team withdrew. */
 function ClosedNotice({ intake }: { intake: MyIntake }) {
   const started = intake.closed_because !== 'team_not_open'
   return (
@@ -176,13 +178,13 @@ function ClosedNotice({ intake }: { intake: MyIntake }) {
       <AlertTitle>
         {started
           ? `${intake.event_name} has started, so your answers can’t change.`
-          : `Your team isn’t taking part in ${intake.event_name} right now, so your answers can’t change.`}
+          : `Your team is no longer taking part in ${intake.event_name}, so your answers can’t change.`}
       </AlertTitle>
       <AlertDescription>
         <p>
           {started
             ? 'Ask your event manager if something needs fixing.'
-            : 'If your team is approved again, you can change them until the event starts.'}
+            : 'Ask your event manager if you think this is a mistake.'}
         </p>
       </AlertDescription>
     </Alert>
@@ -204,7 +206,9 @@ function Review({
   const project = useProject(teamId, intake.is_leader)
   const { answers } = intake
   const missing = intake.missing.map((field) => MISSING_LABELS[field] ?? field)
-  const rows: { step: StepId; label: string; value: string }[] = [
+  const attention = intake.attention.map((field) => MISSING_LABELS[field] ?? field)
+  const github = answers.github
+  const rows: { step: StepId; label: string; value: string; media?: ReactNode }[] = [
     {
       step: 'skill',
       label: 'Your experience',
@@ -219,6 +223,20 @@ function Review({
       step: 'device',
       label: 'Your laptop',
       value: answers.device?.label ?? (intake.is_builder ? 'Not answered yet' : 'Skipped'),
+    },
+    {
+      step: 'github',
+      label: 'Your GitHub username',
+      value: github
+        ? github.verified
+          ? github.username
+          : github.state === 'pending_confirmation'
+            ? `${github.username} (please confirm it’s yours)`
+            : `${github.username} (not checked with GitHub yet)`
+        : intake.is_builder
+          ? 'Not answered yet'
+          : 'Skipped',
+      media: github ? <GitHubAvatar account={github} size={32} /> : undefined,
     },
     { step: 'needs', label: 'Anything we should know', value: answers.needs ?? 'Nothing added' },
   ]
@@ -252,13 +270,26 @@ function Review({
           </AlertDescription>
         </Alert>
       )}
+      {attention.length > 0 && (
+        <Alert variant="info">
+          <AlertTitle>Worth another look: {attention.join(', ')}.</AlertTitle>
+          {intake.editable && (
+            <AlertDescription>
+              <p>It’s saved and doesn’t hold anything up. Open the step to check it with GitHub.</p>
+            </AlertDescription>
+          )}
+        </Alert>
+      )}
       <DeviceFlag device={answers.device} isBuilder={intake.is_builder} />
       <dl className="grid gap-3">
         {rows.map((row) => (
           <div key={row.step} className="grid gap-1 rounded-lg border bg-card p-4">
             <dt className="text-sm font-medium text-muted-foreground">{row.label}</dt>
             <dd className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-              <span className="break-words whitespace-pre-line">{row.value}</span>
+              <span className="flex items-center gap-2">
+                {row.media}
+                <span className="break-words whitespace-pre-line">{row.value}</span>
+              </span>
               {intake.editable && (
                 <Button
                   variant="outline"

@@ -666,6 +666,7 @@ export interface components {
          */
         AnswersOut: {
             device: components["schemas"]["DeviceOptionOut"] | null;
+            github?: components["schemas"]["GitHubAccountOut"] | null;
             /** Needs */
             needs: string | null;
             /**
@@ -1206,6 +1207,40 @@ export interface components {
             /** Teams */
             teams: components["schemas"]["EventTeamOut"][];
         };
+        /**
+         * GitHubAccountOut
+         * @description The member's GitHub account (INT-02).
+         */
+        GitHubAccountOut: {
+            /** Avatar Url */
+            avatar_url: string | null;
+            /** Checked At */
+            checked_at: string | null;
+            state: components["schemas"]["GitHubState"];
+            /**
+             * User Id
+             * @description GitHub's stable user id: the confirmed account when `verified`, a candidate waiting for the member's confirmation when `pending_confirmation`, null when unchecked
+             */
+            user_id: number | null;
+            /** Username */
+            username: string;
+            /**
+             * Verified
+             * @description The member saved it and GitHub confirmed the account then. Only verified accounts are ever invited to a team repository (E07.S2)
+             */
+            verified: boolean;
+        };
+        /**
+         * GitHubNoticeCode
+         * @description Why a username was saved without being checked.
+         * @enum {string}
+         */
+        GitHubNoticeCode: "github_busy" | "github_unreachable" | "github_check_limit";
+        /**
+         * GitHubState
+         * @enum {string}
+         */
+        GitHubState: "verified" | "unchecked" | "pending_confirmation";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1231,6 +1266,16 @@ export interface components {
         IntakePatch: {
             /** Device Os */
             device_os?: string | null;
+            /**
+             * Github Confirm User Id
+             * @description With `github_username`: the account id the member just confirmed ("Is this you?"). Refused with `github_account_changed` if the name now belongs to another account
+             */
+            github_confirm_user_id?: number | null;
+            /**
+             * Github Username
+             * @description A GitHub username (``@name`` and a github.com profile address work too). Checked with GitHub before it is saved: `github_username_invalid` or `github_username_not_found` if it can't be. Empty or null removes it
+             */
+            github_username?: string | null;
             /**
              * Needs
              * @description Up to 1000 characters (checked by the service, which answers `needs_too_long` with plain words)
@@ -1372,6 +1417,8 @@ export interface components {
         /** MemberIntakeOut */
         MemberIntakeOut: {
             answers: components["schemas"]["AnswersOut"];
+            /** Attention */
+            attention: string[];
             /** Display Name */
             display_name: string;
             /** Is Builder */
@@ -1433,6 +1480,11 @@ export interface components {
         MyIntakeOut: {
             answers: components["schemas"]["AnswersOut"];
             /**
+             * Attention
+             * @description Answers given but worth another look (not blocking), by field name: a GitHub username that isn't verified
+             */
+            attention: string[];
+            /**
              * Closed Because
              * @description Why answers can't change, when `editable` is false
              */
@@ -1451,6 +1503,8 @@ export interface components {
             event_starts_at: string;
             /** Event Timezone */
             event_timezone: string;
+            /** @description Only in the answer to a save: the GitHub username was saved but GitHub couldn't check it (busy or unreachable) */
+            github_notice?: components["schemas"]["NoticeOut"] | null;
             /** Is Builder */
             is_builder: boolean;
             /** Is Leader */
@@ -1470,6 +1524,15 @@ export interface components {
             team_name: string;
             /** @description `manager` if you also manage this event: you may see everyone's intake */
             viewer: components["schemas"]["Viewer"];
+        };
+        /**
+         * NoticeOut
+         * @description Something the member should know about what was just saved.
+         */
+        NoticeOut: {
+            code: components["schemas"]["GitHubNoticeCode"];
+            /** Message */
+            message: string;
         };
         /**
          * OpenEventOut
@@ -1675,7 +1738,7 @@ export interface components {
             members: components["schemas"]["MemberIntakeOut"][];
             /**
              * Needs Visible
-             * @description False for the leader while the team isn't pending or approved: support needs are then for the event's managers only
+             * @description False for the leader once the team is no longer taking part (withdrawn): support needs are then for the event's managers only
              */
             needs_visible: boolean;
             /**
@@ -1683,6 +1746,11 @@ export interface components {
              * Format: uuid
              */
             team_id: string;
+            /**
+             * Team Open
+             * @description The team is taking part (pending, approved or rejected)
+             */
+            team_open: boolean;
             viewer: components["schemas"]["Viewer"];
         };
         /** TeamOut */

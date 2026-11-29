@@ -1,0 +1,34 @@
+"""The errors callers act on. None of them carries a token or a response body."""
+
+from __future__ import annotations
+
+
+class GitHubError(Exception):
+    """Any GitHub failure the caller should surface (last error on the console, PROV-02)."""
+
+    status: int | None = None
+    """GitHub's HTTP status, when it answered with one."""
+
+
+class GitHubUnavailableError(GitHubError):
+    """GitHub couldn't give an answer right now: unreachable, too slow, a server error, or the
+    App isn't set up on this server. Nothing is wrong with what was asked: try again later."""
+
+
+class RateLimitError(GitHubUnavailableError):
+    """Primary or secondary rate limit: retry after ``retry_after`` seconds."""
+
+    def __init__(self, retry_after: float, *, secondary: bool) -> None:
+        kind = "secondary" if secondary else "primary"
+        super().__init__(f"GitHub {kind} rate limit; retry in {retry_after:.0f}s")
+        self.retry_after = retry_after
+        self.secondary = secondary
+
+
+class PermissionMissingError(GitHubError):
+    """The App's installation lacks a permission ("Resource not accessible by integration")."""
+
+
+class GitHubConfigError(ValueError):
+    """The GitHub settings are unsafe or incomplete for this environment. The API refuses to
+    start."""

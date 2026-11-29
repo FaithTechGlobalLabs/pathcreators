@@ -138,6 +138,33 @@ PATHCREATORS_TEST_DATABASE_URL=postgresql+asyncpg://user:<password>@127.0.0.1:58
 
 A uniquely named database is created and dropped for the run.
 
+## GitHub (fake, never the real one)
+
+Locally there is no GitHub App, so the API answers GitHub questions (the intake's username
+check) from an **in-memory fake**: it knows the usernames in `PATHCREATORS_GITHUB_FAKE_USERS`
+(default `octocat`), and any other name "doesn't exist". For example
+`PATHCREATORS_GITHUB_FAKE_USERS=octocat,maya-builds just up`.
+
+To run the **real client** against a stand-in, start the fake GitHub server from `backend/`:
+
+```sh
+cd backend
+uv run python -m tests.fakes.github --port 59330 --users octocat,maya-builds
+```
+
+It generates an App key and webhook secret for that run, writes them to
+`.run/fakegithub/secrets/` (never `.secrets/`), and prints the three variables to export
+before starting the API (`PATHCREATORS_GITHUB_API_URL`, `PATHCREATORS_GITHUB_ORG`,
+`PATHCREATORS_SECRETS_DIR`). Test controls, on the same port:
+
+- add a person: `curl -X POST http://127.0.0.1:59330/_fake/users -d '{"login": "daniel-dev"}'`
+- rename one (the id stays): `curl -X POST http://127.0.0.1:59330/_fake/users/daniel-dev/rename -d '{"new_login": "daniel-makes"}'`
+- simulate an outage: `curl -X POST http://127.0.0.1:59330/_fake/faults -d '{"kind": "server_error", "path_prefix": "/users/", "count": 5}'` (`kind` can also be `primary` or `secondary` for rate limits)
+
+Backend tests start the same server on a free port with
+`tests.fakes.github.running_fake_github()`. Staging and production refuse the fake mode and
+plain-http GitHub URLs; see `backend/src/pathcreators/integrations/github/settings.py`.
+
 ## Running several stacks on one machine
 
 Each git worktree has its own `.secrets/` and run directory. To run a second stack next to the default one, give it its own compose project name and ports:
