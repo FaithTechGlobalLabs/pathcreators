@@ -204,6 +204,37 @@ and fail, so the token is projected here instead, at the path client libraries r
 {{- end }}
 {{- end }}
 
+{{/* The AI gateway's draining and connection settings (E14.S2). */}}
+{{- define "pathcreators.gatewayEnv" -}}
+{{- $g := .Values.gateway }}
+- name: PATHCREATORS_GATEWAY_DRAIN_PROPAGATION_SECONDS
+  value: {{ $g.drain.propagationSeconds | quote }}
+- name: PATHCREATORS_GATEWAY_DRAIN_SECONDS
+  value: {{ $g.drain.seconds | quote }}
+- name: PATHCREATORS_GATEWAY_DRAIN_CUTOFF_SECONDS
+  value: {{ $g.drain.cutoffSeconds | quote }}
+- name: PATHCREATORS_GATEWAY_KEEP_ALIVE_SECONDS
+  value: {{ $g.keepAliveSeconds | quote }}
+{{- with $g.accessCacheSeconds }}
+- name: PATHCREATORS_BUILDER_TOKEN_CACHE_SECONDS
+  value: {{ . | quote }}
+{{- end }}
+{{- with $g.databasePoolSize }}
+- name: PATHCREATORS_DATABASE_POOL_SIZE
+  value: {{ . | quote }}
+{{- end }}
+- name: PATHCREATORS_GATEWAY_UPSTREAM_MAX_CONNECTIONS
+  value: {{ $g.upstream.maxConnections | quote }}
+- name: PATHCREATORS_GATEWAY_UPSTREAM_MAX_KEEPALIVE_CONNECTIONS
+  value: {{ $g.upstream.maxKeepaliveConnections | quote }}
+- name: PATHCREATORS_GATEWAY_UPSTREAM_KEEPALIVE_EXPIRY_SECONDS
+  value: {{ $g.upstream.keepaliveExpirySeconds | quote }}
+{{- range $key, $value := $g.extraEnv }}
+- name: {{ $key }}
+  value: {{ $value | quote }}
+{{- end }}
+{{- end }}
+
 {{/* Metrics and error reporting (E14.S3). The DSN is the secret file sentry_dsn; without it
 Sentry stays off. */}}
 {{- define "pathcreators.observabilityEnv" -}}

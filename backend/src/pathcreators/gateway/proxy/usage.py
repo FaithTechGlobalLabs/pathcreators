@@ -27,7 +27,8 @@ class UsageRecord:
     status: int = 0
     outcome: str = ""
     """ok, denied:<code>, refused:<code>, upstream_error, truncated, upstream_dropped,
-    client_disconnected, no_upstream, internal_error."""
+    client_disconnected, drained (cut at the end of a shutdown drain), no_upstream,
+    internal_error."""
     requested_model: str = ""
     served_model: str = ""
     upstream: str = ""

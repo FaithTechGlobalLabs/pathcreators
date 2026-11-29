@@ -91,6 +91,20 @@ routes:
   gatewaySubdomain: gateway
   # Long streaming (SSE) responses.
   gatewayTimeout: 900s
+  # Envoy closes connections to gateway pods idle this long (below gateway.keepAliveSeconds).
+  gatewayIdleTimeout: 60s
+  # Envoy retries a request only when it never reached a gateway pod (connect failure, a
+  # connection reset before the request was sent, a refused stream): safe for POSTs, and it
+  # hides a pod that just stopped listening during a rolling restart.
+  gatewayRetries: 2
+  # Envoy's circuit breakers towards the gateway pods. Envoy's default is 1024 connections and
+  # 1024 parallel requests per backend: every SSE stream holds one of each for its whole
+  # length, so two D-04 medium events (~1,200 concurrent streams) queued new requests behind
+  # finishing ones for up to minutes (E14.S2 load test). The gateway's own quotas limit load.
+  gatewayCircuitBreaker:
+    maxConnections: 20000
+    maxParallelRequests: 20000
+    maxPendingRequests: 20000
   # Largest request body the AI gateway accepts (bigger requests get 413 at the edge).
   gatewayMaxRequestBody: 32Mi
   hsts: max-age=31536000; includeSubDomains
@@ -192,15 +206,74 @@ api:
 
 gateway:
   enabled: true
-  # The gateway is on the builders' hot path: at least 2 replicas (NFR-05).
+  # The gateway is on the builders' hot path: at least 2 replicas (NFR-05), spread across
+  # nodes, with a PodDisruptionBudget (maxUnavailable 1) so a node drain takes one at a time.
+  # The chart refuses fewer than 2 in staging and production.
   replicas: 2
   port: 8000
-  args: [gateway]
+  # The draining server (pathcreators.gateway.proxy.serve, E14.S2) instead of the plain
+  # uvicorn command line (docker/entrypoint.sh passes unknown roles through with exec).
+  args: [python, -m, pathcreators.gateway.proxy.serve]
   livenessPath: /healthz
-  readinessPath: /healthz
+  # /readyz answers 503 from the moment SIGTERM arrives (draining), so the pod leaves the
+  # Service's endpoints even before the kubelet marks it terminating everywhere.
+  readinessPath: /readyz
+  readinessPeriodSeconds: 2
+  # Graceful draining on SIGTERM (backend/src/pathcreators/gateway/proxy/drain.py):
+  #   1. /readyz fails; the pod keeps answering for propagationSeconds while every Envoy
+  #      proxy drops it, then stops accepting connections;
+  #   2. in-flight requests and SSE streams finish, up to `seconds` after SIGTERM;
+  #   3. streams still open then end with a retryable overloaded_error event (Claude Code
+  #      retries on another replica) and settle their quota lease within cutoffSeconds.
+  # Then uvicorn closes what is left (5 s backstop), cancelled requests get 10 s for their
+  # usage record and lease, and the lifespan shutdown (budget 15 s) flushes usage records.
+  # So terminationGracePeriodSeconds must exceed seconds + cutoffSeconds + 31; the chart
+  # refuses anything shorter. No preStop hook: the propagation delay is in the process,
+  # which sees SIGTERM at once.
+  drain:
+    propagationSeconds: 5
+    seconds: 180
+    cutoffSeconds: 15
+  terminationGracePeriodSeconds: 240
+  # How long each replica keeps a builder token's access answers (token, builder, team,
+  # window: PATHCREATORS_BUILDER_TOKEN_CACHE_SECONDS, app default 10 s). Manager actions
+  # (close early, extend, suspend, team changes) reach every replica at once through the Redis
+  # invalidation channel (E06.S4). Only this bound applies to a missed message and to the
+  # token revocations that publish nothing yet: `creator logout`, an organiser signing a
+  # builder out, `python -m pathcreators.security.device revoke`, and tokens replaced at the
+  # per-builder limit. The requirement is "within 1 minute" (EVT-03, GW-08). At 10 s the
+  # per-replica caches missed on almost every request at event scale, putting the database on
+  # the hot path: p95 added latency 109-117 ms and the Postgres stand-in OOM-killed with 8
+  # replicas; longer caches brought it down (E14.S2, docs/engineering/gateway-load-test.md).
+  accessCacheSeconds: 45
+  # Database connections each replica keeps (PATHCREATORS_DATABASE_POOL_SIZE; SQLAlchemy may
+  # open 10 more under a burst). null = the app default (5). Replicas x (pool + 10) must fit
+  # the database's connection limit, twice over during a rolling restart (E14.S2: 6 replicas
+  # at 5 OOM-killed the 512 MiB Postgres stand-in).
+  databasePoolSize: null
+  # Idle keep-alive of connections from Envoy; longer than routes.gatewayIdleTimeout so the
+  # proxy closes idle connections first (no request races a close).
+  keepAliveSeconds: 75
+  # Upstream connection pool of each replica (E14.S2 tuning). Idle connections to the API are
+  # kept for keepaliveExpirySeconds so a builder's next turn skips a new TLS handshake.
+  upstream:
+    maxConnections: 1000
+    maxKeepaliveConnections: 500
+    keepaliveExpirySeconds: 30
+  # Sized from the E14.S2 load test (docs/engineering/gateway-load-test.md): two overlapping
+  # D-04 medium events at their busiest (600 builders, ~1,200 concurrent streams) took about
+  # 3 CPU of gateway in all (0.75 per replica on 4, 0.5 on 6) and 245 MiB per replica. One
+  # process can't use more than one CPU and its tail latency grows well before that (p95
+  # added 77-130 ms at 0.75), so plan half a CPU per replica: about 3 replicas per event at
+  # its busiest. No CPU limit, so a burst is never throttled.
   resources:
-    requests: { cpu: 200m, memory: 256Mi }
-    limits: { memory: 768Mi }
+    requests: { cpu: 500m, memory: 384Mi }
+    limits: { memory: 1Gi }
+  # Extra environment, volumes and mounts for the gateway container only (e.g. a private CA
+  # for an approved Anthropic-compatible proxy; the load test's mock upstream).
+  extraEnv: {}
+  extraVolumes: []
+  extraVolumeMounts: []
 
 # The Procrastinate worker (E05.S3): every background job, outbox dispatch, and the
 # provisioning orchestrator. With it enabled the API hands outbox dispatch to it.

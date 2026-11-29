@@ -1,0 +1,72 @@
+# Two mock Anthropic upstreams (mock_upstream.py) for the gateway load test, in the load test's
+# own namespace. Rendered by run.sh (string.Template: $NAMESPACE, $BACKEND_IMAGE, $NAME).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: $NAME
+  namespace: $NAMESPACE
+  labels: { app: pc-e14s2-mock, mock: $NAME }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: pc-e14s2-mock, mock: $NAME }
+  template:
+    metadata:
+      labels: { app: pc-e14s2-mock, mock: $NAME }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: mock
+          image: $BACKEND_IMAGE
+          args:
+            - uvicorn
+            - --app-dir=/mock
+            - mock_upstream:app
+            - --host=0.0.0.0
+            - --port=8443
+            - --workers=6
+            - --ssl-keyfile=/tls/tls.key
+            - --ssl-certfile=/tls/tls.crt
+            - --timeout-keep-alive=120
+            - --no-access-log
+          env:
+            - { name: MOCK_NAME, value: $NAME }
+            - { name: MOCK_API_KEY_FILE, value: /tls/api_key }
+            - { name: MOCK_FAULT_FILE, value: /tmp/mock-fault }
+          ports:
+            - { name: https, containerPort: 8443 }
+          readinessProbe:
+            httpGet: { path: /healthz, port: https, scheme: HTTPS }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 500m, memory: 256Mi }
+            limits: { cpu: "4", memory: 2Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: code, mountPath: /mock, readOnly: true }
+            - { name: tls, mountPath: /tls, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: code
+          configMap: { name: pc-e14s2-mock-code }
+        - name: tls
+          secret: { secretName: pc-e14s2-mock-tls }
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: $NAME
+  namespace: $NAMESPACE
+spec:
+  selector: { app: pc-e14s2-mock, mock: $NAME }
+  ports:
+    - { name: https, port: 8443, targetPort: https }

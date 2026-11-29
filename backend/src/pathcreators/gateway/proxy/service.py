@@ -14,6 +14,8 @@ Code CLI through this path: streaming, tool use, a 286 s session, mid-stream fai
   event (``overloaded_error``: Claude Code retries, and the retry lands on a healthy
   upstream) and the upstream's circuit opens.
 * Only metadata is recorded (``usage.py``, GW-10). See ``privacy.py``.
+* On SIGTERM, streams run to their end, up to the drain bound; one still open then ends
+  with a retryable ``overloaded_error`` event and settles its quota lease (``drain.py``).
 """
 
 from __future__ import annotations
@@ -55,6 +57,7 @@ from pathcreators.gateway.proxy.body import (
     read_limited,
     safe_model_name,
 )
+from pathcreators.gateway.proxy.drain import Drain, StreamDrainedError, current
 from pathcreators.gateway.proxy.errors import (
     GATEWAY_MESSAGES,
     GatewayError,
@@ -174,6 +177,7 @@ class ProxyService:
         dispatch_rounds: int = 3,
         quota_hooks: InFlightHooks | None = None,
         lease_renew_seconds: float = 30.0,
+        drain: Drain | None = None,
     ) -> None:
         self.access = access
         self.upstreams = upstreams
@@ -183,6 +187,7 @@ class ProxyService:
         self.dispatch_rounds = dispatch_rounds
         self.quota_hooks = quota_hooks
         self.lease_renew_seconds = lease_renew_seconds
+        self.drain = drain or current()  # the process's drain when serve.py installed one
 
     async def _hook(self, call: Awaitable[None], what: str) -> None:
         """A quota hook is advisory: bounded in time, and its failure never fails the request."""
@@ -487,9 +492,14 @@ class ProxyService:
         first_byte = True
         error_event: bytes | None = None
         m.active_streams.labels(gateway=GATEWAY).inc()
+        chunks = aiter(result.response.body)
         try:
             aligner = SSEAligner()
-            async for chunk in result.response.body:
+            while True:
+                try:
+                    chunk = await self.drain.next_chunk(chunks)
+                except StopAsyncIteration:
+                    break
                 complete = aligner.feed(chunk)  # whole events only (see providers/sse.py)
                 if not complete:
                     continue
@@ -518,6 +528,11 @@ class ProxyService:
             else:
                 usage.outcome, usage.complete = "ok", True
                 await pool.mark_success(name)
+        except StreamDrainedError:
+            # The gateway is shutting down and the drain bound passed: not the upstream's
+            # fault (no circuit opens). Claude Code retries on a ready replica.
+            usage.outcome = "drained"
+            error_event = stream_error_event(GATEWAY_MESSAGES["gateway_restarting"])
         except UpstreamStreamError:
             usage.outcome = "truncated"
             await pool.mark_failure(name, "truncated stream")

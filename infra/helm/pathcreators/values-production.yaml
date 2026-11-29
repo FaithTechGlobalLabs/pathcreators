@@ -23,6 +23,9 @@ networkPolicy:
 api:
   replicas: 2
 gateway:
-  replicas: 3
+  # Two overlapping D-04 medium events: about 6 replicas at half a CPU each (E14.S2). Their
+  # database connections (up to 15 each, twice that in a restart) need the managed database's
+  # connection pool (PgBouncer); see docs/engineering/gateway-load-test.md.
+  replicas: 6
 web:
   replicas: 2

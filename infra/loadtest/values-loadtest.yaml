@@ -1,0 +1,39 @@
+# Overlay for the platform chart while the gateway load test runs on local staging (E14.S2).
+# run.sh applies it on top of values-local-staging.yaml with the release's current image, and
+# `down` re-applies the chart without it (never a rollback). The gateway trusts the mock
+# upstreams' private CA and may reach them; run.sh also sets gateway.replicas for the test.
+# The orchestrator is not touched: seed.py gives each seeded team a placeholder environment.
+gateway:
+  extraEnv:
+    # The mocks stand in for api.anthropic.com: an "approved Anthropic-compatible host".
+    PATHCREATORS_GATEWAY_ANTHROPIC_API_HOSTS: "api.anthropic.com,pc-e14s2-mock-a.pc-e14s2-loadtest.svc,pc-e14s2-mock-b.pc-e14s2-loadtest.svc"
+    PATHCREATORS_GATEWAY_UPSTREAM_TRUST_ENV: "true"
+    SSL_CERT_FILE: /run/loadtest-ca/ca.crt
+  extraVolumes:
+    - name: loadtest-ca
+      configMap: { name: pc-e14s2-loadtest-ca }
+  extraVolumeMounts:
+    - { name: loadtest-ca, mountPath: /run/loadtest-ca, readOnly: true }
+networkPolicy:
+  egress:
+    extraRules:
+      # From values-local-staging.yaml (a list is replaced, not merged).
+      - to:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: monitoring
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: ops-stub
+        ports:
+          - { protocol: TCP, port: 8080 }
+      # The mock upstreams.
+      - to:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: pc-e14s2-loadtest
+            podSelector:
+              matchLabels:
+                app: pc-e14s2-mock
+        ports:
+          - { protocol: TCP, port: 8443 }

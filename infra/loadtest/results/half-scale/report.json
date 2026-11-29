@@ -1,0 +1,1 @@
+{"usage_outcomes": {"greedy:ok": 943, "long:drained": 12, "long:ok": 119, "normal:ok": 15401}, "drained_records": {"count": 12, "cost_micros": 568596}, "leases_in_flight": {"normal": 0, "greedy": 0, "long": 0}}

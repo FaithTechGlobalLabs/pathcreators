@@ -23,3 +23,9 @@ api:
   replicas: 1
 web:
   replicas: 1
+# A rolling update adds one gateway pod before removing one: on the 2 x s-2vcpu-4gb system
+# pool the surge pod must fit next to everything else, so staging requests less than
+# production's 500m per replica (E14.S2 sizing; staging carries no event load).
+gateway:
+  resources:
+    requests: { cpu: 250m, memory: 256Mi }

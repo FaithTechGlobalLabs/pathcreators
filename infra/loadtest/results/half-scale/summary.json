@@ -1,0 +1,96 @@
+{
+  "scale": 0.5,
+  "events": 2,
+  "teams_per_event": 50,
+  "builders_seeded": 600,
+  "normal_loops": 600,
+  "normal_loops_at_full_scale": 1200,
+  "long_loops": 12,
+  "greedy_loops": 40,
+  "direct_loops": 20,
+  "duration": {
+    "ramp": "1m",
+    "steady": "5m"
+  },
+  "streams": {
+    "normal": {
+      "ok": 15401,
+      "dropped": 0,
+      "retryable": 0,
+      "quota_limited": 0
+    },
+    "long": {
+      "ok": 119,
+      "dropped": 0,
+      "retryable": 12,
+      "quota_limited": 0
+    },
+    "greedy": {
+      "ok": 943,
+      "dropped": 0,
+      "retryable": 0,
+      "quota_limited": 29634
+    },
+    "direct": {
+      "ok": 581,
+      "dropped": 0,
+      "retryable": 0,
+      "quota_limited": 0
+    }
+  },
+  "ttfb_overhead_ms": {
+    "gateway": {
+      "p50": 9,
+      "p95": 26,
+      "p99": 141
+    },
+    "direct": {
+      "p50": 2,
+      "p95": 3,
+      "p99": 6.000000000000227
+    }
+  },
+  "chunk_delay_ms": {
+    "gateway": {
+      "p50": -0.241943359375,
+      "p95": 0.846923828125,
+      "p99": 17.27515136718722
+    },
+    "direct": {
+      "p50": -0.4208984375,
+      "p95": 0.0029296875,
+      "p99": 0.052001953125
+    }
+  },
+  "per_event_p95_ms": {
+    "e1": {
+      "ttfb_overhead": 24,
+      "chunk_delay": 0.8369140625
+    },
+    "e2": {
+      "ttfb_overhead": 28,
+      "chunk_delay": 0.85693359375
+    }
+  },
+  "count_tokens_ms": {
+    "p50": 9.858404,
+    "p95": 22.979853000000006
+  },
+  "fairness": {
+    "normal_teams_reporting": 100,
+    "served_share_min": 1,
+    "teams_with_refusals": 0,
+    "quota_refusals_normal": 0,
+    "team_ttfb_overhead_p95_ms": {
+      "min": 17.19999999999999,
+      "max": 86.19999999999982
+    }
+  },
+  "thresholds_passed": true,
+  "added_by_gateway_ms": {
+    "ttfb_p50": 7,
+    "ttfb_p95": 23,
+    "chunk_p50": 0.178955078125,
+    "chunk_p95": 0.843994140625
+  }
+}

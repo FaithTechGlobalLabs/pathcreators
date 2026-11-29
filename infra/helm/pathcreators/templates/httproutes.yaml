@@ -88,4 +88,22 @@ spec:
       name: {{ .Release.Name }}-gateway
   requestBuffer:
     limit: {{ .Values.routes.gatewayMaxRequestBody }}
+  # Idle connections to gateway pods close on Envoy's side first (gateway.keepAliveSeconds
+  # is longer), so no request is sent on a connection the pod is closing.
+  timeout:
+    http:
+      connectionIdleTimeout: {{ .Values.routes.gatewayIdleTimeout }}
+  {{- with .Values.routes.gatewayCircuitBreaker }}
+  # Every stream holds a connection and a request for minutes: Envoy's 1024 defaults queue
+  # requests at event scale (values.yaml).
+  circuitBreaker:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- if .Values.routes.gatewayRetries }}
+  # Only failures where the request never reached a pod: safe to repeat for a POST.
+  retry:
+    numRetries: {{ .Values.routes.gatewayRetries }}
+    retryOn:
+      triggers: [connect-failure, reset-before-request, refused-stream]
+  {{- end }}
 {{- end }}

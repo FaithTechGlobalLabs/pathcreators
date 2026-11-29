@@ -2,6 +2,30 @@
 {{- range $name := list "api" "gateway" "worker" }}
 {{- $c := index $.Values $name }}
 {{- if $c.enabled }}
+{{- if eq $name "gateway" }}
+{{- /* NFR-05: no single gateway instance is a point of failure where builders depend on it. */}}
+{{- if and (has $.Values.environment (list "staging" "production")) (lt (int $c.replicas) 2) }}
+{{- fail "gateway.replicas must be at least 2 in staging and production (NFR-05)" }}
+{{- end }}
+{{- range $k := list "seconds" "cutoffSeconds" "propagationSeconds" }}
+{{- $v := index $c.drain $k }}
+{{- if ne (float64 $v) (float64 (int $v)) }}
+{{- fail (printf "gateway.drain.%s must be a whole number of seconds (got %v)" $k $v) }}
+{{- end }}
+{{- end }}
+{{- if ne (float64 $c.terminationGracePeriodSeconds) (float64 (int $c.terminationGracePeriodSeconds)) }}
+{{- fail "gateway.terminationGracePeriodSeconds must be a whole number of seconds" }}
+{{- end }}
+{{- /* SIGTERM to exit, worst case (proxy/drain.py): drain.seconds + drain.cutoffSeconds
+     + 0.1 s + 5 s backstop + 10 s cleanup of cancelled requests + 15 s lifespan budget. */}}
+{{- $needed := add (int $c.drain.seconds) (int $c.drain.cutoffSeconds) 31 }}
+{{- if le (int $c.terminationGracePeriodSeconds) (int $needed) }}
+{{- fail (printf "gateway.terminationGracePeriodSeconds (%d) must exceed drain.seconds + drain.cutoffSeconds + 31 (%d): 5 s backstop, 10 s cleanup, 15 s lifespan and 0.1 s rounded up, or the kubelet kills the pod mid-shutdown" (int $c.terminationGracePeriodSeconds) (int $needed)) }}
+{{- end }}
+{{- if lt (int $c.drain.seconds) (int $c.drain.propagationSeconds) }}
+{{- fail "gateway.drain.seconds includes drain.propagationSeconds, so it can't be shorter" }}
+{{- end }}
+{{- end }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -57,6 +81,9 @@ spec:
             {{- if eq $name "worker" }}
             {{- include "pathcreators.workerEnv" $ | nindent 12 }}
             {{- end }}
+            {{- if eq $name "gateway" }}
+            {{- include "pathcreators.gatewayEnv" $ | nindent 12 }}
+            {{- end }}
             - name: PORT
               value: {{ $c.port | quote }}
           {{- with (include "pathcreators.backendEnvFrom" $) }}
@@ -79,14 +106,20 @@ spec:
             timeoutSeconds: 3
           readinessProbe:
             httpGet: { path: {{ $c.readinessPath }}, port: http }
-            periodSeconds: 5
-            timeoutSeconds: 3
+            periodSeconds: {{ $c.readinessPeriodSeconds | default 5 }}
+            timeoutSeconds: {{ min 3 ($c.readinessPeriodSeconds | default 5) }}
           resources: {{- toYaml $c.resources | nindent 12 }}
           securityContext: {{- toYaml $.Values.containerSecurityContext | nindent 12 }}
           volumeMounts:
             {{- include "pathcreators.secretsMount" $ | nindent 12 }}
+            {{- with $c.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
       volumes:
         {{- include "pathcreators.secretsVolume" (list $ false (ternary $c.secretSources (list) (eq $name "worker")) (and (eq $name "worker") $c.serviceAccount.automountToken)) | nindent 8 }}
+        {{- with $c.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
 ---
 apiVersion: v1
 kind: Service
@@ -116,7 +149,8 @@ metadata:
   labels:
     {{- include "pathcreators.labels" $ | nindent 4 }}
 spec:
-  minAvailable: 1
+  # One pod at a time, whatever the replica count (a node drain never takes two).
+  maxUnavailable: 1
   selector:
     matchLabels:
       {{- include "pathcreators.selector" (list $ $name) | nindent 6 }}

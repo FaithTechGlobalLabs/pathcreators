@@ -1,0 +1,16 @@
+### pathcreators-gateway-5789965868-9tlsl: 4 streams cut at the bound, 0 settle failures
+{"outcome": "drained", "status": 200, "duration_s": 252.576, "output_estimated": true, "cost_micros": 47508, "quota_reserved_micros": 68683, "upstream": "pc-e14s2-mock-a", "timestamp": "2026-11-29T18:33:56.795025Z"}
+{"outcome": "drained", "status": 200, "duration_s": 252.755, "output_estimated": true, "cost_micros": 47598, "quota_reserved_micros": 68683, "upstream": "pc-e14s2-mock-a", "timestamp": "2026-11-29T18:33:56.795334Z"}
+{"outcome": "drained", "status": 200, "duration_s": 252.934, "output_estimated": true, "cost_micros": 47583, "quota_reserved_micros": 68683, "upstream": "pc-e14s2-mock-a", "timestamp": "2026-11-29T18:33:56.795679Z"}
+{"outcome": "drained", "status": 200, "duration_s": 253.214, "output_estimated": true, "cost_micros": 47133, "quota_reserved_micros": 68683, "upstream": "pc-e14s2-mock-b", "timestamp": "2026-11-29T18:33:56.806555Z"}
+### pathcreators-gateway-5789965868-k56t7: 4 streams cut at the bound, 0 settle failures
+{"outcome": "drained", "status": 200, "duration_s": 250.051, "output_estimated": true, "cost_micros": 46593, "quota_reserved_micros": 68683, "upstream": "pc-e14s2-mock-b", "timestamp": "2026-11-29T18:33:53.823184Z"}
+{"outcome": "drained", "status": 200, "duration_s": 249.248, "output_estimated": true, "cost_micros": 47103, "quota_reserved_micros": 68683, "upstream": "pc-e14s2-mock-a", "timestamp": "2026-11-29T18:33:53.823440Z"}
+{"outcome": "drained", "status": 200, "duration_s": 249.874, "output_estimated": true, "cost_micros": 47013, "quota_reserved_micros": 68683, "upstream": "pc-e14s2-mock-b", "timestamp": "2026-11-29T18:33:53.823642Z"}
+{"outcome": "drained", "status": 200, "duration_s": 249.427, "output_estimated": true, "cost_micros": 46863, "quota_reserved_micros": 68683, "upstream": "pc-e14s2-mock-a", "timestamp": "2026-11-29T18:33:53.824021Z"}
+### pathcreators-gateway-5789965868-nnfdh: 3 streams cut at the bound, 0 settle failures
+{"outcome": "drained", "status": 200, "duration_s": 255.546, "output_estimated": true, "cost_micros": 47718, "quota_reserved_micros": 68683, "upstream": "pc-e14s2-mock-b", "timestamp": "2026-11-29T18:33:59.853357Z"}
+{"outcome": "drained", "status": 200, "duration_s": 255.368, "output_estimated": true, "cost_micros": 47568, "quota_reserved_micros": 68683, "upstream": "pc-e14s2-mock-b", "timestamp": "2026-11-29T18:33:59.853688Z"}
+{"outcome": "drained", "status": 200, "duration_s": 255.737, "output_estimated": true, "cost_micros": 47718, "quota_reserved_micros": 68683, "upstream": "pc-e14s2-mock-b", "timestamp": "2026-11-29T18:33:59.866137Z"}
+### pathcreators-gateway-5789965868-zvftc: 1 streams cut at the bound, 0 settle failures
+{"outcome": "drained", "status": 200, "duration_s": 259.203, "output_estimated": true, "cost_micros": 48198, "quota_reserved_micros": 68683, "upstream": "pc-e14s2-mock-a", "timestamp": "2026-11-29T18:34:02.886133Z"}

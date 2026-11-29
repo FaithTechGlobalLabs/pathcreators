@@ -53,6 +53,7 @@ GATEWAY_MESSAGES = {
     "happening, tell an organiser.",
     "stream_truncated": "PathCreators: the AI provider sent an incomplete response; retrying.",
     "stream_dropped": "PathCreators: the AI provider dropped the connection; retrying.",
+    "gateway_restarting": "PathCreators: the gateway is restarting; retrying.",
 }
 
 

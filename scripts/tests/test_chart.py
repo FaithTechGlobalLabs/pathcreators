@@ -212,3 +212,54 @@ def test_only_the_worker_has_a_service_account_token_and_the_orchestrator(env: s
     assert worker["podSelector"]["matchLabels"]["app.kubernetes.io/component"] == "worker"
     monitors = by_kind(docs, "ServiceMonitor")
     assert "pathcreators-worker" in monitors
+
+
+GATEWAY_DRAIN_MINIMUM = 180 + 15 + 31  # drain.seconds + drain.cutoffSeconds + 31 (E14.S2)
+
+
+def test_gateway_grace_period_must_exceed_the_whole_shutdown() -> None:
+    """SIGTERM to exit takes up to drain + cutoff + 0.1 s + 5 s backstop + 10 s cleanup + 15 s
+    lifespan: the chart refuses a grace period that the kubelet would cut short."""
+    with pytest.raises(subprocess.CalledProcessError) as err:
+        render_chart(
+            "production",
+            *TAG,
+            "--set",
+            f"gateway.terminationGracePeriodSeconds={GATEWAY_DRAIN_MINIMUM}",
+        )
+    assert "must exceed drain.seconds + drain.cutoffSeconds + 31" in err.value.stderr
+    docs = render_chart(
+        "production",
+        *TAG,
+        "--set",
+        f"gateway.terminationGracePeriodSeconds={GATEWAY_DRAIN_MINIMUM + 1}",
+    )
+    pod = by_kind(docs, "Deployment")["pathcreators-gateway"]["spec"]["template"]["spec"]
+    assert pod["terminationGracePeriodSeconds"] == GATEWAY_DRAIN_MINIMUM + 1
+
+
+def test_default_grace_period_covers_the_default_drain() -> None:
+    pod = by_kind(render_chart("production", *TAG), "Deployment")["pathcreators-gateway"]
+    assert pod["spec"]["template"]["spec"]["terminationGracePeriodSeconds"] > GATEWAY_DRAIN_MINIMUM
+
+
+@pytest.mark.parametrize("env", ["staging", "production"])
+def test_a_single_gateway_replica_is_refused_where_builders_depend_on_it(env: str) -> None:
+    with pytest.raises(subprocess.CalledProcessError) as err:
+        render_chart(env, *TAG, "--set", "gateway.replicas=1")
+    assert "gateway.replicas must be at least 2" in err.value.stderr
+
+
+@pytest.mark.parametrize("key", ["seconds", "cutoffSeconds", "propagationSeconds"])
+def test_fractional_drain_seconds_are_refused_not_truncated(key: str) -> None:
+    with pytest.raises(subprocess.CalledProcessError) as err:
+        render_chart("production", *TAG, "--set", f"gateway.drain.{key}=5.5")
+    assert "must be a whole number of seconds" in err.value.stderr
+
+
+def test_gateway_pdb_allows_one_pod_down_at_a_time() -> None:
+    pdb = by_kind(render_chart("production", *TAG), "PodDisruptionBudget")["pathcreators-gateway"]
+    assert pdb["spec"] == {
+        "maxUnavailable": 1,
+        "selector": pdb["spec"]["selector"],
+    }

@@ -1,0 +1,20 @@
+### pathcreators-gateway-86b9cb6fc8-2j6cv
+{"in_flight": 209, "propagation_seconds": 5.0, "drain_seconds": 180.0, "event": "gateway.drain.begin", "level": "info", "logger": "pathcreators.gateway.proxy.drain", "timestamp": "2026-11-29T18:04:23.589532Z"}
+{"still_in_flight": 4, "event": "gateway.drain.bound_reached", "level": "warning", "logger": "pathcreators.gateway.proxy.drain", "timestamp": "2026-11-29T18:07:23.590347Z"}
+{"aborted": false, "in_flight_at_start": 209, "ended_at_bound": 4, "left_after_cutoff": 0, "seconds": 180.023, "event": "gateway.drain.done", "level": "info", "logger": "pathcreators.gateway.proxy.drain", "timestamp": "2026-11-29T18:07:23.612305Z"}
+{"event": "Finished server process [1]", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-11-29T18:07:23.729535Z"}
+### pathcreators-gateway-86b9cb6fc8-9mcwt
+{"in_flight": 173, "propagation_seconds": 5.0, "drain_seconds": 180.0, "event": "gateway.drain.begin", "level": "info", "logger": "pathcreators.gateway.proxy.drain", "timestamp": "2026-11-29T18:04:29.628725Z"}
+{"still_in_flight": 3, "event": "gateway.drain.bound_reached", "level": "warning", "logger": "pathcreators.gateway.proxy.drain", "timestamp": "2026-11-29T18:07:29.629324Z"}
+{"aborted": false, "in_flight_at_start": 173, "ended_at_bound": 3, "left_after_cutoff": 0, "seconds": 180.004, "event": "gateway.drain.done", "level": "info", "logger": "pathcreators.gateway.proxy.drain", "timestamp": "2026-11-29T18:07:29.633063Z"}
+{"event": "Finished server process [1]", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-11-29T18:07:29.751387Z"}
+### pathcreators-gateway-86b9cb6fc8-c29wf
+{"in_flight": 241, "propagation_seconds": 5.0, "drain_seconds": 180.0, "event": "gateway.drain.begin", "level": "info", "logger": "pathcreators.gateway.proxy.drain", "timestamp": "2026-11-29T18:04:20.531121Z"}
+{"still_in_flight": 2, "event": "gateway.drain.bound_reached", "level": "warning", "logger": "pathcreators.gateway.proxy.drain", "timestamp": "2026-11-29T18:07:20.531558Z"}
+{"aborted": false, "in_flight_at_start": 241, "ended_at_bound": 2, "left_after_cutoff": 0, "seconds": 180.021, "event": "gateway.drain.done", "level": "info", "logger": "pathcreators.gateway.proxy.drain", "timestamp": "2026-11-29T18:07:20.551866Z"}
+{"event": "Finished server process [1]", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-11-29T18:07:20.667879Z"}
+### pathcreators-gateway-86b9cb6fc8-njfnh
+{"in_flight": 186, "propagation_seconds": 5.0, "drain_seconds": 180.0, "event": "gateway.drain.begin", "level": "info", "logger": "pathcreators.gateway.proxy.drain", "timestamp": "2026-11-29T18:04:26.573076Z"}
+{"still_in_flight": 3, "event": "gateway.drain.bound_reached", "level": "warning", "logger": "pathcreators.gateway.proxy.drain", "timestamp": "2026-11-29T18:07:26.573379Z"}
+{"aborted": false, "in_flight_at_start": 186, "ended_at_bound": 3, "left_after_cutoff": 0, "seconds": 180.02, "event": "gateway.drain.done", "level": "info", "logger": "pathcreators.gateway.proxy.drain", "timestamp": "2026-11-29T18:07:26.593503Z"}
+{"event": "Finished server process [1]", "level": "info", "logger": "uvicorn.error", "timestamp": "2026-11-29T18:07:26.713721Z"}

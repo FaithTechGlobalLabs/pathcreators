@@ -1,0 +1,59 @@
+# The k6 run, in the load test's namespace. Rendered by run.sh (string.Template).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: pc-e14s2-k6
+  namespace: $NAMESPACE
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels: { app: pc-e14s2-k6 }
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 12345
+        seccompProfile: { type: RuntimeDefault }
+      # The public gateway host resolves to the Envoy service, so TLS (SNI) and routing are
+      # exactly what Claude Code gets through the edge.
+      hostAliases:
+        - ip: "$ENVOY_IP"
+          hostnames: ["$GATEWAY_HOST"]
+      containers:
+        - name: k6
+          image: $K6_IMAGE
+          args: [run, --quiet, --no-color, /scripts/gateway.js]
+          env:
+            - { name: GATEWAY_URL, value: "https://$GATEWAY_HOST" }
+            - { name: DIRECT_URL, value: "https://pc-e14s2-mock-b.$NAMESPACE.svc:8443" }
+            - { name: LOADTEST_CONFIG, value: /config/loadtest.json }
+            - { name: SCALE, value: "$SCALE" }
+            - { name: RAMP, value: "$RAMP" }
+            - { name: STEADY, value: "$STEADY" }
+            - { name: STREAMS_PER_BUILDER, value: "$STREAMS_PER_BUILDER" }
+            - { name: DIRECT_VUS, value: "$DIRECT_VUS" }
+            - { name: GREEDY_VUS_PER_TEAM, value: "$GREEDY_VUS_PER_TEAM" }
+            - { name: LONG_SECONDS, value: "$LONG_SECONDS" }
+          resources:
+            requests: { cpu: "2", memory: 1Gi }
+            limits: { cpu: "6", memory: 8Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: scripts, mountPath: /scripts, readOnly: true }
+            - { name: config, mountPath: /config, readOnly: true }
+            - { name: results, mountPath: /results }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: scripts
+          configMap: { name: pc-e14s2-k6-script }
+        - name: config
+          secret: { secretName: pc-e14s2-k6-config }
+        - name: results
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
