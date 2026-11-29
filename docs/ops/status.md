@@ -44,7 +44,7 @@ Merged since the previous resume point: E07.S6, E06.S5, E14.S5, E07.S4, E06.S3 �
 | E06.S7 provider pool | `pc-worktrees/E06.S7` | building | review, then merge |
 | E06.S4 event window | `pc-worktrees/E06.S4` | building | review, then merge |
 | E07.S5 team app DB | `pc-worktrees/E07.S5` | building | review, then merge |
-| E07.S3 repo clone | `pc-worktrees/E07.S3` | fixing review (blocker: `clone_url` command injection) | CI, then merge |
+| E07.S3 repo clone | — | **merged** | — |
 | E11.S2 help requests | `pc-worktrees/E11.S2` | fixing review (redaction, audit keys, migration head) | CI, then merge |
 
 Process: builder → independent reviewer (`pc-tools/REVIEW_BRIEF.md`) → fixes via SendMessage → `pc-tools/ci_merge.sh <ID> <branch> "<title>"`, which merges only when CI exits 0 → `tick.py x …` + `plan_commit.sh` → go-live row. After a rebase: re-point the migration `down_revision`, then run `just api-client`. Paused agents can be resumed with SendMessage.
