@@ -1,6 +1,6 @@
 # PathCreators delivery status
 
-**Updated:** 2026-11-28, session 1 (Sprint 0) · **Machine:** bosh (Linux) · **Remote:** local bare repo `/home/bisharah/ITC/faithtech/pc-remote.git` (stand-in for H1, [ADR-011](../adr/ADR-011-autonomous-local-first-delivery.md))
+**Updated:** 2026-11-29 ~19:30 · **Machine:** bosh (Linux) · **Remote:** local bare repo `/home/bisharah/ITC/faithtech/pc-remote.git` (stand-in for H1, [ADR-011](../adr/ADR-011-autonomous-local-first-delivery.md))
 
 > **Mode: full autonomy ([ADR-011](../adr/ADR-011-autonomous-local-first-delivery.md)).** The orchestrator decides everything, including M0, reviews every story with a fresh subagent, and is the merge queue. Missing inputs get local stand-ins. A task is `[x]` only when its acceptance criteria are verified locally. Going live is listed in [`go-live.md`](./go-live.md).
 >
@@ -34,22 +34,18 @@ See [`../plan/index.md`](../plan/index.md) for the live numbers.
 | E02.S3 Repo + app spike | `d26504f` | scripts can't hit the shared cluster, Service-based isolation bypass blocked, ADR claims corrected, collision-free names, webhook redelivery, DB ownership |
 | E02.S5 **M0: GO** | `bc1f09d` | decided by the orchestrator ([ADR-013](../adr/ADR-013-m0-go-no-go.md)); ADR-002, ADR-008 and ADR-009 accepted |
 
-**Running (resume point, 2026-11-29 ~17:00):**
+**Running (resume point, 2026-11-29 ~19:30):**
 
-Merged since the previous resume point: E06.S6 ⭐, plus the chore that makes tests use dynamic ports. Progress: 35/55 stories.
+Merged since the previous resume point: E09.S1 ⭐, E13.S1, E12.S3, E13.S3, E14.S4, E12.S4, E09.S2 ⭐. See `python3 docs/plan/tools/update_progress.py` for live numbers.
 
 | Story | Worktree | State | Next |
 | --- | --- | --- | --- |
-| E09.S1 ⭐ FaithTech skill | `pc-worktrees/E09.S1` | in independent review | fixes, then `close_story.sh` |
-| E13.S1 event close | `pc-worktrees/E13.S1` | fixing review findings (revoke only after grace, reminder copy, close_policy settings module) | merge **first**: it holds gateway-core |
-| E13.S3 spend guards | `pc-worktrees/E13.S3` | fixing review findings (freeze budgets after the window opens, setup-to-teardown cost window, cap enforcement) | needs E13.S1 merged first (gateway clamp) |
-| E12.S2 console actions | `pc-worktrees/E12.S2` | fixing review findings. Items 2 and 3 wait for E13.S1 and E13.S3 | merge after both |
-| E12.S3 alerts | `pc-worktrees/E12.S3` | fixing review findings. Gateway middleware hook waits for E13.S1 | merge after E13.S1 |
-| E14.S4 release pipeline | `pc-worktrees/E14.S4` | building | review |
-| E14.S2 gateway HA + k6 | `pc-worktrees/E14.S2` | building | review |
-| E12.S4 upstreams admin | `pc-worktrees/E12.S4` | building | review |
+| E13.S2 close policy | `pc-worktrees/E13.S2` | fixing review blockers (no drop without a verified copy, re-archive on a failed transfer, transfer only to the leader's verified id with a 24 h cancel window, encrypted dumps, single-use links) | `close_story.sh` with go-live rows: GitHub Administration permission, dump storage, `pg_dump` in the worker image |
+| E12.S2 console actions | `pc-worktrees/E12.S2` | finishing item 2 (quota cap from `spend.costs.max_ai_budget_micros`) | review delta, then `close_story.sh` |
+| E14.S2 gateway HA + k6 | `pc-worktrees/E14.S2` | fixing review blocker (D-04 scale run, drain test, safe load-test isolation, redeploy `pc-e01s2` from main) | `close_story.sh` with a gateway sizing go-live row |
+| E10.S1 design gateway | `pc-worktrees/E10.S1` | building | independent review |
 
-Held back: E11.S3 (a11y audit, locks every frontend zone). Run it after E12.S2 and E13.S3. Remaining after these: E09.S2, E10.*, E11.S3, E13.S2, E14.S1, E14.S6, E15.*.
+Then: E10.S2/S3/S4 after E10.S1; E15.S1 after E13.S2; E11.S3 after E12.S2 (it locks every frontend zone); E14.S1 after E10.S2; E14.S6 after E14.S1; then the critical path E15.S2 (simulated pilot) → E15.S3.
 
 **Closing a story:** always use `pc-tools/close_story.sh <ID> <branch> "<title>" "<tasks>" [golive.py]`. It is fail-fast: rebase+regen → CI → merge → tick → plan commit → cleanup. Never chain these by hand.
 

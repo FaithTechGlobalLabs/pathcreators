@@ -21,6 +21,7 @@ first, or ask the orchestrator (see [dependencies.md](../plan/dependencies.md)).
 | A `creator` subcommand | `cli/cmd/<name>.go` | `func init() { register(newXCmd) }` | `cli/cmd/registry.go` |
 | A `creator setup` step | `cli/internal/setup/steps/<name>.go` | type implementing `framework.Step`; `framework.Register(...)` in `init()` | `cli/internal/setup/framework` |
 | A `creator doctor` check | `cli/internal/doctor/checks/<name>.go` | type implementing `framework.Check`; `framework.Register(...)` in `init()` | `cli/internal/doctor/framework` |
+| Gateway request middleware (sightings, design usage...) | `backend/src/pathcreators/<feature>/gateway_middleware.py` | `def install(app: FastAPI) -> None`; a failing import stops the gateway from starting | `pathcreators.gateway.app.load_gateway_middlewares()` in `create_app` |
 | A secret | an entry at the end of `config/secrets.manifest.yaml` | name, purpose, environments, owner, local | `just check-secrets`, settings guard tests |
 
 Each registry fails loudly on mistakes: a duplicate route path, section id, panel id, nav
