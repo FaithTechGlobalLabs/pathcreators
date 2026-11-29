@@ -55,8 +55,8 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [~] **E13.S2.T1** Close policy engine (repo, app, DB timers and actions) · 3d · deps: —
-- [ ] **E13.S2.T2** Close report · 1d · deps: E13.S2.T1
+- [x] **E13.S2.T1** Close policy engine (repo, app, DB timers and actions) · 3d · deps: —
+- [x] **E13.S2.T2** Close report · 1d · deps: E13.S2.T1
 
 ### E13.S3 — No team exceeds its budget
 
