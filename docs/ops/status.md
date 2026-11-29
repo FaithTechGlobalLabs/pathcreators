@@ -34,24 +34,24 @@ See [`../plan/index.md`](../plan/index.md) for the live numbers.
 | E02.S3 Repo + app spike | `d26504f` | scripts can't hit the shared cluster, Service-based isolation bypass blocked, ADR claims corrected, collision-free names, webhook redelivery, DB ownership |
 | E02.S5 **M0: GO** | `bc1f09d` | decided by the orchestrator ([ADR-013](../adr/ADR-013-m0-go-no-go.md)); ADR-002, ADR-008 and ADR-009 accepted |
 
-**Running (resume point, 2026-11-29 ~15:40):**
+**Running (resume point, 2026-11-29 ~17:00):**
 
-Merged since the previous resume point: E07.S3, E11.S2, E07.S5, E06.S4, E12.S1, E11.S1, E06.S7.
+Merged since the previous resume point: E06.S6 ⭐, plus the chore that makes tests use dynamic ports. Progress: 35/55 stories.
 
-| Story | Worktree | State |
-| --- | --- | --- |
-| E06.S6 ⭐ Creator terminal | `pc-worktrees/E06.S6` | review fixes done (signing key fail-closed, downgrade, hook scope, cache identity). **Next: CI + merge.** |
-| E13.S1 event close | `pc-worktrees/E13.S1` | building |
-| E12.S3 alerts + token anomalies | `pc-worktrees/E12.S3` | building |
-| E12.S2 console actions + audit viewer | `pc-worktrees/E12.S2` | building |
-| E13.S3 spend guards | `pc-worktrees/E13.S3` | building |
-| E14.S2 gateway HA + k6 | `pc-worktrees/E14.S2` | building |
-| E12.S4 upstreams admin | `pc-worktrees/E12.S4` | building |
-| chore: dynamic test ports | `pc-worktrees/chore-ports` | building. Fixed ports caused cross-agent CI flakes. |
+| Story | Worktree | State | Next |
+| --- | --- | --- | --- |
+| E09.S1 ⭐ FaithTech skill | `pc-worktrees/E09.S1` | in independent review | fixes, then `close_story.sh` |
+| E13.S1 event close | `pc-worktrees/E13.S1` | fixing review findings (revoke only after grace, reminder copy, close_policy settings module) | merge **first**: it holds gateway-core |
+| E13.S3 spend guards | `pc-worktrees/E13.S3` | fixing review findings (freeze budgets after the window opens, setup-to-teardown cost window, cap enforcement) | needs E13.S1 merged first (gateway clamp) |
+| E12.S2 console actions | `pc-worktrees/E12.S2` | fixing review findings. Items 2 and 3 wait for E13.S1 and E13.S3 | merge after both |
+| E12.S3 alerts | `pc-worktrees/E12.S3` | fixing review findings. Gateway middleware hook waits for E13.S1 | merge after E13.S1 |
+| E14.S4 release pipeline | `pc-worktrees/E14.S4` | building | review |
+| E14.S2 gateway HA + k6 | `pc-worktrees/E14.S2` | building | review |
+| E12.S4 upstreams admin | `pc-worktrees/E12.S4` | building | review |
 
-Held back on purpose: E11.S3 (a11y audit). It locks every frontend zone, so it runs after E12.S2 and E13.S3. Next on the critical path after E06.S6: E09.S1 (skill), then E09.S2.
+Held back: E11.S3 (a11y audit, locks every frontend zone). Run it after E12.S2 and E13.S3. Remaining after these: E09.S2, E10.*, E11.S3, E13.S2, E14.S1, E14.S6, E15.*.
 
-Helpers: `pc-tools/rebase_regen.sh <ID>` (rebase preferring the branch, report overlapping files, regenerate the client), then `pc-tools/ci_merge.sh <ID> <branch> "<title>"`.
+**Closing a story:** always use `pc-tools/close_story.sh <ID> <branch> "<title>" "<tasks>" [golive.py]`. It is fail-fast: rebase+regen → CI → merge → tick → plan commit → cleanup. Never chain these by hand.
 
 ## Decisions taken by the orchestrator
 
