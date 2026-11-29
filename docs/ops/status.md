@@ -40,7 +40,7 @@ Merged since the last update: E14.S3, E04.S3, E05.S1, E05.S4, E06.S2 (partial: T
 
 | Story | Worktree / branch | State | Next action |
 | --- | --- | --- | --- |
-| E06.S1 ⭐ terminal sign-in | `pc-worktrees/E06.S1` | Fixing review findings: PowerShell `Md` blocker, RSA-3072 replaces Ed25519, token expiry follows the window | Re-review if needed, CI, merge. Then resume the E06.S2 builder for T2 (wire `builder_token_verifier`) and T4 (`creator setup`). |
+| E06.S1 ⭐ terminal sign-in | `pc-worktrees/E06.S1` | **Review fixes done** (RSA-3072 signing, pwsh installer run in a container, window-relative token expiry); ready for CI and merge | Re-review if needed, CI, merge. Then resume the E06.S2 builder for T2 (wire `builder_token_verifier`) and T4 (`creator setup`). |
 | E07.S2 create repository | `pc-worktrees/E07.S2` | **Built, not yet reviewed** | Independent review (REVIEW_BRIEF.md), fix, merge |
 | E08.S1 Miro boards | `pc-worktrees/E08.S1` | Fixing review findings: frame mode admin-only, archive_failed, retry lookups, rotate | CI, merge. At merge, add `optional_in: [staging, production]` to `miro_access_token` in the manifest. |
 | E05.S3 worker + intake summary | `pc-worktrees/E05.S3` | Building: Procrastinate worker, outbox dispatch, orchestrator host, worker chart, the outbox IntegrityError fix | Review, merge |
