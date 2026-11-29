@@ -34,20 +34,24 @@ See [`../plan/index.md`](../plan/index.md) for the live numbers.
 | E02.S3 Repo + app spike | `d26504f` | scripts can't hit the shared cluster, Service-based isolation bypass blocked, ADR claims corrected, collision-free names, webhook redelivery, DB ownership |
 | E02.S5 **M0: GO** | `bc1f09d` | decided by the orchestrator ([ADR-013](../adr/ADR-013-m0-go-no-go.md)); ADR-002, ADR-008 and ADR-009 accepted |
 
-**Running (resume point, 2026-11-29 ~11:30):**
+**Running (resume point, 2026-11-29 ~15:40):**
 
-Merged since the previous resume point: E07.S6, E06.S5, E14.S5, E07.S4, E06.S3 ⭐.
+Merged since the previous resume point: E07.S3, E11.S2, E07.S5, E06.S4, E12.S1, E11.S1, E06.S7.
 
-| Story | Worktree / branch | State | Next action |
-| --- | --- | --- | --- |
-| E06.S6 ⭐ Creator terminal | `pc-worktrees/E06.S6` | building | review, then merge |
-| E06.S7 provider pool | `pc-worktrees/E06.S7` | building | review, then merge |
-| E06.S4 event window | `pc-worktrees/E06.S4` | building | review, then merge |
-| E07.S5 team app DB | `pc-worktrees/E07.S5` | building | review, then merge |
-| E07.S3 repo clone | — | **merged** | — |
-| E11.S2 help requests | `pc-worktrees/E11.S2` | fixing review (redaction, audit keys, migration head) | CI, then merge |
+| Story | Worktree | State |
+| --- | --- | --- |
+| E06.S6 ⭐ Creator terminal | `pc-worktrees/E06.S6` | review fixes done (signing key fail-closed, downgrade, hook scope, cache identity). **Next: CI + merge.** |
+| E13.S1 event close | `pc-worktrees/E13.S1` | building |
+| E12.S3 alerts + token anomalies | `pc-worktrees/E12.S3` | building |
+| E12.S2 console actions + audit viewer | `pc-worktrees/E12.S2` | building |
+| E13.S3 spend guards | `pc-worktrees/E13.S3` | building |
+| E14.S2 gateway HA + k6 | `pc-worktrees/E14.S2` | building |
+| E12.S4 upstreams admin | `pc-worktrees/E12.S4` | building |
+| chore: dynamic test ports | `pc-worktrees/chore-ports` | building. Fixed ports caused cross-agent CI flakes. |
 
-Process: builder → independent reviewer (`pc-tools/REVIEW_BRIEF.md`) → fixes via SendMessage → `pc-tools/ci_merge.sh <ID> <branch> "<title>"`, which merges only when CI exits 0 → `tick.py x …` + `plan_commit.sh` → go-live row. After a rebase: re-point the migration `down_revision`, then run `just api-client`. Paused agents can be resumed with SendMessage.
+Held back on purpose: E11.S3 (a11y audit). It locks every frontend zone, so it runs after E12.S2 and E13.S3. Next on the critical path after E06.S6: E09.S1 (skill), then E09.S2.
+
+Helpers: `pc-tools/rebase_regen.sh <ID>` (rebase preferring the branch, report overlapping files, regenerate the client), then `pc-tools/ci_merge.sh <ID> <branch> "<title>"`.
 
 ## Decisions taken by the orchestrator
 
