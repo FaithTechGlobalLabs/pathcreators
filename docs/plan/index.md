@@ -70,24 +70,24 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 
 ### Overall
 
-`█████░░░░░░░░░░░░░░░` **26%** · 12/55 stories done · 44/163 tasks done, 2 in progress · 56/224.5 ideal days
+`██████░░░░░░░░░░░░░░` **28%** · 13/55 stories done · 48/163 tasks done, 1 in progress · 62/224.5 ideal days
 
 ### Milestones
 
 | Milestone | By end of | Progress | % | Stories done |
 | --- | --- | --- | ---: | ---: |
-| **M0** | S1 | `██████████████████░░` | 91% | 11/12 |
-| **M1** | S4 | `███████░░░░░░░░░░░░░` | 35% | 11/31 |
-| **M2** | S5 | `██████░░░░░░░░░░░░░░` | 30% | 11/40 |
-| **M3** | S6 | `█████░░░░░░░░░░░░░░░` | 27% | 12/52 |
-| **M4** | S7 | `█████░░░░░░░░░░░░░░░` | 26% | 12/55 |
+| **M0** | S1 | `████████████████████` | 100% | 12/12 |
+| **M1** | S4 | `████████░░░░░░░░░░░░` | 39% | 12/31 |
+| **M2** | S5 | `██████▒░░░░░░░░░░░░░` | 33% | 12/40 |
+| **M3** | S6 | `██████░░░░░░░░░░░░░░` | 29% | 13/52 |
+| **M4** | S7 | `██████░░░░░░░░░░░░░░` | 28% | 13/55 |
 
 ### Sprints
 
 | Sprint | Goal | Progress | % | Stories | Effort (d) | Status |
 | --- | --- | --- | ---: | ---: | ---: | --- |
 | [S0](./sprints.md#s0--skeleton-running-brand-captured-vendor-questions-out) | Skeleton running, brand captured, vendor questions out | `████████████████████` | 100% | 6/6 | 32.5 | ✅ Done |
-| [S1](./sprints.md#s1--proven-foundations-sign-in-events-and-teams) | Proven foundations; sign in, events and teams · **M0** | `████████████████░░░░` | 80% | 5/6 | 27.5 | 🔄 In progress |
+| [S1](./sprints.md#s1--proven-foundations-sign-in-events-and-teams) | Proven foundations; sign in, events and teams · **M0** | `████████████████████` | 100% | 6/6 | 27.5 | ✅ Done |
 | [S2](./sprints.md#s2--teams-arrive-prepared-a-builder-talks-to-claude) | Teams arrive prepared; a builder talks to Claude | `▒▒░░░░░░░░░░░░░░░░░░` | 4% | 0/6 | 26.5 | 🔄 In progress |
 | [S3](./sprints.md#s3--fair-share-event-windows-and-creator-environments-appear-automatically) | Fair share, event windows and Creator; environments appear automatically | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/5 | 32 | ⏳ Not started |
 | [S4](./sprints.md#s4--teams-ship-their-app-provider-pool-boards-the-skill-guides-them) | Teams ship their app; provider pool; boards; the skill guides them · **M1** | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/8 | 39 | ⏳ Not started |
@@ -102,7 +102,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | [E01 — A running PathCreators skeleton](./epics/E01-walking-skeleton.md) | `████████████████████` | 100% | 2/2 | 19.5 | ✅ Done |
 | [E02 — Proven foundations (validation)](./epics/E02-proven-foundations.md) | `████████████████████` | 100% | 5/5 | 15.5 | ✅ Done |
 | [E03 — Looks and sounds like Pathfinder](./epics/E03-pathfinder-look-and-feel.md) | `████████████████████` | 100% | 2/2 | 8 | ✅ Done |
-| [E04 — Sign in, set up events, form teams](./epics/E04-events-and-teams.md) | `█████████████▒░░░░░░` | 68% | 2/3 | 17 | 🔄 In progress |
+| [E04 — Sign in, set up events, form teams](./epics/E04-events-and-teams.md) | `████████████████████` | 100% | 3/3 | 17 | ✅ Done |
 | [E05 — Teams arrive prepared](./epics/E05-teams-arrive-prepared.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/4 | 10 | ⏳ Not started |
 | [E06 — Builders build with Claude on their own devices](./epics/E06-build-with-claude.md) | `▒░░░░░░░░░░░░░░░░░░░` | 2% | 0/7 | 48 | 🔄 In progress |
 | [E07 — Teams ship their app](./epics/E07-teams-ship-their-app.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/6 | 30 | ⏳ Not started |
@@ -132,7 +132,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | [E03.S2 — A participant sees a branded, accessible PathCreators shell](./epics/E03-pathfinder-look-and-feel.md) | S1 | `████████████████████` | 100% | 3/3 | ✅ Done |
 | [E04.S1 — I sign in with my PathCreators account](./epics/E04-events-and-teams.md) | S1 | `████████████████████` | 100% | 4/4 | ✅ Done |
 | [E04.S2 — An event manager sets up an event](./epics/E04-events-and-teams.md) | S1 | `████████████████████` | 100% | 4/4 | ✅ Done |
-| [E04.S3 — A leader forms a team and invites members](./epics/E04-events-and-teams.md) | S1 | `▒▒▒░░░░░░░░░░░░░░░░░` | 8% | 0/4 | 🔄 In progress |
+| [E04.S3 — A leader forms a team and invites members](./epics/E04-events-and-teams.md) | S1 | `████████████████████` | 100% | 4/4 | ✅ Done |
 | [E05.S1 — I complete my intake](./epics/E05-teams-arrive-prepared.md) | S2 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/2 | ⏳ Not started |
 | [E05.S2 — I give my GitHub username](./epics/E05-teams-arrive-prepared.md) | S2 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/2 | ⏳ Not started |
 | [E05.S3 — The event manager knows who is coming](./epics/E05-teams-arrive-prepared.md) | S2 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/4 | ⏳ Not started |
@@ -181,7 +181,6 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 
 ### In progress now
 
-- **E04.S3.T1** Team and Membership models + registration API with the one-team-per-event rule _(story E04.S3)_
 - **E06.S2.T1** Encrypted org-credential store (envelope encryption, AES-GCM) + write-only admin API/screen _(story E06.S2)_
 
 <!-- progress:end -->
