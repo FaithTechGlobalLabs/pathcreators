@@ -35,8 +35,8 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [ ] **E15.S1.T1** Write the runbook · 1.5d · deps: —
-- [ ] **E15.S1.T2** Staging rehearsal · 0.5d · deps: E15.S1.T1
+- [~] **E15.S1.T1** Write the runbook · 1.5d · deps: —
+- [~] **E15.S1.T2** Staging rehearsal · 0.5d · deps: E15.S1.T1
 
 ### E15.S2 — A real team completes the full journey
 

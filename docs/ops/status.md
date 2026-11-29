@@ -51,6 +51,8 @@ Then: E10.S2/S3/S4 after E10.S1; E15.S1 after E13.S2; E11.S3 after E12.S2 (it lo
 - Console overview: render the design usage column (data already provided by E10.S1's `set_design_usage_provider`).
 - Token-sharing sightings (`alerts/sightings.py`) also cover `/design/mcp`.
 - Spend `lifetime()` counts hosting from `ends_at` (or the later window close), matching E13.S2's timers.
+- Gateway: push token revocations (`creator logout`, organizer sign-out, CLI revoke, replaced tokens) through the Redis access-cache invalidation, so they don't wait for the 45 s cache.
+- Tests: `tests/db/test_alerts.py` webhook and upstream-alert tests use global queries and fail in reversed order; scope them to their own event.
 - Design gateway: strip queries and reject ones shorter than 2 characters after stripping before taking quota (MCP path; E10.S3 does this for the web).
 
 **Closing a story:** always use `pc-tools/close_story.sh <ID> <branch> "<title>" "<tasks>" [golive.py]`. It is fail-fast: rebase+regen → CI → merge → tick → plan commit → cleanup. Never chain these by hand.

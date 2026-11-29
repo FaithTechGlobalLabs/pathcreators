@@ -60,8 +60,8 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [ ] **E10.S2.T1** Log and build-output retrieval (cluster + GitHub) with per-team scoping · 1d · deps: —
-- [ ] **E10.S2.T2** PathCreators MCP tools: profile, app URL, deploy status, logs · 2.5d · deps: E10.S2.T1
+- [~] **E10.S2.T1** Log and build-output retrieval (cluster + GitHub) with per-team scoping · 1d · deps: —
+- [~] **E10.S2.T2** PathCreators MCP tools: profile, app URL, deploy status, logs · 2.5d · deps: E10.S2.T1
 
 ### E10.S3 — Participants browse inspiration on the team page (Should)
 
