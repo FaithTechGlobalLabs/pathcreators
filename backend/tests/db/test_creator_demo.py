@@ -361,8 +361,10 @@ def test_demo_login_setup_and_a_claude_code_session_through_the_gateway(demo: De
     assert settings["env"] == {"ANTHROPIC_BASE_URL": demo.gateway}
     assert settings["apiKeyHelper"] == f"{demo.creator} token"
     again = creator(demo, "setup")  # safe to run again: nothing to ask about
-    # Three steps: sign-in (E06.S5), Claude Code, settings.
-    assert again.stdout.count("Already done") == 3, again.stdout
+    # Four steps: sign-in (E06.S5), Claude Code, settings, and the team repository (E07.S3),
+    # which has nothing to get yet: the team hasn't created its repository.
+    assert again.stdout.count("Already done") == 4, again.stdout
+    assert "nothing to get yet" in again.stdout
 
     # 3. Plain `claude`, configured only by setup: a session writes a file via the gateway.
     target = demo.run / "work" / "hello.txt"

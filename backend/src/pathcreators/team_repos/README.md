@@ -24,8 +24,8 @@ write access (GIT-01 … GIT-06, D-14, ADR-004).
    again. A name GitHub already has for something else gets `-2`, `-3`...
 4. Invite status: signed `member` webhooks (`/api/github/webhook`, deduplicated by delivery
    GUID in the same transaction), plus `team_repos.poll_invitations` every 15 minutes for open
-   invitations. "Resend" (leader or event manager, 3 a day per member) withdraws the old
-   invitation and sends a new one.
+   invitations. "Resend" (leader or event manager for anyone, or a member for their own
+   invitation; 3 a day per member) withdraws the old invitation and sends a new one.
 5. Membership (GIT-04, E07.S6): repo access follows **team membership**, not the builder flag
    (GIT-03, GIT-06). Every change reaches GitHub within one run of `team_repos.sync_members`
    (every minute; GIT-04 asks for 5):
@@ -63,6 +63,28 @@ write access (GIT-01 … GIT-06, D-14, ADR-004).
    when less than 24 h remain and rewrites `ghcr-pull` before its hour is up, while the team
    is Ready or Active, until the event's end plus 24 h.
 
+## Creator (E07.S3)
+
+`creator setup` gets the repository onto the builder's computer (INS-06) and `creator doctor`
+checks it (INS-10). Creator signs in with a builder token, not a web session
+(`api/creator_repository.py`, `creator.py`):
+
+* `GET /api/creator/repository`: the stage, the repository's page, clone address and invitation
+  page (`<page>/invitations`), and this builder's own invitation status;
+* `POST /api/creator/repository/resend`: a new invitation for this builder (same daily limit).
+
+Members can resend their own invitation (from Creator or the team page); resending anyone
+else's stays with the leader and the event's managers.
+
+Creator hands git only `https://github.com/<owner>/<name>.git` with plain names, rebuilt from
+`full_name` (anything else from the server is refused before git runs). The fake GitHub is
+allowed only with `CREATOR_GITHUB_URL` pointing at this computer while the PathCreators server
+is on this computer too.
+
+The token reaches only its own team as its owner (`service.TokenHolder`: no event roles).
+PathCreators never handles the builder's GitHub credentials: git on their computer signs in by
+itself (see `cli/internal/setup/steps/repo.go`).
+
 ## The template's pins
 
 `templates/team-repo` pins `actions/checkout` by commit (with the release in a comment) and the
@@ -99,4 +121,6 @@ Plus `PATHCREATORS_GITHUB_TEMPLATE_REPO` (default `pathcreators-template`) and t
 `tests/db/test_team_repository.py` (the story demo and the rules, against the fake GitHub with
 real git repositories), `tests/db/test_team_repo_membership_sync.py` (the E07.S6 demo: join,
 leave and account change reach GitHub within 5 minutes of simulated time), `tests/unit/test_github_repos.py` (the client),
-`tests/unit/test_team_repos.py` (names, wiring, webhooks, the template).
+`tests/unit/test_team_repos.py` (names, wiring, webhooks, the template),
+`tests/db/test_creator_repository.py` (the Creator endpoints, and the E07.S3 demo with the real
+`creator` binary).

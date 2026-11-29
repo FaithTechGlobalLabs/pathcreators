@@ -515,6 +515,142 @@
         "title": "CreateRepositoryIn",
         "type": "object"
       },
+      "CreatorInviteOut": {
+        "properties": {
+          "accepted_login": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted Login"
+          },
+          "can_resend": {
+            "title": "Can Resend",
+            "type": "boolean"
+          },
+          "github_login": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Github Login"
+          },
+          "resends_per_day": {
+            "title": "Resends Per Day",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "no_username",
+              "username_unconfirmed",
+              "not_invited",
+              "pending",
+              "accepted",
+              "expired",
+              "failed",
+              "removed_on_github",
+              "removing",
+              "account_gone"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "github_login",
+          "accepted_login",
+          "can_resend",
+          "resends_per_day"
+        ],
+        "title": "CreatorInviteOut",
+        "type": "object"
+      },
+      "CreatorRepositoryLinksOut": {
+        "description": "The repository as Creator needs it on the builder's computer (INS-06).",
+        "properties": {
+          "clone_url": {
+            "title": "Clone Url",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "invitation_url": {
+            "title": "Invitation Url",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "full_name",
+          "url",
+          "clone_url",
+          "invitation_url"
+        ],
+        "title": "CreatorRepositoryLinksOut",
+        "type": "object"
+      },
+      "CreatorRepositoryOut": {
+        "description": "``GET /api/creator/repository``: the builder's team repository and their own\ninvitation, for ``creator setup`` and ``creator doctor`` (INS-06, INS-10).",
+        "properties": {
+          "invite": {
+            "$ref": "#/components/schemas/CreatorInviteOut"
+          },
+          "repository": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CreatorRepositoryLinksOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stage": {
+            "enum": [
+              "not_approved",
+              "waiting_for_environment",
+              "can_create",
+              "creating",
+              "ready",
+              "failed"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "stage",
+          "repository",
+          "invite"
+        ],
+        "title": "CreatorRepositoryOut",
+        "type": "object"
+      },
       "CredentialIn": {
         "additionalProperties": false,
         "description": "A new credential. ``value`` is write-only: it is sealed and never sent back.",
@@ -5951,6 +6087,54 @@
           }
         },
         "summary": "The Creator release and install commands",
+        "tags": [
+          "creator"
+        ]
+      }
+    },
+    "/api/creator/repository": {
+      "get": {
+        "operationId": "my_repository_api_creator_repository_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatorRepositoryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No valid builder token"
+          }
+        },
+        "summary": "This builder's team repository and GitHub invitation (`creator setup`)",
+        "tags": [
+          "creator"
+        ]
+      }
+    },
+    "/api/creator/repository/resend": {
+      "post": {
+        "operationId": "resend_my_invite_api_creator_repository_resend_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatorRepositoryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No valid builder token"
+          }
+        },
+        "summary": "Send this builder a fresh GitHub invitation (`creator repo resend-invite`)",
         "tags": [
           "creator"
         ]

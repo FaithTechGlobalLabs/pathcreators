@@ -93,3 +93,38 @@ class TeamRepositoryOut(BaseModel):
 class CreateRepositoryIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=REPO_NAME_MAX_LENGTH + 20)
+
+
+class CreatorRepositoryLinksOut(BaseModel):
+    """The repository as Creator needs it on the builder's computer (INS-06)."""
+
+    name: str
+    full_name: str
+    url: str
+    """The repository's page on GitHub."""
+    clone_url: str
+    """What ``git clone`` takes (HTTPS; Creator may use the SSH form when that is how the
+    builder signs in to GitHub)."""
+    invitation_url: str
+    """Where the builder accepts their invitation on GitHub."""
+
+
+class CreatorInviteOut(BaseModel):
+    status: InviteStatus
+    github_login: str | None
+    """The GitHub account the invitation is for (the one the builder must be signed in as)."""
+    accepted_login: str | None
+    can_resend: bool
+    """The builder may ask for a fresh invitation now (``POST .../resend``)."""
+    resends_per_day: int
+
+
+class CreatorRepositoryOut(BaseModel):
+    """``GET /api/creator/repository``: the builder's team repository and their own
+    invitation, for ``creator setup`` and ``creator doctor`` (INS-06, INS-10)."""
+
+    team_id: uuid.UUID
+    stage: Stage
+    repository: CreatorRepositoryLinksOut | None
+    """Set once GitHub has created it (``stage`` is ``ready`` or later)."""
+    invite: CreatorInviteOut

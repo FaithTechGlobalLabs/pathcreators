@@ -6,7 +6,8 @@
   orchestrator for the ``repository`` part (``service.request_part``): the environment goes
   from ``AwaitingRepo`` to ``CreatingRepo`` and the worker does the GitHub work (``sync.py``).
   After a failure the same call tries again. Audited.
-* ``resend``: "Resend invite" for one member (the leader or an event manager), at most
+* ``resend``: "Resend invite" for one member (the leader, an event manager, or the member
+  themselves from Creator or the team page), at most
   ``team_repo_resends_per_day`` per member per 24 hours. It asks GitHub inline (the person is
   waiting for the answer), under the team's lock and with no database transaction open.
   Audited.
@@ -19,6 +20,7 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Protocol
 
 import structlog
 from sqlalchemy.exc import IntegrityError
@@ -40,7 +42,6 @@ from pathcreators.orchestrator.framework import service as environments
 from pathcreators.orchestrator.framework.service import EnvironmentRequestError
 from pathcreators.orchestrator.state.machine import EnvState, PartState
 from pathcreators.orchestrator.state.models import TeamEnvironment, TeamEnvironmentPart
-from pathcreators.security.auth.roles import Principal
 from pathcreators.team_repos.models import (
     CollaboratorStatus,
     TeamRepoCollaborator,
@@ -87,6 +88,26 @@ ROW_STATUS: dict[CollaboratorStatus, InviteStatus] = {
 }
 
 
+class Requester(Protocol):
+    """Who is asking: a web session's ``Principal``, or a builder token (``TokenHolder``)."""
+
+    @property
+    def user_id(self) -> uuid.UUID: ...
+
+    async def has_event_role(self, db: AsyncSession, event_id: uuid.UUID, *roles: Role) -> bool: ...
+
+
+@dataclass(frozen=True)
+class TokenHolder:
+    """A builder token's owner, asking from Creator. A token carries no event roles: it
+    reaches only what its owner may do as a member of the token's team."""
+
+    user_id: uuid.UUID
+
+    async def has_event_role(self, db: AsyncSession, event_id: uuid.UUID, *roles: Role) -> bool:
+        return False
+
+
 class TeamRepoError(Exception):
     """A request that can't be done; ``code`` and ``message`` go to the API."""
 
@@ -113,7 +134,7 @@ class Access:
         return self.membership is not None and self.membership.role == MemberRole.LEADER.value
 
 
-async def access(db: AsyncSession, team_id: uuid.UUID, user: Principal) -> Access:
+async def access(db: AsyncSession, team_id: uuid.UUID, user: Requester) -> Access:
     """Who is asking. Members, the event's managers and admins see the team; anyone else gets
     the same "not found" as for a team that doesn't exist."""
     team = await db.get(Team, team_id)
@@ -169,7 +190,7 @@ def _status(member: MemberAccount, row: TeamRepoCollaborator | None) -> InviteSt
 
 
 async def overview(
-    db: AsyncSession, team_id: uuid.UUID, user: Principal, *, settings: TeamRepoSettings
+    db: AsyncSession, team_id: uuid.UUID, user: Requester, *, settings: TeamRepoSettings
 ) -> TeamRepositoryOut:
     who = await access(db, team_id, user)
     env = await environments.environment_of(db, team_id)
@@ -179,7 +200,7 @@ async def overview(
     rows = {r.github_user_id: r for r in await collaborators_of(db, repo.id)} if repo else {}
     stage = stage_of(who.team, env, parts)
     now = datetime.now(UTC)
-    may_resend = (who.leader or who.manager) and stage == "ready"
+    may_resend_any = (who.leader or who.manager) and stage == "ready"
     limit = settings.team_repo_resends_per_day
 
     out_members = []
@@ -198,7 +219,7 @@ async def overview(
                 accepted_at=row.accepted_at if row else None,
                 accepted_login=row.accepted_login if row else None,
                 error=row.last_error if row else None,
-                can_resend=may_resend
+                can_resend=(may_resend_any or (stage == "ready" and m.user_id == user.user_id))
                 and status in RESENDABLE
                 and _resends_left(row, limit, now) > 0,
             )
@@ -241,7 +262,7 @@ async def overview(
 async def request_creation(
     db: AsyncSession,
     team_id: uuid.UUID,
-    user: Principal,
+    user: Requester,
     raw_name: str,
     *,
     template: str,
@@ -331,7 +352,7 @@ async def resend(
     github: GitHubClient,
     team_id: uuid.UUID,
     member_user_id: uuid.UUID,
-    user: Principal,
+    user: Requester,
     *,
     settings: TeamRepoSettings,
 ) -> None:
@@ -436,14 +457,16 @@ async def _plan_resend(
     db: AsyncSession,
     team_id: uuid.UUID,
     member_user_id: uuid.UUID,
-    user: Principal,
+    user: Requester,
     settings: TeamRepoSettings,
     now: datetime,
 ) -> _ResendPlan:
     who = await access(db, team_id, user)
-    if not (who.leader or who.manager):
+    if not (who.leader or who.manager or member_user_id == user.user_id):
         raise TeamRepoError(
-            "leader_only", "Only the team leader or an event manager can resend invitations.", 403
+            "leader_only",
+            "Only the team leader or an event manager can resend someone else's invitation.",
+            403,
         )
     env = await environments.environment_of(db, team_id)
     repo = await repository_of(db, team_id)

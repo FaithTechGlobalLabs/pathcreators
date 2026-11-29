@@ -635,8 +635,10 @@ async def test_polling_catches_missed_webhooks_and_resend_works(world: World) ->
     assert len(open_for_maya) == 1  # the old one was withdrawn each time
     assert open_for_maya[0].id != maya_invitation.id
     problem(await send(await w.as_(LEADER), "POST", url), 429, "resend_limit")
-    problem(await send(await w.as_(MAYA), "POST", url), 403, "leader_only")
     lena_url = f"{w.base}/members/{view['Lena Leader']['user_id']}/resend"
+    # A member may resend only their own invitation (E07.S3), under the same daily limit.
+    problem(await send(await w.as_(MAYA), "POST", url), 429, "resend_limit")
+    problem(await send(await w.as_(MAYA), "POST", lena_url), 403, "leader_only")
     problem(await send(await w.as_(LEADER), "POST", lena_url), 409, "already_accepted")
     daniel_url = f"{w.base}/members/{view['Daniel']['user_id']}/resend"
     problem(await send(await w.as_(SAM), "POST", daniel_url), 409, "no_verified_username")

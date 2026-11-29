@@ -431,6 +431,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/creator/repository": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** This builder's team repository and GitHub invitation (`creator setup`) */
+        get: operations["my_repository_api_creator_repository_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/creator/repository/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send this builder a fresh GitHub invitation (`creator repo resend-invite`) */
+        post: operations["resend_my_invite_api_creator_repository_resend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/creator/signing-key.pem": {
         parameters: {
             query?: never;
@@ -1396,6 +1430,57 @@ export interface components {
         CreateRepositoryIn: {
             /** Name */
             name: string;
+        };
+        /** CreatorInviteOut */
+        CreatorInviteOut: {
+            /** Accepted Login */
+            accepted_login: string | null;
+            /** Can Resend */
+            can_resend: boolean;
+            /** Github Login */
+            github_login: string | null;
+            /** Resends Per Day */
+            resends_per_day: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "no_username" | "username_unconfirmed" | "not_invited" | "pending" | "accepted" | "expired" | "failed" | "removed_on_github" | "removing" | "account_gone";
+        };
+        /**
+         * CreatorRepositoryLinksOut
+         * @description The repository as Creator needs it on the builder's computer (INS-06).
+         */
+        CreatorRepositoryLinksOut: {
+            /** Clone Url */
+            clone_url: string;
+            /** Full Name */
+            full_name: string;
+            /** Invitation Url */
+            invitation_url: string;
+            /** Name */
+            name: string;
+            /** Url */
+            url: string;
+        };
+        /**
+         * CreatorRepositoryOut
+         * @description ``GET /api/creator/repository``: the builder's team repository and their own
+         *     invitation, for ``creator setup`` and ``creator doctor`` (INS-06, INS-10).
+         */
+        CreatorRepositoryOut: {
+            invite: components["schemas"]["CreatorInviteOut"];
+            repository: components["schemas"]["CreatorRepositoryLinksOut"] | null;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "not_approved" | "waiting_for_environment" | "can_create" | "creating" | "ready" | "failed";
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
         };
         /**
          * CredentialIn
@@ -4152,6 +4237,60 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReleaseOut"];
                 };
+            };
+        };
+    };
+    my_repository_api_creator_repository_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatorRepositoryOut"];
+                };
+            };
+            /** @description No valid builder token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    resend_my_invite_api_creator_repository_resend_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatorRepositoryOut"];
+                };
+            };
+            /** @description No valid builder token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
