@@ -2089,14 +2089,14 @@
         "helm-platform",
         "gateway-proxy"
       ],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E14.S2.T1",
           "title": "Gateway HA: replicas, PDB, readiness gates, graceful draining",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E14.S2.T2",
@@ -2105,7 +2105,7 @@
           "deps": [
             "E14.S2.T1"
           ],
-          "status": "todo"
+          "status": "done"
         }
       ]
     },

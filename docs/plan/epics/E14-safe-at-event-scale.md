@@ -56,8 +56,8 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [~] **E14.S2.T1** Gateway HA: replicas, PDB, readiness gates, graceful draining · 1d · deps: —
-- [ ] **E14.S2.T2** k6 load test + tuning · 2d · deps: E14.S2.T1
+- [x] **E14.S2.T1** Gateway HA: replicas, PDB, readiness gates, graceful draining · 1d · deps: —
+- [x] **E14.S2.T2** k6 load test + tuning · 2d · deps: E14.S2.T1
 
 ### E14.S3 — We see problems before teams do
 
