@@ -13,6 +13,7 @@ Code a story creates inside **its own** feature folder doesn't need a zone. For 
 | be-auth | exclusive | `backend/src/pathcreators/security/auth/**`, `.../domain/users/**` | Sign-in, sessions, roles |
 | be-audit | exclusive | `backend/src/pathcreators/domain/audit/**` | Audit service. Other code only calls it. |
 | be-email | exclusive | `backend/src/pathcreators/integrations/email/*.py` | Mail transport. Templates are per-file (private). |
+| be-outbox | exclusive | `backend/src/pathcreators/outbox/**` | Domain-event outbox and subscriber registry (created by E05.S4). Subscribers are private `<feature>/subscribers.py` files. |
 | be-jobs | exclusive | `backend/src/pathcreators/jobs/**` | Worker entrypoint and job framework. Jobs themselves are private. |
 | be-device-auth | exclusive | `backend/src/pathcreators/security/device/**` | Builder tokens and device flow |
 | be-credentials | exclusive | `backend/src/pathcreators/security/credentials/**` | Encrypted org-credential store |

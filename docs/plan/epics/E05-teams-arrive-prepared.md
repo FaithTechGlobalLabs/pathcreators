@@ -67,7 +67,7 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Sprint:** S2 · **Delivers:** INT-04, INT-05 · **Estimate:** 4d
 
-**Depends on:** E05.S2 · **Zones:** be-jobs, fe-console-shell
+**Depends on:** E05.S2 · **Zones:** be-jobs, fe-console-shell, be-outbox
 
 **Acceptance criteria**
 
