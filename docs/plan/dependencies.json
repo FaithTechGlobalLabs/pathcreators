@@ -1538,14 +1538,14 @@
         "E07.S2"
       ],
       "zones": [],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E07.S3.T1",
           "title": "CLI GitHub step: invite check + guidance, git auth, clone; `doctor` repo checks",
           "estimate_days": 2.0,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E07.S3.T2",
@@ -1671,14 +1671,14 @@
       "zones": [
         "fe-console-shell"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E11.S2.T1",
           "title": "Help request API + Get help UI + `doctor --send`",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E11.S2.T2",

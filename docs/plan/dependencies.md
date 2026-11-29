@@ -273,7 +273,7 @@ flowchart LR
   classDef run fill:#9ad1ff,stroke:#2c6ea3,color:#0f1b2d
   class E01_S1,E03_S1,E03_S2,E04_S1,E04_S2,E04_S3,E05_S4,E06_S1,E06_S2,E06_S3,E06_S6,E09_S1,E09_S2,E15_S2,E15_S3 crit
   class E01_S1,E01_S2,E02_S1,E02_S2,E02_S3,E02_S4,E02_S5,E03_S1,E03_S2,E04_S1,E04_S2,E04_S3,E05_S1,E05_S2,E05_S3,E05_S4,E06_S1,E06_S2,E06_S5,E07_S1,E07_S2,E07_S6,E08_S1,E14_S3 done
-  class E06_S3,E07_S4,E14_S5 run
+  class E06_S3,E07_S3,E07_S4,E11_S2,E14_S5 run
 ```
 
 ### Epic dependency overview
@@ -471,9 +471,9 @@ These pairs are independent by dependency, so they *could* be dispatched togethe
 | [E10.S1](./epics/E10-design-and-context-in-claude.md) I ask Claude for design inspiration | S5 | 11 | E02.S2, E06.S3, E06.S5 | gateway-core, gateway-metering | 7 | 21 | todo |
 | [E07.S5](./epics/E07-teams-ship-their-app.md) Our app uses its own database | S4 | 11 | E07.S4 | template-repo | 2 | 17.5 | todo |
 | [E06.S4](./epics/E06-build-with-claude.md) Access follows the event window | S3 | 11 | E06.S3 | gateway-core, domain-events, fe-events | 2.5 | 16.5 | todo |
-| [E07.S3](./epics/E07-teams-ship-their-app.md) I get the team repo on my laptop | S4 | 11 | E06.S5, E07.S2 | — | 2.5 | 14 | todo |
+| [E07.S3](./epics/E07-teams-ship-their-app.md) I get the team repo on my laptop | S4 | 11 | E06.S5, E07.S2 | — | 2.5 | 14 | running |
 | [E12.S1](./epics/E12-run-the-event.md) I see every team's readiness and usage | S5 | 11 | E05.S3, E06.S3, E07.S4 | fe-console-shell | 3 | 14 | todo |
-| [E11.S2](./epics/E11-one-place-to-start.md) I can get help when I'm stuck | S5 | 11 | E06.S5 | fe-console-shell | 2 | 9.5 | todo |
+| [E11.S2](./epics/E11-one-place-to-start.md) I can get help when I'm stuck | S5 | 11 | E06.S5 | fe-console-shell | 2 | 9.5 | running |
 | [E13.S3](./epics/E13-close-cleanly-within-budget.md) No team exceeds its budget | S5 | 11 | E06.S3, E07.S1 | domain-events, fe-events | 2.5 | 2.5 | todo |
 | [E09.S1](./epics/E09-guided-by-the-skill.md) A new builder is guided by the FaithTec… | S4 | 12 | E03.S1, E06.S6 | skill, creator-plugin | 7 | 15.5 | todo |
 | [E10.S2](./epics/E10-design-and-context-in-claude.md) Claude knows my team's environment | S5 | 12 | E07.S4, E10.S1 | int-k8s, int-github | 3.5 | 14 | todo |
