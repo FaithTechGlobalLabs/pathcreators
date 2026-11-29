@@ -77,6 +77,14 @@ filled in; without a key of 3072 bits or more, or if the folder holds another ve
 pinned one, they are not served. `GET /api/creator/release` gives the team page the commands;
 `GET /api/creator/signing-key.pem` the key, for checking by hand.
 
+`creator_release_dir` may instead be the release pipeline's storage root (E14.S4): `channel.json`
+(`{"version": "<v>"}`, written last) and one folder per version, `<v>/creator/` and
+`<v>/plugin/`. The API serves `<root>/<pinned or channel version>/creator`, and the plugin
+channel (`PATHCREATORS_CREATOR_PLUGIN_DIR`, the same root) comes from the pinned version's folder
+when it has one, else from the version `channel.json` points at. An upload
+that stops halfway never moves the pointer, so the previous version keeps being served, and one
+pointer write switches Creator and the plugin together.
+
 ## Settings
 
 | Name | Default | Meaning |
@@ -91,8 +99,8 @@ pinned one, they are not served. `GET /api/creator/release` gives the team page 
 | `PATHCREATORS_DEVICE_POLL_LIMIT_PER_IP` | 6000 | token polls per hour |
 | `PATHCREATORS_BUILDER_TOKENS_PER_BUILDER` | 5 | computers per builder per team |
 | `PATHCREATORS_BUILDER_TOKEN_CACHE_SECONDS` | 10 | gateway cache of good answers |
-| `PATHCREATORS_CREATOR_RELEASE_DIR` | `.run/creator-release` | the release folder |
+| `PATHCREATORS_CREATOR_RELEASE_DIR` | `.run/creator-release` | the release folder, or the pipeline's storage root |
 | `PATHCREATORS_CREATOR_SIGNING_PUBLIC_KEY` | — | RSA public key (PEM or base64 DER) |
-| `PATHCREATORS_CREATOR_RELEASE_VERSION` | — | the version scripts must get (pin it in production) |
+| `PATHCREATORS_CREATOR_RELEASE_VERSION` | — | the version scripts must get (optional; unset follows `channel.json`) |
 
 Housekeeping: each new sign-in deletes requests that expired more than a day ago.

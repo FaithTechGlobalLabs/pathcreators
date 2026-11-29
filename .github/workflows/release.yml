@@ -1,0 +1,225 @@
+# Creator release (E14.S4). On a v* tag of a commit on main:
+#
+#   build    the tests, then GoReleaser builds creator for macOS, Windows and Linux on amd64 and
+#            arm64 with the production public key built in (release.SigningKey). No secrets.
+#   macos    codesign + notarytool, only when the CREATOR_MACOS_SIGNING variable is true
+#   publish  Windows Authenticode signing (only with the Artifact Signing secrets), the FaithTech
+#            plugin packaged and signed, SHA256SUMS with a signed version line (RSA-3072), checks
+#            with the API's renderer and both installers, then the upload to the release storage
+#            the API serves (only when CREATOR_RELEASE_STORAGE is set): <version>/ first,
+#            channel.json last, so a failed upload leaves the previous version served
+#
+# Skipped optional steps leave a notice; a half-configured one fails the release. It never creates
+# a GitHub release and never pushes. Every step is cli/release/pipeline.sh, which
+# `just release-dry-run` runs locally with a generated key. No caches are shared with other
+# workflows. Secrets live in the `release` environment (cli/release/README.md, "Going live").
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+# One release at a time, never cancelled halfway.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  UV_VERSION: "0.12.5"
+
+jobs:
+  build:
+    name: Test and build (GoReleaser, six targets)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # every branch and tag: GoReleaser reads the tag, the main check needs origin/main
+          persist-credentials: false
+      - name: Releases are cut from main only
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main; then
+            echo "::error::$GITHUB_SHA is not on main; tag a commit that was merged to main."
+            exit 1
+          fi
+      - name: The tag is a version
+        run: |
+          if ! [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::$GITHUB_REF_NAME is not a version tag like v1.2.3"
+            exit 1
+          fi
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: cli/go.mod
+          cache: false
+      - name: Install GoReleaser (pinned, checksum verified)
+        run: |
+          cli/release/install-goreleaser.sh "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+      # GoReleaser runs `go test ./...` first; the install.ps1 tests need this image.
+      - name: PowerShell image for the installer tests
+        run: docker pull "$(sed -n 's/^const PwshImage = "\(.*\)"$/\1/p' cli/release/ps1_test.go)"
+      - name: Build
+        id: build
+        env:
+          # The public key is public: a repository variable, not a secret.
+          CREATOR_SIGNING_PUBLIC_KEY: ${{ vars.CREATOR_SIGNING_PUBLIC_KEY }}
+          CREATOR_DEFAULT_SERVER: ${{ vars.CREATOR_DEFAULT_SERVER }}
+          CREATOR_RELEASE_SNAPSHOT: "0"
+        run: |
+          cli/release/pipeline.sh build "$RUNNER_TEMP/stage"
+          echo "version=$(cat "$RUNNER_TEMP/stage/version")" >>"$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: creator-stage
+          path: ${{ runner.temp }}/stage
+          if-no-files-found: error
+          retention-days: 7
+
+  macos:
+    name: Sign and notarise for macOS
+    needs: build
+    if: vars.CREATOR_MACOS_SIGNING == 'true'
+    runs-on: macos-15
+    timeout-minutes: 60
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: creator-stage
+          path: ${{ runner.temp }}/stage
+      - name: codesign + notarytool
+        env:
+          CREATOR_MACOS_SIGNING: ${{ vars.CREATOR_MACOS_SIGNING }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_DEVELOPER_ID_CERT_P12: ${{ secrets.APPLE_DEVELOPER_ID_CERT_P12 }}
+          APPLE_DEVELOPER_ID_CERT_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_CERT_PASSWORD }}
+          APPLE_NOTARY_API_KEY_ID: ${{ secrets.APPLE_NOTARY_API_KEY_ID }}
+          APPLE_NOTARY_API_ISSUER_ID: ${{ secrets.APPLE_NOTARY_API_ISSUER_ID }}
+          APPLE_NOTARY_API_KEY_P8: ${{ secrets.APPLE_NOTARY_API_KEY_P8 }}
+        run: cli/release/pipeline.sh sign-macos "$RUNNER_TEMP/stage"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: creator-darwin-signed
+          path: |
+            ${{ runner.temp }}/stage/creator/creator_darwin_*
+            ${{ runner.temp }}/stage/creator/creator_*_darwin_*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Sign, seal, verify and upload
+    needs: [build, macos]
+    # Runs when macOS signing succeeded or was switched off, never when it failed.
+    if: ${{ !cancelled() && needs.build.result == 'success' && (needs.macos.result == 'success' || needs.macos.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: release
+    env:
+      CREATOR_RELEASE_STORAGE: ${{ vars.CREATOR_RELEASE_STORAGE }}
+      CREATOR_RELEASE_S3_ENDPOINT: ${{ vars.CREATOR_RELEASE_S3_ENDPOINT }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Which optional steps have their secrets (a half-configured one fails here)
+        # Presence booleans only: plan never sees a secret value.
+        env:
+          CREATOR_MACOS_SIGNING: ${{ vars.CREATOR_MACOS_SIGNING }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID != '' }}
+          APPLE_DEVELOPER_ID_CERT_P12: ${{ secrets.APPLE_DEVELOPER_ID_CERT_P12 != '' }}
+          APPLE_DEVELOPER_ID_CERT_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_CERT_PASSWORD != '' }}
+          APPLE_NOTARY_API_KEY_ID: ${{ secrets.APPLE_NOTARY_API_KEY_ID != '' }}
+          APPLE_NOTARY_API_ISSUER_ID: ${{ secrets.APPLE_NOTARY_API_ISSUER_ID != '' }}
+          APPLE_NOTARY_API_KEY_P8: ${{ secrets.APPLE_NOTARY_API_KEY_P8 != '' }}
+          AZURE_ARTIFACT_SIGNING_TENANT_ID: ${{ secrets.AZURE_ARTIFACT_SIGNING_TENANT_ID != '' }}
+          AZURE_ARTIFACT_SIGNING_CLIENT_ID: ${{ secrets.AZURE_ARTIFACT_SIGNING_CLIENT_ID != '' }}
+          AZURE_ARTIFACT_SIGNING_CLIENT_SECRET: ${{ secrets.AZURE_ARTIFACT_SIGNING_CLIENT_SECRET != '' }}
+          AZURE_ARTIFACT_SIGNING_ENDPOINT: ${{ secrets.AZURE_ARTIFACT_SIGNING_ENDPOINT != '' }}
+          AZURE_ARTIFACT_SIGNING_ACCOUNT: ${{ secrets.AZURE_ARTIFACT_SIGNING_ACCOUNT != '' }}
+          AZURE_ARTIFACT_SIGNING_PROFILE: ${{ secrets.AZURE_ARTIFACT_SIGNING_PROFILE != '' }}
+        run: cli/release/pipeline.sh plan
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: cli/go.mod
+          cache: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: creator-stage
+          path: ${{ runner.temp }}/stage
+      - if: needs.macos.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: creator-darwin-signed
+          path: ${{ runner.temp }}/stage/creator
+      - name: PowerShell image for the install.ps1 check
+        run: docker pull "$(sed -n 's/^const PwshImage = "\(.*\)"$/\1/p' cli/release/ps1_test.go)"
+      - name: Sign for Windows (Artifact Signing, if configured)
+        env:
+          AZURE_ARTIFACT_SIGNING_TENANT_ID: ${{ secrets.AZURE_ARTIFACT_SIGNING_TENANT_ID }}
+          AZURE_ARTIFACT_SIGNING_CLIENT_ID: ${{ secrets.AZURE_ARTIFACT_SIGNING_CLIENT_ID }}
+          AZURE_ARTIFACT_SIGNING_CLIENT_SECRET: ${{ secrets.AZURE_ARTIFACT_SIGNING_CLIENT_SECRET }}
+          AZURE_ARTIFACT_SIGNING_ENDPOINT: ${{ secrets.AZURE_ARTIFACT_SIGNING_ENDPOINT }}
+          AZURE_ARTIFACT_SIGNING_ACCOUNT: ${{ secrets.AZURE_ARTIFACT_SIGNING_ACCOUNT }}
+          AZURE_ARTIFACT_SIGNING_PROFILE: ${{ secrets.AZURE_ARTIFACT_SIGNING_PROFILE }}
+          CREATOR_RELEASE_TOOLS_DIR: ${{ runner.temp }}/tools
+        run: cli/release/pipeline.sh sign-windows "$RUNNER_TEMP/stage"
+      - name: Fetch the live plugin channel (older bundles stay for pinned events)
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.CREATOR_RELEASE_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.CREATOR_RELEASE_S3_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: us-east-1 # DigitalOcean Spaces ignores it; the endpoint picks the region
+        run: cli/release/pipeline.sh fetch-channel "$RUNNER_TEMP/stage"
+      - name: Release signing key (a 0600 file, only for plugin and seal)
+        env:
+          SIGNING_KEY: ${{ secrets.CREATOR_SIGNING_PRIVATE_KEY }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.CREATOR_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          umask 077
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s\n' "$SIGNING_KEY" >"$RUNNER_TEMP/keys/signing-key.pem"
+          printf '%s' "$SIGNING_KEY_PASSWORD" >"$RUNNER_TEMP/keys/password"
+          {
+            echo "CREATOR_SIGNING_KEY=$RUNNER_TEMP/keys/signing-key.pem"
+            echo "CREATOR_SIGNING_KEY_PASSWORD_FILE=$RUNNER_TEMP/keys/password"
+          } >>"$GITHUB_ENV"
+      - name: Package and sign the FaithTech plugin
+        run: cli/release/pipeline.sh plugin "$RUNNER_TEMP/stage"
+      - name: Seal (SHA256SUMS with a signed version line, RSA-3072)
+        run: cli/release/pipeline.sh seal "$RUNNER_TEMP/stage"
+      - name: Delete the signing key (nothing after this step needs it)
+        run: rm -rf "$RUNNER_TEMP/keys"
+      - name: Verify (signatures, the API's renderer, install.sh and install.ps1, binary headers)
+        run: cli/release/pipeline.sh verify "$RUNNER_TEMP/stage"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: creator-release-${{ needs.build.outputs.version }}
+          path: |
+            ${{ runner.temp }}/stage/creator
+            ${{ runner.temp }}/stage/plugin
+            ${{ runner.temp }}/stage/version
+            ${{ runner.temp }}/stage/public-key.pem
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload to the release storage the API serves (<version>/ first, channel.json last)
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.CREATOR_RELEASE_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.CREATOR_RELEASE_S3_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: us-east-1
+        run: cli/release/pipeline.sh upload "$RUNNER_TEMP/stage"
+      - name: Remove the signing key if a step failed before it was deleted
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"

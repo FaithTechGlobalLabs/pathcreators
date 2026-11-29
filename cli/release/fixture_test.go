@@ -41,9 +41,9 @@ func keys(t *testing.T) (*rsa.PrivateKey, *rsa.PrivateKey) {
 	return releaseKey, strangersKey
 }
 
-func publicPEM(t *testing.T, key *rsa.PrivateKey) string {
+func publicPEM(t *testing.T, key *rsa.PublicKey) string {
 	t.Helper()
-	der, err := x509.MarshalPKIXPublicKey(&key.PublicKey)
+	der, err := x509.MarshalPKIXPublicKey(key)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,6 +109,14 @@ func (r *releaseDir) sign(sums []byte, key *rsa.PrivateKey) {
 
 // render fills in a script the way the backend does (security/device/downloads.py).
 func render(t *testing.T, script, base, version string, key *rsa.PrivateKey) string {
+	t.Helper()
+	if key == nil {
+		return renderPublic(t, script, base, version, nil)
+	}
+	return renderPublic(t, script, base, version, &key.PublicKey)
+}
+
+func renderPublic(t *testing.T, script, base, version string, key *rsa.PublicKey) string {
 	t.Helper()
 	data, err := os.ReadFile(script)
 	if err != nil {

@@ -507,7 +507,11 @@ async def device_deny(
 
 
 def _release() -> downloads.Release | None:
-    return downloads.load_release(_settings().release_path())
+    settings = _settings()
+    folder = downloads.resolve_folder(
+        settings.release_path(), "creator", settings.creator_release_version
+    )
+    return downloads.load_release(folder)
 
 
 @router.get(

@@ -16,12 +16,19 @@ release pipeline) produced:
 
 Only files listed in ``SHA256SUMS`` (plus the checksum file and its signature) are served, so
 nothing else in the folder, and no path outside it, can be fetched.
+
+The release pipeline (E14.S4, ``cli/release/pipeline.sh upload``) writes a *storage root*
+instead: one folder per version, ``<v>/creator/`` (the release folder above) and ``<v>/plugin/``
+(the FaithTech plugin channel), and a ``channel.json`` (``{"version": "<v>"}``) written last.
+``resolve_folder`` serves the pinned version, else the one ``channel.json`` points at, so a
+half-finished upload is never served and one pointer switches Creator and the plugin together.
 """
 
 from __future__ import annotations
 
 import base64
 import binascii
+import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -30,6 +37,8 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
 
 SUMS = "SHA256SUMS"
+CHANNEL = "channel.json"
+KINDS = ("creator", "plugin")
 SIGNATURE = "SHA256SUMS.sig"
 SCRIPTS = ("install.sh", "install.ps1")
 MIN_KEY_BITS = 3072
@@ -47,6 +56,7 @@ KEY_PLACEHOLDERS = {
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 _SUM_LINE = re.compile(r"^([0-9a-f]{64}) [ *]([^/\\]+)$")
 _VERSION_LINE = re.compile(r"^version ([0-9A-Za-z][0-9A-Za-z.+_-]{0,63})$")
+_VERSION = re.compile(r"^[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}$")
 _BINARY = re.compile(r"^creator_(darwin|linux|windows)_(amd64|arm64)(\.exe)?$")
 _BASE_URL = re.compile(r"^https?://[A-Za-z0-9.\-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~\-/]*)?$")
 
@@ -103,6 +113,38 @@ def parse_sums(text: str) -> tuple[str, dict[str, ReleaseFile]]:
             arch=binary.group(2) if binary else None,
         )
     return version_match.group(1), files
+
+
+def channel_version(root: Path) -> str | None:
+    """The version a storage root's ``channel.json`` points at, or ``None`` if it is unreadable."""
+    try:
+        data = json.loads((root / CHANNEL).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, ValueError):
+        return None
+    version = data.get("version") if isinstance(data, dict) else None
+    return version if isinstance(version, str) and _VERSION.match(version) else None
+
+
+def resolve_folder(root: Path | None, kind: str, pinned: str | None = None) -> Path | None:
+    """The folder to serve ``kind`` (``creator`` or ``plugin``) from.
+
+    A storage root (it holds ``channel.json``) gives ``<root>/<version>/<kind>``. Creator: the
+    pinned version if set (missing folder: nothing is served), else the one ``channel.json``
+    points at. Plugin: the pinned Creator version's channel when that folder has one, so one
+    pin holds both, else the pointed-at version. ``None`` if no usable version is found. Any
+    other folder is served as it is (``build-local.sh``, ``package.sh``).
+    """
+    if kind not in KINDS:
+        raise ValueError(f"unknown release kind {kind!r}")
+    if root is None or not (root / CHANNEL).is_file():
+        return root
+    pin = pinned.strip() if pinned and pinned.strip() else None
+    if pin is not None and not _VERSION.match(pin):
+        return None
+    if pin is not None and (kind == "creator" or (root / pin / kind).is_dir()):
+        return root / pin / kind
+    version = channel_version(root)
+    return root / version / kind if version is not None else None
 
 
 def load_release(folder: Path | None) -> Release | None:

@@ -1,14 +1,11 @@
 # GoReleaser configuration for Creator (the `creator` binary).
 # Docs: https://goreleaser.com/customization/
 #
-# This file only builds, archives and checksums. It does not publish,
-# sign or notarise anything. Code signing (Windows), notarisation (macOS)
-# and the release target (GitHub Releases + PathCreators download endpoint)
-# are added in later stories.
-#
-# E06.S1: cli/release/build-local.sh runs this as a snapshot, then writes
-# SHA256SUMS for the files below (with a signed version line), signs it with RSA and lays out the
-# folder the PathCreators download endpoint serves (cli/release/README.md).
+# This file only builds, archives and checksums; release.disable keeps it from publishing
+# anything. cli/release/pipeline.sh runs it (snapshot locally, the tag's version in
+# .github/workflows/release.yml), then optionally signs (macOS notarisation, Windows
+# Authenticode), writes SHA256SUMS with a signed version line, signs it with RSA and uploads the
+# folder the PathCreators download endpoint serves (cli/release/README.md, E06.S1 + E14.S4).
 version: 2
 
 project_name: creator

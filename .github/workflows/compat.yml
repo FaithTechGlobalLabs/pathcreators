@@ -1,0 +1,93 @@
+# Weekly compatibility check (E14.S4.T3): install the latest Claude Code release, the way
+# `creator setup --install-claude-code` does, and run Creator and the FaithTech plugin against it
+# with the fake Anthropic upstream (cli/release/compat-smoke.sh; locally: `just compat-smoke`).
+# A scheduled failure of Creator or the plugin opens an issue, or comments on the open one. The
+# installer download is retried; if it still fails, the run fails without an issue.
+name: Claude Code compatibility
+
+on:
+  schedule:
+    - cron: "17 5 * * 1" # Mondays, 05:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compat
+  cancel-in-progress: false
+
+env:
+  UV_VERSION: "0.12.5"
+
+jobs:
+  smoke:
+    name: Creator + plugin vs. the latest Claude Code
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      claude_version: ${{ steps.smoke.outputs.claude_version }}
+      compat_failed: ${{ steps.smoke.outputs.compat_failed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: cli/go.mod
+          cache-dependency-path: cli/go.sum
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Install the latest Claude Code (Anthropic's installer, as creator setup runs it)
+        shell: bash # -eo pipefail: a failed download fails `curl | bash`, so the retry retries
+        run: |
+          # A download hiccup is not a compatibility break: retry, and never open an issue for it.
+          for attempt in 1 2 3; do
+            if curl -fsSL --retry 3 https://claude.ai/install.sh | bash; then break; fi
+            if [ "$attempt" = 3 ]; then
+              echo "::error::Claude Code could not be installed (download failed three times)"
+              exit 1
+            fi
+            sleep 60
+          done
+          echo "$HOME/.local/bin" >>"$GITHUB_PATH"
+      - name: Run Creator and the plugin against it
+        id: smoke
+        env:
+          PC_COMPAT_REPORT: ${{ runner.temp }}/compat-report.md
+        run: |
+          status=0
+          cli/release/compat-smoke.sh || status=$?
+          cat "$PC_COMPAT_REPORT" >>"$GITHUB_STEP_SUMMARY"
+          if [ "$status" != 0 ]; then echo "compat_failed=true" >>"$GITHUB_OUTPUT"; fi
+          exit "$status"
+
+  report:
+    name: Open an issue on breakage
+    needs: smoke
+    # Only when Creator or the plugin broke, not when the installer download failed.
+    if: failure() && github.event_name == 'schedule' && needs.smoke.outputs.compat_failed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CLAUDE_VERSION: ${{ needs.smoke.outputs.claude_version }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Creator compatibility check failed with the latest Claude Code"
+          body="The weekly check failed with Claude Code ${CLAUDE_VERSION:-unknown}: $RUN_URL
+          Reproduce locally after updating Claude Code: \`just compat-smoke\`."
+          number=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi

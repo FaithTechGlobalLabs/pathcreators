@@ -50,7 +50,10 @@ def _bearer(request: Request) -> str | None:
 
 
 def _channel() -> Release | None:
-    return plugins.load_channel(get_settings(CreatorSessionSettings).plugin_path())
+    return plugins.load_channel(
+        get_settings(CreatorSessionSettings).plugin_path(),
+        get_settings(DeviceAuthSettings).creator_release_version,
+    )
 
 
 @router.get(

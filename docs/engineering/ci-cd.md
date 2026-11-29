@@ -67,6 +67,17 @@ Measured on local staging:
 
 The second run had no Docker layer cache and pulled fresh base images, but BuildKit's uv and pnpm download caches were warm. A machine with nothing cached also has to download every dependency; that has not been measured.
 
+## Creator releases and the weekly compatibility check (E14.S4)
+
+- `.github/workflows/release.yml`: on a `v*` tag of a commit on main, builds, optionally signs
+  (macOS, Windows), seals and verifies Creator and the FaithTech plugin, and uploads them to the
+  release storage the API serves. It never creates a GitHub release. Local stand-in:
+  `just release-dry-run`. Details and go-live secrets: `cli/release/README.md`.
+- `.github/workflows/compat.yml`: every Monday, installs the latest Claude Code and runs
+  Creator + plugin against the fake upstream; a failure opens (or comments on) an issue. Local:
+  `just compat-smoke`.
+- Device results and the manual go-live matrix: [device-matrix.md](device-matrix.md).
+
 ## Go live
 
 The GitHub org (H2) and DigitalOcean (H3) need these, after [infrastructure.md](./infrastructure.md#go-live-build-staging-on-digitalocean):

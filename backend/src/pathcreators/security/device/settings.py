@@ -70,16 +70,17 @@ class DeviceAuthSettings(ModuleSettings):
     """Folder with the Creator release the download endpoint serves: ``SHA256SUMS`` (its
     first line is ``version <v>``), ``SHA256SUMS.sig``, the binaries it lists, and
     ``install.sh`` / ``install.ps1``. Locally ``cli/release/build-local.sh`` writes
-    ``.run/creator-release``."""
+    ``.run/creator-release``. Or the release pipeline's storage root (``channel.json`` plus
+    ``<version>/creator/``): then the pinned version, else the one ``channel.json`` points at."""
     creator_signing_public_key: str | None = None
     """The RSA (3072-bit or more) public key that signs ``SHA256SUMS``: PEM, or the base64 of
     its DER on one line. Baked into the install scripts, which refuse a release it didn't
     sign. Not a secret, but it is the trust root: set it from configuration, never from the
     release folder."""
     creator_release_version: str | None = None
-    """The Creator version the install scripts must get. Unset: the version signed into the
-    release folder's ``SHA256SUMS``. Set it in production so a stale or replayed release in
-    the folder is refused instead of served."""
+    """The Creator version the install scripts must get. Unset: the version ``channel.json``
+    points at (storage root) or the one signed into the folder's ``SHA256SUMS``. With a storage
+    root it picks that version's folder; with a plain folder, any other version is refused."""
 
     def pepper(self) -> bytes | None:
         """The pepper as bytes, or ``None`` if it is missing or too short to use."""

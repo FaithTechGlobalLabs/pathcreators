@@ -19,7 +19,13 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from pathcreators.security.device.downloads import SIGNATURE, SUMS, Release, load_release
+from pathcreators.security.device.downloads import (
+    SIGNATURE,
+    SUMS,
+    Release,
+    load_release,
+    resolve_folder,
+)
 
 BUNDLE = re.compile(r"^faithtech-plugin_([0-9A-Za-z][0-9A-Za-z.+_-]{0,63})\.tar\.gz$")
 
@@ -31,9 +37,11 @@ class PluginBundle:
     sha256: str
 
 
-def load_channel(folder: Path | None) -> Release | None:
-    """The plugin channel in ``folder``, or ``None`` without a complete, signed one."""
-    return load_release(folder)
+def load_channel(folder: Path | None, pinned_release: str | None = None) -> Release | None:
+    """The plugin channel in ``folder``, or ``None`` without a complete, signed one. A release
+    storage root (``channel.json``) gives the channel of the pinned Creator release
+    (``pinned_release``) when it has one, else of the version ``channel.json`` points at."""
+    return load_release(resolve_folder(folder, "plugin", pinned_release))
 
 
 def bundles(channel: Release) -> dict[str, PluginBundle]:

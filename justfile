@@ -88,6 +88,20 @@ api-client:
 api-client-check:
     ./scripts/api-client.sh check
 
+# --- Creator release (cli/release/README.md) -------------------------------------------
+
+# The release workflow's steps locally with a generated key; nothing is published (--test-sign-windows)
+release-dry-run *args:
+    ./cli/release/dry-run.sh {{ args }}
+
+# Run the installers in Ubuntu/Debian/Alpine containers and check install.ps1 for PowerShell 5.1
+release-device-matrix *args:
+    ./cli/release/device-matrix.sh {{ args }}
+
+# Creator + the FaithTech plugin against the installed Claude Code (the weekly compat check)
+compat-smoke:
+    ./cli/release/compat-smoke.sh
+
 # --- Quality ----------------------------------------------------------------------------
 
 # Lint and type-check backend, frontend and CLI

@@ -16,10 +16,10 @@ import (
 )
 
 // PwshImage runs install.ps1 for real: PowerShell 7.4 on Linux, in a throwaway container with
-// no network (the release is served on the container's own loopback). Pinned by tag; the
-// digest when this was written is sha256:62300a213a9293916333df2b014cd3a8f22fb0b0b65f2bb446aaf436bcf8c868.
-// Fetch it once with `just cli::setup-pwsh`. Windows PowerShell 5.1 itself can't run here.
-const PwshImage = "mcr.microsoft.com/powershell:7.4-ubuntu-22.04"
+// no network (the release is served on the container's own loopback). Pinned by digest (the
+// tag is for readers). Fetch it once with `just cli::setup-pwsh`. Windows PowerShell 5.1 itself
+// can't run here.
+const PwshImage = "mcr.microsoft.com/powershell:7.4-ubuntu-22.04@sha256:62300a213a9293916333df2b014cd3a8f22fb0b0b65f2bb446aaf436bcf8c868"
 
 func readPs1(t *testing.T) string {
 	t.Helper()
