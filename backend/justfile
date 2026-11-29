@@ -44,3 +44,8 @@ audit:
     trap 'rm -f "$reqs"' EXIT
     uv export --frozen --all-groups --no-emit-project --format requirements-txt --quiet --output-file "$reqs"
     uvx --quiet pip-audit@2.10.1 --requirement "$reqs" --require-hashes --disable-pip --progress-spinner off
+
+# Run the background worker against the database in .secrets/database_url (Ctrl-C stops it).
+# Start the API with PATHCREATORS_JOBS_OUTBOX_VIA_WORKER=true to hand it outbox dispatch.
+worker:
+    uv run python -m pathcreators.jobs

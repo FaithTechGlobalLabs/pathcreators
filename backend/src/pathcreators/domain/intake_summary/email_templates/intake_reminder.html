@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>{% if github_missing %}Add your GitHub username before {{ event_name }}{% else %}A few answers left before {{ event_name }}{% endif %}</title>
+</head>
+<body style="margin:0;padding:24px;background:#fafafa;color:#111111;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;">
+<div style="max-width:480px;margin:0 auto;background:#ffffff;border:1px solid #e4e4e7;border-radius:8px;padding:24px;">
+<p style="margin:0 0 16px;">Hello {{ name }},</p>
+<p style="margin:0 0 16px;"><strong>{{ event_name }}</strong> starts {{ when }}. Your answers help your event manager get everything ready for your team.</p>
+{% if github_missing %}<p style="margin:0 0 16px;padding:12px;background:#f4f4f5;border-radius:6px;"><strong>Your GitHub username is still missing.</strong> Builders need it so we can add you to your team's code on GitHub before the night. If you don't have an account yet, it's free to make one at <a href="https://github.com/signup" style="color:#111111;">github.com/signup</a> and takes a couple of minutes.</p>
+{% elif github_unverified %}<p style="margin:0 0 16px;padding:12px;background:#f4f4f5;border-radius:6px;"><strong>We couldn't confirm your GitHub username with GitHub yet.</strong> Open your answers and check it, so we can add you to your team's code on GitHub.</p>
+{% endif %}{% if others %}<p style="margin:0 0 16px;">Still to answer: {{ others | join(", ") }}.</p>
+{% endif %}<p style="margin:0 0 24px;"><a href="{{ link }}" style="display:inline-block;background:#111111;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:6px;">Finish your answers</a></p>
+<p style="margin:0 0 16px;">It takes about two minutes. If something is stopping you, tell your team leader: they can pass it on to the event's organisers.</p>
+<p style="margin:0;color:#52525b;">PathCreators, from FaithTech</p>
+</div>
+</body>
+</html>

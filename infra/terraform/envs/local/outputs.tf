@@ -32,3 +32,8 @@ output "monitoring" {
   description = "Monitoring add-on: namespace, services and the Grafana admin Secret (port-forward to reach them)."
   value       = module.addons.monitoring
 }
+
+output "teams_database" {
+  description = "Teams database stand-in (team databases, made by the orchestrator in the worker)."
+  value       = { namespace = "pathcreators-teams-db", service = "teams-postgres", admin_secret = "pathcreators-system/pathcreators-worker" }
+}

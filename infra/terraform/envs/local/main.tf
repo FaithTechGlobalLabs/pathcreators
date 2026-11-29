@@ -120,3 +120,43 @@ resource "kubernetes_config_map_v1" "environment" {
     PATHCREATORS_SENTRY_DSN = "http://${random_id.sentry_key.hex}@ops-stub.monitoring.svc:8080/1"
   }
 }
+
+# The worker's own credentials (E05.S3): the teams database admin URL and the server's CA,
+# mounted into the worker pod alone (chart: worker.secretSources). On DigitalOcean the same
+# Secret holds doadmin's URL for the managed teams cluster (GO-LIVE G-11).
+resource "kubernetes_secret_v1" "worker" {
+  metadata {
+    name      = "pathcreators-worker"
+    namespace = kubernetes_namespace_v1.platform.metadata[0].name
+    labels = {
+      "app.kubernetes.io/part-of"    = "pathcreators"
+      "app.kubernetes.io/managed-by" = "terraform"
+    }
+  }
+  data = {
+    teams_database_admin_url = module.data.teams_database_admin_url
+    "teams-database-ca.crt"  = module.data.teams_database_ca_pem
+  }
+}
+
+# The team-namespace chart in cluster mode, once per cluster: the admission policies for team
+# namespaces and the orchestrator, and the least-privilege ClusterRoles the worker's
+# ServiceAccount (pathcreators-worker) is bound to. Without it the orchestrator refuses to
+# build a team namespace. Same as:
+#   helm upgrade --install pathcreators-team-policies infra/helm/team-namespace --set mode=cluster
+resource "helm_release" "team_policies" {
+  name      = "pathcreators-team-policies"
+  chart     = "${path.module}/../../../helm/team-namespace"
+  namespace = kubernetes_namespace_v1.platform.metadata[0].name
+  timeout   = 120
+
+  values = [yamlencode({
+    mode = "cluster"
+    # Terraform does not notice edits to a local chart's files; this value does.
+    chartChecksum = sha256(join("", [for f in sort(fileset("${path.module}/../../../helm/team-namespace", "**")) : filesha256("${path.module}/../../../helm/team-namespace/${f}")]))
+    orchestrator = {
+      serviceAccount = "pathcreators-worker"
+      namespace      = kubernetes_namespace_v1.platform.metadata[0].name
+    }
+  })]
+}

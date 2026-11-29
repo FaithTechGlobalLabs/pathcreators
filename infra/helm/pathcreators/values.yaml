@@ -125,9 +125,9 @@ monitoring:
   enabled: true
   namespace: monitoring
   scrapeInterval: 30s
-  # Components whose metrics port Prometheus scrapes. Add worker (E05.S3) when its process
-  # calls start_metrics_server. The gateway (E06.S2) calls install_observability.
-  scrape: [api, gateway]
+  # Components whose metrics port Prometheus scrapes (api, gateway: install_observability;
+  # worker: start_metrics_server, job metrics).
+  scrape: [api, gateway, worker]
   # Alert rules (files/alerts) and dashboards (dashboards/).
   rules: true
   dashboards: true
@@ -202,6 +202,8 @@ gateway:
     requests: { cpu: 200m, memory: 256Mi }
     limits: { memory: 768Mi }
 
+# The Procrastinate worker (E05.S3): every background job, outbox dispatch, and the
+# provisioning orchestrator. With it enabled the API hands outbox dispatch to it.
 worker:
   enabled: true
   replicas: 1
@@ -212,6 +214,65 @@ worker:
   resources:
     requests: { cpu: 100m, memory: 256Mi }
     limits: { memory: 512Mi }
+  # On SIGTERM the worker stops fetching and gives running jobs shutdownGraceSeconds, then
+  # cancels them (a job that retries is retried; every job is safe to run again). The pod's
+  # grace period is longer, so the kubelet never SIGKILLs a job mid-write. A job killed
+  # anyway (OOM, a lost node) is freed by jobs.retry_stalled within about a minute.
+  shutdownGraceSeconds: 20
+  terminationGracePeriodSeconds: 45
+  # Its own ServiceAccount, the only pod with a token: the orchestrator manages team
+  # namespaces with it. The team-namespace chart's cluster mode binds this name
+  # (orchestrator.serviceAccount there).
+  serviceAccount:
+    create: true
+    name: pathcreators-worker
+    # Mount its token (projected into /run/secrets/kubernetes.io/serviceaccount/, which is
+    # /var/run/secrets/... where the Kubernetes client looks).
+    automountToken: true
+  orchestrator:
+    # PATHCREATORS_ORCHESTRATOR_ENABLED, on the worker only (the API refuses it outside
+    # local and test). GO-LIVE G-11: needs the pathcreators-worker Secret below and the
+    # team-namespace chart installed with mode=cluster.
+    enabled: true
+    # PATHCREATORS_TEAMS_DATABASE_CA_FILE: the teams DB CA as mounted below. "" = unset.
+    teamsDatabaseCaFile: /run/secrets/teams-database-ca.crt
+    # PATHCREATORS_TEAMS_DATABASE_HOST / _PORT: what team apps connect to ("" = app default).
+    teamsDatabaseHost: ""
+    teamsDatabasePort: null
+    # More PATHCREATORS_* for the orchestrator (e.g. PATHCREATORS_TEAM_NAMESPACE_TEAMS_DB_CIDR).
+    extraEnv: {}
+  # Secrets mounted into the worker alone, next to the shared ones in /run/secrets. Written
+  # by Terraform on local staging (local-data) and by CD from the environment's secrets.
+  #   teams_database_admin_url  postgresql://<admin>:<pw>@<host>:<port>/postgres
+  #                             ?sslmode=verify-full&sslrootcert=/run/secrets/teams-database-ca.crt
+  #   teams-database-ca.crt     the teams DB server's CA (a dash: not a setting's file name)
+  # Optional here so a deploy before G-11 still rolls out (the database part then fails,
+  # visibly, on the console and in the alerts); local staging requires it.
+  secretSources:
+    - name: pathcreators-worker
+      optional: true
+      items:
+        - { key: teams_database_admin_url }
+        - { key: teams-database-ca.crt }
+  egress:
+    # The Kubernetes API: its Service IP and the endpoints behind it (the control plane:
+    # 6443 on k3s, 443 on DOKS).
+    # autodetect uses Helm's `lookup` on the default/kubernetes Service and its
+    # EndpointSlices, which only answers on a real `helm install/upgrade` with read access
+    # to them. `helm template`, `--dry-run` and GitOps tools (Argo CD, Flux) get nothing, and
+    # the rule would be left out: set autodetect: false and list the addresses in cidrs
+    # (kubectl get svc kubernetes -n default; kubectl get endpointslices -n default
+    # -l kubernetes.io/service-name=kubernetes) instead.
+    kubernetesApi:
+      autodetect: true
+      cidrs: []
+      ports: [443, 6443]
+    # The teams database. On DigitalOcean it is in the VPC (networkPolicy.egress.databaseCIDRs
+    # covers it); here the in-cluster stand-in is selected by namespace and labels.
+    teamsDatabase:
+      namespace: pathcreators-teams-db
+      podLabels: { app.kubernetes.io/name: teams-postgres }
+      port: 5432
 
 web:
   enabled: true

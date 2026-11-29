@@ -10,10 +10,11 @@ from __future__ import annotations
 import asyncio
 import uuid
 from collections.abc import AsyncIterator, Iterator
+from datetime import datetime
 from typing import Any
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from pathcreators import outbox
@@ -494,6 +495,17 @@ async def _emit(database: Database, type_: str) -> uuid.UUID:
         return row.id
 
 
+async def _db_now(database: Database) -> datetime:
+    """The database's clock now. Tests with 50 ms retries dispatch "as of" this moment, so a
+    retry can't come due during the same ``dispatch_due`` call however slow the machine is
+    (on a loaded run, delivering the other events took longer than the backoff, and the
+    retry ran in the first call: the flake E05.S3 fixed)."""
+    async with database.session() as db:
+        moment = await db.scalar(select(func.clock_timestamp()))
+    assert isinstance(moment, datetime)
+    return moment
+
+
 async def _row(database: Database, outbox_id: uuid.UUID) -> OutboxEvent:
     async with database.session() as db:
         row = await db.get(OutboxEvent, outbox_id)
@@ -521,7 +533,8 @@ async def test_a_failing_subscriber_is_retried_alone_then_given_up_on(
     outbox.register_subscriber(f"{type_}-bad".replace(".", "-"), [type_], bad_handler)
     try:
         outbox_id = await _emit(database, type_)
-        first = await outbox.dispatch_due(database)
+        t0 = await _db_now(database)
+        first = await outbox.dispatch_due(database, now=t0)
         assert first.retrying >= 1
         row = await _row(database, outbox_id)
         assert (row.attempts, row.dispatched_at, row.failed_at) == (1, None, None)
@@ -531,7 +544,7 @@ async def test_a_failing_subscriber_is_retried_alone_then_given_up_on(
         assert good == [outbox_id]
 
         # Not due yet: nothing happens. Once due, only the failing subscriber runs again.
-        await outbox.dispatch_due(database)
+        await outbox.dispatch_due(database, now=t0)
         assert calls == 1
         for year in (2998, 2999):  # each time, after the backoff
             await outbox.dispatch_due(database, now=row.next_attempt_at.replace(year=year))
@@ -772,7 +785,7 @@ async def test_events_of_one_aggregate_are_delivered_in_order(
         x1 = await _emit_for(database, type_, x, n="x1")
         x2 = await _emit_for(database, type_, x, n="x2")
         await _emit_for(database, type_, y, n="y1")
-        await outbox.dispatch_due(database)
+        await outbox.dispatch_due(database, now=await _db_now(database))
         # x1 failed and waits for its retry; x2 waits behind it; y1 went ahead.
         assert seen == ["y1"]
         assert (await _row(database, x2)).attempts == 0
@@ -894,11 +907,51 @@ async def test_the_api_drains_the_outbox_at_start_up(
             database_settings=DatabaseSettings(database_url=SecretStr(migrated_database_url))
         )
         async with LifespanManager(app):
-            for _ in range(100):
-                if outbox_id in seen:
-                    break
-                await asyncio.sleep(0.02)
+            drain = app.state.outbox_startup_drain
+            assert drain is not None
+            # Wait for the drain itself (not for the subscriber to have run: the event is
+            # finished after that), however slow the machine is.
+            async with asyncio.timeout(60):
+                await asyncio.shield(drain)
+        assert drain.done()
         assert outbox_id in seen
+        assert (await _row(database, outbox_id)).dispatched_at is not None
+    finally:
+        outbox.unregister_subscriber(name)
+
+
+async def test_shutdown_lets_the_start_up_drain_finish(
+    auth: AuthHarness, migrated_database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Stopping the API while the start-up drain runs a slow subscriber waits for the event to
+    be finished (not cut off between its subscriber and its finish)."""
+    from asgi_lifespan import LifespanManager
+    from pydantic import SecretStr
+
+    from pathcreators.app import create_app
+    from pathcreators.db.settings import DatabaseSettings
+
+    type_ = f"test.slowboot_{uuid.uuid4().hex[:8]}"
+    name = type_.replace(".", "-")
+    started = asyncio.Event()
+
+    async def slow(db: AsyncSession, event: outbox.DomainEvent) -> None:
+        started.set()
+        await asyncio.sleep(0.3)
+
+    database = await _db(auth)
+    outbox.register_subscriber(name, [type_], slow)
+    try:
+        outbox_id = await _emit(database, type_)
+        monkeypatch.setenv("PATHCREATORS_OUTBOX_DRAIN_ON_STARTUP", "true")
+        get_settings.cache_clear()
+        app = create_app(
+            database_settings=DatabaseSettings(database_url=SecretStr(migrated_database_url))
+        )
+        async with LifespanManager(app):
+            async with asyncio.timeout(60):
+                await started.wait()
+        assert app.state.outbox_startup_drain.done()
         assert (await _row(database, outbox_id)).dispatched_at is not None
     finally:
         outbox.unregister_subscriber(name)

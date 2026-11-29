@@ -1178,6 +1178,59 @@
         "title": "EventIn",
         "type": "object"
       },
+      "EventIntakeSummaryOut": {
+        "properties": {
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "event_name": {
+            "title": "Event Name",
+            "type": "string"
+          },
+          "event_starts_at": {
+            "format": "date-time",
+            "title": "Event Starts At",
+            "type": "string"
+          },
+          "event_timezone": {
+            "title": "Event Timezone",
+            "type": "string"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "reminders": {
+            "$ref": "#/components/schemas/ReminderPlanOut"
+          },
+          "teams": {
+            "description": "Teams taking part, by name",
+            "items": {
+              "$ref": "#/components/schemas/TeamIntakeSummaryOut"
+            },
+            "title": "Teams",
+            "type": "array"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/IntakeMix"
+          }
+        },
+        "required": [
+          "event_id",
+          "event_name",
+          "event_starts_at",
+          "event_timezone",
+          "generated_at",
+          "totals",
+          "teams",
+          "reminders"
+        ],
+        "title": "EventIntakeSummaryOut",
+        "type": "object"
+      },
       "EventOut": {
         "properties": {
           "auto_approve_teams": {
@@ -1672,6 +1725,67 @@
         "title": "EventWindowOut",
         "type": "object"
       },
+      "FlaggedMember": {
+        "properties": {
+          "device_support": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Support"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "flags": {
+            "items": {
+              "$ref": "#/components/schemas/IntakeFlag"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "is_builder": {
+            "title": "Is Builder",
+            "type": "boolean"
+          },
+          "is_leader": {
+            "title": "Is Leader",
+            "type": "boolean"
+          },
+          "missing": {
+            "description": "Required answers still missing, by field name",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/IntakeStatus"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "display_name",
+          "is_builder",
+          "is_leader",
+          "status",
+          "missing",
+          "flags",
+          "device_support"
+        ],
+        "title": "FlaggedMember",
+        "type": "object"
+      },
       "GitHubAccountOut": {
         "description": "The member's GitHub account (INT-02).",
         "properties": {
@@ -1753,6 +1867,30 @@
         "title": "GitHubState",
         "type": "string"
       },
+      "GitHubUsernameCounts": {
+        "properties": {
+          "missing": {
+            "description": "Builders with no username (participants don't need one)",
+            "title": "Missing",
+            "type": "integer"
+          },
+          "unverified": {
+            "title": "Unverified",
+            "type": "integer"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "verified",
+          "unverified",
+          "missing"
+        ],
+        "title": "GitHubUsernameCounts",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1795,6 +1933,109 @@
           "database"
         ],
         "title": "HealthResponse",
+        "type": "object"
+      },
+      "IntakeCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "count"
+        ],
+        "title": "IntakeCount",
+        "type": "object"
+      },
+      "IntakeFlag": {
+        "description": "Why a member needs the organiser's attention.",
+        "enum": [
+          "github_missing",
+          "github_unverified",
+          "device_unsupported",
+          "device_unknown",
+          "intake_incomplete"
+        ],
+        "title": "IntakeFlag",
+        "type": "string"
+      },
+      "IntakeMix": {
+        "description": "Counts over a set of people (a team, or the whole event).",
+        "properties": {
+          "builders": {
+            "title": "Builders",
+            "type": "integer"
+          },
+          "device_family": {
+            "description": "Per device family (macos, windows, linux, chromeos, tablet, none, unknown), then not_answered",
+            "items": {
+              "$ref": "#/components/schemas/IntakeCount"
+            },
+            "title": "Device Family",
+            "type": "array"
+          },
+          "device_support": {
+            "description": "supported, unsupported, unknown, not_answered",
+            "items": {
+              "$ref": "#/components/schemas/IntakeCount"
+            },
+            "title": "Device Support",
+            "type": "array"
+          },
+          "flagged_members": {
+            "title": "Flagged Members",
+            "type": "integer"
+          },
+          "github": {
+            "$ref": "#/components/schemas/GitHubUsernameCounts"
+          },
+          "members": {
+            "title": "Members",
+            "type": "integer"
+          },
+          "participants": {
+            "title": "Participants",
+            "type": "integer"
+          },
+          "roles": {
+            "description": "Per role; a person can pick several",
+            "items": {
+              "$ref": "#/components/schemas/IntakeCount"
+            },
+            "title": "Roles",
+            "type": "array"
+          },
+          "skill": {
+            "description": "Per skill level (never_built, some_experience, experienced), then not_answered",
+            "items": {
+              "$ref": "#/components/schemas/IntakeCount"
+            },
+            "title": "Skill",
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/IntakeStatusCounts"
+          }
+        },
+        "required": [
+          "members",
+          "builders",
+          "participants",
+          "status",
+          "skill",
+          "roles",
+          "device_family",
+          "device_support",
+          "github",
+          "flagged_members"
+        ],
+        "title": "IntakeMix",
         "type": "object"
       },
       "IntakePatch": {
@@ -1899,6 +2140,29 @@
         ],
         "title": "IntakeStatus",
         "type": "string"
+      },
+      "IntakeStatusCounts": {
+        "properties": {
+          "complete": {
+            "title": "Complete",
+            "type": "integer"
+          },
+          "in_progress": {
+            "title": "In Progress",
+            "type": "integer"
+          },
+          "not_started": {
+            "title": "Not Started",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "complete",
+          "in_progress",
+          "not_started"
+        ],
+        "title": "IntakeStatusCounts",
+        "type": "object"
       },
       "InviteIn": {
         "additionalProperties": false,
@@ -3015,6 +3279,42 @@
         "title": "ReleaseOut",
         "type": "object"
       },
+      "ReminderPlanOut": {
+        "properties": {
+          "days_before": {
+            "description": "When reminders go out, in days before the start",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Days Before",
+            "type": "array"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "next_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the next reminder is due (UTC)",
+            "title": "Next At"
+          }
+        },
+        "required": [
+          "days_before",
+          "enabled",
+          "next_at"
+        ],
+        "title": "ReminderPlanOut",
+        "type": "object"
+      },
       "RepositoryOut": {
         "properties": {
           "full_name": {
@@ -3582,6 +3882,42 @@
           "name"
         ],
         "title": "TeamIn",
+        "type": "object"
+      },
+      "TeamIntakeSummaryOut": {
+        "properties": {
+          "flagged": {
+            "items": {
+              "$ref": "#/components/schemas/FlaggedMember"
+            },
+            "title": "Flagged",
+            "type": "array"
+          },
+          "mix": {
+            "$ref": "#/components/schemas/IntakeMix"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          },
+          "team_status": {
+            "title": "Team Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "team_name",
+          "team_status",
+          "mix",
+          "flagged"
+        ],
+        "title": "TeamIntakeSummaryOut",
         "type": "object"
       },
       "TeamIntakesOut": {
@@ -5385,6 +5721,92 @@
         "summary": "API and database health",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/intake-summary/events/{event_id}": {
+      "get": {
+        "operationId": "read_event_summary_api_intake_summary_events__event_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventIntakeSummaryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Who is coming: the intake summary of every team in the event (event managers)",
+        "tags": [
+          "intake-summary"
+        ]
+      }
+    },
+    "/api/intake-summary/teams/{team_id}": {
+      "get": {
+        "operationId": "read_team_summary_api_intake_summary_teams__team_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamIntakeSummaryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "One team's intake summary (event managers)",
+        "tags": [
+          "intake-summary"
         ]
       }
     },

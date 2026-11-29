@@ -30,6 +30,13 @@ gateway:
 worker:
   resources:
     requests: { cpu: 50m, memory: 128Mi }
+  # Written by Terraform (local-data: the teams Postgres stand-in), so required here.
+  secretSources:
+    - name: pathcreators-worker
+      optional: false
+      items:
+        - { key: teams_database_admin_url }
+        - { key: teams-database-ca.crt }
 web:
   replicas: 1
 # Observability on the k3d stand-in: faster scrapes and probes, the debug endpoint for the

@@ -121,5 +121,64 @@ spec:
     {{- with .Values.networkPolicy.egress.extraRules }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
+{{- if .Values.worker.enabled }}
+{{- $k8s := .Values.worker.egress.kubernetesApi }}
+{{- $cidrs := $k8s.cidrs | default list }}
+{{- $ports := $k8s.ports | default list }}
+{{- if $k8s.autodetect }}
+{{- /* lookup answers only on a real install or upgrade; `helm template` gets nothing. */}}
+{{- $svc := lookup "v1" "Service" "default" "kubernetes" }}
+{{- with $svc }}{{ with .spec.clusterIP }}{{ $cidrs = append $cidrs (printf "%s/32" .) }}{{ end }}{{ end }}
+{{- $slices := lookup "discovery.k8s.io/v1" "EndpointSlice" "default" "" }}
+{{- range ($slices.items | default list) }}
+{{- if eq (index (.metadata.labels | default dict) "kubernetes.io/service-name" | default "") "kubernetes" }}
+{{- range .endpoints }}{{ range .addresses }}{{ $cidrs = append $cidrs (printf "%s/32" .) }}{{ end }}{{ end }}
+{{- range .ports }}{{ $ports = append $ports (int .port) }}{{ end }}
+{{- end }}
+{{- end }}
+{{- end }}
+---
+# Extra egress for the worker: the Kubernetes API (the orchestrator) and the teams database.
+# On k3d both are private addresses the release-wide egress policy above excludes, so only
+# the worker reaches them. On DigitalOcean the API endpoint is a public address on 443 that
+# the release-wide internet rule already allows for every platform pod (and the managed teams
+# DB is in databaseCIDRs); there only the worker holds a ServiceAccount token and the
+# teams-database credentials.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-worker-egress
+  labels:
+    {{- include "pathcreators.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "pathcreators.selector" (list . "worker") | nindent 6 }}
+  policyTypes: [Egress]
+  egress:
+    {{- if $cidrs }}
+    - to:
+        {{- range (uniq $cidrs) }}
+        - ipBlock: { cidr: {{ . }} }
+        {{- end }}
+      ports:
+        {{- range (uniq $ports) }}
+        - { protocol: TCP, port: {{ . }} }
+        {{- end }}
+    {{- end }}
+    {{- with .Values.worker.egress.teamsDatabase }}
+    {{- if .namespace }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .namespace }}
+          podSelector:
+            matchLabels:
+              {{- toYaml .podLabels | nindent 14 }}
+      ports:
+        - { protocol: TCP, port: {{ .port }} }
+    {{- end }}
+    {{- end }}
+{{- end }}
 {{- end }}
 {{- end }}

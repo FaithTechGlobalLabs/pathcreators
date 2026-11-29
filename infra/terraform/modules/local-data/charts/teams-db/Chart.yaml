@@ -1,0 +1,7 @@
+apiVersion: v2
+name: pathcreators-local-teams-db
+description: >-
+  Stand-in for the teams database server (DigitalOcean Managed Postgres "teams", D-08) on
+  local staging. Installed by the local-data Terraform module.
+type: application
+version: 0.1.0

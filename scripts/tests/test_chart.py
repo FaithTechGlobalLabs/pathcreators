@@ -31,12 +31,17 @@ def test_backend_pods_mount_both_secrets_as_files_in_run_secrets(env: str) -> No
     assert len(backend) == 4  # api, worker, gateway, migrate
     for pod in backend:
         volume = next(v for v in pod["volumes"] if v["name"] == "secrets")
-        sources = [s["secret"]["name"] for s in volume["projected"]["sources"]]
-        assert sources == ["pathcreators-infra", "pathcreators-app"]
+        sources = [s["secret"]["name"] for s in volume["projected"]["sources"] if "secret" in s]
+        is_worker = pod["containers"][0]["args"] == ["worker"]
+        # The worker alone also gets the teams-database credentials (E05.S3).
+        assert sources == ["pathcreators-infra", "pathcreators-app"] + (
+            ["pathcreators-worker"] if is_worker else []
+        )
         # Each key keeps its name, so /run/secrets/<name> matches .secrets/<name> locally.
         # Only the migration Job gets the schema owner's database_migrations_url; api,
         # gateway and worker get the app role's database_url and redis_url (E04.S2).
-        by_name = {s["secret"]["name"]: s["secret"] for s in volume["projected"]["sources"]}
+        secrets = [s["secret"] for s in volume["projected"]["sources"] if "secret" in s]
+        by_name = {s["name"]: s for s in secrets}
         assert "items" not in by_name["pathcreators-app"]
         if pod["containers"][0]["args"] == ["migrate"]:
             assert "items" not in by_name["pathcreators-infra"]
@@ -163,3 +168,47 @@ def test_deploy_without_an_image_tag_fails() -> None:
     with pytest.raises(subprocess.CalledProcessError) as err:
         render_chart("staging")
     assert "image.tag is required" in err.value.stderr
+
+
+@pytest.mark.parametrize("env", ENVIRONMENTS)
+def test_only_the_worker_has_a_service_account_token_and_the_orchestrator(env: str) -> None:
+    docs = render_chart(env, *TAG)
+    deployments = by_kind(docs, "Deployment")
+    for name, deployment in deployments.items():
+        pod = deployment["spec"]["template"]["spec"]
+        assert pod["automountServiceAccountToken"] is False, name
+        container = pod["containers"][0]
+        env_vars = {e["name"]: e.get("value") for e in container.get("env", [])}
+        projected = next(
+            (v["projected"]["sources"] for v in pod.get("volumes", []) if v["name"] == "secrets"),
+            [],
+        )
+        tokens = [s for s in projected if "serviceAccountToken" in s]
+        if name.endswith("-worker"):
+            assert pod["serviceAccountName"] == "pathcreators-worker"
+            grace = float(env_vars["PATHCREATORS_JOBS_SHUTDOWN_GRACE_SECONDS"])
+            assert pod["terminationGracePeriodSeconds"] > grace
+            assert env_vars["PATHCREATORS_JOBS_HEALTH_HOST"] == "0.0.0.0"  # noqa: S104 - pod IP
+            assert tokens == [
+                {
+                    "serviceAccountToken": {
+                        "path": "kubernetes.io/serviceaccount/token",
+                        "expirationSeconds": 3607,
+                    }
+                }
+            ]
+            assert env_vars["PATHCREATORS_ORCHESTRATOR_ENABLED"] == "true"
+            assert env_vars["PATHCREATORS_TEAMS_DATABASE_CA_FILE"].startswith("/run/secrets/")
+        else:
+            assert "serviceAccountName" not in pod, name
+            assert tokens == [], name
+            assert "PATHCREATORS_ORCHESTRATOR_ENABLED" not in env_vars, name
+        if name.endswith("-api"):
+            assert env_vars["PATHCREATORS_JOBS_OUTBOX_VIA_WORKER"] == "true"
+            assert env_vars["PATHCREATORS_OUTBOX_IN_PROCESS_RETRY"] == "false"
+    assert "pathcreators-worker" in by_kind(docs, "ServiceAccount")
+    policies = by_kind(docs, "NetworkPolicy")
+    worker = policies["pathcreators-worker-egress"]["spec"]
+    assert worker["podSelector"]["matchLabels"]["app.kubernetes.io/component"] == "worker"
+    monitors = by_kind(docs, "ServiceMonitor")
+    assert "pathcreators-worker" in monitors

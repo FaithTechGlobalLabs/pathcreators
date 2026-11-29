@@ -10,6 +10,8 @@ Local staging stands in for DigitalOcean staging until the account exists (ADR-0
 | `staging.pathcreators.faithtech.com` | `staging.pathcreators.localtest.me` (always resolves to 127.0.0.1) |
 | DOCR | k3d registry `k3d-<cluster>-registry` on `127.0.0.1:<registry port>` |
 | Managed Postgres + Valkey | Postgres 16 + Redis 7 in the cluster (Terraform `local-data`) |
+| Managed Postgres "teams" (team databases, D-08) | Postgres 16 in `pathcreators-teams-db` with its own CA and a non-superuser admin (`local-data`); its admin URL and CA are in the worker-only Secret `pathcreators-worker` |
+| Team namespace policies and orchestrator RBAC | `helm_release.team_policies` (the team-namespace chart, `mode=cluster`) in `envs/local` |
 | Email provider (SMTP) | Mailpit in the cluster (`local-data`): `kubectl -n pathcreators-system port-forward svc/pathcreators-mailpit 8025:8025` |
 | Sentry, on-call email/Slack | the ops stub in `monitoring` records Sentry envelopes and Alertmanager webhooks ([observability.md](./observability.md)) |
 | CD on merge to main | `just deploy-local-staging`, or the post-receive hook on a local bare remote |

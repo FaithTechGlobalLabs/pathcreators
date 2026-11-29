@@ -80,6 +80,10 @@ is limited to `PATHCREATORS_OUTBOX_SUBSCRIBER_TIMEOUT_SECONDS` (60); slower coun
   `PATHCREATORS_OUTBOX_MAX_ATTEMPTS` (8) the event is marked `failed` and logged at error
   level (`outbox.failed`).
 - `event.attempt` tells a subscriber whether this is a retry.
+- Only a conflict on the delivery's own row (`uq_outbox_deliveries_event_subscriber`: another
+  dispatcher or a replay got there first) counts as "already delivered", and then this run's
+  writes are rolled back. Any other error from a subscriber, an `IntegrityError` from its own
+  writes included, is a failure: retried, and in the end marked failed.
 
 ### Claiming and leases
 
@@ -108,7 +112,7 @@ events back (other teams carry on).
   that matters.
 - Events without an aggregate have no order.
 
-## Dispatch: in-process now, the job runner later
+## Dispatch: the worker (E05.S3), or in process without one
 
 `outbox.after_commit(database)` runs the current **dispatch trigger**. Until the job runner
 lands, the trigger is `run_in_process`: it drains the outbox in the API process after the
@@ -118,9 +122,10 @@ and it is cancelled at shutdown. The API also **drains once at start-up**
 (`pathcreators/outbox/lifespan.py`, plugged in by `pathcreators/api/outbox.py`), so events left
 behind by a process that died are not stranded.
 
-**Hook for E05.S3** (coordinator decision: the outbox stays the domain-event mechanism; E05.S3
-registers dispatch as a JobRunner periodic job). From its own module, without editing this
-package:
+**The worker owns dispatch wherever it runs** (E05.S3; see `pathcreators/jobs/README.md`):
+`api/jobs.py` sets the trigger to queue the `outbox.dispatch` job when
+`PATHCREATORS_JOBS_OUTBOX_VIA_WORKER=true`, the job drains and re-queues itself for the next
+retry, and a periodic sweep runs every minute. The hook it uses, from its own module:
 
 ```python
 from pathcreators.outbox import dispatch_due, set_dispatch_trigger

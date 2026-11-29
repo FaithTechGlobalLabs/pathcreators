@@ -3,12 +3,13 @@
 #
 #   api       FastAPI web + admin API          (pathcreators.app:create_app)
 #   gateway   AI gateway + MCP                 (pathcreators.gateway.app:create_app, E06.S2)
-#   worker    Procrastinate worker             (python -m pathcreators.jobs, E05.S3)
+#   worker    Procrastinate worker             (python -m pathcreators.jobs, E05.S3): every
+#             background job, outbox dispatch and the provisioning orchestrator; /healthz on
+#             $PORT (pathcreators/jobs/README.md)
 #   migrate   alembic upgrade head             (Helm pre-install/pre-upgrade hook)
 #
-# Until the gateway and worker entrypoints exist, their roles run docker/placeholder.py,
-# which says so in its logs and answers /healthz, so the deployments, probes and secrets
-# are exercised from day one. Adding the module is all a later story has to do.
+# A role whose module is missing runs docker/placeholder.py, which says so in its logs and
+# answers /healthz, so the deployments, probes and secrets are exercised from day one.
 set -eu
 
 port=${PORT:-8000}

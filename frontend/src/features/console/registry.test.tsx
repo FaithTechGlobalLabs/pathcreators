@@ -1,10 +1,26 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { signedIn, stubApi } from '../../app/auth/testing'
 import { Console } from './Console'
 import { collectPanels, consolePanels } from './registry'
 
 const Stub = () => <p>stub panel</p>
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+function renderConsole(panels: Parameters<typeof Console>[0]['panels']) {
+  stubApi(signedIn({ roles: ['event-manager'] }), { 'GET /api/events': () => ({ body: [] }) })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <Console panels={panels} />
+    </QueryClientProvider>,
+  )
+}
 
 describe('console panel registry', () => {
   it('discovers panel files', () => {
@@ -36,8 +52,23 @@ describe('console panel registry', () => {
   })
 
   it('renders each panel with its title', () => {
-    render(<Console panels={[{ id: 'p', title: 'Teams', order: 0, Component: Stub }]} />)
+    renderConsole([{ id: 'p', title: 'Teams', order: 0, Component: Stub }])
     expect(screen.getByRole('heading', { name: 'Teams' })).toBeInTheDocument()
     expect(screen.getByText('stub panel')).toBeInTheDocument()
+  })
+
+  it('puts overview sections first, before the panels', () => {
+    const Overview = () => <p>overview</p>
+    renderConsole([
+      { id: 'p', title: 'A panel', order: 0, Component: Stub },
+      { id: 'o', title: 'Overview', order: 50, area: 'overview', Component: Overview },
+    ])
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+    expect(headings).toEqual(['Overview', 'A panel'])
+  })
+
+  it('discovers overview sections too', () => {
+    const overview = consolePanels.filter((p) => p.area === 'overview').map((p) => p.id)
+    expect(overview).toEqual(['intake-summary'])
   })
 })

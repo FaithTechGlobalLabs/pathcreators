@@ -4,8 +4,8 @@
 
     cd backend && uv run python -m pathcreators.security.auth purge
 
-TODO(E05.S3): register ``purge_expired`` as a periodic job (hourly is plenty) once the job
-runner lands in ``pathcreators/jobs``; it only needs a database session and settings.
+The worker runs it hourly as the ``auth.purge_expired`` job (``pathcreators/jobs/builtin.py``,
+``PATHCREATORS_JOBS_AUTH_PURGE_SECONDS``).
 """
 
 from __future__ import annotations

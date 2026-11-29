@@ -42,7 +42,7 @@ from datetime import datetime, timedelta
 
 import structlog
 from sqlalchemy import ColumnElement, exists, func, or_, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -63,6 +63,8 @@ MAX_RETRY_DELAY = timedelta(hours=1)
 LEASE_MARGIN = timedelta(seconds=30)
 """Added to the subscribers' time limits, so a lease outlives a slow but healthy run."""
 MIN_TIMER_DELAY = timedelta(milliseconds=50)
+DELIVERY_UNIQUE = "uq_outbox_deliveries_event_subscriber"
+"""One delivery per event and subscriber: the only conflict that means "already delivered"."""
 
 
 @dataclass
@@ -117,18 +119,30 @@ async def deliver(
     database: Database, sub: Subscriber, event: DomainEvent, *, limit_seconds: float
 ) -> bool:
     """Run one subscriber and record its delivery, in one transaction. Returns ``False`` if
-    the delivery was already recorded (by a dispatcher whose lease ran out, or a replay). A
-    subscriber that takes longer than ``limit_seconds`` fails with ``TimeoutError``."""
+    the delivery was already recorded (by a dispatcher whose lease ran out, or a replay): the
+    subscriber's writes are then rolled back. A subscriber that raises, including an
+    ``IntegrityError`` from its own writes, or takes longer than ``limit_seconds``
+    (``TimeoutError``) fails: the caller retries it."""
     async with database.session() as db:
         try:
             async with asyncio.timeout(limit_seconds):
                 await sub.handler(db, event)
-            db.add(OutboxDelivery(outbox_event_id=event.id, subscriber=sub.name))
+            # Only a conflict on this delivery's own row means "already delivered". Any other
+            # error, an IntegrityError from the subscriber's own writes included, is a failure
+            # like any other: rolled back, retried, and eventually marked failed.
+            recorded = await db.scalar(
+                insert(OutboxDelivery)
+                .values(outbox_event_id=event.id, subscriber=sub.name)
+                .on_conflict_do_nothing(constraint=DELIVERY_UNIQUE)
+                .returning(OutboxDelivery.outbox_event_id)
+            )
+            if recorded is None:
+                await db.rollback()
+                log.warning(
+                    "outbox.delivery_duplicate", subscriber=sub.name, outbox_id=str(event.id)
+                )
+                return False
             await db.commit()
-        except IntegrityError:
-            await db.rollback()
-            log.warning("outbox.delivery_duplicate", subscriber=sub.name, outbox_id=str(event.id))
-            return False
         except BaseException:
             await db.rollback()
             raise

@@ -39,14 +39,21 @@ app.kubernetes.io/component: {{ index . 1 }}
 {{- end -}}
 {{- end }}
 
-{{/* The secrets volume: every source Secret projected into one directory, one file per key. */}}
 {{/* The secrets volume. include "pathcreators.secretsVolume" (list $ true) for the
 migration Job, which gets every key; long-running pods (false) get only a source's
 `podKeys` when it lists them, so the schema owner's database_migrations_url never reaches
-api, gateway or worker. */}}
+api, gateway or worker. An optional third element adds sources for that pod only (the
+worker's teams-database credentials): (list $ false $extraSources). A fourth element, true,
+adds the pod's ServiceAccount token, CA and namespace at kubernetes.io/serviceaccount/ (the
+worker): the usual token mount would land inside this read-only volume (/var/run is /run)
+and fail, so the token is projected here instead, at the path client libraries read. */}}
 {{- define "pathcreators.secretsVolume" -}}
 {{- $root := index . 0 -}}
 {{- $allKeys := index . 1 -}}
+{{- $extra := list -}}
+{{- $token := false -}}
+{{- if gt (len .) 2 }}{{ $extra = index . 2 | default list }}{{ end -}}
+{{- if gt (len .) 3 }}{{ $token = index . 3 }}{{ end -}}
 - name: secrets
   projected:
     defaultMode: 0440
@@ -61,6 +68,30 @@ api, gateway or worker. */}}
             - { key: {{ . }}, path: {{ . }} }
             {{- end }}
           {{- end }}
+      {{- end }}
+      {{- range $extra }}
+      - secret:
+          name: {{ .name }}
+          optional: {{ .optional | default false }}
+          {{- with .items }}
+          items:
+            {{- range . }}
+            - { key: {{ .key | quote }}, path: {{ .path | default .key | quote }} }
+            {{- end }}
+          {{- end }}
+      {{- end }}
+      {{- if $token }}
+      - serviceAccountToken:
+          path: kubernetes.io/serviceaccount/token
+          expirationSeconds: 3607
+      - configMap:
+          name: kube-root-ca.crt
+          items:
+            - { key: ca.crt, path: kubernetes.io/serviceaccount/ca.crt }
+      - downwardAPI:
+          items:
+            - path: kubernetes.io/serviceaccount/namespace
+              fieldRef: { apiVersion: v1, fieldPath: metadata.namespace }
       {{- end }}
 - name: tmp
   emptyDir:
@@ -123,6 +154,46 @@ api, gateway or worker. */}}
   value: {{ required "email.fromAddress is required" .Values.email.fromAddress | quote }}
 - name: PATHCREATORS_EMAIL_FROM_NAME
   value: {{ .Values.email.fromName | quote }}
+{{- if .Values.worker.enabled }}
+# The worker owns outbox dispatch (pathcreators/jobs/README.md): the API only queues it, and
+# neither retries in process nor drains at start-up.
+- name: PATHCREATORS_JOBS_OUTBOX_VIA_WORKER
+  value: "true"
+- name: PATHCREATORS_OUTBOX_IN_PROCESS_RETRY
+  value: "false"
+- name: PATHCREATORS_OUTBOX_DRAIN_ON_STARTUP
+  value: "false"
+{{- end }}
+{{- end }}
+
+{{/* Environment for the worker only: the orchestrator runs there and nowhere else. */}}
+{{- define "pathcreators.workerEnv" -}}
+{{- if ge (int .Values.worker.shutdownGraceSeconds) (int .Values.worker.terminationGracePeriodSeconds) }}
+{{- fail "worker.shutdownGraceSeconds must be shorter than worker.terminationGracePeriodSeconds, or the kubelet kills jobs before they are cancelled cleanly" }}
+{{- end }}
+# /healthz on the pod IP (the kubelet probes it; NetworkPolicy admits nobody else).
+- name: PATHCREATORS_JOBS_HEALTH_HOST
+  value: "0.0.0.0"
+- name: PATHCREATORS_JOBS_SHUTDOWN_GRACE_SECONDS
+  value: {{ .Values.worker.shutdownGraceSeconds | quote }}
+- name: PATHCREATORS_ORCHESTRATOR_ENABLED
+  value: {{ .Values.worker.orchestrator.enabled | quote }}
+{{- with .Values.worker.orchestrator.teamsDatabaseCaFile }}
+- name: PATHCREATORS_TEAMS_DATABASE_CA_FILE
+  value: {{ . | quote }}
+{{- end }}
+{{- with .Values.worker.orchestrator.teamsDatabaseHost }}
+- name: PATHCREATORS_TEAMS_DATABASE_HOST
+  value: {{ . | quote }}
+{{- end }}
+{{- with .Values.worker.orchestrator.teamsDatabasePort }}
+- name: PATHCREATORS_TEAMS_DATABASE_PORT
+  value: {{ . | quote }}
+{{- end }}
+{{- range $key, $value := .Values.worker.orchestrator.extraEnv }}
+- name: {{ $key }}
+  value: {{ $value | quote }}
+{{- end }}
 {{- end }}
 
 {{/* Metrics and error reporting (E14.S3). The DSN is the secret file sentry_dsn; without it
@@ -182,8 +253,14 @@ environmentConfigMap (Terraform) provides PATHCREATORS_AUTH_PUBLIC_BASE_URL. */}
 {{- $url -}}
 {{- end }}
 
+{{/* Pod settings shared by every pod. The ServiceAccount token stays unmounted unless the
+caller says otherwise: (list $ true) for the worker, the only pod that talks to the cluster. */}}
 {{- define "pathcreators.podSpecCommon" -}}
-automountServiceAccountToken: false
+{{- $root := . -}}
+{{- $automount := false -}}
+{{- if kindIs "slice" . }}{{ $root = index . 0 }}{{ $automount = index . 1 }}{{ end -}}
+{{- with $root -}}
+automountServiceAccountToken: {{ $automount }}
 # No Docker-link env vars: a Service named pathcreators-api would otherwise inject
 # PATHCREATORS_API_PORT=tcp://… and collide with the app's PATHCREATORS_* settings.
 enableServiceLinks: false
@@ -196,6 +273,7 @@ nodeSelector: {{- toYaml . | nindent 2 }}
 {{- end }}
 {{- with .Values.tolerations }}
 tolerations: {{- toYaml . | nindent 2 }}
+{{- end }}
 {{- end }}
 {{- end }}
 

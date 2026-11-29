@@ -484,6 +484,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/intake-summary/events/{event_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who is coming: the intake summary of every team in the event (event managers) */
+        get: operations["read_event_summary_api_intake_summary_events__event_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/intake-summary/teams/{team_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One team's intake summary (event managers) */
+        get: operations["read_team_summary_api_intake_summary_teams__team_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/intake/devices": {
         parameters: {
             query?: never;
@@ -1547,6 +1581,35 @@ export interface components {
              */
             window_opens_at: string;
         };
+        /** EventIntakeSummaryOut */
+        EventIntakeSummaryOut: {
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Event Name */
+            event_name: string;
+            /**
+             * Event Starts At
+             * Format: date-time
+             */
+            event_starts_at: string;
+            /** Event Timezone */
+            event_timezone: string;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            reminders: components["schemas"]["ReminderPlanOut"];
+            /**
+             * Teams
+             * @description Teams taking part, by name
+             */
+            teams: components["schemas"]["TeamIntakeSummaryOut"][];
+            totals: components["schemas"]["IntakeMix"];
+        };
         /** EventOut */
         EventOut: {
             /**
@@ -1755,6 +1818,29 @@ export interface components {
              */
             window_opens_at: string;
         };
+        /** FlaggedMember */
+        FlaggedMember: {
+            device_support: components["schemas"]["Support"] | null;
+            /** Display Name */
+            display_name: string;
+            /** Flags */
+            flags: components["schemas"]["IntakeFlag"][];
+            /** Is Builder */
+            is_builder: boolean;
+            /** Is Leader */
+            is_leader: boolean;
+            /**
+             * Missing
+             * @description Required answers still missing, by field name
+             */
+            missing: string[];
+            status: components["schemas"]["IntakeStatus"];
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
         /**
          * GitHubAccountOut
          * @description The member's GitHub account (INT-02).
@@ -1789,6 +1875,18 @@ export interface components {
          * @enum {string}
          */
         GitHubState: "verified" | "unchecked" | "pending_confirmation";
+        /** GitHubUsernameCounts */
+        GitHubUsernameCounts: {
+            /**
+             * Missing
+             * @description Builders with no username (participants don't need one)
+             */
+            missing: number;
+            /** Unverified */
+            unverified: number;
+            /** Verified */
+            verified: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1806,6 +1904,55 @@ export interface components {
             status: "healthy" | "degraded";
             /** Version */
             version: string;
+        };
+        /** IntakeCount */
+        IntakeCount: {
+            /** Count */
+            count: number;
+            /** Key */
+            key: string;
+        };
+        /**
+         * IntakeFlag
+         * @description Why a member needs the organiser's attention.
+         * @enum {string}
+         */
+        IntakeFlag: "github_missing" | "github_unverified" | "device_unsupported" | "device_unknown" | "intake_incomplete";
+        /**
+         * IntakeMix
+         * @description Counts over a set of people (a team, or the whole event).
+         */
+        IntakeMix: {
+            /** Builders */
+            builders: number;
+            /**
+             * Device Family
+             * @description Per device family (macos, windows, linux, chromeos, tablet, none, unknown), then not_answered
+             */
+            device_family: components["schemas"]["IntakeCount"][];
+            /**
+             * Device Support
+             * @description supported, unsupported, unknown, not_answered
+             */
+            device_support: components["schemas"]["IntakeCount"][];
+            /** Flagged Members */
+            flagged_members: number;
+            github: components["schemas"]["GitHubUsernameCounts"];
+            /** Members */
+            members: number;
+            /** Participants */
+            participants: number;
+            /**
+             * Roles
+             * @description Per role; a person can pick several
+             */
+            roles: components["schemas"]["IntakeCount"][];
+            /**
+             * Skill
+             * @description Per skill level (never_built, some_experience, experienced), then not_answered
+             */
+            skill: components["schemas"]["IntakeCount"][];
+            status: components["schemas"]["IntakeStatusCounts"];
         };
         /**
          * IntakePatch
@@ -1844,6 +1991,15 @@ export interface components {
          * @enum {string}
          */
         IntakeStatus: "not_started" | "in_progress" | "complete";
+        /** IntakeStatusCounts */
+        IntakeStatusCounts: {
+            /** Complete */
+            complete: number;
+            /** In Progress */
+            in_progress: number;
+            /** Not Started */
+            not_started: number;
+        };
         /** InviteIn */
         InviteIn: {
             /** Email */
@@ -2307,6 +2463,21 @@ export interface components {
              */
             windows_command?: string | null;
         };
+        /** ReminderPlanOut */
+        ReminderPlanOut: {
+            /**
+             * Days Before
+             * @description When reminders go out, in days before the start
+             */
+            days_before: number[];
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Next At
+             * @description When the next reminder is due (UTC)
+             */
+            next_at: string | null;
+        };
         /** RepositoryOut */
         RepositoryOut: {
             /** Full Name */
@@ -2569,6 +2740,21 @@ export interface components {
             is_builder: boolean;
             /** Name */
             name: string;
+        };
+        /** TeamIntakeSummaryOut */
+        TeamIntakeSummaryOut: {
+            /** Flagged */
+            flagged: components["schemas"]["FlaggedMember"][];
+            mix: components["schemas"]["IntakeMix"];
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /** Team Status */
+            team_status: string;
         };
         /**
          * TeamIntakesOut
@@ -3756,6 +3942,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    read_event_summary_api_intake_summary_events__event_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventIntakeSummaryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_team_summary_api_intake_summary_teams__team_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamIntakeSummaryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

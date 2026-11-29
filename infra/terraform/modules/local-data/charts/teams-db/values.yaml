@@ -1,0 +1,16 @@
+# Set by the local-data Terraform module.
+image: postgres:16-alpine
+nodeSelector: {}
+# Secrets the module writes in this namespace: the server certificate (tls.crt, tls.key) and
+# the passwords (password: the orchestrator's admin, superuser: postgres, never used).
+tlsSecret: teams-postgres-tls
+passwordSecret: teams-db-admin
+admin: teams_admin
+# Who may connect: team namespaces (each with its own role) and the platform worker.
+clients:
+  teamNamespaceLabels: { pathcreators.io/kind: team }
+  platformNamespace: pathcreators-system
+  platformPodLabels:
+    app.kubernetes.io/name: pathcreators
+    app.kubernetes.io/component: worker
+storage: 1Gi

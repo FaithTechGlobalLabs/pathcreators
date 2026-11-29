@@ -25,8 +25,17 @@ spec:
         {{- include "pathcreators.labels" $ | nindent 8 }}
         {{- include "pathcreators.selector" (list $ $name) | nindent 8 }}
     spec:
+      {{- if eq $name "worker" }}
+      # The worker alone talks to the Kubernetes API (the orchestrator), as its own
+      # ServiceAccount, bound by the team-namespace chart's cluster mode.
+      # Its token is projected into the secrets volume (see pathcreators.secretsVolume), not
+      # automounted.
+      serviceAccountName: {{ $c.serviceAccount.name }}
       {{- include "pathcreators.podSpecCommon" $ | nindent 6 }}
-      terminationGracePeriodSeconds: 30
+      {{- else }}
+      {{- include "pathcreators.podSpecCommon" $ | nindent 6 }}
+      {{- end }}
+      terminationGracePeriodSeconds: {{ $c.terminationGracePeriodSeconds | default 30 }}
       {{- if gt (int $c.replicas) 1 }}
       topologySpreadConstraints:
         - maxSkew: 1
@@ -45,6 +54,9 @@ spec:
             {{- include "pathcreators.backendEnv" $ | nindent 12 }}
             {{- include "pathcreators.observabilityEnv" $ | nindent 12 }}
             {{- include "pathcreators.eventsEnv" $ | nindent 12 }}
+            {{- if eq $name "worker" }}
+            {{- include "pathcreators.workerEnv" $ | nindent 12 }}
+            {{- end }}
             - name: PORT
               value: {{ $c.port | quote }}
           {{- with (include "pathcreators.backendEnvFrom" $) }}
@@ -74,7 +86,7 @@ spec:
           volumeMounts:
             {{- include "pathcreators.secretsMount" $ | nindent 12 }}
       volumes:
-        {{- include "pathcreators.secretsVolume" (list $ false) | nindent 8 }}
+        {{- include "pathcreators.secretsVolume" (list $ false (ternary $c.secretSources (list) (eq $name "worker")) (and (eq $name "worker") $c.serviceAccount.automountToken)) | nindent 8 }}
 ---
 apiVersion: v1
 kind: Service

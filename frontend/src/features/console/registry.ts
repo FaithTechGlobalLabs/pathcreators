@@ -8,12 +8,18 @@ import { collectEntries, type CollectOptions } from '../../lib/registry'
  * A story adds a panel by adding ONE file, `panels/<name>.tsx`, that exports
  * `panel: ConsolePanel`. Panels are shown on the event manager console sorted by `order`
  * then `id`. Nothing else is edited.
+ *
+ * The console's own overview sections live in `overview/<name>.tsx` (zone fe-console-shell)
+ * and register the same way with `area: 'overview'`: they come first, full width, for the
+ * event chosen at the top of the console (`useConsoleEvent()` from `layout/ConsoleEvent`).
  */
 export interface ConsolePanel {
   id: string
   title: string
   order: number
   Component: ComponentType
+  /** `overview`: full width above the panels (the console's own sections). Default `panels`. */
+  area?: 'overview' | 'panels'
 }
 
 interface PanelModule {
@@ -29,7 +35,14 @@ export function collectPanels(
 }
 
 const modules = import.meta.glob<PanelModule>(
-  ['./panels/*.tsx', '!./panels/*.test.tsx', '!./panels/_*.tsx'],
+  [
+    './panels/*.tsx',
+    '!./panels/*.test.tsx',
+    '!./panels/_*.tsx',
+    './overview/*.tsx',
+    '!./overview/*.test.tsx',
+    '!./overview/_*.tsx',
+  ],
   {
     eager: true,
   },

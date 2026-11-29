@@ -154,5 +154,5 @@ sends are logged at error level (`email.send_failed`) and counted (`EmailService
 ## Housekeeping
 
 `uv run python -m pathcreators.security.auth purge` deletes expired sessions and sign-in
-emails that expired more than a day ago (`maintenance.purge_expired`). It becomes an hourly
-job once the job runner lands (E05.S3).
+emails that expired more than a day ago (`maintenance.purge_expired`). The worker runs it
+hourly (job `auth.purge_expired`, E05.S3).

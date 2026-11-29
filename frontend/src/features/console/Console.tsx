@@ -1,11 +1,26 @@
+import { ConsoleLayout } from './layout/ConsoleLayout'
 import { consolePanels, type ConsolePanel } from './registry'
 
+/** The event manager console: the overview for the chosen event, then every panel. */
 export function Console({ panels = consolePanels }: { panels?: ConsolePanel[] }) {
+  const overview = panels.filter((p) => p.area === 'overview')
+  const rest = panels.filter((p) => p.area !== 'overview')
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Event console</h1>
+    <ConsoleLayout>
+      {overview.map(({ id, title, Component }) => (
+        <section
+          key={id}
+          aria-labelledby={`panel-${id}`}
+          className="rounded-lg border bg-card p-4 text-card-foreground sm:p-6"
+        >
+          <h2 id={`panel-${id}`} className="mb-4 text-xl font-semibold">
+            {title}
+          </h2>
+          <Component />
+        </section>
+      ))}
       <div className="grid gap-4 md:grid-cols-2">
-        {panels.map(({ id, title, Component }) => (
+        {rest.map(({ id, title, Component }) => (
           <section
             key={id}
             aria-labelledby={`panel-${id}`}
@@ -18,6 +33,6 @@ export function Console({ panels = consolePanels }: { panels?: ConsolePanel[] })
           </section>
         ))}
       </div>
-    </div>
+    </ConsoleLayout>
   )
 }

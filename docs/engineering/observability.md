@@ -69,7 +69,7 @@ The dashboards and alerts already query these names. The later stories that emit
 | `pathcreators_http_requests_in_flight` | component | " | API dashboard |
 | `pathcreators_job_runs_total` | job_name, outcome (succeeded, failed) | `track_job` (E05.S3 worker) | Jobs dashboard, `PathCreatorsJobFailing` |
 | `pathcreators_job_duration_seconds`, `pathcreators_job_last_success_timestamp_seconds` | job_name | `track_job` | Jobs dashboard |
-| `pathcreators_job_queue_depth` | queue | job runner (E05.S3) | Jobs dashboard |
+| `pathcreators_job_queue_depth` | queue | job runner (E05.S3), every 15 s | Jobs dashboard |
 | `pathcreators_gateway_requests_total` | gateway (ai, design), route, status_class (2xx, 4xx, 5xx, denied) | **E06**, E12 | Gateway dashboard, `PathCreatorsGatewayErrors` |
 | `pathcreators_gateway_request_duration_seconds` | gateway, route | E06, E12 | Gateway dashboard |
 | `pathcreators_gateway_time_to_first_token_seconds` | gateway | E06 (NFR-06) | Gateway dashboard, `PathCreatorsGatewayFirstTokenSlow` |
@@ -90,7 +90,7 @@ Dashboards are JSON files in git. Grafana's sidecar loads every ConfigMap labell
 
 - **PathCreators / Platform API**: availability over the range, request rate, 5xx ratio, p95; traffic and errors by route; latency percentiles; pods; the uptime probes.
 - **PathCreators / Gateways**: the edge view from Envoy (live now: request classes, upstream latency, connect failures, healthy backends, the gateway probe), then **placeholder panels** for E06/E12 (`pathcreators_gateway_*`) and team quotas (`pathcreators_team_quota_used_ratio`). Those panels show "No data" until the gateway emits the metrics; their names are the contract above.
-- **PathCreators / Jobs and provisioning**: job runs, failures, duration, queue depth, time since last success; provisioning steps and failures. Fills in with E05.S3 and E05/E07.
+- **PathCreators / Jobs and provisioning**: job runs, failures, duration, queue depth, time since last success; provisioning steps and failures. The worker (E05.S3) emits the job series for every job it runs, declared at 0 at start-up, on its metrics port (scraped: `monitoring.scrape` includes `worker`).
 - **PathCreators / Cluster**: nodes ready, platform pods not ready, restarts, firing alerts; CPU and memory by node pool; deployments available vs desired; edge traffic; probes and certificate expiry.
 
 kube-prometheus-stack's own *Kubernetes / …* and *Node Exporter / …* dashboards are installed too, for detail.

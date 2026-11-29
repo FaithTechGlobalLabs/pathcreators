@@ -38,3 +38,21 @@ variable "mailpit_image" {
   type        = string
   default     = "axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e"
 }
+
+variable "teams_database_enabled" {
+  description = "Run the teams database server stand-in (team databases, made by the orchestrator in the worker)."
+  type        = bool
+  default     = true
+}
+
+variable "teams_database_namespace" {
+  description = "Namespace of the teams database stand-in (the orchestrator's default teams_database_host points here)."
+  type        = string
+  default     = "pathcreators-teams-db"
+}
+
+variable "teams_database_ca_path" {
+  description = "Where the worker finds the teams DB CA (the key teams-database-ca.crt of its Secret, mounted in /run/secrets)."
+  type        = string
+  default     = "/run/secrets/teams-database-ca.crt"
+}

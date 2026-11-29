@@ -33,3 +33,15 @@ output "smtp" {
   value       = var.mailpit_enabled ? { host = local.mailpit_host, port = 1025, ui_port = 8025 } : null
   depends_on  = [helm_release.data]
 }
+
+output "teams_database_admin_url" {
+  description = "The orchestrator's admin URL for the teams DB stand-in (worker only: teams_database_admin_url). Verifies the server with the CA below."
+  value       = var.teams_database_enabled ? "postgresql://${local.teams_admin}:${random_password.teams_admin[0].result}@${local.teams_host}:5432/postgres?sslmode=verify-full&sslrootcert=${var.teams_database_ca_path}" : null
+  sensitive   = true
+  depends_on  = [helm_release.teams_db]
+}
+
+output "teams_database_ca_pem" {
+  description = "CA certificate of the teams DB stand-in (worker only: teams-database-ca.crt; team apps get it as ca.crt)."
+  value       = var.teams_database_enabled ? tls_self_signed_cert.teams_ca[0].cert_pem : null
+}

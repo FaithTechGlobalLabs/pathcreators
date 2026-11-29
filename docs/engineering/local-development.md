@@ -70,6 +70,7 @@ never rewritten, and a URL you pointed somewhere else yourself is left alone.
 | `just frontend::setup-e2e` | one-time download of the Chromium the browser tests use |
 | `just frontend::theme` | regenerate the frontend theme and favicon from `docs/brand/tokens.json` |
 | `just backend::migration "msg"` | autogenerate an Alembic migration |
+| `just backend::worker` | run the background worker (jobs, outbox dispatch, reminders) against your stack; start the API with `PATHCREATORS_JOBS_OUTBOX_VIA_WORKER=true` to hand it outbox dispatch ([jobs README](../../backend/src/pathcreators/jobs/README.md)) |
 | `just cli::build` / `just cli::build-all` | build `creator` for this machine / all six targets |
 | `just k3d-up` / `just k3d-down` | create / delete the `pc-dev` cluster; `export KUBECONFIG=$(scripts/k3d.sh kubeconfig)`. k3d names its containers `k3d-pc-dev-*` (the `k3d-` prefix is imposed by k3d), not `pc-*` |
 

@@ -1,0 +1,1 @@
+{% if github_missing %}Add your GitHub username before {{ event_name }}{% else %}A few answers left before {{ event_name }}{% endif %}
