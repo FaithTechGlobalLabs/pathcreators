@@ -11,6 +11,8 @@
 #   PC_DEPLOY_LOG        log file                                  [<bare>.git/pc-deploy.log]
 #   PC_DEPLOY_WORKDIR    checkout the deploy builds from           [<bare>.git/pc-deploy-work]
 #   PC_DEPLOY_BROWSER=1  also check the page in headless Chrome
+#   PC_DEPLOY_ISOLATION=1  after a good deploy, run the isolation suite (`just ci-isolation`,
+#                        E14.S1) against it; its result is logged and never undoes the deploy
 #
 # Safety:
 #   - The push never waits and never fails because of a deploy: the hook only queues a
@@ -73,6 +75,14 @@ run_deploy() {
   if "$workdir/scripts/deploy-local-staging.sh" "${args[@]}"; then
     echo "$sha" >"$last"
     echo "$(stamp) <== $sha is live ($(($(date +%s) - started))s after the job started)"
+    if [ "${PC_DEPLOY_ISOLATION:-0}" = 1 ]; then
+      echo "$(stamp) ==> isolation suite against $sha"
+      if "$workdir/scripts/isolation/run.sh"; then
+        echo "$(stamp) <== isolation suite passed on $sha"
+      else
+        echo "$(stamp) !!! isolation suite FAILED on $sha (the deploy stays live)"
+      fi
+    fi
   else
     echo "$(stamp) !!! deploy of $sha FAILED; the previous release is still live (helm --atomic)"
     return 1

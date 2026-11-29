@@ -18,6 +18,21 @@ Helm is pinned to 3.22.1 (`azure/setup-helm`). The other tools CI downloads (git
 
 **Audits.** Any known vulnerability fails the build: pip-audit and govulncheck at any severity, pnpm audit at `low` and above. Fix it by upgrading the dependency under the dependency-file protocol (see [zones.md](../plan/zones.md)).
 
+## The isolation suite (E14.S1)
+
+The isolation suite proves NFR-02 against the staging stand-in: cross-namespace, cross-DB, cross-repo and cross-team token checks, including the PathCreators MCP tools. It lives in `backend/tests/isolation/`, and [docs/security/threat-model.md §7](../security/threat-model.md#7-isolation-suite-nfr-02) describes what it covers. It runs in three places:
+
+| Where | How | Cluster part |
+| --- | --- | --- |
+| Every CI run | `just ci-backend` runs `backend/tests/isolation` with the rest of pytest | skipped: hosted runners have no cluster |
+| `.github/workflows/isolation.yml` | `just ci-isolation`, on pull requests and on demand. It runs only when the repository variable `PC_ISOLATION_RUNNER` names a self-hosted runner that can reach the stand-in. If that runner has no k3d, also set the secret `PC_ISOLATION_KUBECONFIG`. | required: a missing cluster fails the job |
+| Local staging | `just isolation` (or `just ci-isolation`). The post-receive hook runs it after every good deploy when `<bare>.git/pc-local-staging.env` sets `PC_DEPLOY_ISOLATION=1`. | required |
+
+The isolation job is a separate workflow, not a `ci.yml` job, so `just ci` keeps working on a machine without a cluster. The suite:
+- refuses any API server except the stand-in's (port `PC_STAGING_API_PORT`, default 59020);
+- creates only `pc-e14s1-*` namespaces and cluster objects, and deletes them when it ends;
+- runs one at a time (a workflow concurrency group, and a lock in `scripts/isolation/run.sh`).
+
 ## The API contract
 
 The frontend's types come from the backend's OpenAPI document:
@@ -56,7 +71,7 @@ A deploy is never cancelled halfway; a newer push waits in the queue. The merge-
 There is no GitHub remote or DigitalOcean account yet (ADR-011). The same three scripts run against local staging instead:
 
 - **`just deploy-local-staging`** builds, pushes to the k3d registry, runs the migration hook and rolls out, then smoke-tests `https://staging.pathcreators.localtest.me:<port>`.
-- **`scripts/git-hooks/post-receive-local-staging`** is the stand-in for "deploy on merge to main" on a local bare remote. A push to `main` queues a background deploy and returns at once. A lock ensures only one deploy runs at a time, and a burst of pushes ends with one deploy of the newest commit. Output goes to `<bare>.git/pc-deploy.log`. To install it: `ln -s "$PWD/scripts/git-hooks/post-receive-local-staging" <bare>.git/hooks/post-receive`. Put any `PC_STAGING_*` overrides in `<bare>.git/pc-local-staging.env`.
+- **`scripts/git-hooks/post-receive-local-staging`** is the stand-in for "deploy on merge to main" on a local bare remote. A push to `main` queues a background deploy and returns at once. A lock ensures only one deploy runs at a time, and a burst of pushes ends with one deploy of the newest commit. Output goes to `<bare>.git/pc-deploy.log`. To install it: `ln -s "$PWD/scripts/git-hooks/post-receive-local-staging" <bare>.git/hooks/post-receive`. Put any `PC_STAGING_*` overrides in `<bare>.git/pc-local-staging.env`. Add `PC_DEPLOY_ISOLATION=1` there to run the isolation suite after each good deploy. Its result goes to the same log, and a failure never undoes the deploy.
 
 Measured on local staging:
 

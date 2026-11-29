@@ -1,0 +1,61 @@
+# E14.S1 isolation suite against the staging stand-in (NFR-02): cross-namespace, cross-DB,
+# cross-repo and cross-team token, `just ci-isolation` (docs/security/threat-model.md §7).
+#
+# It needs a cluster, which GitHub's hosted runners don't have, so it is its own workflow (not
+# a ci.yml job: `just ci` must stay runnable without one) and runs only where a cluster is:
+#
+#   * set the repository variable PC_ISOLATION_RUNNER to the label of a self-hosted runner on
+#     the machine that hosts the local staging cluster (k3d pc-e01s2); the suite reads the
+#     cluster's kubeconfig with k3d there; or
+#   * additionally set the secret PC_ISOLATION_KUBECONFIG (the stand-in's kubeconfig) for a
+#     runner without k3d. The suite refuses any API server but the stand-in's (port 59020) and
+#     creates only pc-e14s1-* objects, which it removes.
+#
+# Without PC_ISOLATION_RUNNER the job is skipped. The in-process parts (tokens, repos, MCP
+# tools) also run in every CI run as part of `just ci-backend`, where the cluster part skips.
+name: Isolation
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time on the shared cluster: the suite's namespaces have fixed names.
+concurrency:
+  group: isolation-staging
+  cancel-in-progress: false
+
+env:
+  JUST_VERSION: "1.59.0"
+  UV_VERSION: "0.12.5"
+
+jobs:
+  isolation:
+    name: Isolation suite (staging stand-in)
+    if: ${{ vars.PC_ISOLATION_RUNNER != '' }}
+    runs-on: ${{ vars.PC_ISOLATION_RUNNER }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        with:
+          just-version: ${{ env.JUST_VERSION }}
+      - name: Use the stand-in's kubeconfig from the secret, if one is set
+        env:
+          KUBECONFIG_DATA: ${{ secrets.PC_ISOLATION_KUBECONFIG }}
+        run: |
+          if [ -n "$KUBECONFIG_DATA" ]; then
+            umask 077
+            printf '%s\n' "$KUBECONFIG_DATA" >"$RUNNER_TEMP/isolation.kubeconfig"
+            echo "PATHCREATORS_TEST_KUBECONFIG=$RUNNER_TEMP/isolation.kubeconfig" >>"$GITHUB_ENV"
+          fi
+      - run: just ci-isolation

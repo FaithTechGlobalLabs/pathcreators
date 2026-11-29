@@ -122,6 +122,10 @@ test: ensure-hooks
     just frontend::e2e
     just cli::test
 
+# Isolation suite (E14.S1): cross-namespace, -DB, -repo, -team token; needs pc-e01s2 unless --no-cluster
+isolation *args:
+    ./scripts/isolation/run.sh {{ args }}
+
 # Format backend, frontend and CLI code
 fmt:
     just backend::fmt
@@ -211,6 +215,10 @@ ci-infra:
     ./scripts/ci/terraform-check.sh
     ./scripts/ci/helm-check.sh
     ./infra/helm/pathcreators/tests/check-observability.sh
+
+# Isolation suite against the staging stand-in (.github/workflows/isolation.yml; needs the cluster, so not in `just ci`)
+ci-isolation:
+    ./scripts/isolation/run.sh
 
 # Tests for the deploy, secrets and CI tooling in scripts/ (pytest + ruff)
 test-scripts:
