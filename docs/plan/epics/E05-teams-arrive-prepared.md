@@ -58,7 +58,7 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [ ] **E05.S2.T1** GitHub username validation via the GitHub API; store username + user ID; rename handling · 1d · deps: —
+- [~] **E05.S2.T1** GitHub username validation via the GitHub API; store username + user ID; rename handling · 1d · deps: —
 - [ ] **E05.S2.T2** Frontend: GitHub step in the wizard with help copy from the voice guide · 0.5d · deps: E05.S2.T1
 
 ### E05.S3 — The event manager knows who is coming
