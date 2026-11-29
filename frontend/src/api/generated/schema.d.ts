@@ -244,6 +244,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/console-overview/events/{event_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every team's readiness and usage, needing attention first (event managers) */
+        get: operations["read_event_overview_api_console_overview_events__event_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/creator/device/approve": {
         parameters: {
             query?: never;
@@ -1472,6 +1489,12 @@ export interface components {
             /** User Code */
             user_code: string;
         };
+        /**
+         * Attention
+         * @description Why a team needs attention, most urgent first (see the module docstring).
+         * @enum {string}
+         */
+        Attention: "provisioning_failed" | "repo_problem" | "budget_high" | "database_near_limit" | "help_open" | "awaiting_approval" | "usernames_missing" | "invites_failed" | "invites_pending" | "no_repo" | "builders_not_onboarded" | "no_deploy" | "deploy_failed";
         /** AuditActorOut */
         AuditActorOut: {
             /**
@@ -2257,6 +2280,44 @@ export interface components {
              * @description The latest AI access can be extended to (the event's end plus how long builders' sign-ins last after it)
              */
             window_latest_close: string;
+            /**
+             * Window Opens At
+             * Format: date-time
+             */
+            window_opens_at: string;
+        };
+        /** EventOverviewOut */
+        EventOverviewOut: {
+            counts: components["schemas"]["OverviewCountsOut"];
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Event Name */
+            event_name: string;
+            /** Event Timezone */
+            event_timezone: string;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /**
+             * Teams
+             * @description Most urgent first: by the most urgent reason (Attention order), then more reasons before fewer, then by name; teams on track last
+             */
+            teams: components["schemas"]["TeamOverviewOut"][];
+            /**
+             * Window Closes At
+             * Format: date-time
+             */
+            window_closes_at: string;
+            /**
+             * Window Open
+             * @description The AI window is open now (opened, not yet closed)
+             */
+            window_open: boolean;
             /**
              * Window Opens At
              * Format: date-time
@@ -3207,6 +3268,194 @@ export interface components {
              */
             teams: number;
         };
+        /** OverviewAIUsageOut */
+        OverviewAIUsageOut: {
+            /**
+             * Budget Usd
+             * @description The team's AI budget (the lower of its own and the cap)
+             */
+            budget_usd: number;
+            /** Limiting */
+            limiting: ("budget" | "spend_cap" | "tokens" | "requests") | null;
+            /**
+             * Percent Used
+             * @description Share of the closest limit used
+             */
+            percent_used: number;
+            /** Spend Cap Usd */
+            spend_cap_usd: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "near_limit" | "reached" | "not_set_up";
+            /** Used Usd */
+            used_usd: number;
+        };
+        /** OverviewCountsOut */
+        OverviewCountsOut: {
+            /** By Stage */
+            by_stage: {
+                [key: string]: number;
+            };
+            /** Needs Attention */
+            needs_attention: number;
+            /** Teams */
+            teams: number;
+        };
+        /** OverviewDatabaseOut */
+        OverviewDatabaseOut: {
+            /** Bytes */
+            bytes: number | null;
+            /** Limit Mb */
+            limit_mb: number;
+            state: components["schemas"]["DatabaseSizeState"];
+        };
+        /** OverviewDeployOut */
+        OverviewDeployOut: {
+            /** Finished At */
+            finished_at: string | null;
+            /** Log Url */
+            log_url: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Status
+             * @description in_progress, succeeded or failed
+             */
+            status: string;
+        };
+        /** OverviewHelpOut */
+        OverviewHelpOut: {
+            /** In Progress */
+            in_progress: number;
+            /**
+             * Oldest At
+             * @description When the oldest unresolved request came in
+             */
+            oldest_at: string | null;
+            /** Open */
+            open: number;
+        };
+        /** OverviewIntakeOut */
+        OverviewIntakeOut: {
+            /** Complete */
+            complete: number;
+            /** Total */
+            total: number;
+        };
+        /** OverviewInvitesOut */
+        OverviewInvitesOut: {
+            /** Accepted */
+            accepted: number;
+            /**
+             * Failed
+             * @description Failed, expired, account gone or removal failed
+             */
+            failed: number;
+            /**
+             * Invited
+             * @description Current members' GitHub accounts invited to the repository, in any state
+             */
+            invited: number;
+            /** Pending */
+            pending: number;
+            /** Pending Over 24H */
+            pending_over_24h: number;
+        };
+        /** OverviewMembersOut */
+        OverviewMembersOut: {
+            /**
+             * Builders
+             * @description Members who build with Claude Code
+             */
+            builders: number;
+            /**
+             * Participants
+             * @description Members on the web only
+             */
+            participants: number;
+            /** Total */
+            total: number;
+        };
+        /** OverviewOnboardingOut */
+        OverviewOnboardingOut: {
+            /** Builders */
+            builders: number;
+            /**
+             * Onboarded
+             * @description Builders who have signed in with Creator
+             */
+            onboarded: number;
+        };
+        /** OverviewPartOut */
+        OverviewPartOut: {
+            /** Part */
+            part: string;
+            state: components["schemas"]["PartState"];
+        };
+        /** OverviewProvisioningOut */
+        OverviewProvisioningOut: {
+            /**
+             * Last Error
+             * @description The latest failure, in plain words
+             */
+            last_error: string | null;
+            /** Parts */
+            parts: components["schemas"]["OverviewPartOut"][];
+            /** @description The environment's state; null while no environment exists yet */
+            state: components["schemas"]["EnvState"] | null;
+        };
+        /** OverviewRepoOut */
+        OverviewRepoOut: {
+            /**
+             * Created
+             * @description GitHub created the repository
+             */
+            created: boolean;
+            /**
+             * Problem
+             * @description The last membership sync failed, or there's an orphan
+             */
+            problem: boolean;
+            /**
+             * Requested
+             * @description The leader asked for it (it may still be in progress)
+             */
+            requested: boolean;
+            /** Url */
+            url: string | null;
+        };
+        /**
+         * OverviewStage
+         * @description Where a team is, in one word, for the status filter.
+         * @enum {string}
+         */
+        OverviewStage: "awaiting_approval" | "rejected" | "setting_up" | "failed" | "awaiting_repo" | "ready" | "active" | "closed" | "removing";
+        /**
+         * OverviewUsernamesOut
+         * @description Builders only: participants don't need a GitHub username.
+         */
+        OverviewUsernamesOut: {
+            /**
+             * Missing
+             * @description Builders with no GitHub username
+             */
+            missing: number;
+            /**
+             * Unverified
+             * @description Builders whose username GitHub hasn't confirmed
+             */
+            unverified: number;
+            /**
+             * Verified
+             * @description Builders whose username GitHub confirmed
+             */
+            verified: number;
+        };
         /** PartOut */
         PartOut: {
             /** Attempts */
@@ -3847,6 +4096,47 @@ export interface components {
             status: components["schemas"]["TeamStatus"];
             /** Withdrawn At */
             withdrawn_at: string | null;
+        };
+        /** TeamOverviewOut */
+        TeamOverviewOut: {
+            ai: components["schemas"]["OverviewAIUsageOut"];
+            /**
+             * Attention
+             * @description Why, most urgent first
+             */
+            attention: components["schemas"]["Attention"][];
+            database: components["schemas"]["OverviewDatabaseOut"] | null;
+            /**
+             * Deployed Ok
+             * @description The app has deployed successfully at least once
+             */
+            deployed_ok: boolean;
+            /** @description Design gateway usage; null until a design gateway registers a provider */
+            design?: components["schemas"]["OverviewAIUsageOut"] | null;
+            help: components["schemas"]["OverviewHelpOut"];
+            intake: components["schemas"]["OverviewIntakeOut"];
+            invites: components["schemas"]["OverviewInvitesOut"];
+            last_deploy: components["schemas"]["OverviewDeployOut"] | null;
+            members: components["schemas"]["OverviewMembersOut"];
+            /** Needs Attention */
+            needs_attention: boolean;
+            onboarding: components["schemas"]["OverviewOnboardingOut"];
+            provisioning: components["schemas"]["OverviewProvisioningOut"];
+            repo: components["schemas"]["OverviewRepoOut"];
+            stage: components["schemas"]["OverviewStage"];
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /**
+             * Team Status
+             * @description pending, approved or rejected
+             */
+            team_status: string;
+            usernames: components["schemas"]["OverviewUsernamesOut"];
         };
         /**
          * TeamPermissionsOut
@@ -4550,6 +4840,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+        };
+    };
+    read_event_overview_api_console_overview_events__event_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventOverviewOut"];
+                };
+            };
+            /** @description Not a manager of this event */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such event */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

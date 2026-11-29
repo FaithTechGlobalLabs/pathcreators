@@ -123,8 +123,8 @@ function renderConsole(routes: Record<string, () => Reply>) {
 const summaryUrl = (id = EVENT) => `GET /api/intake-summary/events/${id}`
 
 describe('the console overview: who is coming', () => {
-  it('is the first thing on the console, registered through the console registry', () => {
-    expect(panel).toMatchObject({ id: 'intake-summary', area: 'overview', order: 0 })
+  it('comes right after the teams at a glance, registered through the console registry', () => {
+    expect(panel).toMatchObject({ id: 'intake-summary', area: 'overview', order: 10 })
     expect(consolePanels.map((p) => p.id)).toContain('intake-summary')
   })
 

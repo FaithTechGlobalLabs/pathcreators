@@ -79,6 +79,6 @@ describe('console panel registry', () => {
 
   it('discovers overview sections too', () => {
     const overview = consolePanels.filter((p) => p.area === 'overview').map((p) => p.id)
-    expect(overview).toEqual(['intake-summary'])
+    expect(overview).toEqual(['team-overview', 'intake-summary'])
   })
 })

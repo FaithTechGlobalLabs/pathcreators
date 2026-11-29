@@ -15,7 +15,8 @@ export function intakeSummaryQueryKey(eventId: string) {
   return ['intake-summary', 'event', eventId] as const
 }
 
-async function getJson<T>(url: string): Promise<T> {
+/** GET as JSON; a refusal becomes an `ApiError` with the API's code and plain words. */
+export async function getJson<T>(url: string): Promise<T> {
   const response = await fetch(url, {
     credentials: 'same-origin',
     headers: { Accept: 'application/json' },

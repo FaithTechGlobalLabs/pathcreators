@@ -140,6 +140,26 @@
         "title": "ApproveIn",
         "type": "object"
       },
+      "Attention": {
+        "description": "Why a team needs attention, most urgent first (see the module docstring).",
+        "enum": [
+          "provisioning_failed",
+          "repo_problem",
+          "budget_high",
+          "database_near_limit",
+          "help_open",
+          "awaiting_approval",
+          "usernames_missing",
+          "invites_failed",
+          "invites_pending",
+          "no_repo",
+          "builders_not_onboarded",
+          "no_deploy",
+          "deploy_failed"
+        ],
+        "title": "Attention",
+        "type": "string"
+      },
       "AuditActorOut": {
         "properties": {
           "name": {
@@ -1799,6 +1819,67 @@
           "updated_at"
         ],
         "title": "EventOut",
+        "type": "object"
+      },
+      "EventOverviewOut": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/OverviewCountsOut"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "event_name": {
+            "title": "Event Name",
+            "type": "string"
+          },
+          "event_timezone": {
+            "title": "Event Timezone",
+            "type": "string"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "teams": {
+            "description": "Most urgent first: by the most urgent reason (Attention order), then more reasons before fewer, then by name; teams on track last",
+            "items": {
+              "$ref": "#/components/schemas/TeamOverviewOut"
+            },
+            "title": "Teams",
+            "type": "array"
+          },
+          "window_closes_at": {
+            "format": "date-time",
+            "title": "Window Closes At",
+            "type": "string"
+          },
+          "window_open": {
+            "description": "The AI window is open now (opened, not yet closed)",
+            "title": "Window Open",
+            "type": "boolean"
+          },
+          "window_opens_at": {
+            "format": "date-time",
+            "title": "Window Opens At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "event_name",
+          "event_timezone",
+          "window_opens_at",
+          "window_closes_at",
+          "window_open",
+          "generated_at",
+          "counts",
+          "teams"
+        ],
+        "title": "EventOverviewOut",
         "type": "object"
       },
       "EventPatch": {
@@ -4109,6 +4190,431 @@
         "title": "OpenEventOut",
         "type": "object"
       },
+      "OverviewAIUsageOut": {
+        "properties": {
+          "budget_usd": {
+            "description": "The team's AI budget (the lower of its own and the cap)",
+            "title": "Budget Usd",
+            "type": "number"
+          },
+          "limiting": {
+            "anyOf": [
+              {
+                "enum": [
+                  "budget",
+                  "spend_cap",
+                  "tokens",
+                  "requests"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limiting"
+          },
+          "percent_used": {
+            "description": "Share of the closest limit used",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Percent Used",
+            "type": "integer"
+          },
+          "spend_cap_usd": {
+            "title": "Spend Cap Usd",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "near_limit",
+              "reached",
+              "not_set_up"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "used_usd": {
+            "title": "Used Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "status",
+          "percent_used",
+          "limiting",
+          "used_usd",
+          "budget_usd",
+          "spend_cap_usd"
+        ],
+        "title": "OverviewAIUsageOut",
+        "type": "object"
+      },
+      "OverviewCountsOut": {
+        "properties": {
+          "by_stage": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/OverviewStage"
+            },
+            "title": "By Stage",
+            "type": "object"
+          },
+          "needs_attention": {
+            "title": "Needs Attention",
+            "type": "integer"
+          },
+          "teams": {
+            "title": "Teams",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "teams",
+          "needs_attention",
+          "by_stage"
+        ],
+        "title": "OverviewCountsOut",
+        "type": "object"
+      },
+      "OverviewDatabaseOut": {
+        "properties": {
+          "bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bytes"
+          },
+          "limit_mb": {
+            "title": "Limit Mb",
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/DatabaseSizeState"
+          }
+        },
+        "required": [
+          "state",
+          "bytes",
+          "limit_mb"
+        ],
+        "title": "OverviewDatabaseOut",
+        "type": "object"
+      },
+      "OverviewDeployOut": {
+        "properties": {
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "log_url": {
+            "title": "Log Url",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "description": "in_progress, succeeded or failed",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "started_at",
+          "finished_at",
+          "log_url"
+        ],
+        "title": "OverviewDeployOut",
+        "type": "object"
+      },
+      "OverviewHelpOut": {
+        "properties": {
+          "in_progress": {
+            "title": "In Progress",
+            "type": "integer"
+          },
+          "oldest_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the oldest unresolved request came in",
+            "title": "Oldest At"
+          },
+          "open": {
+            "title": "Open",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "open",
+          "in_progress",
+          "oldest_at"
+        ],
+        "title": "OverviewHelpOut",
+        "type": "object"
+      },
+      "OverviewIntakeOut": {
+        "properties": {
+          "complete": {
+            "title": "Complete",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "complete",
+          "total"
+        ],
+        "title": "OverviewIntakeOut",
+        "type": "object"
+      },
+      "OverviewInvitesOut": {
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "integer"
+          },
+          "failed": {
+            "description": "Failed, expired, account gone or removal failed",
+            "title": "Failed",
+            "type": "integer"
+          },
+          "invited": {
+            "description": "Current members' GitHub accounts invited to the repository, in any state",
+            "title": "Invited",
+            "type": "integer"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          },
+          "pending_over_24h": {
+            "title": "Pending Over 24H",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "invited",
+          "accepted",
+          "pending",
+          "pending_over_24h",
+          "failed"
+        ],
+        "title": "OverviewInvitesOut",
+        "type": "object"
+      },
+      "OverviewMembersOut": {
+        "properties": {
+          "builders": {
+            "description": "Members who build with Claude Code",
+            "title": "Builders",
+            "type": "integer"
+          },
+          "participants": {
+            "description": "Members on the web only",
+            "title": "Participants",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "builders",
+          "participants"
+        ],
+        "title": "OverviewMembersOut",
+        "type": "object"
+      },
+      "OverviewOnboardingOut": {
+        "properties": {
+          "builders": {
+            "title": "Builders",
+            "type": "integer"
+          },
+          "onboarded": {
+            "description": "Builders who have signed in with Creator",
+            "title": "Onboarded",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "onboarded",
+          "builders"
+        ],
+        "title": "OverviewOnboardingOut",
+        "type": "object"
+      },
+      "OverviewPartOut": {
+        "properties": {
+          "part": {
+            "title": "Part",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PartState"
+          }
+        },
+        "required": [
+          "part",
+          "state"
+        ],
+        "title": "OverviewPartOut",
+        "type": "object"
+      },
+      "OverviewProvisioningOut": {
+        "properties": {
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest failure, in plain words",
+            "title": "Last Error"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/OverviewPartOut"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EnvState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The environment's state; null while no environment exists yet"
+          }
+        },
+        "required": [
+          "state",
+          "parts",
+          "last_error"
+        ],
+        "title": "OverviewProvisioningOut",
+        "type": "object"
+      },
+      "OverviewRepoOut": {
+        "properties": {
+          "created": {
+            "description": "GitHub created the repository",
+            "title": "Created",
+            "type": "boolean"
+          },
+          "problem": {
+            "description": "The last membership sync failed, or there's an orphan",
+            "title": "Problem",
+            "type": "boolean"
+          },
+          "requested": {
+            "description": "The leader asked for it (it may still be in progress)",
+            "title": "Requested",
+            "type": "boolean"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "created",
+          "requested",
+          "url",
+          "problem"
+        ],
+        "title": "OverviewRepoOut",
+        "type": "object"
+      },
+      "OverviewStage": {
+        "description": "Where a team is, in one word, for the status filter.",
+        "enum": [
+          "awaiting_approval",
+          "rejected",
+          "setting_up",
+          "failed",
+          "awaiting_repo",
+          "ready",
+          "active",
+          "closed",
+          "removing"
+        ],
+        "title": "OverviewStage",
+        "type": "string"
+      },
+      "OverviewUsernamesOut": {
+        "description": "Builders only: participants don't need a GitHub username.",
+        "properties": {
+          "missing": {
+            "description": "Builders with no GitHub username",
+            "title": "Missing",
+            "type": "integer"
+          },
+          "unverified": {
+            "description": "Builders whose username GitHub hasn't confirmed",
+            "title": "Unverified",
+            "type": "integer"
+          },
+          "verified": {
+            "description": "Builders whose username GitHub confirmed",
+            "title": "Verified",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "verified",
+          "unverified",
+          "missing"
+        ],
+        "title": "OverviewUsernamesOut",
+        "type": "object"
+      },
       "PartOut": {
         "properties": {
           "attempts": {
@@ -5610,6 +6116,124 @@
         "title": "TeamOut",
         "type": "object"
       },
+      "TeamOverviewOut": {
+        "properties": {
+          "ai": {
+            "$ref": "#/components/schemas/OverviewAIUsageOut"
+          },
+          "attention": {
+            "description": "Why, most urgent first",
+            "items": {
+              "$ref": "#/components/schemas/Attention"
+            },
+            "title": "Attention",
+            "type": "array"
+          },
+          "database": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OverviewDatabaseOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deployed_ok": {
+            "description": "The app has deployed successfully at least once",
+            "title": "Deployed Ok",
+            "type": "boolean"
+          },
+          "design": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OverviewAIUsageOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Design gateway usage; null until a design gateway registers a provider"
+          },
+          "help": {
+            "$ref": "#/components/schemas/OverviewHelpOut"
+          },
+          "intake": {
+            "$ref": "#/components/schemas/OverviewIntakeOut"
+          },
+          "invites": {
+            "$ref": "#/components/schemas/OverviewInvitesOut"
+          },
+          "last_deploy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OverviewDeployOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "members": {
+            "$ref": "#/components/schemas/OverviewMembersOut"
+          },
+          "needs_attention": {
+            "title": "Needs Attention",
+            "type": "boolean"
+          },
+          "onboarding": {
+            "$ref": "#/components/schemas/OverviewOnboardingOut"
+          },
+          "provisioning": {
+            "$ref": "#/components/schemas/OverviewProvisioningOut"
+          },
+          "repo": {
+            "$ref": "#/components/schemas/OverviewRepoOut"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/OverviewStage"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          },
+          "team_status": {
+            "description": "pending, approved or rejected",
+            "title": "Team Status",
+            "type": "string"
+          },
+          "usernames": {
+            "$ref": "#/components/schemas/OverviewUsernamesOut"
+          }
+        },
+        "required": [
+          "team_id",
+          "team_name",
+          "team_status",
+          "stage",
+          "needs_attention",
+          "attention",
+          "members",
+          "intake",
+          "usernames",
+          "provisioning",
+          "repo",
+          "invites",
+          "onboarding",
+          "ai",
+          "last_deploy",
+          "deployed_ok",
+          "help",
+          "database"
+        ],
+        "title": "TeamOverviewOut",
+        "type": "object"
+      },
       "TeamPermissionsOut": {
         "description": "What the person asking may do, so the page shows only what will work. The API checks\nevery action again.",
         "properties": {
@@ -6776,6 +7400,55 @@
         "summary": "End this browser's session",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/console-overview/events/{event_id}": {
+      "get": {
+        "operationId": "read_event_overview_api_console_overview_events__event_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventOverviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Not a manager of this event"
+          },
+          "404": {
+            "description": "No such event"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Every team's readiness and usage, needing attention first (event managers)",
+        "tags": [
+          "console-overview"
         ]
       }
     },
