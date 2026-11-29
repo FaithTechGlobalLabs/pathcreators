@@ -129,4 +129,4 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [ ] **E02.S5.T1** M0 review: go/no-go, update requirements-v2 (decisions, assumptions, risks) · 0.5d · deps: —
+- [x] **E02.S5.T1** M0 review: go/no-go, update requirements-v2 (decisions, assumptions, risks) · 0.5d · deps: —

@@ -1,6 +1,6 @@
 # ADR-009: Creator branding through Claude Code's extension points
 
-- **Status:** Proposed. All extension points are verified working. Attribution reads "runs Claude Code" (ADR-010). Accepted or not at the M0 review.
+- **Status:** Accepted at M0 (ADR-013, 2026-11-29). All extension points are verified working. Attribution reads "runs Claude Code" (ADR-010). Accepted or not at the M0 review.
 - **Date:** 2026-11-28
 - **Deciders:** Product owner, FaithTech brand owner
 - **Story / requirements:** E02.S1.T4 · A-8, C-13, CRT-01 … CRT-08, D-05, D-15

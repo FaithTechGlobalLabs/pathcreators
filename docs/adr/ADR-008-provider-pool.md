@@ -1,6 +1,6 @@
 # ADR-008: Upstream provider pool and translation
 
-- **Status:** Proposed (accepted or not at the M0 review). The interface, pool, failover and translation are proven against mocks. Every real provider row is pending credentials.
+- **Status:** Accepted at M0 (ADR-013, orchestrator decision under ADR-011, 2026-11-29). The interface, pool, failover and translation are proven against mocks. Every real provider row is pending credentials.
 - **Date:** 2026-11-28
 - **Deciders:** Product owner, tech lead
 - **Story / requirements:** E02.S1.T3 · C-12, D-01, A-9, GW-12, GW-13, GW-14, GW-15

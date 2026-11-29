@@ -1,6 +1,6 @@
 # ADR-002: AI gateway approach (custom proxy vs. LiteLLM)
 
-- **Status:** Proposed (accepted or not at the M0 review). Proven against mock upstreams only. Real-API checks are listed under "What remains to verify".
+- **Status:** Accepted at M0 (ADR-013, orchestrator decision under ADR-011, 2026-11-29). Proven against mock upstreams only. Real-API checks are listed under "What remains to verify".
 - **Date:** 2026-11-28
 - **Deciders:** Product owner, tech lead
 - **Story / requirements:** E02.S1.T2 · A-1, GW-01 … GW-11, GW-14, NFR-05

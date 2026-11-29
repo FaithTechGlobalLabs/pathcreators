@@ -2,12 +2,14 @@
 
 | | |
 | --- | --- |
-| **Version** | 2.4 (draft) |
+| **Version** | 2.5 |
 | **Date** | 2026-11-28 |
 | **Source** | [`base-requirements.md`](./base-requirements.md) (brainstorming PRD, @Kristaps, Hackathon team). The base doc is unchanged. |
-| **Status** | Draft. Architecture direction agreed, details open (see [§12](#12-open-decisions)). |
+| **Status** | Architecture accepted at M0 ([ADR-013](./adr/ADR-013-m0-go-no-go.md)). Remaining open details follow the recommendations in §12. |
 | **Audience** | Engineering, ops and event staff building and running PathCreators |
 
+> **Changes in 2.5 (M0, 2026-11-29, [ADR-013](./adr/ADR-013-m0-go-no-go.md)):** M0 is **GO**. Assumption outcomes are recorded in §13. The ingress is Envoy Gateway (Gateway API, ADR-012). Teams get repos in a dedicated FaithTech org on GitHub Free (ADR-004). Team isolation is set by ADR-005. EVT-02's capacity maths is clarified.
+>
 > **Changes in 2.4 (owner decisions, 2026-11-28, [ADR-010](./adr/ADR-010-internal-use-upstreams-and-accounts.md)):**
 > - **Internal use only.** PathCreators serves the owner's own people and is not distributed. On that basis the owner approved: an upstream pool of **Anthropic API keys plus other LLM server providers** (no Claude subscription seats, ever), and the **shared Mobbin account** behind the design gateway. The vendor emails are optional, not blocking.
 > - **Own accounts.** PathCreators has its own accounts and sign-in (email magic link with a one-time code, [ADR-006](./adr/ADR-006-own-sign-in.md)) behind an identity-provider interface. It does not depend on Pathfinder auth. A-7 is reduced to navigation linking.
@@ -692,6 +694,18 @@ Each needs a yes/no from the M0 spike or a vendor check before work commits.
 | A-7 | PathCreators appears inside the Pathfinder ecosystem (navigation links). Sign-in no longer depends on Pathfinder: PathCreators has its own accounts (ADR-006). | Pathfinder team (optional) |
 | A-8 | Claude Code can be fully branded and configured through supported extension points (plugin with skills/commands/hooks, status line, output style, settings, MCP), launched by a wrapper, within its licence and terms. | Claude Code docs + spike (E02.S1) + terms check |
 | A-9 | Non-Claude models served through translation can run Claude Code sessions acceptably (tool use, streaming, long context) for at least one useful provider/model. | Spike with a scripted build task (E02.S1) |
+
+**M0 outcomes (2026-11-29, ADR-013):**
+- **A-1:** yes, against mock upstreams.
+- **A-2 and A-3:** closed by owner decision (ADR-010).
+- **A-4:** yes, against a fake GitHub (ADR-004).
+- **A-5:** yes on k3d, with isolation verified (ADR-005).
+- **A-6:** open until go-live, behind a switch (ADR-007).
+- **A-7:** a navigation link only.
+- **A-8:** yes (ADR-009).
+- **A-9:** plausible, and gated per event by GW-15 (ADR-008).
+
+Risks that remain until go-live are listed in `docs/ops/go-live.md`.
 
 ## 14. Risks
 
