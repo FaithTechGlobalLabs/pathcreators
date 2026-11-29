@@ -1,0 +1,76 @@
+"""Upstream credentials from the encrypted store (GW-04, NFR-01).
+
+Values are opened in memory and cached for ``gateway_credential_cache_seconds`` (60 s), so a
+rotation applies within a minute and the database isn't hit per request. Nothing here logs
+or returns a value outside the process.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import time
+import uuid
+from collections.abc import Callable
+from contextlib import AbstractAsyncContextManager
+
+import structlog
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from pathcreators.gateway.providers.base import AdapterUnavailableError
+from pathcreators.security.credentials import (
+    CredentialNotFoundError,
+    CredentialStore,
+    CredentialUnreadableError,
+)
+
+log = structlog.get_logger(__name__)
+
+
+class StoreCredentialResolver:
+    def __init__(
+        self,
+        store: CredentialStore,
+        session: Callable[[], AbstractAsyncContextManager[AsyncSession]],
+        *,
+        ttl_seconds: float = 60.0,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._store = store
+        self._session = session
+        self._ttl = ttl_seconds
+        self._clock = clock
+        self._cache: dict[uuid.UUID, tuple[float, str]] = {}
+        self._lock = asyncio.Lock()
+
+    def __repr__(self) -> str:
+        return f"StoreCredentialResolver(cached={len(self._cache)})"
+
+    def forget(self, credential_id: uuid.UUID) -> None:
+        """Drop a cached value (the upstream refused it: it may have been rotated)."""
+        self._cache.pop(credential_id, None)
+
+    async def secret_for(self, credential_id: uuid.UUID) -> str:
+        hit = self._cache.get(credential_id)
+        if hit is not None and self._clock() < hit[0]:
+            return hit[1]
+        async with self._lock:
+            hit = self._cache.get(credential_id)
+            if hit is not None and self._clock() < hit[0]:
+                return hit[1]
+            try:
+                async with self._session() as db:
+                    secret = await self._store.reveal(db, credential_id)
+            except CredentialNotFoundError:
+                raise AdapterUnavailableError(
+                    f"credential {credential_id} does not exist"
+                ) from None
+            except CredentialUnreadableError as error:
+                log.error("gateway.credential_unreadable", credential_id=str(credential_id))
+                raise AdapterUnavailableError(str(error)) from None
+            value = secret.get_secret_value()
+            now = self._clock()
+            # Drop expired values too, so keys of removed upstreams don't linger in memory.
+            for stale in [k for k, (until, _) in self._cache.items() if until <= now]:
+                del self._cache[stale]
+            self._cache[credential_id] = (now + self._ttl, value)
+            return value

@@ -1,0 +1,275 @@
+"""The AI gateway: a separate ASGI app and process (``gateway`` role, implementation plan §3).
+
+Claude Code points ``ANTHROPIC_BASE_URL`` here, with an ``apiKeyHelper`` that prints the
+builder token. Each request runs the access pipeline (token → builder → team approved →
+event window), then the streaming proxy forwards it to an upstream from the pool, with the
+upstream key taken from the encrypted credential store. Devices never hold upstream keys
+(GW-04); no content is logged (GW-10).
+
+Run it locally (it reads ``.secrets/`` like the API)::
+
+    cd backend
+    uv run uvicorn pathcreators.gateway.app:create_app --factory --host 127.0.0.1 --port 58100
+
+In containers, ``docker/entrypoint.sh gateway`` starts it. Builder, team and window checks read
+the database; until E06.S1.T1 (builder tokens) lands, the token lookup fails closed: every
+token is refused with 401. Tests and the local Claude Code demo pass ``access=`` with a test double.
+"""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
+from typing import Any
+
+import httpx2 as httpx
+import structlog
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse, Response
+from redis.asyncio import Redis
+from redis.exceptions import RedisError
+
+from pathcreators import __version__
+from pathcreators.db.session import Database
+from pathcreators.db.settings import DatabaseSettings
+from pathcreators.domain.upstreams.service import (
+    DbUpstreamSource,
+    StaticUpstreamSource,
+    UpstreamSource,
+)
+from pathcreators.gateway.access.directory import DbBuilderDirectory, DbTeamDirectory
+from pathcreators.gateway.access.pipeline import AccessPipeline, standard_pipeline
+from pathcreators.gateway.access.stub import UnavailableLookups
+from pathcreators.gateway.providers.base import (
+    AdapterContext,
+    AdapterUnavailableError,
+    CredentialResolver,
+)
+from pathcreators.gateway.providers.credentials import StoreCredentialResolver
+from pathcreators.gateway.providers.health import HealthStore, MemoryHealthStore, RedisHealthStore
+from pathcreators.gateway.providers.live import LivePool
+from pathcreators.gateway.providers.policy import PolicySource, StaticPolicySource
+from pathcreators.gateway.providers.settings import GatewayProviderSettings
+from pathcreators.gateway.proxy.errors import GATEWAY_MESSAGES, GatewayError
+from pathcreators.gateway.proxy.metrics import declare
+from pathcreators.gateway.proxy.privacy import install_sentry_scrubber
+from pathcreators.gateway.proxy.service import ProxyService
+from pathcreators.gateway.proxy.settings import GatewayProxySettings
+from pathcreators.gateway.proxy.usage import LogUsageSink, UsageSink
+from pathcreators.gateway.window.source import DbEventWindows
+from pathcreators.observability.logging import configure_logging
+from pathcreators.observability.request_id import RequestContextMiddleware
+from pathcreators.observability.setup import install_observability
+from pathcreators.security.credentials import CredentialStore, MasterKeyError
+from pathcreators.security.credentials.settings import CredentialSettings
+from pathcreators.settings import Environment, Settings, check_deployment, get_settings
+
+log = structlog.get_logger(__name__)
+
+ROUTES = ("/v1/messages", "/v1/messages/count_tokens")
+
+
+class GatewayConfigError(RuntimeError):
+    """The gateway is misconfigured for where it runs. It refuses to start."""
+
+
+class NoCredentialStore:
+    """Used when the master key or the database is missing: every upstream is unavailable."""
+
+    def __init__(self, reason: str) -> None:
+        self.reason = reason
+
+    async def secret_for(self, credential_id: Any) -> str:
+        raise AdapterUnavailableError(f"credential store unavailable: {self.reason}")
+
+
+def check_gateway_deployment(settings: Settings) -> None:
+    check_deployment(settings)
+    deployed = settings.environment in (Environment.STAGING, Environment.PRODUCTION)
+    if deployed and settings.redis_url is None:
+        raise GatewayConfigError(
+            f"redis_url is required for the gateway in {settings.environment.value}: replicas "
+            "share upstream health through it"
+        )
+
+
+def _http_client(provider: GatewayProviderSettings) -> httpx.AsyncClient:
+    return httpx.AsyncClient(
+        timeout=httpx.Timeout(
+            connect=provider.gateway_upstream_connect_timeout_seconds,
+            read=provider.gateway_upstream_read_timeout_seconds,
+            write=provider.gateway_upstream_write_timeout_seconds,
+            pool=provider.gateway_upstream_pool_timeout_seconds,
+        ),
+        limits=httpx.Limits(
+            max_connections=provider.gateway_upstream_max_connections,
+            max_keepalive_connections=100,
+        ),
+        trust_env=provider.gateway_upstream_trust_env,
+        follow_redirects=False,
+    )
+
+
+def create_app(
+    settings: Settings | None = None,
+    *,
+    access: AccessPipeline | None = None,
+    upstreams: UpstreamSource | None = None,
+    credentials: CredentialResolver | None = None,
+    policies: PolicySource | None = None,
+    usage: UsageSink | None = None,
+    http_client: Callable[[], httpx.AsyncClient] | None = None,
+    redis: Redis | None = None,
+    health: HealthStore | None = None,
+    database_settings: DatabaseSettings | None = None,
+) -> FastAPI:
+    """Build the gateway. Every collaborator can be injected (tests, the local demo); the
+    defaults read the database, Redis and the credential store from settings."""
+    settings = settings or get_settings()
+    configure_logging(settings.log_level, json=settings.json_logs)
+    check_gateway_deployment(settings)
+    provider = get_settings(GatewayProviderSettings)
+    proxy = get_settings(GatewayProxySettings)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        database = Database.from_settings(database_settings or get_settings(DatabaseSettings))
+        client = http_client() if http_client else _http_client(provider)
+        redis_client = redis
+        owns_redis = False
+        if redis_client is None and settings.redis_url is not None:
+            redis_client = Redis.from_url(
+                settings.redis_url.get_secret_value(), socket_timeout=1, socket_connect_timeout=1
+            )
+            owns_redis = True
+        store: HealthStore = health or (
+            RedisHealthStore(redis_client) if redis_client is not None else MemoryHealthStore()
+        )
+
+        resolver = credentials
+        if resolver is None:
+            if database is None:
+                resolver = NoCredentialStore("database_url is not configured")
+            else:
+                try:
+                    keyring = get_settings(CredentialSettings).keyring()
+                    resolver = StoreCredentialResolver(
+                        CredentialStore(keyring),
+                        database.session,
+                        ttl_seconds=provider.gateway_credential_cache_seconds,
+                    )
+                except MasterKeyError as error:
+                    log.error("gateway.credentials_unavailable", reason=str(error))
+                    resolver = NoCredentialStore(str(error))
+
+        source = upstreams
+        if source is None:
+            source = DbUpstreamSource(database.session) if database else StaticUpstreamSource([])
+
+        pipeline = access
+        if pipeline is None:
+            # Builder tokens arrive with E06.S1.T1: until then every token is refused (401).
+            pending = UnavailableLookups()
+            if database is not None:
+                pipeline = standard_pipeline(
+                    tokens=pending,
+                    builders=DbBuilderDirectory(database.session),
+                    teams=DbTeamDirectory(database.session),
+                    windows=DbEventWindows(database.session),
+                )
+            else:
+                pipeline = standard_pipeline(
+                    tokens=pending, builders=pending, teams=pending, windows=_NoWindows()
+                )
+
+        app.state.database = database
+        app.state.redis = redis_client
+        app.state.proxy = ProxyService(
+            access=pipeline,
+            upstreams=LivePool(
+                source,
+                AdapterContext(client=client, credentials=resolver),
+                store,
+                refresh_seconds=provider.gateway_upstream_refresh_seconds,
+                cooldown_seconds=provider.gateway_upstream_cooldown_seconds,
+                max_attempts=provider.gateway_max_upstream_attempts,
+                require_https=settings.environment in (Environment.STAGING, Environment.PRODUCTION),
+            ),
+            policies=policies or StaticPolicySource(provider.policy()),
+            usage=usage or LogUsageSink(),
+            max_request_bytes=proxy.gateway_max_request_bytes,
+            dispatch_rounds=proxy.gateway_dispatch_rounds,
+        )
+        log.info(
+            "gateway.start",
+            environment=settings.environment.value,
+            version=__version__,
+            database="configured" if database else "not_configured",
+            redis="configured" if redis_client is not None else "not_configured",
+            access_steps=pipeline.step_names,
+        )
+        try:
+            yield
+        finally:
+            await client.aclose()
+            if owns_redis and redis_client is not None:
+                await redis_client.aclose()
+            if database is not None:
+                await database.dispose()
+            log.info("gateway.stop")
+
+    app = FastAPI(
+        title="PathCreators AI gateway",
+        version=__version__,
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+    )
+    app.state.settings = settings
+    install_observability(app, settings, component="gateway")  # metrics port, Sentry
+    app.add_middleware(RequestContextMiddleware)
+    install_sentry_scrubber()
+    declare(ROUTES)
+
+    @app.get("/healthz")
+    async def healthz() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @app.get("/readyz")
+    async def readyz(request: Request) -> JSONResponse:
+        redis_state = "not_configured"
+        client: Redis | None = request.app.state.redis
+        if client is not None:
+            try:
+                await client.ping()
+                redis_state = "ok"
+            except (RedisError, OSError):
+                redis_state = "unavailable"  # degraded, still serving (health falls back)
+        return JSONResponse({"status": "ok", "redis": redis_state})
+
+    async def messages(request: Request) -> Response:
+        service: ProxyService = request.app.state.proxy
+        return await service.handle(request, "/v1/messages")
+
+    async def count_tokens(request: Request) -> Response:
+        service: ProxyService = request.app.state.proxy
+        return await service.handle(request, "/v1/messages/count_tokens")
+
+    app.add_api_route("/v1/messages", messages, methods=["POST"])
+    app.add_api_route("/v1/messages/count_tokens", count_tokens, methods=["POST"])
+
+    @app.api_route("/{rest:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
+    async def not_served(rest: str) -> JSONResponse:
+        path = "/" + rest
+        shown = path if len(path) <= 80 and path.isascii() else "this path"
+        return GatewayError(
+            404, "not_found", GATEWAY_MESSAGES["not_found"].format(path=shown)
+        ).response()
+
+    return app
+
+
+class _NoWindows:
+    async def window(self, event_id: Any) -> None:
+        return None

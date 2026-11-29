@@ -7,7 +7,9 @@ terminal. Each manifest entry needed in ``--env`` becomes one key, named exactly
 file, so the pods see ``/run/secrets/<name>`` just as the code sees ``.secrets/<name>``
 locally (implementation-plan §6). Names owned by Terraform (``database_url``,
 ``redis_url``: the ``pathcreators-infra`` Secret) are skipped. A summary of names, never
-values, goes to stderr. ``--strict`` fails when a needed secret is missing.
+values, goes to stderr. ``--strict`` fails when a needed secret is missing; entries listing
+the environment under ``optional_in`` (e.g. a previous key kept only during a rotation) are
+included when present and never fail ``--strict``.
 
 Run with the backend environment (it has PyYAML): see scripts/k8s-secrets.sh.
 """
@@ -35,6 +37,11 @@ def wanted_names(manifest_path: Path, environment: str) -> list[str]:
         for entry in data["secrets"]
         if environment in entry["environments"] and entry["name"] not in INFRA_OWNED
     )
+
+
+def optional_names(manifest_path: Path, environment: str) -> set[str]:
+    data = yaml.safe_load(manifest_path.read_text(encoding="utf-8"))
+    return {e["name"] for e in data["secrets"] if environment in e.get("optional_in", [])}
 
 
 def build_secret(
@@ -85,9 +92,11 @@ def main(argv: list[str] | None = None) -> int:
         f"k8s-secrets: {args.name}: {len(present)} keys: {', '.join(present) or '-'}",
         file=sys.stderr,
     )
+    optional = optional_names(args.manifest, args.env)
+    needed_missing = [n for n in missing if n not in optional]
     if missing:
         print(f"k8s-secrets: not set (skipped): {', '.join(missing)}", file=sys.stderr)
-        if args.strict:
+        if args.strict and needed_missing:
             return 1
     json.dump(secret, sys.stdout)
     sys.stdout.write("\n")

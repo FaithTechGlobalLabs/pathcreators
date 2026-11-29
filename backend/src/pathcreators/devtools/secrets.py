@@ -60,9 +60,13 @@ class SecretSpec(BaseModel):
     environments: list[EnvironmentName] = Field(min_length=1)
     owner: str = Field(min_length=1)
     local: LocalMode | None = None
+    optional_in: list[EnvironmentName] = Field(default_factory=list)
+    """Deployed environments where the secret is used when present but may be absent (e.g. a
+    previous key kept only during a rotation). ``check`` and ``k8s_secrets --strict`` don't
+    fail on it there."""
 
     def required_in(self, environment: str) -> bool:
-        if environment not in self.environments:
+        if environment not in self.environments or environment in self.optional_in:
             return False
         return not (environment == "local" and self.local is LocalMode.OPTIONAL)
 
@@ -85,6 +89,10 @@ class Manifest(BaseModel):
                 raise ValueError(f"{spec.name}: set `local:` (generate, manual or optional)")
             if "local" not in spec.environments and spec.local is not None:
                 raise ValueError(f"{spec.name}: `local:` is set but local is not an environment")
+            if "local" in spec.optional_in:
+                raise ValueError(f"{spec.name}: use `local: optional`, not optional_in, for local")
+            if not set(spec.optional_in) <= set(spec.environments):
+                raise ValueError(f"{spec.name}: optional_in must be among its environments")
         return value
 
     @property

@@ -77,6 +77,8 @@ jobs:
         env:
           session_secret: ${{ secrets.PC_SESSION_SECRET }}
           credentials_master_key: ${{ secrets.PC_CREDENTIALS_MASTER_KEY }}
+          # Set only during a master-key rotation; optional (k8s-secrets --strict allows it absent).
+          credentials_master_key_previous: ${{ secrets.PC_CREDENTIALS_MASTER_KEY_PREVIOUS }}
           builder_token_pepper: ${{ secrets.PC_BUILDER_TOKEN_PEPPER }}
           magic_link_secret: ${{ secrets.PC_MAGIC_LINK_SECRET }}
           mobbin_api_key: ${{ secrets.PC_MOBBIN_API_KEY }}
@@ -90,7 +92,8 @@ jobs:
         run: |
           dir="$RUNNER_TEMP/pc-secrets"
           mkdir -m 700 "$dir"
-          for name in session_secret credentials_master_key builder_token_pepper magic_link_secret \
+          for name in session_secret credentials_master_key credentials_master_key_previous \
+              builder_token_pepper magic_link_secret \
               mobbin_api_key github_app_id github_app_private_key github_webhook_secret \
               miro_access_token smtp_password sentry_dsn; do
             value="${!name}"

@@ -125,9 +125,9 @@ monitoring:
   enabled: true
   namespace: monitoring
   scrapeInterval: 30s
-  # Components whose metrics port Prometheus scrapes. Add gateway (E06) and worker
-  # (E05.S3) when their processes call install_observability / start_metrics_server.
-  scrape: [api]
+  # Components whose metrics port Prometheus scrapes. Add worker (E05.S3) when its process
+  # calls start_metrics_server. The gateway (E06.S2) calls install_observability.
+  scrape: [api, gateway]
   # Alert rules (files/alerts) and dashboards (dashboards/).
   rules: true
   dashboards: true

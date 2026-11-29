@@ -1,0 +1,523 @@
+"""The streaming proxy: access check → body → model policy → pool → passthrough (GW-03).
+
+Promoted from the E02.S1 spike (``spikes/E02.S1/gateway/app.py``), which ran the real Claude
+Code CLI through this path: streaming, tool use, a 286 s session, mid-stream failover.
+
+* The access pipeline runs first, before the body is read: refused requests cost nothing.
+* The body is read with the 32 MiB limit and forwarded as received unless the model changes.
+* The pool is dispatched and the first chunk is *peeked*, so an upstream that accepts and
+  then dies before sending anything still fails over invisibly.
+* Streams pass through byte for byte. A tap reads usage and watches for ``message_stop``;
+  a stream that ends without it, or whose upstream drops, ends with the API's own ``error``
+  event (``overloaded_error``: Claude Code retries, and the retry lands on a healthy
+  upstream) and the upstream's circuit opens.
+* Only metadata is recorded (``usage.py``, GW-10). See ``privacy.py``.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from collections.abc import AsyncIterator, Awaitable, Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+import anyio
+import httpx2 as httpx
+import sentry_sdk
+import structlog
+from starlette.requests import Request
+from starlette.responses import Response, StreamingResponse
+from starlette.types import Receive, Scope, Send
+
+from pathcreators.gateway.access.pipeline import AccessDenied, AccessPipeline, Caller
+from pathcreators.gateway.providers.base import UpstreamRequest, UpstreamStreamError
+from pathcreators.gateway.providers.live import LivePool
+from pathcreators.gateway.providers.policy import PolicySource
+from pathcreators.gateway.providers.pool import (
+    Attempt,
+    DispatchResult,
+    NoUpstreamAvailableError,
+    Pool,
+    classify_transport,
+)
+from pathcreators.gateway.providers.sse import SSEAligner, parse_events
+from pathcreators.gateway.proxy.body import (
+    BodyAmbiguous,
+    BodyNotJson,
+    BodyTooLarge,
+    extract_token,
+    parse_object,
+    read_limited,
+    safe_model_name,
+)
+from pathcreators.gateway.proxy.errors import (
+    GATEWAY_MESSAGES,
+    GatewayError,
+    stream_error_event,
+)
+from pathcreators.gateway.proxy.metrics import (
+    GATEWAY,
+    UPSTREAM_ERROR_REASONS,
+    gateway_metrics,
+    status_class,
+)
+from pathcreators.gateway.proxy.usage import UsageRecord, UsageSink
+
+log = structlog.get_logger(__name__)
+
+STREAM_HEADERS = {"cache-control": "no-cache", "x-accel-buffering": "no"}
+USAGE_SINK_TIMEOUT_SECONDS = 5.0
+CLOSE_TIMEOUT_SECONDS = 5.0
+CLEANUP_TIMEOUT_SECONDS = 15.0
+
+
+class GatewayInternalError(RuntimeError):
+    """Reported in place of an unexpected exception: same traceback, a message that names
+    only the exception type, so an exception text can never carry content to Sentry."""
+
+
+def report_internal(error: BaseException, where: str) -> None:
+    log.error("gateway.internal_error", where=where, error_type=type(error).__name__)
+    clean = GatewayInternalError(f"{type(error).__name__} in {where}").with_traceback(
+        error.__traceback__
+    )
+    sentry_sdk.capture_exception(clean)
+
+
+@dataclass
+class StreamTally:
+    """Usage and completeness from the SSE events (a passive tap: nothing is changed). The
+    proxy forwards only whole events, so the partial event of a cut stream is never sent:
+    the builder gets the complete events, then one clean ``error`` event."""
+
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cache_creation_input_tokens: int = 0
+    cache_read_input_tokens: int = 0
+    complete: bool = False
+    upstream_error: bool = False
+
+    def feed(self, complete: bytes) -> None:
+        """Read the events in ``complete`` (bytes that end at an event boundary)."""
+        for event in parse_events(complete):
+            if event.event == "message_stop":
+                self.complete = True
+            elif event.event == "error":
+                self.upstream_error = True
+            elif event.event in ("message_start", "message_delta"):
+                try:
+                    data = event.json()
+                except ValueError:
+                    continue  # still forwarded as is; just not metered
+                if isinstance(data, dict):
+                    self._usage(event.event, data)
+
+    def _usage(self, kind: str, data: dict[str, object]) -> None:
+        holder = data.get("message") if kind == "message_start" else data
+        usage = holder.get("usage") if isinstance(holder, dict) else None
+        if not isinstance(usage, dict):
+            return
+
+        def number(key: str) -> int | None:
+            value = usage.get(key)
+            return value if isinstance(value, int) and value >= 0 else None
+
+        if (value := number("input_tokens")) is not None:
+            self.input_tokens = max(self.input_tokens, value)
+        if (value := number("output_tokens")) is not None:
+            self.output_tokens = max(self.output_tokens, value)
+        if (value := number("cache_creation_input_tokens")) is not None:
+            self.cache_creation_input_tokens = max(self.cache_creation_input_tokens, value)
+        if (value := number("cache_read_input_tokens")) is not None:
+            self.cache_read_input_tokens = max(self.cache_read_input_tokens, value)
+
+
+class ProxyService:
+    def __init__(
+        self,
+        *,
+        access: AccessPipeline,
+        upstreams: LivePool,
+        policies: PolicySource,
+        usage: UsageSink,
+        max_request_bytes: int,
+        dispatch_rounds: int = 3,
+    ) -> None:
+        self.access = access
+        self.upstreams = upstreams
+        self.policies = policies
+        self.usage = usage
+        self.max_request_bytes = max_request_bytes
+        self.dispatch_rounds = dispatch_rounds
+
+    async def handle(self, request: Request, route: str) -> Response:
+        started = time.perf_counter()
+        usage = UsageRecord(route=route, started_at=time.time())
+        try:
+            return await self._handle(request, route, started, usage)
+        except Exception as error:
+            report_internal(error, route)
+            usage.outcome = "internal_error"
+            failure = GatewayError(500, "internal", GATEWAY_MESSAGES["internal"])
+            return await self._finish(failure.response(), usage, started)
+
+    async def _finish(
+        self, response: Response, usage: UsageRecord, started: float, *, denied: bool = False
+    ) -> Response:
+        usage.status = response.status_code
+        usage.duration_s = round(time.perf_counter() - started, 3)
+        m = gateway_metrics()
+        cls = "denied" if denied else status_class(response.status_code)
+        m.requests.labels(gateway=GATEWAY, route=usage.route, status_class=cls).inc()
+        m.duration.labels(gateway=GATEWAY, route=usage.route).observe(usage.duration_s)
+        await self._record(usage)
+        return response
+
+    async def _record(self, usage: UsageRecord) -> None:
+        """A failing or hanging usage sink never breaks (or holds up) the builder's request.
+        Bounded in time, because it also runs inside shielded scopes that a cancellation
+        can't interrupt."""
+        try:
+            with anyio.move_on_after(USAGE_SINK_TIMEOUT_SECONDS) as scope:
+                await self.usage.record(usage)
+            if scope.cancelled_caught:
+                log.error("gateway.usage_sink_timeout", route=usage.route)
+        except Exception as error:
+            report_internal(error, "usage sink")
+
+    async def _handle(
+        self, request: Request, route: str, started: float, usage: UsageRecord
+    ) -> Response:
+        headers = {k.lower(): v for k, v in request.headers.items()}
+        try:
+            grant = await self.access.authorize(
+                Caller(token=extract_token(headers), now=datetime.now(UTC))
+            )
+        except AccessDenied as denial:
+            usage.outcome = f"denied:{denial.code}"
+            return await self._finish(
+                GatewayError.from_denial(denial).response(), usage, started, denied=True
+            )
+        usage.builder_id, usage.team_id = grant.builder_id, grant.team_id
+        usage.event_id, usage.token_id = grant.event_id, grant.token_id
+
+        try:
+            raw = await read_limited(request, self.max_request_bytes)
+            body = parse_object(raw)
+        except BodyTooLarge:
+            usage.outcome = "refused:too_large"
+            limit_mib = self.max_request_bytes // (1024 * 1024)
+            error = GatewayError(
+                413, "too_large", GATEWAY_MESSAGES["too_large"].format(limit=limit_mib)
+            )
+            return await self._finish(error.response(), usage, started)
+        except BodyNotJson:
+            usage.outcome = "refused:invalid_json"
+            error = GatewayError(400, "invalid_json", GATEWAY_MESSAGES["invalid_json"])
+            return await self._finish(error.response(), usage, started)
+        except BodyAmbiguous:
+            usage.outcome = "refused:ambiguous_json"
+            error = GatewayError(400, "invalid_request", GATEWAY_MESSAGES["ambiguous_json"])
+            return await self._finish(error.response(), usage, started)
+        usage.request_bytes = len(raw)
+        usage.stream = bool(body.get("stream"))
+
+        requested = body.get("model")
+        usage.requested_model = safe_model_name(requested)
+        policy = await self.policies.policy_for(grant.event_id)
+        decision = policy.resolve_model(requested if isinstance(requested, str) else "")
+        if decision.model is None:
+            usage.outcome = "refused:model_not_allowed"
+            message = GATEWAY_MESSAGES["model_not_allowed"].format(
+                model=usage.requested_model, allowed=", ".join(policy.allowed_models)
+            )
+            error = GatewayError(429, "model_not_allowed", message)
+            return await self._finish(error.response(), usage, started, denied=True)
+        if decision.model != requested:
+            body = {**body, "model": decision.model}
+            raw = json.dumps(body, separators=(",", ":")).encode()
+
+        upstream_request = UpstreamRequest(
+            path=route, raw=raw, body=body, headers=headers, query=request.url.query
+        )
+        pool = await self.upstreams.pool()
+        result, attempts, retry_after = await self._dispatch(pool, upstream_request)
+        usage.attempts = [a.describe() for a in attempts]
+        self._count_attempts(attempts)
+        if result is None:
+            # Not a retryable 529: Claude Code would retry it ~10 times, multiplying the load
+            # on upstreams that are already tripped or rate-limited (review finding).
+            usage.outcome = "capacity_busy"
+            wait = retry_after or max(1, int(pool.cooldown_seconds))
+            message = GATEWAY_MESSAGES["capacity_busy"].format(seconds=wait)
+            busy = GatewayError(429, "capacity_busy", message).response()
+            busy.headers["retry-after"] = str(wait)
+            return await self._finish(busy, usage, started)
+
+        usage.upstream = result.upstream.name
+        usage.served_model = safe_model_name(result.response.served_model)
+        response = result.response
+        if not usage.stream or response.status >= 400 or route.endswith("/count_tokens"):
+            return await self._buffered(pool, result, usage, started)
+
+        state = _StreamState()
+
+        async def abandoned() -> None:
+            # The builder went away before the stream started (Esc while waiting for the
+            # first token): the generator never ran, so its cleanup never will. Do it here.
+            if not state.started:
+                await result.response.close()
+                usage.outcome = "client_disconnected"
+                usage.status = response.status
+                usage.duration_s = round(time.perf_counter() - started, 3)
+                await self._record(usage)
+
+        return GuardedStreamingResponse(
+            self._passthrough(pool, result, usage, started, state),
+            cleanup=abandoned,
+            status_code=response.status,
+            headers={
+                **{k: v for k, v in response.headers.items() if k != "content-type"},
+                **STREAM_HEADERS,
+            },
+            media_type="text/event-stream",
+        )
+
+    async def _dispatch(
+        self, pool: Pool, request: UpstreamRequest
+    ) -> tuple[DispatchResult | None, list[Attempt], int | None]:
+        attempts: list[Attempt] = []
+        tried: set[str] = set()  # each upstream at most once per request, across rounds
+        for _ in range(self.dispatch_rounds):
+            budget = pool.max_attempts - sum(1 for a in attempts if a.reason != "unavailable")
+            try:
+                result = await pool.dispatch(request, exclude=tried, budget=budget)
+            except NoUpstreamAvailableError as none:
+                attempts += none.attempts
+                return None, attempts, none.retry_after
+            attempts += result.attempts
+            iterator = aiter(result.response.body)
+            try:
+                first = await anext(iterator)
+            except StopAsyncIteration:
+                first = b""
+            except BaseException as error:
+                if not isinstance(error, httpx.HTTPError):  # cancelled, or a bug: don't leak
+                    with anyio.CancelScope(shield=True), anyio.move_on_after(CLOSE_TIMEOUT_SECONDS):
+                        await result.response.close()
+                    raise
+                # Accepted, then died before the first byte: invisible failover.
+                attempts[-1] = Attempt(result.upstream.name, "error", classify_transport(error))
+                await pool.mark_failure(
+                    result.upstream.name, f"died before first byte: {type(error).__name__}"
+                )
+                await result.response.close()
+                continue
+            result.response.body = _prepend(first, iterator)
+            return result, attempts, None
+        return None, attempts, None
+
+    def _count_attempts(self, attempts: list[Attempt]) -> None:
+        m = gateway_metrics()
+        for attempt in attempts:
+            if attempt.reason == "unavailable":
+                continue  # never reached the upstream (no credential, adapter not built)
+            m.upstream_requests.labels(
+                gateway=GATEWAY, upstream=attempt.upstream, outcome=attempt.outcome
+            ).inc()
+            if attempt.reason in UPSTREAM_ERROR_REASONS:
+                m.upstream_errors.labels(
+                    gateway=GATEWAY, upstream=attempt.upstream, reason=attempt.reason
+                ).inc()
+
+    def _count_tokens(self, usage: UsageRecord) -> None:
+        m = gateway_metrics()
+        model = usage.served_model
+        inputs = (
+            usage.input_tokens + usage.cache_creation_input_tokens + usage.cache_read_input_tokens
+        )
+        if inputs:
+            m.tokens.labels(gateway=GATEWAY, model=model, direction="input").inc(inputs)
+        if usage.output_tokens:
+            m.tokens.labels(gateway=GATEWAY, model=model, direction="output").inc(
+                usage.output_tokens
+            )
+
+    async def _buffered(
+        self,
+        pool: Pool,
+        result: DispatchResult,
+        usage: UsageRecord,
+        started: float,
+    ) -> Response:
+        response = result.response
+        data = await response.read_all()
+        usage.response_bytes = len(data)
+        if response.status < 400:
+            usage.outcome, usage.complete = "ok", True
+            if usage.route == "/v1/messages":
+                self._usage_from_message(data, usage)
+                self._count_tokens(usage)
+            await pool.mark_success(result.upstream.name)
+        else:
+            usage.outcome = "upstream_error"
+        return await self._finish(
+            Response(
+                data,
+                status_code=response.status,
+                headers={k: v for k, v in response.headers.items() if k != "content-type"},
+                media_type=response.headers.get("content-type", "application/json"),
+            ),
+            usage,
+            started,
+        )
+
+    @staticmethod
+    def _usage_from_message(data: bytes, usage: UsageRecord) -> None:
+        try:
+            message = json.loads(data)
+        except ValueError:
+            return
+        found = message.get("usage") if isinstance(message, dict) else None
+        if isinstance(found, dict):
+            for key in (
+                "input_tokens",
+                "output_tokens",
+                "cache_creation_input_tokens",
+                "cache_read_input_tokens",
+            ):
+                value = found.get(key)
+                if isinstance(value, int) and value >= 0:
+                    setattr(usage, key, value)
+
+    async def _passthrough(
+        self,
+        pool: Pool,
+        result: DispatchResult,
+        usage: UsageRecord,
+        started: float,
+        state: _StreamState,
+    ) -> AsyncIterator[bytes]:
+        state.started = True
+        m = gateway_metrics()
+        name = result.upstream.name
+        tally = StreamTally()
+        first_byte = True
+        error_event: bytes | None = None
+        m.active_streams.labels(gateway=GATEWAY).inc()
+        try:
+            aligner = SSEAligner()
+            async for chunk in result.response.body:
+                complete = aligner.feed(chunk)  # whole events only (see providers/sse.py)
+                if not complete:
+                    continue
+                if first_byte:
+                    first_byte = False
+                    m.time_to_first_token.labels(gateway=GATEWAY).observe(
+                        time.perf_counter() - started
+                    )
+                tally.feed(complete)
+                usage.response_bytes += len(complete)
+                yield complete
+            if tally.complete and aligner.pending.strip():
+                yield aligner.pending  # trailing bytes after message_stop: pass them on
+            if tally.upstream_error:
+                # The upstream sent its own error event; Claude Code already has it.
+                usage.outcome = "upstream_error_event"
+                await pool.mark_failure(name, "error event in stream")
+            elif not tally.complete:
+                raise UpstreamStreamError("stream ended without message_stop")
+            else:
+                usage.outcome, usage.complete = "ok", True
+                await pool.mark_success(name)
+        except UpstreamStreamError:
+            usage.outcome = "truncated"
+            await pool.mark_failure(name, "truncated stream")
+            self._count_stream_failure(name, "invalid_response")
+            error_event = stream_error_event(GATEWAY_MESSAGES["stream_truncated"])
+        except httpx.HTTPError as error:
+            usage.outcome = "upstream_dropped"
+            await pool.mark_failure(name, f"dropped mid-stream: {type(error).__name__}")
+            self._count_stream_failure(name, classify_transport(error))
+            error_event = stream_error_event(GATEWAY_MESSAGES["stream_dropped"])
+        except Exception as error:
+            usage.outcome = "internal_error"
+            report_internal(error, f"{usage.route} stream")
+            error_event = stream_error_event(GATEWAY_MESSAGES["internal"])
+        except BaseException:  # the builder went away (cancellation): nothing more to send
+            usage.outcome = "client_disconnected"
+            raise
+        finally:
+            m.active_streams.labels(gateway=GATEWAY).dec()
+            usage.input_tokens = tally.input_tokens
+            usage.output_tokens = tally.output_tokens
+            usage.cache_creation_input_tokens = tally.cache_creation_input_tokens
+            usage.cache_read_input_tokens = tally.cache_read_input_tokens
+            self._count_tokens(usage)
+            usage.status = result.response.status
+            usage.duration_s = round(time.perf_counter() - started, 3)
+            m.requests.labels(
+                gateway=GATEWAY, route=usage.route, status_class=status_class(usage.status)
+            ).inc()
+            m.duration.labels(gateway=GATEWAY, route=usage.route).observe(usage.duration_s)
+            # Shielded: when the builder disconnects, the stream is cancelled, but the tokens
+            # already streamed still have to be recorded (quota, E06.S3) and the upstream
+            # connection closed.
+            with anyio.CancelScope(shield=True):
+                with anyio.move_on_after(CLOSE_TIMEOUT_SECONDS):
+                    await result.response.close()
+                await self._record(usage)  # bounded by its own timeout
+        if error_event is not None:
+            yield error_event
+
+    @staticmethod
+    def _count_stream_failure(name: str, reason: str) -> None:
+        # The request was already counted (as accepted) when it was dispatched; count only
+        # the failure, so one request is never two in the success ratio.
+        m = gateway_metrics()
+        if reason in UPSTREAM_ERROR_REASONS:
+            m.upstream_errors.labels(gateway=GATEWAY, upstream=name, reason=reason).inc()
+
+
+@dataclass
+class _StreamState:
+    started: bool = False
+
+
+class GuardedStreamingResponse(StreamingResponse):
+    """A streaming response that always runs ``cleanup`` once it is done, shielded from
+    cancellation, even when it was cancelled before the body iterator ever started."""
+
+    def __init__(
+        self,
+        content: AsyncIterator[bytes],
+        *,
+        cleanup: Callable[[], Awaitable[None]],
+        status_code: int,
+        headers: dict[str, str],
+        media_type: str,
+    ) -> None:
+        super().__init__(content, status_code=status_code, headers=headers, media_type=media_type)
+        self._cleanup = cleanup
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            with anyio.CancelScope(shield=True):
+                # Cancelled while the iterator was paused at a ``yield``: close it, so its own
+                # cleanup runs now rather than whenever it is garbage-collected. Bounded: a
+                # shielded scope must never hang.
+                with anyio.move_on_after(CLEANUP_TIMEOUT_SECONDS):
+                    aclose = getattr(self.body_iterator, "aclose", None)
+                    if aclose is not None:
+                        await aclose()
+                    await self._cleanup()
+
+
+async def _prepend(first: bytes, rest: AsyncIterator[bytes]) -> AsyncIterator[bytes]:
+    if first:
+        yield first
+    async for chunk in rest:
+        yield chunk

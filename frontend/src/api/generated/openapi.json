@@ -364,6 +364,139 @@
         "title": "CodeIn",
         "type": "object"
       },
+      "CredentialIn": {
+        "additionalProperties": false,
+        "description": "A new credential. ``value`` is write-only: it is sealed and never sent back.",
+        "properties": {
+          "description": {
+            "default": "",
+            "description": "One line for admins, never the secret",
+            "title": "Description",
+            "type": "string"
+          },
+          "kind": {
+            "default": "",
+            "description": "What it is for, e.g. anthropic_api_key",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "description": "Short id, e.g. anthropic-key-1",
+            "title": "Name",
+            "type": "string"
+          },
+          "value": {
+            "default": "",
+            "description": "The secret itself. Write-only.",
+            "format": "password",
+            "title": "Value",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "title": "CredentialIn",
+        "type": "object"
+      },
+      "CredentialKindsOut": {
+        "properties": {
+          "kinds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Kinds",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kinds"
+        ],
+        "title": "CredentialKindsOut",
+        "type": "object"
+      },
+      "CredentialOut": {
+        "description": "What admins see about a credential: everything except the secret.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "encryption_key_id": {
+            "description": "Which master key protects it (not secret)",
+            "title": "Encryption Key Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "rotated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rotated At"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "description": "1 when created, +1 per rotation",
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "description",
+          "version",
+          "encryption_key_id",
+          "created_at",
+          "updated_at",
+          "rotated_at"
+        ],
+        "title": "CredentialOut",
+        "type": "object"
+      },
+      "CredentialRotateIn": {
+        "additionalProperties": false,
+        "description": "A replacement value for an existing credential. Write-only.",
+        "properties": {
+          "value": {
+            "default": "",
+            "description": "The new secret. Write-only.",
+            "format": "password",
+            "title": "Value",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "title": "CredentialRotateIn",
+        "type": "object"
+      },
       "DatabaseHealth": {
         "properties": {
           "latency_ms": {
@@ -2213,6 +2346,144 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/admin/credentials": {
+      "get": {
+        "operationId": "read_credentials_api_admin_credentials_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CredentialOut"
+                  },
+                  "title": "Response Read Credentials Api Admin Credentials Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Org credentials (never their values)",
+        "tags": [
+          "credentials"
+        ]
+      },
+      "post": {
+        "operationId": "create_credential_api_admin_credentials_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CredentialIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add a credential (write-only)",
+        "tags": [
+          "credentials"
+        ]
+      }
+    },
+    "/api/admin/credentials/kinds": {
+      "get": {
+        "operationId": "read_kinds_api_admin_credentials_kinds_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialKindsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "What a credential can be for",
+        "tags": [
+          "credentials"
+        ]
+      }
+    },
+    "/api/admin/credentials/{credential_id}/rotate": {
+      "post": {
+        "operationId": "rotate_credential_api_admin_credentials__credential_id__rotate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "credential_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Credential Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CredentialRotateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Replace a credential's value (write-only)",
+        "tags": [
+          "credentials"
+        ]
+      }
+    },
     "/api/audit": {
       "get": {
         "operationId": "read_audit_log_api_audit_get",

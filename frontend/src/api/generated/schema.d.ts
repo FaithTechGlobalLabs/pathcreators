@@ -4,6 +4,58 @@
  */
 
 export interface paths {
+    "/api/admin/credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Org credentials (never their values) */
+        get: operations["read_credentials_api_admin_credentials_get"];
+        put?: never;
+        /** Add a credential (write-only) */
+        post: operations["create_credential_api_admin_credentials_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/credentials/kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a credential can be for */
+        get: operations["read_kinds_api_admin_credentials_kinds_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/credentials/{credential_id}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Replace a credential's value (write-only) */
+        post: operations["rotate_credential_api_admin_credentials__credential_id__rotate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/audit": {
         parameters: {
             query?: never;
@@ -692,6 +744,94 @@ export interface components {
             code: string;
             /** Email */
             email: string;
+        };
+        /**
+         * CredentialIn
+         * @description A new credential. ``value`` is write-only: it is sealed and never sent back.
+         */
+        CredentialIn: {
+            /**
+             * Description
+             * @description One line for admins, never the secret
+             * @default
+             */
+            description: string;
+            /**
+             * Kind
+             * @description What it is for, e.g. anthropic_api_key
+             * @default
+             */
+            kind: string;
+            /**
+             * Name
+             * @description Short id, e.g. anthropic-key-1
+             * @default
+             */
+            name: string;
+            /**
+             * Value
+             * Format: password
+             * @description The secret itself. Write-only.
+             * @default
+             */
+            value: string;
+        };
+        /** CredentialKindsOut */
+        CredentialKindsOut: {
+            /** Kinds */
+            kinds: string[];
+        };
+        /**
+         * CredentialOut
+         * @description What admins see about a credential: everything except the secret.
+         */
+        CredentialOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description: string;
+            /**
+             * Encryption Key Id
+             * @description Which master key protects it (not secret)
+             */
+            encryption_key_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Rotated At */
+            rotated_at: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Version
+             * @description 1 when created, +1 per rotation
+             */
+            version: number;
+        };
+        /**
+         * CredentialRotateIn
+         * @description A replacement value for an existing credential. Write-only.
+         */
+        CredentialRotateIn: {
+            /**
+             * Value
+             * Format: password
+             * @description The new secret. Write-only.
+             * @default
+             */
+            value: string;
         };
         /** DatabaseHealth */
         DatabaseHealth: {
@@ -1544,6 +1684,114 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    read_credentials_api_admin_credentials_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CredentialOut"][];
+                };
+            };
+        };
+    };
+    create_credential_api_admin_credentials_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CredentialIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CredentialOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_kinds_api_admin_credentials_kinds_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CredentialKindsOut"];
+                };
+            };
+        };
+    };
+    rotate_credential_api_admin_credentials__credential_id__rotate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                credential_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CredentialRotateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CredentialOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_audit_log_api_audit_get: {
         parameters: {
             query?: {

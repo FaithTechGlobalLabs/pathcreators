@@ -59,7 +59,7 @@ def test_magic_link_secret_is_generated_locally(manifest: tool.Manifest, tmp_pat
 
 def test_repo_manifest_holds_no_values() -> None:
     raw = yaml.safe_load(MANIFEST_PATH.read_text())
-    allowed = {"name", "purpose", "environments", "owner", "local"}
+    allowed = {"name", "purpose", "environments", "owner", "local", "optional_in"}
     for entry in raw["secrets"]:
         assert set(entry) <= allowed, entry["name"]
 
@@ -365,3 +365,84 @@ def test_an_old_checkout_recovers_the_owner_password_from_database_url(
     tool.init(manifest, tmp_path)
     assert (tmp_path / "postgres_password").read_text() == password
     assert (tmp_path / "database_migrations_url").read_text() == owner
+
+
+# --- optional_in: secrets that exist only some of the time (key rotation) -----------------
+
+
+def test_previous_master_key_is_optional_in_deployed_environments(
+    manifest: tool.Manifest, tmp_path: Path
+) -> None:
+    spec = next(s for s in manifest.secrets if s.name == "credentials_master_key_previous")
+    assert spec.environments == ["local", "staging", "production"]
+    for env in ("local", "staging", "production"):
+        assert not spec.required_in(env)
+    statuses = {f.name: f.status for f in tool.check(manifest, tmp_path, "staging").findings}
+    assert statuses["credentials_master_key_previous"] is tool.Status.OPTIONAL_MISSING
+
+
+@pytest.mark.parametrize(
+    "optional_in", [["local"], ["production"]]
+)  # local uses `local: optional`; must be one of its environments
+def test_optional_in_is_validated(optional_in: list[str]) -> None:
+    entry = {
+        "name": "a",
+        "purpose": "p",
+        "environments": ["staging"],
+        "owner": "o",
+        "optional_in": optional_in,
+    }
+    with pytest.raises(ValidationError):
+        tool.Manifest.model_validate({"version": 1, "secrets": [entry]})
+
+
+def test_k8s_secrets_strict_ignores_optional_entries(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import importlib.util
+
+    assert REPO_ROOT is not None
+    spec = importlib.util.spec_from_file_location(
+        "k8s_secrets", REPO_ROOT / "scripts" / "k8s_secrets.py"
+    )
+    assert spec is not None
+    assert spec.loader is not None
+    k8s = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(k8s)
+    manifest = tmp_path / "manifest.yaml"
+    manifest.write_text(
+        yaml.safe_dump(
+            {
+                "version": 1,
+                "secrets": [
+                    {"name": "needed", "purpose": "p", "environments": ["staging"], "owner": "o"},
+                    {
+                        "name": "rotating",
+                        "purpose": "p",
+                        "environments": ["staging"],
+                        "owner": "o",
+                        "optional_in": ["staging"],
+                    },
+                ],
+            }
+        )
+    )
+    source = tmp_path / "s"
+    source.mkdir()
+    (source / "needed").write_text("x" * 12)
+    args = [
+        "--env",
+        "staging",
+        "--from",
+        str(source),
+        "--namespace",
+        "ns",
+        "--manifest",
+        str(manifest),
+    ]
+    assert k8s.main([*args, "--strict"]) == 0  # the optional one may be absent
+    (source / "rotating").write_text("y" * 12)
+    assert k8s.main([*args, "--strict"]) == 0
+    assert '"rotating"' in capsys.readouterr().out  # included when present
+    (source / "needed").unlink()
+    assert k8s.main([*args, "--strict"]) == 1
