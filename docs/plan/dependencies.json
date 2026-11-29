@@ -2364,14 +2364,14 @@
       "zones": [
         "docs-runbook"
       ],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E15.S1.T1",
           "title": "Write the runbook",
           "estimate_days": 1.5,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E15.S1.T2",
@@ -2380,7 +2380,7 @@
           "deps": [
             "E15.S1.T1"
           ],
-          "status": "doing"
+          "status": "done"
         }
       ]
     },
