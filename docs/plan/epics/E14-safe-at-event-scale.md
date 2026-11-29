@@ -87,11 +87,11 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Acceptance criteria**
 
-- GoReleaser release with macOS notarisation and Windows signing, checksums published
+- GoReleaser release with RSA-signed `SHA256SUMS` (the installers verify it); macOS notarisation and Windows signing run automatically when their secrets exist (optional at launch, docs/vendor/code-signing.md)
 - Device matrix passed: macOS 13+, Windows 10/11, Ubuntu 22.04+ (no admin where possible)
 - Scheduled compatibility check: Creator + plugin against the latest Claude Code release
 
-**Demo:** A fresh Windows 11 VM runs the one-liner with no SmartScreen warning.
+**Demo:** The scripted one-liners install and verify on Linux and in a PowerShell container locally. A fresh Windows 11 / macOS VM run (no SmartScreen or Gatekeeper prompt for the scripted install) is a go-live check.
 
 **Tasks**
 
