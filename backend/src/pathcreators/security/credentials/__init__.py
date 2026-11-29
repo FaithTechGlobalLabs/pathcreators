@@ -22,16 +22,20 @@ from pathcreators.security.credentials.crypto import (
 )
 from pathcreators.security.credentials.service import (
     CredentialError,
+    CredentialInUseError,
     CredentialNameTakenError,
     CredentialNotFoundError,
+    CredentialRetiredError,
     CredentialStore,
 )
 from pathcreators.security.credentials.settings import CredentialSettings
 
 __all__ = [
     "CredentialError",
+    "CredentialInUseError",
     "CredentialNameTakenError",
     "CredentialNotFoundError",
+    "CredentialRetiredError",
     "CredentialSettings",
     "CredentialStore",
     "CredentialUnreadableError",

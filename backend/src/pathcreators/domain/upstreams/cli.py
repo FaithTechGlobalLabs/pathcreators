@@ -11,7 +11,7 @@ panel and ``/api/admin/routing``)::
     uv run python -m pathcreators.domain.upstreams disable anthropic-1
     uv run python -m pathcreators.domain.upstreams enable anthropic-1
 
-The credential is named, never passed: store it first in the console ("AI provider keys")
+The credential is named, never passed: store it first in AI gateway settings ("Keys")
 or with ``python -m pathcreators.security.credentials put``.
 """
 

@@ -687,6 +687,67 @@
         "title": "CapacityCheckOut",
         "type": "object"
       },
+      "CapacityFiguresOut": {
+        "properties": {
+          "ai_concurrent_builders": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Concurrent Builders"
+          },
+          "ai_requests_per_hour": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Requests Per Hour"
+          },
+          "ai_tokens_per_hour": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Tokens Per Hour"
+          },
+          "design_requests_per_hour": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Design Requests Per Hour"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ai_tokens_per_hour",
+          "ai_requests_per_hour",
+          "ai_concurrent_builders",
+          "design_requests_per_hour",
+          "source"
+        ],
+        "title": "CapacityFiguresOut",
+        "type": "object"
+      },
       "CapacityOut": {
         "description": "EVT-02: expected load against upstream capacity. A warning never blocks saving.",
         "properties": {
@@ -725,6 +786,22 @@
           "checks"
         ],
         "title": "CapacityOut",
+        "type": "object"
+      },
+      "ChangesOut": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/AuditEntryOut"
+            },
+            "title": "Entries",
+            "type": "array"
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "title": "ChangesOut",
         "type": "object"
       },
       "CheckStatus": {
@@ -1104,6 +1181,19 @@
             "title": "Name",
             "type": "string"
           },
+          "retired_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set while retired: never used",
+            "title": "Retired At"
+          },
           "rotated_at": {
             "anyOf": [
               {
@@ -1136,7 +1226,8 @@
           "encryption_key_id",
           "created_at",
           "updated_at",
-          "rotated_at"
+          "rotated_at",
+          "retired_at"
         ],
         "title": "CredentialOut",
         "type": "object"
@@ -5357,6 +5448,240 @@
         "title": "PolicyOut",
         "type": "object"
       },
+      "PoolCapacityOut": {
+        "properties": {
+          "configured": {
+            "$ref": "#/components/schemas/CapacityFiguresOut"
+          },
+          "from_upstreams": {
+            "items": {
+              "type": "string"
+            },
+            "title": "From Upstreams",
+            "type": "array"
+          },
+          "peak_factor": {
+            "title": "Peak Factor",
+            "type": "number"
+          },
+          "pool": {
+            "$ref": "#/components/schemas/CapacityFiguresOut"
+          },
+          "upstreams": {
+            "items": {
+              "$ref": "#/components/schemas/UpstreamLimitsOut"
+            },
+            "title": "Upstreams",
+            "type": "array"
+          }
+        },
+        "required": [
+          "upstreams",
+          "pool",
+          "configured",
+          "from_upstreams",
+          "peak_factor"
+        ],
+        "title": "PoolCapacityOut",
+        "type": "object"
+      },
+      "PriceIn": {
+        "additionalProperties": false,
+        "description": "A new price row. US dollars per million tokens. Missing fields are reported by the\nprice checks (with plain words and the field), not by a generic 422.",
+        "properties": {
+          "cache_read_usd_per_mtok": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Default: 0.1 x input",
+            "title": "Cache Read Usd Per Mtok"
+          },
+          "cache_write_usd_per_mtok": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Default: 1.25 x input",
+            "title": "Cache Write Usd Per Mtok"
+          },
+          "effective_from": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Default: now",
+            "title": "Effective From"
+          },
+          "input_usd_per_mtok": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Usd Per Mtok"
+          },
+          "model": {
+            "default": "",
+            "description": "Anthropic model id or pattern, * = fallback",
+            "title": "Model",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "output_usd_per_mtok": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Usd Per Mtok"
+          },
+          "upstream": {
+            "default": "*",
+            "description": "Upstream name or pattern, * = any",
+            "title": "Upstream",
+            "type": "string"
+          }
+        },
+        "title": "PriceIn",
+        "type": "object"
+      },
+      "PriceOut": {
+        "properties": {
+          "cache_read_usd_per_mtok": {
+            "title": "Cache Read Usd Per Mtok",
+            "type": "string"
+          },
+          "cache_write_usd_per_mtok": {
+            "title": "Cache Write Usd Per Mtok",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "effective_from": {
+            "format": "date-time",
+            "title": "Effective From",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "input_usd_per_mtok": {
+            "title": "Input Usd Per Mtok",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "output_usd_per_mtok": {
+            "title": "Output Usd Per Mtok",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "in_effect",
+              "scheduled",
+              "replaced",
+              "withdrawn"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "upstream": {
+            "title": "Upstream",
+            "type": "string"
+          },
+          "withdrawal_closes_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawal Closes At"
+          }
+        },
+        "required": [
+          "id",
+          "model",
+          "upstream",
+          "effective_from",
+          "input_usd_per_mtok",
+          "output_usd_per_mtok",
+          "cache_write_usd_per_mtok",
+          "cache_read_usd_per_mtok",
+          "note",
+          "status",
+          "withdrawal_closes_at",
+          "created_at"
+        ],
+        "title": "PriceOut",
+        "type": "object"
+      },
       "ProfileIn": {
         "properties": {
           "display_name": {
@@ -7890,6 +8215,94 @@
         "title": "UpstreamIn",
         "type": "object"
       },
+      "UpstreamLimitsOut": {
+        "properties": {
+          "concurrency": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concurrency"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "health": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Health"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "requests_per_minute": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requests Per Minute"
+          },
+          "tier": {
+            "title": "Tier",
+            "type": "integer"
+          },
+          "tokens_per_minute": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens Per Minute"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight"
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "enabled",
+          "tier",
+          "requests_per_minute",
+          "tokens_per_minute",
+          "concurrency",
+          "weight",
+          "health"
+        ],
+        "title": "UpstreamLimitsOut",
+        "type": "object"
+      },
       "UpstreamOut": {
         "properties": {
           "base_url": {
@@ -8484,6 +8897,179 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/admin/ai-gateway/capacity": {
+      "get": {
+        "operationId": "read_capacity_api_admin_ai_gateway_capacity_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PoolCapacityOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Upstream limits and the capacity event estimates use",
+        "tags": [
+          "ai-gateway-admin"
+        ]
+      }
+    },
+    "/api/admin/ai-gateway/changes": {
+      "get": {
+        "operationId": "read_changes_api_admin_ai_gateway_changes_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Who changed upstreams, routing, credentials or prices, newest first",
+        "tags": [
+          "ai-gateway-admin"
+        ]
+      }
+    },
+    "/api/admin/ai-gateway/prices": {
+      "get": {
+        "operationId": "read_prices_api_admin_ai_gateway_prices_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PriceOut"
+                  },
+                  "title": "Response Read Prices Api Admin Ai Gateway Prices Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "The model price table, with history",
+        "tags": [
+          "ai-gateway-admin"
+        ]
+      },
+      "post": {
+        "operationId": "create_price_api_admin_ai_gateway_prices_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add a price (from now or a later date)",
+        "tags": [
+          "ai-gateway-admin"
+        ]
+      }
+    },
+    "/api/admin/ai-gateway/prices/{price_id}": {
+      "delete": {
+        "operationId": "delete_price_api_admin_ai_gateway_prices__price_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "price_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Price Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Withdraw a price that hasn't started yet",
+        "tags": [
+          "ai-gateway-admin"
+        ]
+      }
+    },
     "/api/admin/credentials": {
       "get": {
         "operationId": "read_credentials_api_admin_credentials_get",
@@ -8564,6 +9150,92 @@
           }
         },
         "summary": "What a credential can be for",
+        "tags": [
+          "credentials"
+        ]
+      }
+    },
+    "/api/admin/credentials/{credential_id}/restore": {
+      "post": {
+        "operationId": "restore_credential_api_admin_credentials__credential_id__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "credential_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Credential Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Bring a retired credential back",
+        "tags": [
+          "credentials"
+        ]
+      }
+    },
+    "/api/admin/credentials/{credential_id}/retire": {
+      "post": {
+        "operationId": "retire_credential_api_admin_credentials__credential_id__retire_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "credential_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Credential Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retire a credential: it is never used again until restored",
         "tags": [
           "credentials"
         ]

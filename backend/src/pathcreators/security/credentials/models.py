@@ -64,6 +64,9 @@ class OrgCredential(UUIDPrimaryKey, Timestamps, Base):
     """Who added it. No foreign key, like the audit log: the record outlives the account."""
     rotated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     rotated_by_user_id: Mapped[uuid.UUID | None] = mapped_column()
+    retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    """Set when an admin retired it (E12.S4): it is never opened again until restored, and no
+    enabled upstream may use it."""
 
     def sealed(self) -> SealedValue:
         return SealedValue(

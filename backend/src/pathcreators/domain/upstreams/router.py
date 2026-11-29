@@ -126,7 +126,8 @@ async def _credential_id(db: Db, name: str | None, upstream_type: UpstreamType) 
     if row is None:
         raise _invalid(
             "invalid_upstream",
-            f"There's no stored credential named {name}. Add it under AI provider keys first.",
+            f"There's no stored credential named {name}. Add it under AI gateway settings, "
+            "Keys, first.",
             "credential",
         )
     expected = CREDENTIAL_KIND[upstream_type]
@@ -137,7 +138,26 @@ async def _credential_id(db: Db, name: str | None, upstream_type: UpstreamType) 
             f"{expected} credential.",
             "credential",
         )
+    if row.retired_at is not None:
+        raise _invalid(
+            "invalid_upstream",
+            f"{name} is retired. Restore it under AI gateway settings, Keys, or pick another key.",
+            "credential",
+        )
     return row.id
+
+
+async def _refuse_retired_key(db: Db, credential_id: uuid.UUID | None) -> None:
+    """An enabled upstream may not use a retired credential (E12.S4)."""
+    if credential_id is None:
+        return
+    row = await db.get(OrgCredential, credential_id)
+    if row is not None and row.retired_at is not None:
+        raise _invalid(
+            "invalid_upstream",
+            f"Its key {row.name} is retired. Restore the key or pick another one first.",
+            "enabled",
+        )
 
 
 async def _health(names: list[str]) -> dict[str, HealthState]:
@@ -281,6 +301,8 @@ async def change_upstream(
         changes["credential_id"] = await _credential_id(
             db, changes.pop("credential"), row.spec().type
         )
+    if changes.get("enabled", row.enabled) and "credential_id" not in changes:
+        await _refuse_retired_key(db, row.credential_id)
     try:
         row = await update_upstream(db, name, changes, actor=audit.Actor.user(user.user_id))
     except (ValueError, TypeError) as error:

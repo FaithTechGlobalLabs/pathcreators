@@ -4,6 +4,75 @@
  */
 
 export interface paths {
+    "/api/admin/ai-gateway/capacity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Upstream limits and the capacity event estimates use */
+        get: operations["read_capacity_api_admin_ai_gateway_capacity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/ai-gateway/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who changed upstreams, routing, credentials or prices, newest first */
+        get: operations["read_changes_api_admin_ai_gateway_changes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/ai-gateway/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The model price table, with history */
+        get: operations["read_prices_api_admin_ai_gateway_prices_get"];
+        put?: never;
+        /** Add a price (from now or a later date) */
+        post: operations["create_price_api_admin_ai_gateway_prices_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/ai-gateway/prices/{price_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Withdraw a price that hasn't started yet */
+        delete: operations["delete_price_api_admin_ai_gateway_prices__price_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/credentials": {
         parameters: {
             query?: never;
@@ -33,6 +102,40 @@ export interface paths {
         get: operations["read_kinds_api_admin_credentials_kinds_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/credentials/{credential_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bring a retired credential back */
+        post: operations["restore_credential_api_admin_credentials__credential_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/credentials/{credential_id}/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retire a credential: it is never used again until restored */
+        post: operations["retire_credential_api_admin_credentials__credential_id__retire_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1969,6 +2072,19 @@ export interface components {
             service: components["schemas"]["Service"];
             status: components["schemas"]["CheckStatus"];
         };
+        /** CapacityFiguresOut */
+        CapacityFiguresOut: {
+            /** Ai Concurrent Builders */
+            ai_concurrent_builders: number | null;
+            /** Ai Requests Per Hour */
+            ai_requests_per_hour: number | null;
+            /** Ai Tokens Per Hour */
+            ai_tokens_per_hour: number | null;
+            /** Design Requests Per Hour */
+            design_requests_per_hour: number | null;
+            /** Source */
+            source: string;
+        };
         /**
          * CapacityOut
          * @description EVT-02: expected load against upstream capacity. A warning never blocks saving.
@@ -1993,6 +2109,11 @@ export interface components {
             source: string;
             /** @description `warning`: some load is over capacity (or capacity is 0); `unknown`: some capacity isn't set */
             status: components["schemas"]["EstimateStatus"];
+        };
+        /** ChangesOut */
+        ChangesOut: {
+            /** Entries */
+            entries: components["schemas"]["AuditEntryOut"][];
         };
         /**
          * CheckStatus
@@ -2167,6 +2288,11 @@ export interface components {
             kind: string;
             /** Name */
             name: string;
+            /**
+             * Retired At
+             * @description Set while retired: never used
+             */
+            retired_at: string | null;
             /** Rotated At */
             rotated_at: string | null;
             /**
@@ -3980,6 +4106,96 @@ export interface components {
             /** Tiers */
             tiers: string[][];
         };
+        /** PoolCapacityOut */
+        PoolCapacityOut: {
+            configured: components["schemas"]["CapacityFiguresOut"];
+            /** From Upstreams */
+            from_upstreams: string[];
+            /** Peak Factor */
+            peak_factor: number;
+            pool: components["schemas"]["CapacityFiguresOut"];
+            /** Upstreams */
+            upstreams: components["schemas"]["UpstreamLimitsOut"][];
+        };
+        /**
+         * PriceIn
+         * @description A new price row. US dollars per million tokens. Missing fields are reported by the
+         *     price checks (with plain words and the field), not by a generic 422.
+         */
+        PriceIn: {
+            /**
+             * Cache Read Usd Per Mtok
+             * @description Default: 0.1 x input
+             */
+            cache_read_usd_per_mtok?: number | string | null;
+            /**
+             * Cache Write Usd Per Mtok
+             * @description Default: 1.25 x input
+             */
+            cache_write_usd_per_mtok?: number | string | null;
+            /**
+             * Effective From
+             * @description Default: now
+             */
+            effective_from?: string | null;
+            /** Input Usd Per Mtok */
+            input_usd_per_mtok?: number | string | null;
+            /**
+             * Model
+             * @description Anthropic model id or pattern, * = fallback
+             * @default
+             */
+            model: string;
+            /** Note */
+            note?: string | null;
+            /** Output Usd Per Mtok */
+            output_usd_per_mtok?: number | string | null;
+            /**
+             * Upstream
+             * @description Upstream name or pattern, * = any
+             * @default *
+             */
+            upstream: string;
+        };
+        /** PriceOut */
+        PriceOut: {
+            /** Cache Read Usd Per Mtok */
+            cache_read_usd_per_mtok: string;
+            /** Cache Write Usd Per Mtok */
+            cache_write_usd_per_mtok: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Effective From
+             * Format: date-time
+             */
+            effective_from: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Input Usd Per Mtok */
+            input_usd_per_mtok: string;
+            /** Model */
+            model: string;
+            /** Note */
+            note: string | null;
+            /** Output Usd Per Mtok */
+            output_usd_per_mtok: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "in_effect" | "scheduled" | "replaced" | "withdrawn";
+            /** Upstream */
+            upstream: string;
+            /** Withdrawal Closes At */
+            withdrawal_closes_at: string | null;
+        };
         /** ProfileIn */
         ProfileIn: {
             /** Display Name */
@@ -5079,6 +5295,27 @@ export interface components {
              */
             type: string;
         };
+        /** UpstreamLimitsOut */
+        UpstreamLimitsOut: {
+            /** Concurrency */
+            concurrency: number | null;
+            /** Enabled */
+            enabled: boolean;
+            /** Health */
+            health: string | null;
+            /** Name */
+            name: string;
+            /** Requests Per Minute */
+            requests_per_minute: number | null;
+            /** Tier */
+            tier: number;
+            /** Tokens Per Minute */
+            tokens_per_minute: number | null;
+            /** Type */
+            type: string;
+            /** Weight */
+            weight: number | null;
+        };
         /** UpstreamOut */
         UpstreamOut: {
             /** Base Url */
@@ -5320,6 +5557,141 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    read_capacity_api_admin_ai_gateway_capacity_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoolCapacityOut"];
+                };
+            };
+        };
+    };
+    read_changes_api_admin_ai_gateway_changes_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_prices_api_admin_ai_gateway_prices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceOut"][];
+                };
+            };
+        };
+    };
+    create_price_api_admin_ai_gateway_prices_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_price_api_admin_ai_gateway_prices__price_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                price_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_credentials_api_admin_credentials_get: {
         parameters: {
             query?: never;
@@ -5389,6 +5761,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CredentialKindsOut"];
+                };
+            };
+        };
+    };
+    restore_credential_api_admin_credentials__credential_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                credential_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CredentialOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retire_credential_api_admin_credentials__credential_id__retire_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                credential_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CredentialOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

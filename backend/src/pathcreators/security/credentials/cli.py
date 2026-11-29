@@ -13,7 +13,7 @@ from the command line (it would land in shell history and ``ps``), and never pri
         python -m pathcreators.security.credentials rewrap
 
 Master-key rotation: see ``crypto.py`` (new key in, previous kept, restart api + gateway,
-rewrap, drop the previous key, restart). The admin screen (console, "AI provider keys") does
+rewrap, drop the previous key, restart). The admin screen (AI gateway settings, "Keys") does
 the same as ``put`` and ``rotate``.
 """
 
@@ -33,6 +33,7 @@ from pathcreators.db.settings import DatabaseSettings
 from pathcreators.domain import audit
 from pathcreators.security.credentials.crypto import MasterKeyError
 from pathcreators.security.credentials.models import CREDENTIAL_KINDS, OrgCredential
+from pathcreators.security.credentials.notify import credentials_changed
 from pathcreators.security.credentials.service import CredentialError, CredentialStore
 from pathcreators.security.credentials.settings import CredentialSettings
 
@@ -68,6 +69,7 @@ async def _run(args: argparse.Namespace) -> int:
             if args.command == "rewrap":
                 changed = await store.rewrap_all(db, actor=ACTOR)
                 await db.commit()
+                await credentials_changed()
                 _out(f"Re-sealed {changed} credential(s) under {store.keyring.active.kid}.")
                 return 0
             value = _read_value(args.from_file)
@@ -91,6 +93,7 @@ async def _run(args: argparse.Namespace) -> int:
                 return 1
             rotated = await store.rotate(db, found.id, value=value, actor=ACTOR)
             await db.commit()
+            await credentials_changed()
             _out(f"Rotated {rotated.name}: now v{rotated.version}.")
             return 0
     except CredentialError as error:

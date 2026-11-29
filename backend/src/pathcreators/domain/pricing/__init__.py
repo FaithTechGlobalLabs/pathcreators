@@ -2,7 +2,8 @@
 
 ``prices.py`` holds the cost unit (micro-dollars), the price lookup and the seeded defaults;
 ``models.py`` the ``model_prices`` table; ``service.py`` reading and adding prices;
-``cli.py`` the admin command (``python -m pathcreators.domain.pricing``).
+``admin.py`` validated changes from the admin screens (E12.S4); ``cli.py`` the admin command
+(``python -m pathcreators.domain.pricing``).
 """
 
 from pathcreators.domain.pricing.prices import (

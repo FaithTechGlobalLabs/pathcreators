@@ -1,11 +1,24 @@
 import type { ComponentProps } from 'react'
 
 import { cn } from '../cn'
+import { focusRing } from './styles'
 
-/** shadcn/ui table. Wide tables scroll sideways inside their own box on small screens. */
-export function Table({ className, ...props }: ComponentProps<'table'>) {
+/**
+ * shadcn/ui table. Wide tables scroll sideways inside their own box on small screens.
+ * `scrollLabel`: for a wide table with nothing focusable inside, the scrolling box becomes a
+ * named, focusable region, so keyboard users can scroll it too (WCAG 2.1.1).
+ */
+export function Table({
+  className,
+  scrollLabel,
+  ...props
+}: ComponentProps<'table'> & { scrollLabel?: string }) {
   return (
-    <div data-slot="table-container" className="relative w-full overflow-x-auto">
+    <div
+      data-slot="table-container"
+      className={cn('relative w-full overflow-x-auto', scrollLabel && focusRing)}
+      {...(scrollLabel ? { role: 'region', 'aria-label': scrollLabel, tabIndex: 0 } : {})}
+    >
       <table
         data-slot="table"
         className={cn('w-full caption-bottom text-sm', className)}

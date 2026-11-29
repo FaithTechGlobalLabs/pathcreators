@@ -86,6 +86,7 @@ async def test_admin_creates_lists_and_rotates_but_never_reads_back(auth: AuthHa
         "created_at",
         "updated_at",
         "rotated_at",
+        "retired_at",
     }
     assert body["version"] == 1
     assert body["encryption_key_id"].startswith("kek-")

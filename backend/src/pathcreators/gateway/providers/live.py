@@ -2,6 +2,10 @@
 second after an admin's change) or when it is older than the refresh interval, so adding,
 disabling or removing an upstream applies without a deploy (GW-12, ``routing.py``). Health
 state lives in the ``HealthStore`` (Redis), so it survives a rebuild.
+
+A rebuild also drops the opened credentials the resolver keeps (``forget_all``): a rotated
+credential bumps the routing version too, so its new value is used from the next request on
+(E12.S4).
 """
 
 from __future__ import annotations
@@ -65,6 +69,9 @@ class LivePool:
             if self._pool is not None and self._watch.loaded_at != seen:
                 return self._pool  # another request reloaded it while we waited
             await self._watch.loaded()
+            forget_all = getattr(self._ctx.credentials, "forget_all", None)
+            if forget_all is not None:
+                forget_all()
             try:
                 specs = await self._source.load()
             except Exception as error:

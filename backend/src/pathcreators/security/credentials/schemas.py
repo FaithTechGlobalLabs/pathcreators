@@ -43,6 +43,7 @@ class CredentialOut(BaseModel):
     created_at: datetime
     updated_at: datetime
     rotated_at: datetime | None
+    retired_at: datetime | None = Field(description="Set while retired: never used")
 
     @classmethod
     def of(cls, credential: OrgCredential) -> CredentialOut:
@@ -56,6 +57,7 @@ class CredentialOut(BaseModel):
             created_at=credential.created_at,
             updated_at=credential.updated_at,
             rotated_at=credential.rotated_at,
+            retired_at=credential.retired_at,
         )
 
 

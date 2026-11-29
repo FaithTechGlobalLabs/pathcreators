@@ -17,9 +17,14 @@ answer                meaning                                       pool action
 429                   this key is rate-limited                      trip (≥ its retry-after),
                                                                     try the next upstream
 5xx, 529, transport   the upstream is failing                       trip, try the next
-401; 403 with         the key itself is bad (revoked, rotated)      trip that key, drop its
-``authentication_``                                                 cached value, log an
-``error``                                                           error (alert), try next
+401; 403 with         the key itself is bad (revoked, rotated)      if the store now holds a
+``authentication_``                                                 different value than the
+``error``                                                           one refused: retry once
+                                                                    with it (same upstream,
+                                                                    one attempt, no trip);
+                                                                    else trip that key, drop
+                                                                    its cached value, log an
+                                                                    error (alert), try next
 404                   this upstream doesn't serve the model         try the next, no trip
 other 4xx (400, 403,  about this request, not the key               return it to the builder,
 408, 409, 413, ...)                                                 no trip
@@ -57,6 +62,7 @@ from pathcreators.gateway.providers.base import (
     estimate_tokens,
     once,
 )
+from pathcreators.gateway.providers.credentials import track_use
 from pathcreators.gateway.providers.health import HealthState, HealthStore
 from pathcreators.gateway.providers.policy import RoutingPolicy
 from pathcreators.gateway.providers.registry import build_adapter
@@ -268,6 +274,20 @@ class Pool:
             for s in self.specs
         ]
 
+    async def _rotated(self, spec: UpstreamSpec, refused: bytes | None) -> bool:
+        """Whether the store now holds a different value for ``spec``'s credential than the
+        one the upstream refused. Any failure to tell (the database blinked) counts as "no":
+        the request then fails over as for any refused key."""
+        refresh = getattr(self._credentials, "refresh", None)
+        if refresh is None or spec.credential_id is None or refused is None:
+            return False
+        try:
+            return bool(await refresh(spec.credential_id, refused))
+        except Exception as error:
+            log.error("gateway.credential_refresh_failed", upstream=spec.name,
+                      error=type(error).__name__)  # fmt: skip
+            return False
+
     def _forget_key(self, spec: UpstreamSpec) -> None:
         forget = getattr(self._credentials, "forget", None)
         if forget is not None and spec.credential_id is not None:
@@ -313,7 +333,22 @@ class Pool:
             left -= 1
             tried.add(spec.name)
             try:
-                response = await adapter.send(request)
+                with track_use() as used:
+                    response = await adapter.send(request)
+                if response.status in BAD_KEY_STATUSES:
+                    data = await _read_limited(response)
+                    response = _buffered(response, data)
+                    refused = used.get(spec.credential_id) if spec.credential_id else None
+                    if _is_bad_key(response.status, data) and await self._rotated(spec, refused):
+                        # The key was rotated while this request was on its way: the upstream
+                        # refused the old value and the store holds a new one. Once more with
+                        # it, on the same upstream, counted as an attempt (E12.S4).
+                        attempts.append(Attempt(spec.name, "error", "key_rotated", response.status))
+                        log.info("gateway.upstream_key_retried", upstream=spec.name)
+                        if left <= 0:
+                            continue  # no budget left: next request uses the new key
+                        left -= 1
+                        response = await adapter.send(request)
             except AdapterUnavailableError as error:
                 attempts.append(Attempt(spec.name, "error", "unavailable"))
                 await self.mark_failure(spec.name, f"unavailable: {error}")

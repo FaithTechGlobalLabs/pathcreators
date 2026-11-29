@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Route } from 'lucide-react'
 import { useId, useState, type SubmitEvent } from 'react'
+import { Link } from 'react-router'
 
 import { hasAnyRole } from '../../../app/auth/roles'
 import { ApiError, sendJson, useCurrentUser } from '../../../app/auth/session'
@@ -19,26 +20,22 @@ import {
   TableHeader,
   TableRow,
 } from '../../../components/ui/table'
+import { ConfirmDialog } from '../../../components/ui/confirm-dialog'
 import { useConsoleEvent } from '../layout/console-event'
 import type { ConsolePanel } from '../registry'
 import {
   BASE,
-  CREDENTIAL_KIND,
   TYPE_LABELS,
-  UPSTREAMS_KEY,
   USAGE_POLL_MS,
   choiceFrom,
   describeAttempt,
   getJson,
-  healthLabel,
   messageFor,
   policyKey,
   tiersFrom,
   usageKey,
-  type Credential,
   type Policy,
   type RoutingUsage,
-  type Upstream,
 } from './_ai-routing-api'
 
 /**
@@ -47,10 +44,11 @@ import {
  * - Everyone who runs the event sees which upstream served each request, and usage per
  *   upstream. A request that failed over shows the upstreams it tried first.
  * - Admins choose the event's routing: the primary tier and the fallback order, which kinds of
- *   upstream may serve and which models builders may ask for. An other provider can only be
- *   picked once its capability test passed (the API refuses otherwise and says why).
- * - Admins add upstreams and switch them on and off. Credentials are picked by name from the
- *   AI provider keys panel; no value is ever shown or sent here.
+ *   upstream may serve, which models builders may ask for and the default model (E12.S4). An
+ *   other provider can only be picked once its capability test passed (the API refuses
+ *   otherwise and says why). Every change is confirmed first.
+ * - The upstream pool, keys, prices and capacity live in AI gateway settings
+ *   (`/admin/ai-gateway`, E12.S4); admins get a link.
  */
 
 const TIER_OPTIONS = [
@@ -187,41 +185,53 @@ function PolicyForm({
   const [choice, setChoice] = useState<Record<string, number>>(() => choiceFrom(current))
   const [types, setTypes] = useState<string[]>(current.allowed_types)
   const [models, setModels] = useState(current.allowed_models.join(', '))
-  const [error, setError] = useState<string | null>(null)
+  const [defaultModel, setDefaultModel] = useState(current.default_model ?? '')
+  const [fields, setFields] = useState<Readonly<Record<string, string>>>({})
   const [saved, setSaved] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const allowed = models
+    .split(',')
+    .map((m) => m.trim())
+    .filter(Boolean)
+  const tiers = tiersFrom(choice)
 
-  async function save(event: SubmitEvent<HTMLFormElement>) {
+  function review(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    setBusy(true)
-    setError(null)
     setSaved(false)
+    setFields(allowed.length === 0 ? { allowed_models: 'Allow at least one model.' } : {})
+    if (allowed.length > 0) setConfirming(true)
+  }
+
+  async function save() {
     try {
       const next = await sendJson<Policy>(
         client,
         'PUT',
         `${BASE}/events/${eventId}/policy`,
         {
-          tiers: tiersFrom(choice),
+          tiers,
           allowed_types: types,
-          allowed_models: models
-            .split(',')
-            .map((m) => m.trim())
-            .filter(Boolean),
+          allowed_models: allowed,
+          default_model: defaultModel.trim() || null,
         },
         quiet,
       )
       client.setQueryData(policyKey(eventId), next)
       setSaved(true)
     } catch (caught) {
-      setError(messageFor(caught))
-    } finally {
-      setBusy(false)
+      // Mark every field the API names, and keep the dialog open with its message.
+      if (caught instanceof ApiError) setFields(caught.fields)
+      throw caught
     }
   }
 
+  const SHOWN = ['allowed_types', 'allowed_models', 'default_model']
+  const formErrors = Object.entries(fields)
+    .filter(([field]) => !SHOWN.includes(field))
+    .map(([, message]) => message)
+
   return (
-    <form onSubmit={(e) => void save(e)} className="space-y-3" noValidate>
+    <form onSubmit={review} className="space-y-3" noValidate>
       <p className="text-sm text-muted-foreground">
         {policy.data.custom
           ? 'This event has its own routing. Changes reach the gateway within seconds.'
@@ -232,11 +242,11 @@ function PolicyForm({
           <AlertDescription>Saved. The gateway uses it from the next request.</AlertDescription>
         </Alert>
       )}
-      {error && (
-        <Alert variant="destructive" role="alert">
-          <AlertDescription>{error}</AlertDescription>
+      {formErrors.map((message) => (
+        <Alert key={message} variant="destructive" role="alert">
+          <AlertDescription>{message}</AlertDescription>
         </Alert>
-      )}
+      ))}
       <Table aria-label="Upstreams for this event">
         <TableHeader>
           <TableRow>
@@ -290,7 +300,11 @@ function PolicyForm({
       </Table>
       {isAdmin && (
         <>
-          <fieldset className="space-y-1">
+          <fieldset
+            className="space-y-1"
+            aria-invalid={fields.allowed_types ? true : undefined}
+            aria-describedby={fields.allowed_types ? `${ids}-types-error` : `${ids}-types`}
+          >
             <legend className="text-sm font-medium">Kinds of upstream allowed</legend>
             {Object.entries(TYPE_LABELS).map(([value, label]) => (
               <label key={value} className="flex items-center gap-2 text-sm">
@@ -309,10 +323,16 @@ function PolicyForm({
             <p id={`${ids}-types`} className="text-xs text-muted-foreground">
               Other providers also need a passing capability test before they can serve.
             </p>
+            {fields.allowed_types && (
+              <p id={`${ids}-types-error`} className="text-sm font-medium text-destructive">
+                {fields.allowed_types}
+              </p>
+            )}
           </fieldset>
           <FormField
             label="Models builders may use"
             description="Comma-separated patterns, for example claude-*."
+            error={fields.allowed_models}
           >
             <Input
               value={models}
@@ -321,301 +341,43 @@ function PolicyForm({
               }}
             />
           </FormField>
-          <Button type="submit" disabled={busy}>
-            {busy ? 'Saving…' : 'Save routing'}
-          </Button>
-        </>
-      )}
-    </form>
-  )
-}
-
-function UpstreamList({ upstreams }: { upstreams: Upstream[] }) {
-  const client = useQueryClient()
-  const [error, setError] = useState<string | null>(null)
-
-  async function toggle(u: Upstream) {
-    setError(null)
-    try {
-      await sendJson<Upstream>(
-        client,
-        'PATCH',
-        `${BASE}/upstreams/${encodeURIComponent(u.name)}`,
-        { enabled: !u.enabled },
-        quiet,
-      )
-      await client.invalidateQueries({ queryKey: ['admin', 'routing'] })
-    } catch (caught) {
-      setError(messageFor(caught))
-    }
-  }
-
-  return (
-    <div className="space-y-2">
-      {error && (
-        <Alert variant="destructive" role="alert">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-      <ul className="divide-y" aria-label="Upstreams">
-        {upstreams.map((u) => {
-          const health = healthLabel(u)
-          return (
-            <li key={u.name} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <div>
-                <p className="font-medium">{u.name}</p>
-                <p className="text-sm text-muted-foreground">
-                  {TYPE_LABELS[u.type] ?? u.type}
-                  {u.type === 'cloud_claude' && ` (${u.provider})`} · tier {u.tier} · key{' '}
-                  {u.credential ?? 'none'}
-                </p>
-                {u.type === 'other_provider' && (
-                  <p className="text-sm">
-                    Capability test:{' '}
-                    {u.capability?.counts
-                      ? 'passed'
-                      : u.capability
-                        ? u.capability.passed
-                          ? 'passed for an older setup: run it again'
-                          : 'failed'
-                        : 'not run yet'}
-                  </p>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
-                <Badge variant={health.variant}>{health.text}</Badge>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    void toggle(u)
-                  }}
-                >
-                  {u.enabled ? 'Disable' : 'Enable'}
-                </Button>
-              </div>
-            </li>
-          )
-        })}
-      </ul>
-    </div>
-  )
-}
-
-function AddUpstream() {
-  const client = useQueryClient()
-  const ids = useId()
-  const [name, setName] = useState('')
-  const [type, setType] = useState('anthropic_api')
-  const [baseUrl, setBaseUrl] = useState('')
-  const [credential, setCredential] = useState('')
-  const [tier, setTier] = useState('1')
-  const [provider, setProvider] = useState('bedrock')
-  const [region, setRegion] = useState('')
-  const [project, setProject] = useState('')
-  const [servedModel, setServedModel] = useState('')
-  const [fields, setFields] = useState<Readonly<Record<string, string>>>({})
-  const [error, setError] = useState<string | null>(null)
-  const [saved, setSaved] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const credentials = useQuery({
-    queryKey: ['admin', 'credentials'],
-    queryFn: () => getJson<Credential[]>('/api/admin/credentials'),
-  })
-  const usable = (credentials.data ?? []).filter((c) => c.kind === CREDENTIAL_KIND[type])
-
-  async function submit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setBusy(true)
-    setError(null)
-    setFields({})
-    setSaved(null)
-    const settings: Record<string, string> = {}
-    if (type === 'cloud_claude') {
-      settings.provider = provider
-      settings.region = region.trim()
-      if (provider === 'vertex') settings.project = project.trim()
-    }
-    if (type === 'other_provider') settings.provider = 'openai'
-    try {
-      const created = await sendJson<Upstream>(
-        client,
-        'POST',
-        `${BASE}/upstreams`,
-        {
-          name: name.trim(),
-          type,
-          base_url: baseUrl.trim(),
-          credential: credential || null,
-          tier: Number(tier) || 1,
-          model_map: servedModel.trim() ? { '*': servedModel.trim() } : {},
-          settings,
-        },
-        quiet,
-      )
-      setSaved(created.name)
-      setName('')
-      await client.invalidateQueries({ queryKey: ['admin', 'routing'] })
-    } catch (caught) {
-      if (caught instanceof ApiError && Object.keys(caught.fields).length > 0) {
-        setFields(caught.fields)
-      } else {
-        setError(messageFor(caught))
-      }
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <form
-      onSubmit={(e) => void submit(e)}
-      className="space-y-3 border-t pt-3"
-      aria-labelledby={`${ids}-title`}
-      noValidate
-    >
-      <h3 id={`${ids}-title`} className="font-medium">
-        Add an upstream
-      </h3>
-      {saved && (
-        <Alert>
-          <AlertDescription>Added {saved}. Gateways pick it up within seconds.</AlertDescription>
-        </Alert>
-      )}
-      {error && (
-        <Alert variant="destructive" role="alert">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-      <FormField
-        label="Name"
-        description="A short id, for example bedrock-1."
-        error={fields.name}
-        required
-      >
-        <Input
-          value={name}
-          autoComplete="off"
-          onChange={(e) => {
-            setName(e.target.value)
-          }}
-        />
-      </FormField>
-      <FormField label="Kind" error={fields.type} required>
-        <select
-          className={inputClasses + ' h-10'}
-          value={type}
-          onChange={(e) => {
-            setType(e.target.value)
-            setCredential('')
-          }}
-        >
-          {Object.entries(TYPE_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </FormField>
-      {type === 'cloud_claude' && (
-        <>
-          <FormField label="Cloud" error={fields.settings}>
-            <select
-              className={inputClasses + ' h-10'}
-              value={provider}
-              onChange={(e) => {
-                setProvider(e.target.value)
-              }}
-            >
-              <option value="bedrock">Amazon Bedrock</option>
-              <option value="vertex">Google Vertex AI</option>
-            </select>
-          </FormField>
-          <FormField label="Region" description="For example us-east-1 or us-east5." required>
+          <FormField
+            label="Default model"
+            description="Served instead when a builder asks for a model that isn't allowed. Empty: such requests are refused."
+            error={fields.default_model}
+          >
             <Input
-              value={region}
+              value={defaultModel}
+              placeholder="claude-sonnet-4-5"
               onChange={(e) => {
-                setRegion(e.target.value)
+                setDefaultModel(e.target.value)
               }}
             />
           </FormField>
-          {provider === 'vertex' && (
-            <FormField label="Google Cloud project" required>
-              <Input
-                value={project}
-                onChange={(e) => {
-                  setProject(e.target.value)
-                }}
-              />
-            </FormField>
-          )}
+          <Button type="submit">Save routing</Button>
+          <ConfirmDialog
+            describeError={messageFor}
+            open={confirming}
+            onOpenChange={setConfirming}
+            title="Change this event's routing?"
+            description={`${
+              tiers.length > 0
+                ? `Primary: ${tiers[0]?.join(', ') ?? ''}${
+                    tiers.length > 1
+                      ? `; then ${tiers
+                          .slice(1)
+                          .map((t) => t.join(', '))
+                          .join('; then ')}`
+                      : ''
+                  }.`
+                : 'Every enabled upstream serves at its own tier.'
+            } Models: ${allowed.join(', ')}${defaultModel.trim() ? `, default ${defaultModel.trim()}` : ''}. The gateway uses it within seconds.`}
+            confirmLabel="Save routing"
+            pendingLabel="Saving…"
+            onConfirm={save}
+          />
         </>
       )}
-      <FormField
-        label="Address"
-        description="The provider's API address, starting with https://."
-        error={fields.base_url}
-        required
-      >
-        <Input
-          value={baseUrl}
-          inputMode="url"
-          onChange={(e) => {
-            setBaseUrl(e.target.value)
-          }}
-        />
-      </FormField>
-      <FormField
-        label="Key"
-        description="Pick a stored key. Add keys in the AI provider keys panel first."
-        error={fields.credential}
-      >
-        <select
-          className={inputClasses + ' h-10'}
-          value={credential}
-          onChange={(e) => {
-            setCredential(e.target.value)
-          }}
-        >
-          <option value="">Choose a key</option>
-          {usable.map((c) => (
-            <option key={c.id} value={c.name}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      </FormField>
-      {type !== 'anthropic_api' && (
-        <FormField
-          label="Model it serves"
-          description="The provider's model id used for every request, for example us.anthropic.claude-sonnet-4-5-20250929-v1:0."
-          error={fields.models}
-        >
-          <Input
-            value={servedModel}
-            onChange={(e) => {
-              setServedModel(e.target.value)
-            }}
-          />
-        </FormField>
-      )}
-      <FormField
-        label="Tier"
-        description="1 serves first; higher tiers are fallbacks."
-        error={fields.tier}
-      >
-        <Input
-          type="number"
-          min={1}
-          value={tier}
-          onChange={(e) => {
-            setTier(e.target.value)
-          }}
-        />
-      </FormField>
-      <Button type="submit" disabled={busy}>
-        {busy ? 'Adding…' : 'Add upstream'}
-      </Button>
     </form>
   )
 }
@@ -624,12 +386,6 @@ function AiRouting() {
   const user = useCurrentUser()
   const isAdmin = Boolean(user) && hasAnyRole(user, ['admin'])
   const { status, event } = useConsoleEvent()
-  const upstreams = useQuery({
-    queryKey: UPSTREAMS_KEY,
-    queryFn: () => getJson<Upstream[]>(`${BASE}/upstreams`),
-    enabled: isAdmin,
-  })
-
   if (status !== 'ready' || !event) {
     return <p className="text-sm text-muted-foreground">Pick an event to see its AI routing.</p>
   }
@@ -648,18 +404,13 @@ function AiRouting() {
         <EventRouting eventId={event.id} isAdmin={isAdmin} />
       </section>
       {isAdmin && (
-        <section aria-labelledby="ai-routing-upstreams" className="space-y-2">
-          <h3 id="ai-routing-upstreams" className="font-medium">
-            Upstreams
-          </h3>
-          {upstreams.isError && (
-            <Alert variant="destructive" role="alert">
-              <AlertDescription>{messageFor(upstreams.error)}</AlertDescription>
-            </Alert>
-          )}
-          {upstreams.data && <UpstreamList upstreams={upstreams.data} />}
-          <AddUpstream />
-        </section>
+        <p className="text-sm">
+          Add, edit or disable upstreams, rotate their keys and set prices and capacity in{' '}
+          <Link to="/admin/ai-gateway" className="text-link underline underline-offset-4">
+            AI gateway settings
+          </Link>
+          .
+        </p>
       )}
     </div>
   )

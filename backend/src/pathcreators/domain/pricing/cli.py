@@ -1,4 +1,4 @@
-"""Show and change model prices without a deploy (an admin screen can come later)::
+"""Show and change model prices without a deploy (or use the admin screen, E12.S4)::
 
     cd backend
     uv run python -m pathcreators.domain.pricing list

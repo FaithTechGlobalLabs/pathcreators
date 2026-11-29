@@ -30,12 +30,14 @@ log = structlog.get_logger(__name__)
 SessionFactory = Callable[[], AbstractAsyncContextManager[AsyncSession]]
 
 
-async def list_prices(db: AsyncSession) -> list[ModelPriceRow]:
-    rows = await db.execute(
-        select(ModelPriceRow).order_by(
-            ModelPriceRow.model, ModelPriceRow.upstream, ModelPriceRow.effective_from
-        )
+async def list_prices(db: AsyncSession, *, withdrawn: bool = False) -> list[ModelPriceRow]:
+    """Price rows; ``withdrawn=True`` includes the withdrawn ones (history screens)."""
+    query = select(ModelPriceRow).order_by(
+        ModelPriceRow.model, ModelPriceRow.upstream, ModelPriceRow.effective_from
     )
+    if not withdrawn:
+        query = query.where(ModelPriceRow.withdrawn_at.is_(None))
+    rows = await db.execute(query)
     return list(rows.scalars())
 
 

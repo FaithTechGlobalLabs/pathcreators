@@ -1,6 +1,7 @@
 """Create, rotate, list and (server-side only) open org credentials.
 
-Write-only by design: ``create`` and ``rotate`` take a value; nothing here returns one
+Write-only by design: ``create`` and ``rotate`` take a value; ``retire`` / ``restore`` take a
+credential out of use and back (a retired one is never opened); nothing here returns one
 except ``reveal``, which the gateways call in memory to authenticate upstream. No API route
 calls ``reveal``. Every change is audited (``credential.created``, ``credential.rotated``,
 ``credential.rewrapped``) with names and versions only.
@@ -17,7 +18,7 @@ from datetime import UTC, datetime
 
 import structlog
 from pydantic import SecretStr
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -55,6 +56,18 @@ class CredentialNameTakenError(CredentialError):
 
 class CredentialNotFoundError(CredentialError):
     code = "not_found"
+
+
+class CredentialRetiredError(CredentialError):
+    code = "credential_retired"
+
+
+class CredentialInUseError(CredentialError):
+    code = "credential_in_use"
+
+    def __init__(self, message: str, *, upstreams: list[str]) -> None:
+        super().__init__(message)
+        self.upstreams = upstreams
 
 
 def validate_name(name: str) -> str:
@@ -171,6 +184,10 @@ class CredentialStore:
     ) -> OrgCredential:
         plain = validate_value(value)
         credential = await self._get(db, credential_id, for_update=True)
+        if credential.retired_at is not None:
+            raise CredentialRetiredError(
+                f"{credential.name} is retired. Restore it first if you want to use it again."
+            )
         version = credential.version + 1
         credential.store(self.keyring.seal(plain, credential_id=credential.id, version=version))
         credential.version = version
@@ -197,11 +214,71 @@ class CredentialStore:
         """The plaintext, for server-side use only (calling an upstream). Never return it
         from an API, never log it."""
         credential = await self._get(db, credential_id)
+        if credential.retired_at is not None:
+            raise CredentialRetiredError(f"{credential.name} is retired")
         return SecretStr(
             self.keyring.open(
                 credential.sealed(), credential_id=credential.id, version=credential.version
             )
         )
+
+    async def retire(
+        self, db: AsyncSession, credential_id: uuid.UUID, *, actor: audit.Actor
+    ) -> OrgCredential:
+        """Stop a credential from ever being opened (until ``restore``). Refused while an
+        enabled upstream uses it: disable or re-key that upstream first."""
+        credential = await self._get(db, credential_id, for_update=True)
+        if credential.retired_at is not None:
+            return credential
+        users = list(
+            (
+                await db.execute(
+                    text(
+                        "SELECT name FROM upstreams WHERE credential_id = :id AND enabled"
+                        " ORDER BY name"
+                    ),
+                    {"id": credential.id},
+                )
+            ).scalars()
+        )
+        if users:
+            raise CredentialInUseError(
+                f"{credential.name} is used by {', '.join(users)}. Disable those upstreams or "
+                "give them another key first.",
+                upstreams=users,
+            )
+        credential.retired_at = datetime.now(UTC)
+        await db.flush()
+        await db.refresh(credential)
+        await audit.record(
+            db,
+            actor=actor,
+            action="credential.retired",
+            target_type="credential",
+            target_id=credential.id,
+            details={"name": credential.name, "version": credential.version},
+        )
+        log.info("credential.retired", name=credential.name)
+        return credential
+
+    async def restore(
+        self, db: AsyncSession, credential_id: uuid.UUID, *, actor: audit.Actor
+    ) -> OrgCredential:
+        credential = await self._get(db, credential_id, for_update=True)
+        if credential.retired_at is None:
+            return credential
+        credential.retired_at = None
+        await db.flush()
+        await db.refresh(credential)
+        await audit.record(
+            db,
+            actor=actor,
+            action="credential.restored",
+            target_type="credential",
+            target_id=credential.id,
+            details={"name": credential.name, "version": credential.version},
+        )
+        return credential
 
     async def rewrap_all(self, db: AsyncSession, *, actor: audit.Actor) -> int:
         """Re-seal every data key under the active master key (after a master-key rotation).

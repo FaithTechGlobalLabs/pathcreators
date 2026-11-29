@@ -3,11 +3,12 @@
 The gateway evaluates the event's routing policy on **every** request, from memory. Two
 things keep that memory fresh:
 
-* **a version counter** in Redis (``pc:gw:routing:version``). Every change to upstreams,
-  policies or capability results bumps it (the admin API, the upstream and captest commands).
-  Each replica reads it at most every ``gateway_routing_check_seconds`` (1 s) and reloads when
-  it moved, so a change, such as disabling the primary upstream, applies within about a
-  second;
+* **a version counter** in Redis (``pc:gw:routing:version``), read together with the
+  credential store's own counter (``pc:credentials:version``, bumped on a rotation). Every
+  change to upstreams, policies or capability results bumps the first (the admin API, the
+  upstream and captest commands). Each replica reads them at most every
+  ``gateway_routing_check_seconds`` (1 s) and reloads when either moved, so a change, such
+  as disabling the primary upstream, applies within about a second;
 * **a time limit** (``gateway_upstream_refresh_seconds``, 30 s): reload anyway, so changes
   apply within a minute even without Redis (GW-13: "within 1 min").
 
@@ -30,6 +31,7 @@ from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from pathcreators.gateway.providers.policy import Clearance, RoutingPolicy
+from pathcreators.security.credentials.notify import CREDENTIALS_VERSION_KEY as CREDENTIALS_KEY
 
 log = structlog.get_logger(__name__)
 
@@ -44,18 +46,25 @@ class RoutingVersion(Protocol):
 
 
 class RedisRoutingVersion:
-    def __init__(self, redis: Redis, key: str = VERSION_KEY) -> None:
+    """The routing version, combined with the credential store's version
+    (``security/credentials/notify.py``): a rotated key reloads the pool like a routing
+    change, without the store knowing about gateways."""
+
+    def __init__(
+        self, redis: Redis, key: str = VERSION_KEY, also: tuple[str, ...] = (CREDENTIALS_KEY,)
+    ) -> None:
         self._redis = redis
         self._key = key
+        self._keys = [key, *also]
 
     async def current(self) -> str | None:
         try:
-            value = await self._redis.get(self._key)
+            values = await self._redis.mget(self._keys)
         except (RedisError, OSError):
             return None  # unknown: the time limit still applies
-        if value is None:
-            return "0"
-        return value.decode() if isinstance(value, bytes) else str(value)
+        return ":".join(
+            "0" if v is None else (v.decode() if isinstance(v, bytes) else str(v)) for v in values
+        )
 
     async def bump(self) -> None:
         try:

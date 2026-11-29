@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { SessionState } from '../../../app/auth/session'
@@ -116,9 +117,11 @@ function renderPanel(session: SessionState, routes: Record<string, () => Reply> 
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const view = render(
     <QueryClientProvider client={client}>
-      <ConsoleEventContext.Provider value={consoleEvent}>
-        <panel.Component />
-      </ConsoleEventContext.Provider>
+      <MemoryRouter>
+        <ConsoleEventContext.Provider value={consoleEvent}>
+          <panel.Component />
+        </ConsoleEventContext.Provider>
+      </MemoryRouter>
     </QueryClientProvider>,
   )
   return { mock, ...view }
@@ -155,13 +158,19 @@ describe('AI upstreams and routing panel', () => {
     })
     await user.selectOptions(await screen.findByLabelText('Role of anthropic-1'), 'Primary')
     await user.selectOptions(screen.getByLabelText('Role of bedrock-1'), 'Fallback 1')
+    await user.type(screen.getByLabelText(/^Default model/), 'claude-sonnet-4-5')
     await user.click(screen.getByRole('button', { name: 'Save routing' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/Primary: anthropic-1; then bedrock-1/)).toBeInTheDocument()
+    expect(callTo(mock, `/api/admin/routing/events/${EVENT}/policy`).count).toBe(1) // GET only
+    await user.click(within(dialog).getByRole('button', { name: 'Save routing' }))
     expect(await screen.findByText(/Saved. The gateway uses it/)).toBeInTheDocument()
     const sent = callTo(mock, `/api/admin/routing/events/${EVENT}/policy`, 1)
     expect(sent.body).toEqual({
       tiers: [['anthropic-1'], ['bedrock-1']],
       allowed_types: ['anthropic_api', 'cloud_claude'],
       allowed_models: ['claude-*'],
+      default_model: 'claude-sonnet-4-5',
     })
     expect(sent.headers.get('X-CSRF-Token')).toBe(CSRF)
   })
@@ -178,72 +187,46 @@ describe('AI upstreams and routing panel', () => {
     })
     await user.selectOptions(await screen.findByLabelText('Role of oss-1'), 'Fallback 2')
     await user.click(screen.getByRole('button', { name: 'Save routing' }))
-    expect(await screen.findByText(message)).toBeInTheDocument()
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Save routing' }))
+    expect(await within(dialog).findByText(message)).toBeInTheDocument()
   })
 
-  it('adds a cloud upstream by credential name, never a value, and switches upstreams off', async () => {
+  it('shows every field error from the API and keeps the dialog open', async () => {
     const user = userEvent.setup()
-    const { mock } = renderPanel(admin, {
-      'GET /api/admin/credentials': () => ({
-        body: [
-          {
-            id: 'c-1',
-            name: 'aws-bedrock',
-            kind: 'cloud_credential',
-            description: '',
-            version: 1,
-            encryption_key_id: 'kek',
-            created_at: '2030-01-01T10:00:00Z',
-            updated_at: '2030-01-01T10:00:00Z',
-            rotated_at: null,
+    renderPanel(admin, {
+      [`PUT /api/admin/routing/events/${EVENT}/policy`]: () => ({
+        status: 422,
+        body: {
+          detail: {
+            code: 'invalid_policy',
+            message: 'Allow at least one kind of upstream.',
+            fields: {
+              allowed_types: 'Allow at least one kind of upstream.',
+              something_new: 'A rule this form has no field for.',
+            },
           },
-        ],
-      }),
-      'POST /api/admin/routing/upstreams': () => ({
-        status: 201,
-        body: upstream({ name: 'bedrock-1', type: 'cloud_claude' }),
-      }),
-      'PATCH /api/admin/routing/upstreams/anthropic-1': () => ({
-        body: upstream({ enabled: false }),
+        },
       }),
     })
-    const list = await screen.findByRole('list', { name: 'Upstreams' })
-    expect(within(list).getByText('Healthy')).toBeInTheDocument()
-    await user.click(within(list).getByRole('button', { name: 'Disable' }))
-    expect(callTo(mock, '/api/admin/routing/upstreams/anthropic-1').body).toEqual({
-      enabled: false,
-    })
+    await user.click(await screen.findByLabelText('Anthropic API key'))
+    await user.click(screen.getByLabelText('Claude through a cloud provider'))
+    await user.click(screen.getByRole('button', { name: 'Save routing' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Save routing' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Allow at least one kind of upstream.',
+    )
+    const group = screen.getByRole('group', { name: 'Kinds of upstream allowed', hidden: true }) // behind the dialog
+    expect(group).toHaveAttribute('aria-invalid', 'true')
+    expect(within(group).getByText('Allow at least one kind of upstream.')).toBeInTheDocument()
+    expect(screen.getByText('A rule this form has no field for.')).toBeInTheDocument()
+  })
 
-    await user.type(screen.getByLabelText(/^Name/), 'bedrock-1')
-    await user.selectOptions(screen.getByLabelText(/^Kind/), 'cloud_claude')
-    await user.type(screen.getByLabelText(/^Region/), 'us-east-1')
-    await user.type(
-      screen.getByLabelText(/^Address/),
-      'https://bedrock-runtime.us-east-1.amazonaws.com',
-    )
-    await user.selectOptions(screen.getByLabelText(/^Key/), 'aws-bedrock')
-    await user.type(
-      screen.getByLabelText(/^Model it serves/),
-      'us.anthropic.claude-sonnet-4-5-20250929-v1:0',
-    )
-    await user.click(screen.getByRole('button', { name: 'Add upstream' }))
-    expect(await screen.findByText(/Added bedrock-1/)).toBeInTheDocument()
-    const post = mock.mock.calls.find(
-      ([input, init]) =>
-        typeof input === 'string' &&
-        input.endsWith('/api/admin/routing/upstreams') &&
-        init?.method === 'POST',
-    )
-    const body = post?.[1]?.body
-    expect(typeof body === 'string' ? JSON.parse(body) : null).toEqual({
-      name: 'bedrock-1',
-      type: 'cloud_claude',
-      base_url: 'https://bedrock-runtime.us-east-1.amazonaws.com',
-      credential: 'aws-bedrock',
-      tier: 1,
-      model_map: { '*': 'us.anthropic.claude-sonnet-4-5-20250929-v1:0' },
-      settings: { provider: 'bedrock', region: 'us-east-1' },
-    })
+  it('points admins to AI gateway settings for upstreams, keys and prices', async () => {
+    renderPanel(admin)
+    const link = await screen.findByRole('link', { name: 'AI gateway settings' })
+    expect(link).toHaveAttribute('href', '/admin/ai-gateway')
   })
 })
 
