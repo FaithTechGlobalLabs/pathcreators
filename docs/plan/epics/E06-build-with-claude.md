@@ -164,12 +164,12 @@ Plan change 2026-11-29: the gateway core starts in parallel. T2 waits on E06.S1.
 
 **Tasks**
 
-- [~] **E06.S6.T1** `creator` launcher: banner, pre-flight checks with auto-fix, launch Claude Code in the team repo · 2d · deps: —
-- [~] **E06.S6.T2** FaithTech Claude Code plugin: packaging + versioning, output style, session hooks (welcome, purpose reminder) · 2d · deps: —
-- [~] **E06.S6.T3** Status line command (team · budget · window), backed by a cached PathCreators API · 1d · deps: E06.S6.T2
-- [~] **E06.S6.T4** Plugin commands `/status` and `/help-me` · 1d · deps: E06.S6.T2
-- [~] **E06.S6.T5** `creator update`, event version pinning, plain-`claude` parity check · 1d · deps: E06.S6.T1, E06.S6.T2
-- [~] **E06.S6.T6** Attribution and terms checklist (CRT-07), privacy note for session metadata (CRT-09) · 0.5d · deps: E06.S6.T1
+- [x] **E06.S6.T1** `creator` launcher: banner, pre-flight checks with auto-fix, launch Claude Code in the team repo · 2d · deps: —
+- [x] **E06.S6.T2** FaithTech Claude Code plugin: packaging + versioning, output style, session hooks (welcome, purpose reminder) · 2d · deps: —
+- [x] **E06.S6.T3** Status line command (team · budget · window), backed by a cached PathCreators API · 1d · deps: E06.S6.T2
+- [x] **E06.S6.T4** Plugin commands `/status` and `/help-me` · 1d · deps: E06.S6.T2
+- [x] **E06.S6.T5** `creator update`, event version pinning, plain-`claude` parity check · 1d · deps: E06.S6.T1, E06.S6.T2
+- [x] **E06.S6.T6** Attribution and terms checklist (CRT-07), privacy note for session metadata (CRT-09) · 0.5d · deps: E06.S6.T1
 
 ### E06.S7 — Each request goes to the best available provider
 
