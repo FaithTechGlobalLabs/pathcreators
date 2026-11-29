@@ -1252,21 +1252,21 @@
         "template-repo",
         "helm-team"
       ],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E07.S4.T1",
           "title": "Template deploy workflow: build, push, deploy, report status to PathCreators",
           "estimate_days": 3.0,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E07.S4.T2",
           "title": "Per-team ingress + TLS host in the namespace chart",
           "estimate_days": 0.5,
           "deps": [],
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "E07.S4.T3",
@@ -1275,7 +1275,7 @@
           "deps": [
             "E07.S4.T1"
           ],
-          "status": "todo"
+          "status": "done"
         }
       ]
     },

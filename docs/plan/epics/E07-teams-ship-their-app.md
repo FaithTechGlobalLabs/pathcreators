@@ -114,9 +114,9 @@ Plan change 2026-11-29: the reconcilers start once teams exist. Only the end-to-
 
 **Tasks**
 
-- [~] **E07.S4.T1** Template deploy workflow: build, push, deploy, report status to PathCreators · 3d · deps: —
-- [ ] **E07.S4.T2** Per-team ingress + TLS host in the namespace chart · 0.5d · deps: —
-- [ ] **E07.S4.T3** Deployment records + status/URL on the team page · 1d · deps: E07.S4.T1
+- [x] **E07.S4.T1** Template deploy workflow: build, push, deploy, report status to PathCreators · 3d · deps: —
+- [x] **E07.S4.T2** Per-team ingress + TLS host in the namespace chart · 0.5d · deps: —
+- [x] **E07.S4.T3** Deployment records + status/URL on the team page · 1d · deps: E07.S4.T1
 
 ### E07.S5 — Our app uses its own database
 
