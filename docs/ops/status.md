@@ -34,19 +34,20 @@ See [`../plan/index.md`](../plan/index.md) for the live numbers.
 | E02.S3 Repo + app spike | `d26504f` | scripts can't hit the shared cluster, Service-based isolation bypass blocked, ADR claims corrected, collision-free names, webhook redelivery, DB ownership |
 | E02.S5 **M0: GO** | `bc1f09d` | decided by the orchestrator ([ADR-013](../adr/ADR-013-m0-go-no-go.md)); ADR-002, ADR-008 and ADR-009 accepted |
 
-**Running (resume point, 2026-11-29 ~09:45):**
+**Running (resume point, 2026-11-29 ~11:30):**
 
-Merged since the previous resume point: E06.S1 ⭐, E08.S1, E07.S2, E05.S3 (Procrastinate worker hosting the outbox and orchestrator), and E06.S2 ⭐ (end-to-end: `creator login` → `creator setup` → Claude Code through the gateway).
+Merged since the previous resume point: E07.S6, E06.S5, E14.S5, E07.S4, E06.S3 ⭐.
 
-| Story | Worktree / branch | State |
-| --- | --- | --- |
-| E06.S3 ⭐ quotas + metering | `pc-worktrees/E06.S3` | building |
-| E06.S5 safe setup (doctor, repair, uninstall) | `pc-worktrees/E06.S5` | building |
-| E14.S5 personal data (retention, export, delete) | `pc-worktrees/E14.S5` | building |
-| E07.S4 push → live app over HTTPS | `pc-worktrees/E07.S4` | building |
-| E07.S6 membership sync | `pc-worktrees/E07.S6` | in independent review |
+| Story | Worktree / branch | State | Next action |
+| --- | --- | --- | --- |
+| E06.S6 ⭐ Creator terminal | `pc-worktrees/E06.S6` | building | review, then merge |
+| E06.S7 provider pool | `pc-worktrees/E06.S7` | building | review, then merge |
+| E06.S4 event window | `pc-worktrees/E06.S4` | building | review, then merge |
+| E07.S5 team app DB | `pc-worktrees/E07.S5` | building | review, then merge |
+| E07.S3 repo clone | `pc-worktrees/E07.S3` | fixing review (blocker: `clone_url` command injection) | CI, then merge |
+| E11.S2 help requests | `pc-worktrees/E11.S2` | fixing review (redaction, audit keys, migration head) | CI, then merge |
 
-Process per story: builder → independent reviewer (`pc-tools/REVIEW_BRIEF.md`) → fixes (SendMessage to the builder) → rebase, CI, `merge_story.sh` → tick, `plan_commit.sh` → go-live row. Shared-file conflicts: re-point the migration `down_revision`; regenerate the API client; re-lock lockfiles.
+Process: builder → independent reviewer (`pc-tools/REVIEW_BRIEF.md`) → fixes via SendMessage → `pc-tools/ci_merge.sh <ID> <branch> "<title>"`, which merges only when CI exits 0 → `tick.py x …` + `plan_commit.sh` → go-live row. After a rebase: re-point the migration `down_revision`, then run `just api-client`. Paused agents can be resumed with SendMessage.
 
 ## Decisions taken by the orchestrator
 
