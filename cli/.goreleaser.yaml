@@ -5,9 +5,18 @@
 # sign or notarise anything. Code signing (Windows), notarisation (macOS)
 # and the release target (GitHub Releases + PathCreators download endpoint)
 # are added in later stories.
+#
+# E06.S1: cli/release/build-local.sh runs this as a snapshot, then writes
+# SHA256SUMS for the files below (with a signed version line), signs it with RSA and lays out the
+# folder the PathCreators download endpoint serves (cli/release/README.md).
 version: 2
 
 project_name: creator
+
+env:
+  # The PathCreators address built into Creator (config.DefaultServer). Release builds
+  # set CREATOR_DEFAULT_SERVER to the production address; local builds use the dev stack.
+  - CREATOR_DEFAULT_SERVER={{ if index .Env "CREATOR_DEFAULT_SERVER" }}{{ .Env.CREATOR_DEFAULT_SERVER }}{{ else }}http://127.0.0.1:58173{{ end }}
 
 before:
   hooks:
@@ -29,6 +38,7 @@ builds:
       - -X github.com/faithtech/pathcreators/cli/internal/version.Version={{ .Version }}
       - -X github.com/faithtech/pathcreators/cli/internal/version.Commit={{ .ShortCommit }}
       - -X github.com/faithtech/pathcreators/cli/internal/version.Date={{ .Date }}
+      - -X github.com/faithtech/pathcreators/cli/internal/config.DefaultServer={{ .Env.CREATOR_DEFAULT_SERVER }}
     mod_timestamp: "{{ .CommitTimestamp }}"
 
 archives:
@@ -39,6 +49,11 @@ archives:
       - goos: windows
         formats: [zip]
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+  # The bare binaries the install scripts download: creator_<os>_<arch>[.exe].
+  - id: creator-binary
+    ids: [creator]
+    formats: [binary]
+    name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
 
 # NFR-03: every installer artefact ships with a SHA-256 checksum.
 checksum:

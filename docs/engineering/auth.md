@@ -58,9 +58,11 @@ export const routes: RouteObject[] = [
 - `useSession()` / `useCurrentUser()` (from `src/app/auth/session.ts`) give the signed-in
   person. Send every state change with `sendJson(client, 'POST', url, body)`: it adds the CSRF
   token and retries once if the token went stale.
-- The Creator device flow (E06.S1) uses the same pieces: guard the approval page with
-  `handle: { auth: {} }` and send the approval with `sendJson`; the API side depends on
-  `require_user`.
+- The Creator device flow (E06.S1) uses the same pieces, with one difference: the approval
+  page `/device` checks the session itself (`useSession`, then `<Navigate>` to sign-in)
+  instead of `handle: { auth: {} }`, because the guard's redirect drops the `#code=…` in the
+  link; the page keeps the code in `sessionStorage` until the person is back. It sends the
+  approval with `sendJson`, and the API side depends on `require_user` as usual.
 
 ## Dev-only local login
 

@@ -6,7 +6,11 @@ Why: the `creator` installer (D-12: macOS 13+, Windows 10/11, Ubuntu 22.04+) sho
 
 ## Does an internal-only tool still need certificates?
 
-> **Decided 2026-11-28 by the orchestrator under full autonomy (ADR-011):** option (1), **checksum-verified scripted install, no certificates for launch.** `SHA256SUMS` is additionally signed with minisign, and the installers verify both. The release pipeline (E14.S4) keeps an optional signing/notarisation step, switched on by the presence of the signing secrets, so certificates can be added later without code changes if the pilot shows managed devices or browser downloads causing trouble. Ordering certificates costs money and is listed in `docs/ops/go-live.md` as optional.
+> **Decided 2026-11-28 by the orchestrator under full autonomy (ADR-011):** option (1), **checksum-verified scripted install, no certificates for launch.** `SHA256SUMS` is additionally signed, and the installers verify both.
+>
+> **Signature scheme (E06.S1, coordinator decision 2026-11-29):** **RSA-3072, PKCS#1 v1.5, SHA-256** over `SHA256SUMS`, whose first line is a signed `version <v>` that the installer compares with the version it was served for (no replay of an older release). Chosen over minisign/Ed25519 so every platform verifies with its own crypto and no curve maths ships in the scripts: `openssl dgst -sha256 -verify` in `install.sh` (OpenSSL and macOS LibreSSL; no fallback if openssl is missing), .NET `RSA.VerifyData(…, SHA256, Pkcs1)` in `install.ps1` (Windows PowerShell 5.1 and PowerShell 7). The public key is pinned into the scripts from `PATHCREATORS_CREATOR_SIGNING_PUBLIC_KEY` and served at `/api/creator/signing-key.pem`; the private key is the release secret `creator_signing_private_key` (+ `creator_signing_private_key_password`). Details: `cli/release/README.md`.
+>
+> The release pipeline (E14.S4) keeps an optional signing/notarisation step, switched on by the presence of the signing secrets, so certificates can be added later without code changes if the pilot shows managed devices or browser downloads causing trouble. Ordering certificates costs money and is listed in `docs/ops/go-live.md` as optional.
 
 **This was framed as an owner decision, to take before anyone orders certificates.** Items marked "confirm" were not verified for this guide (no vendor contacted, offline research).
 
@@ -26,7 +30,7 @@ So a **checksum-verified scripted install** (`curl -fsSL https://…/install.sh 
 | Browser downloads (e.g. someone grabs the zip from the team page) | Warnings appear; users need right-click Open / "Run anyway" | Signed + notarised: no Gatekeeper warning; SmartScreen may still warn until reputation builds |
 | Managed / locked-down devices (MDM, WDAC/AppLocker, Windows Smart App Control) | May block unsigned binaries regardless of how they were downloaded (confirm per device policy) | Usually allowed, or allowable by publisher rule |
 | Antivirus false positives | More likely for an unsigned new binary (confirm) | Less likely |
-| Trust model | Users run a script from our server: whoever controls the host or the release controls every install. Mitigate with HTTPS only, pinned versions, checksums, and ideally a minisign signature on `SHA256SUMS`. Some users and IT teams refuse `curl \| sh`. | Same host risk for the download, but macOS/Windows show a verified publisher name |
+| Trust model | Users run a script from our server: whoever controls the host or the release controls every install. Mitigate with HTTPS only, pinned versions, checksums, and an RSA signature on `SHA256SUMS` (as decided above). Some users and IT teams refuse `curl \| sh`. | Same host risk for the download, but macOS/Windows show a verified publisher name |
 | Future OS changes | Could start warning or blocking without notice | Robust |
 | Self-update (`creator` updating itself) | Must download with the same non-browser path and verify checksums | Same, plus signature check |
 
@@ -97,7 +101,7 @@ Since 1 June 2023 publicly trusted code-signing private keys must live on hardwa
 Even correctly signed, a new publisher may see "unrecognized app" warnings for the first downloads. Use a stable publisher name, sign every release, and if flagged submit the file at https://www.microsoft.com/wdsi/filesubmission (Artifact Signing FAQ).
 
 ## 3. Linux
-No certificate. Publish SHA-256 checksums (and ideally a detached signature with a project minisign/GPG key) with every release.
+No certificate. Publish SHA-256 checksums (and the RSA signature on `SHA256SUMS`, as decided above) with every release.
 
 ## 4. Lead times (estimates)
 

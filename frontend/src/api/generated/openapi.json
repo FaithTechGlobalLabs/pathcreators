@@ -101,6 +101,26 @@
         "title": "AnswersOut",
         "type": "object"
       },
+      "ApproveIn": {
+        "properties": {
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "user_code": {
+            "maxLength": 32,
+            "title": "User Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_code",
+          "team_id"
+        ],
+        "title": "ApproveIn",
+        "type": "object"
+      },
       "AuditActorOut": {
         "properties": {
           "name": {
@@ -244,6 +264,65 @@
           "next_before"
         ],
         "title": "AuditPageOut",
+        "type": "object"
+      },
+      "BlockedOut": {
+        "properties": {
+          "event_name": {
+            "title": "Event Name",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "not_builder",
+              "team_pending",
+              "team_rejected",
+              "event_over"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "team_name",
+          "event_name",
+          "reason"
+        ],
+        "title": "BlockedOut",
+        "type": "object"
+      },
+      "BuilderOut": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "email"
+        ],
+        "title": "BuilderOut",
         "type": "object"
       },
       "CapacityCheckOut": {
@@ -662,6 +741,85 @@
         "title": "DecisionIn",
         "type": "object"
       },
+      "DecisionOut": {
+        "properties": {
+          "event_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Name"
+          },
+          "status": {
+            "enum": [
+              "approved",
+              "denied"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "team_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Name"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "DecisionOut",
+        "type": "object"
+      },
+      "DeviceCodeOut": {
+        "description": "RFC 8628 \u00a73.2 device authorization response.",
+        "properties": {
+          "device_code": {
+            "title": "Device Code",
+            "type": "string"
+          },
+          "expires_in": {
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "interval": {
+            "title": "Interval",
+            "type": "integer"
+          },
+          "user_code": {
+            "description": "Shown as XXXX-XXXX; the person types or checks it",
+            "title": "User Code",
+            "type": "string"
+          },
+          "verification_uri": {
+            "title": "Verification Uri",
+            "type": "string"
+          },
+          "verification_uri_complete": {
+            "title": "Verification Uri Complete",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_code",
+          "user_code",
+          "verification_uri",
+          "verification_uri_complete",
+          "expires_in",
+          "interval"
+        ],
+        "title": "DeviceCodeOut",
+        "type": "object"
+      },
       "DeviceFamily": {
         "enum": [
           "macos",
@@ -724,6 +882,80 @@
           "message"
         ],
         "title": "DeviceOptionOut",
+        "type": "object"
+      },
+      "DeviceRequestOut": {
+        "description": "What the approval page shows before the person decides.",
+        "properties": {
+          "blocked": {
+            "description": "Teams this person is on but can't use",
+            "items": {
+              "$ref": "#/components/schemas/BlockedOut"
+            },
+            "title": "Blocked",
+            "type": "array"
+          },
+          "client_name": {
+            "title": "Client Name",
+            "type": "string"
+          },
+          "device_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Name"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "title": "Requested At",
+            "type": "string"
+          },
+          "same_network": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The browser is on the network `creator login` ran from (null: unknown)",
+            "title": "Same Network"
+          },
+          "teams": {
+            "description": "Teams this person may approve it for",
+            "items": {
+              "$ref": "#/components/schemas/TeamChoiceOut"
+            },
+            "title": "Teams",
+            "type": "array"
+          },
+          "user_code": {
+            "title": "User Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_code",
+          "client_name",
+          "device_name",
+          "requested_at",
+          "expires_at",
+          "same_network",
+          "teams",
+          "blocked"
+        ],
+        "title": "DeviceRequestOut",
         "type": "object"
       },
       "DevicesOut": {
@@ -1344,6 +1576,37 @@
           "teams"
         ],
         "title": "EventTeamsOut",
+        "type": "object"
+      },
+      "EventWindowOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "window_closes_at": {
+            "format": "date-time",
+            "title": "Window Closes At",
+            "type": "string"
+          },
+          "window_opens_at": {
+            "format": "date-time",
+            "title": "Window Opens At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "window_opens_at",
+          "window_closes_at"
+        ],
+        "title": "EventWindowOut",
         "type": "object"
       },
       "GitHubAccountOut": {
@@ -2097,6 +2360,31 @@
         "title": "NoticeOut",
         "type": "object"
       },
+      "OAuthErrorOut": {
+        "description": "RFC 6749 \u00a75.2 error body (the device and token endpoints).",
+        "properties": {
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "error_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Description"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "title": "OAuthErrorOut",
+        "type": "object"
+      },
       "OpenEventOut": {
         "description": "An event still open for registration.",
         "properties": {
@@ -2400,6 +2688,128 @@
         "title": "QuotasPatch",
         "type": "object"
       },
+      "ReleaseBinaryOut": {
+        "properties": {
+          "arch": {
+            "title": "Arch",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "os": {
+            "title": "Os",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "os",
+          "arch",
+          "sha256",
+          "url"
+        ],
+        "title": "ReleaseBinaryOut",
+        "type": "object"
+      },
+      "ReleaseOut": {
+        "description": "What the team page needs to show the install commands.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "binaries": {
+            "items": {
+              "$ref": "#/components/schemas/ReleaseBinaryOut"
+            },
+            "title": "Binaries",
+            "type": "array"
+          },
+          "checksums_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checksums Url"
+          },
+          "signature_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signature Url"
+          },
+          "signing_key_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signing Key Url"
+          },
+          "unix_command": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "macOS and Linux one-liner",
+            "title": "Unix Command"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "windows_command": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Windows PowerShell one-liner",
+            "title": "Windows Command"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "ReleaseOut",
+        "type": "object"
+      },
       "RetryIn": {
         "additionalProperties": false,
         "properties": {
@@ -2608,6 +3018,84 @@
         ],
         "title": "Support",
         "type": "string"
+      },
+      "TeamBriefOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status"
+        ],
+        "title": "TeamBriefOut",
+        "type": "object"
+      },
+      "TeamChoiceOut": {
+        "properties": {
+          "access_ends_at": {
+            "format": "date-time",
+            "title": "Access Ends At",
+            "type": "string"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "event_name": {
+            "title": "Event Name",
+            "type": "string"
+          },
+          "hard_expires_at": {
+            "format": "date-time",
+            "title": "Hard Expires At",
+            "type": "string"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          },
+          "window_closes_at": {
+            "format": "date-time",
+            "title": "Window Closes At",
+            "type": "string"
+          },
+          "window_opens_at": {
+            "format": "date-time",
+            "title": "Window Opens At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "team_name",
+          "event_id",
+          "event_name",
+          "window_opens_at",
+          "window_closes_at",
+          "access_ends_at",
+          "hard_expires_at"
+        ],
+        "title": "TeamChoiceOut",
+        "type": "object"
       },
       "TeamEnvironmentOut": {
         "properties": {
@@ -2995,6 +3483,72 @@
         "title": "TokenIn",
         "type": "object"
       },
+      "TokenOut": {
+        "description": "RFC 6749 \u00a75.1 access token response, plus who it is for (so Creator can say so).",
+        "properties": {
+          "access_ends_at": {
+            "description": "The event's current window close + grace (follows window changes)",
+            "format": "date-time",
+            "title": "Access Ends At",
+            "type": "string"
+          },
+          "access_token": {
+            "title": "Access Token",
+            "type": "string"
+          },
+          "builder": {
+            "$ref": "#/components/schemas/BuilderOut"
+          },
+          "event": {
+            "$ref": "#/components/schemas/EventWindowOut"
+          },
+          "expires_at": {
+            "description": "Hard cap: the token never works after this",
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "expires_in": {
+            "description": "Seconds until access ends, as the event stands now",
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "team": {
+            "$ref": "#/components/schemas/TeamBriefOut"
+          },
+          "token_type": {
+            "const": "Bearer",
+            "default": "Bearer",
+            "title": "Token Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "access_token",
+          "expires_in",
+          "expires_at",
+          "access_ends_at",
+          "builder",
+          "team",
+          "event"
+        ],
+        "title": "TokenOut",
+        "type": "object"
+      },
+      "UserCodeIn": {
+        "properties": {
+          "user_code": {
+            "maxLength": 32,
+            "title": "User Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_code"
+        ],
+        "title": "UserCodeIn",
+        "type": "object"
+      },
       "UserOut": {
         "properties": {
           "display_name": {
@@ -3104,6 +3658,73 @@
           "team_name"
         ],
         "title": "WaitingTeamOut",
+        "type": "object"
+      },
+      "WhoAmIOut": {
+        "properties": {
+          "access_ends_at": {
+            "format": "date-time",
+            "title": "Access Ends At",
+            "type": "string"
+          },
+          "ai_access": {
+            "description": "Still a builder on an approved team (the event window is checked by the gateway on each request)",
+            "title": "Ai Access",
+            "type": "boolean"
+          },
+          "builder": {
+            "$ref": "#/components/schemas/BuilderOut"
+          },
+          "client_name": {
+            "title": "Client Name",
+            "type": "string"
+          },
+          "device_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Name"
+          },
+          "event": {
+            "$ref": "#/components/schemas/EventWindowOut"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "signed_in_at": {
+            "format": "date-time",
+            "title": "Signed In At",
+            "type": "string"
+          },
+          "team": {
+            "$ref": "#/components/schemas/TeamBriefOut"
+          },
+          "token_id": {
+            "format": "uuid",
+            "title": "Token Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "builder",
+          "team",
+          "event",
+          "token_id",
+          "signed_in_at",
+          "expires_at",
+          "access_ends_at",
+          "client_name",
+          "device_name",
+          "ai_access"
+        ],
+        "title": "WhoAmIOut",
         "type": "object"
       }
     }
@@ -3664,6 +4285,367 @@
         "summary": "End this browser's session",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/creator/device/approve": {
+      "post": {
+        "operationId": "device_approve_api_creator_device_approve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve a Creator sign-in for one of your teams",
+        "tags": [
+          "creator"
+        ]
+      }
+    },
+    "/api/creator/device/code": {
+      "post": {
+        "operationId": "device_code_api_creator_device_code_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceCodeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Start a Creator sign-in (RFC 8628 device authorization request)",
+        "tags": [
+          "creator"
+        ]
+      }
+    },
+    "/api/creator/device/deny": {
+      "post": {
+        "operationId": "device_deny_api_creator_device_deny_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserCodeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Deny a Creator sign-in you didn't start",
+        "tags": [
+          "creator"
+        ]
+      }
+    },
+    "/api/creator/device/lookup": {
+      "post": {
+        "operationId": "device_lookup_api_creator_device_lookup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserCodeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Show a pending Creator sign-in to the signed-in person",
+        "tags": [
+          "creator"
+        ]
+      }
+    },
+    "/api/creator/device/token": {
+      "post": {
+        "operationId": "device_token_api_creator_device_token_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          }
+        },
+        "summary": "Collect the builder token once the sign-in is approved (RFC 8628 \u00a73.4)",
+        "tags": [
+          "creator"
+        ]
+      }
+    },
+    "/api/creator/download/{name}": {
+      "get": {
+        "operationId": "download_api_creator_download__name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not part of the current release"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "A file of the current Creator release",
+        "tags": [
+          "creator"
+        ]
+      }
+    },
+    "/api/creator/install.ps1": {
+      "get": {
+        "operationId": "install_ps1_api_creator_install_ps1_get",
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Windows installer",
+        "tags": [
+          "creator"
+        ]
+      }
+    },
+    "/api/creator/install.sh": {
+      "get": {
+        "operationId": "install_sh_api_creator_install_sh_get",
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "macOS / Linux installer",
+        "tags": [
+          "creator"
+        ]
+      }
+    },
+    "/api/creator/logout": {
+      "post": {
+        "operationId": "logout_api_creator_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No valid builder token"
+          }
+        },
+        "summary": "Revoke this builder token (`creator logout`)",
+        "tags": [
+          "creator"
+        ]
+      }
+    },
+    "/api/creator/me": {
+      "get": {
+        "operationId": "whoami_api_creator_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhoAmIOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No valid builder token"
+          }
+        },
+        "summary": "Who this builder token belongs to (`creator whoami`)",
+        "tags": [
+          "creator"
+        ]
+      }
+    },
+    "/api/creator/release": {
+      "get": {
+        "operationId": "release_info_api_creator_release_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "The Creator release and install commands",
+        "tags": [
+          "creator"
+        ]
+      }
+    },
+    "/api/creator/signing-key.pem": {
+      "get": {
+        "operationId": "signing_key_api_creator_signing_key_pem_get",
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No signing key is configured"
+          }
+        },
+        "summary": "The public key that signs Creator releases (to check a download by hand)",
+        "tags": [
+          "creator"
         ]
       }
     },

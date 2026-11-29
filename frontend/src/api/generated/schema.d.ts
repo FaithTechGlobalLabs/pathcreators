@@ -193,6 +193,210 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/creator/device/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a Creator sign-in for one of your teams */
+        post: operations["device_approve_api_creator_device_approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/creator/device/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a Creator sign-in (RFC 8628 device authorization request) */
+        post: operations["device_code_api_creator_device_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/creator/device/deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deny a Creator sign-in you didn't start */
+        post: operations["device_deny_api_creator_device_deny_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/creator/device/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Show a pending Creator sign-in to the signed-in person */
+        post: operations["device_lookup_api_creator_device_lookup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/creator/device/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Collect the builder token once the sign-in is approved (RFC 8628 §3.4) */
+        post: operations["device_token_api_creator_device_token_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/creator/download/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A file of the current Creator release */
+        get: operations["download_api_creator_download__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/creator/install.ps1": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Windows installer */
+        get: operations["install_ps1_api_creator_install_ps1_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/creator/install.sh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** macOS / Linux installer */
+        get: operations["install_sh_api_creator_install_sh_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/creator/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke this builder token (`creator logout`) */
+        post: operations["logout_api_creator_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/creator/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who this builder token belongs to (`creator whoami`) */
+        get: operations["whoami_api_creator_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/creator/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The Creator release and install commands */
+        get: operations["release_info_api_creator_release_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/creator/signing-key.pem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The public key that signs Creator releases (to check a download by hand) */
+        get: operations["signing_key_api_creator_signing_key_pem_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/events": {
         parameters: {
             query?: never;
@@ -769,6 +973,16 @@ export interface components {
             /** Updated At */
             updated_at: string | null;
         };
+        /** ApproveIn */
+        ApproveIn: {
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+            /** User Code */
+            user_code: string;
+        };
         /** AuditActorOut */
         AuditActorOut: {
             /**
@@ -821,6 +1035,35 @@ export interface components {
              * @description Pass as `before` to get the next (older) page; null when there is none
              */
             next_before: number | null;
+        };
+        /** BlockedOut */
+        BlockedOut: {
+            /** Event Name */
+            event_name: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "not_builder" | "team_pending" | "team_rejected" | "event_over";
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+        };
+        /** BuilderOut */
+        BuilderOut: {
+            /** Display Name */
+            display_name: string;
+            /** Email */
+            email: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
         };
         /** CapacityCheckOut */
         CapacityCheckOut: {
@@ -1016,6 +1259,39 @@ export interface components {
             /** Reason */
             reason?: string | null;
         };
+        /** DecisionOut */
+        DecisionOut: {
+            /** Event Name */
+            event_name?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "approved" | "denied";
+            /** Team Name */
+            team_name?: string | null;
+        };
+        /**
+         * DeviceCodeOut
+         * @description RFC 8628 §3.2 device authorization response.
+         */
+        DeviceCodeOut: {
+            /** Device Code */
+            device_code: string;
+            /** Expires In */
+            expires_in: number;
+            /** Interval */
+            interval: number;
+            /**
+             * User Code
+             * @description Shown as XXXX-XXXX; the person types or checks it
+             */
+            user_code: string;
+            /** Verification Uri */
+            verification_uri: string;
+            /** Verification Uri Complete */
+            verification_uri_complete: string;
+        };
         /**
          * DeviceFamily
          * @enum {string}
@@ -1036,6 +1312,43 @@ export interface components {
              */
             message: string | null;
             support: components["schemas"]["Support"];
+        };
+        /**
+         * DeviceRequestOut
+         * @description What the approval page shows before the person decides.
+         */
+        DeviceRequestOut: {
+            /**
+             * Blocked
+             * @description Teams this person is on but can't use
+             */
+            blocked: components["schemas"]["BlockedOut"][];
+            /** Client Name */
+            client_name: string;
+            /** Device Name */
+            device_name: string | null;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            /**
+             * Same Network
+             * @description The browser is on the network `creator login` ran from (null: unknown)
+             */
+            same_network: boolean | null;
+            /**
+             * Teams
+             * @description Teams this person may approve it for
+             */
+            teams: components["schemas"]["TeamChoiceOut"][];
+            /** User Code */
+            user_code: string;
         };
         /**
          * DevicesOut
@@ -1321,6 +1634,26 @@ export interface components {
             pending: number;
             /** Teams */
             teams: components["schemas"]["EventTeamOut"][];
+        };
+        /** EventWindowOut */
+        EventWindowOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Window Closes At
+             * Format: date-time
+             */
+            window_closes_at: string;
+            /**
+             * Window Opens At
+             * Format: date-time
+             */
+            window_opens_at: string;
         };
         /**
          * GitHubAccountOut
@@ -1658,6 +1991,16 @@ export interface components {
             message: string;
         };
         /**
+         * OAuthErrorOut
+         * @description RFC 6749 §5.2 error body (the device and token endpoints).
+         */
+        OAuthErrorOut: {
+            /** Error */
+            error: string;
+            /** Error Description */
+            error_description?: string | null;
+        };
+        /**
          * OpenEventOut
          * @description An event still open for registration.
          */
@@ -1774,6 +2117,47 @@ export interface components {
             /** Design Requests */
             design_requests?: number | null;
         };
+        /** ReleaseBinaryOut */
+        ReleaseBinaryOut: {
+            /** Arch */
+            arch: string;
+            /** Name */
+            name: string;
+            /** Os */
+            os: string;
+            /** Sha256 */
+            sha256: string;
+            /** Url */
+            url: string;
+        };
+        /**
+         * ReleaseOut
+         * @description What the team page needs to show the install commands.
+         */
+        ReleaseOut: {
+            /** Available */
+            available: boolean;
+            /** Binaries */
+            binaries?: components["schemas"]["ReleaseBinaryOut"][];
+            /** Checksums Url */
+            checksums_url?: string | null;
+            /** Signature Url */
+            signature_url?: string | null;
+            /** Signing Key Url */
+            signing_key_url?: string | null;
+            /**
+             * Unix Command
+             * @description macOS and Linux one-liner
+             */
+            unix_command?: string | null;
+            /** Version */
+            version?: string | null;
+            /**
+             * Windows Command
+             * @description Windows PowerShell one-liner
+             */
+            windows_command?: string | null;
+        };
         /** RetryIn */
         RetryIn: {
             /** Part */
@@ -1867,6 +2251,55 @@ export interface components {
          * @enum {string}
          */
         Support: "supported" | "unsupported" | "unknown";
+        /** TeamBriefOut */
+        TeamBriefOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Status */
+            status: string;
+        };
+        /** TeamChoiceOut */
+        TeamChoiceOut: {
+            /**
+             * Access Ends At
+             * Format: date-time
+             */
+            access_ends_at: string;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Event Name */
+            event_name: string;
+            /**
+             * Hard Expires At
+             * Format: date-time
+             */
+            hard_expires_at: string;
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /**
+             * Window Closes At
+             * Format: date-time
+             */
+            window_closes_at: string;
+            /**
+             * Window Opens At
+             * Format: date-time
+             */
+            window_opens_at: string;
+        };
         /** TeamEnvironmentOut */
         TeamEnvironmentOut: {
             /** Database Name */
@@ -2051,6 +2484,45 @@ export interface components {
             /** Token */
             token: string;
         };
+        /**
+         * TokenOut
+         * @description RFC 6749 §5.1 access token response, plus who it is for (so Creator can say so).
+         */
+        TokenOut: {
+            /**
+             * Access Ends At
+             * Format: date-time
+             * @description The event's current window close + grace (follows window changes)
+             */
+            access_ends_at: string;
+            /** Access Token */
+            access_token: string;
+            builder: components["schemas"]["BuilderOut"];
+            event: components["schemas"]["EventWindowOut"];
+            /**
+             * Expires At
+             * Format: date-time
+             * @description Hard cap: the token never works after this
+             */
+            expires_at: string;
+            /**
+             * Expires In
+             * @description Seconds until access ends, as the event stands now
+             */
+            expires_in: number;
+            team: components["schemas"]["TeamBriefOut"];
+            /**
+             * Token Type
+             * @default Bearer
+             * @constant
+             */
+            token_type: "Bearer";
+        };
+        /** UserCodeIn */
+        UserCodeIn: {
+            /** User Code */
+            user_code: string;
+        };
         /** UserOut */
         UserOut: {
             /** Display Name */
@@ -2101,6 +2573,41 @@ export interface components {
             team_id: string;
             /** Team Name */
             team_name: string;
+        };
+        /** WhoAmIOut */
+        WhoAmIOut: {
+            /**
+             * Access Ends At
+             * Format: date-time
+             */
+            access_ends_at: string;
+            /**
+             * Ai Access
+             * @description Still a builder on an approved team (the event window is checked by the gateway on each request)
+             */
+            ai_access: boolean;
+            builder: components["schemas"]["BuilderOut"];
+            /** Client Name */
+            client_name: string;
+            /** Device Name */
+            device_name: string | null;
+            event: components["schemas"]["EventWindowOut"];
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Signed In At
+             * Format: date-time
+             */
+            signed_in_at: string;
+            team: components["schemas"]["TeamBriefOut"];
+            /**
+             * Token Id
+             * Format: uuid
+             */
+            token_id: string;
         };
     };
     responses: never;
@@ -2479,6 +2986,347 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SessionOut"];
                 };
+            };
+        };
+    };
+    device_approve_api_creator_device_approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    device_code_api_creator_device_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceCodeOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OAuthErrorOut"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OAuthErrorOut"];
+                };
+            };
+        };
+    };
+    device_deny_api_creator_device_deny_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserCodeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    device_lookup_api_creator_device_lookup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserCodeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    device_token_api_creator_device_token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OAuthErrorOut"];
+                };
+            };
+        };
+    };
+    download_api_creator_download__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not part of the current release */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    install_ps1_api_creator_install_ps1_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    install_sh_api_creator_install_sh_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    logout_api_creator_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid builder token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    whoami_api_creator_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhoAmIOut"];
+                };
+            };
+            /** @description No valid builder token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    release_info_api_creator_release_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseOut"];
+                };
+            };
+        };
+    };
+    signing_key_api_creator_signing_key_pem_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description No signing key is configured */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

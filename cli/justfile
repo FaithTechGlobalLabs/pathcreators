@@ -75,3 +75,11 @@ snapshot: release-check
 # Report known vulnerabilities in code paths we actually call (govulncheck)
 audit:
     go tool govulncheck ./...
+
+# Build a signed local Creator release into .run/creator-release and print the API settings (nothing is published)
+release-local *args:
+    CREATOR_RELEASE_SKIP_TESTS=1 ./release/build-local.sh {{ args }}
+
+# One-time (needs the network): pull the pinned PowerShell image the install.ps1 test runs in
+setup-pwsh:
+    docker pull "$(sed -n 's/^const PwshImage = "\(.*\)"$/\1/p' release/ps1_test.go)"
