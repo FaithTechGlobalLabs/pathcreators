@@ -114,7 +114,7 @@ Plan change 2026-11-29: the gateway core starts in parallel. T2 waits on E06.S1.
 
 **Tasks**
 
-- [ ] **E06.S4.T1** Window checks in the access pipeline with event-driven cache invalidation · 1d · deps: —
+- [~] **E06.S4.T1** Window checks in the access pipeline with event-driven cache invalidation · 1d · deps: —
 - [ ] **E06.S4.T2** Close-early / extend window API + controls on the event screen · 0.5d · deps: E06.S4.T1
 - [ ] **E06.S4.T3** Suspend/restore API + buttons (builder, team) · 1d · deps: E06.S4.T1
 
@@ -158,13 +158,13 @@ Plan change 2026-11-29: the gateway core starts in parallel. T2 waits on E06.S1.
 - `/status` and `/help-me` work inside the session
 - `creator update` keeps Creator current. The plugin follows the event's pinned version.
 - Plain `claude` still uses the gateway and skill
-- "Powered by Claude Code" attribution. Only supported extension points are used.
+- "Runs Claude Code" attribution (ADR-009; Anthropic asks for "runs", not "powered by"). Only supported extension points are used.
 
 **Demo:** Maya types `creator`: banner, status line, a FaithTech welcome. `/status` shows the team budget. Plain `claude` also works.
 
 **Tasks**
 
-- [ ] **E06.S6.T1** `creator` launcher: banner, pre-flight checks with auto-fix, launch Claude Code in the team repo · 2d · deps: —
+- [~] **E06.S6.T1** `creator` launcher: banner, pre-flight checks with auto-fix, launch Claude Code in the team repo · 2d · deps: —
 - [ ] **E06.S6.T2** FaithTech Claude Code plugin: packaging + versioning, output style, session hooks (welcome, purpose reminder) · 2d · deps: —
 - [ ] **E06.S6.T3** Status line command (team · budget · window), backed by a cached PathCreators API · 1d · deps: E06.S6.T2
 - [ ] **E06.S6.T4** Plugin commands `/status` and `/help-me` · 1d · deps: E06.S6.T2
@@ -190,7 +190,7 @@ Plan change 2026-11-29: the gateway core starts in parallel. T2 waits on E06.S1.
 
 **Tasks**
 
-- [ ] **E06.S7.T1** Upstream + RoutingPolicy model and admin API (write-only credentials) · 1.5d · deps: —
+- [~] **E06.S7.T1** Upstream + RoutingPolicy model and admin API (write-only credentials) · 1.5d · deps: —
 - [ ] **E06.S7.T2** Router: tiers, load spreading, health checks, retry-with-failover · 2.5d · deps: E06.S7.T1
 - [ ] **E06.S7.T3** Cloud-provider Claude adapter (Bedrock / Vertex) · 1.5d · deps: E06.S7.T2
 - [ ] **E06.S7.T4** Translation adapter for other providers (Anthropic Messages ⇄ provider API, streaming, tool use) + capability tagging · 3d · deps: E06.S7.T2

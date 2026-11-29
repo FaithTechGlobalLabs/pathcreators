@@ -1346,14 +1346,14 @@
         "domain-events",
         "fe-events"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E06.S4.T1",
           "title": "Window checks in the access pipeline with event-driven cache invalidation",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E06.S4.T2",
@@ -1393,14 +1393,14 @@
         "cli-core",
         "creator-plugin"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E06.S6.T1",
           "title": "`creator` launcher: banner, pre-flight checks with auto-fix, launch Claude Code in the team repo",
           "estimate_days": 2.0,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E06.S6.T2",
@@ -1467,14 +1467,14 @@
         "gateway-metering",
         "be-pricing"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E06.S7.T1",
           "title": "Upstream + RoutingPolicy model and admin API (write-only credentials)",
           "estimate_days": 1.5,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E06.S7.T2",
