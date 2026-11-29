@@ -29,6 +29,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from starlette.types import ASGIApp
 
 from tests.fakes.github.gitstore import GitStore
+from tests.fakes.github.hooks import Delivery, WebhookSender
 from tests.fakes.github.server import create_app
 from tests.fakes.github.state import FakeGitHubState, Fault, Limits, User
 
@@ -38,6 +39,8 @@ APP_PERMISSIONS = {
     "contents": "read",
     "metadata": "read",
     "secrets": "write",
+    "actions_variables": "write",
+    "packages": "read",
     "members": "read",
 }
 APP_EVENTS = ["member", "organization"]
@@ -53,6 +56,8 @@ class FakeGitHub:
     webhook_secret: str
     org: str
     installation_id: int
+    sender: WebhookSender | None = None
+    """The fake's webhook sender: every delivery it built (signed), sent or not."""
 
     @property
     def api_url(self) -> str:
@@ -71,16 +76,23 @@ class FakeGitHub:
 
     def fail_next(
         self,
-        kind: Literal["primary", "secondary", "server_error"],
+        kind: Literal["primary", "secondary", "server_error", "forbidden", "unprocessable"],
         *,
         path_prefix: str = "",
         count: int = 1,
         retry_after: int = 1,
+        method: str | None = None,
     ) -> None:
-        """Answer the next ``count`` matching requests with a rate limit or a server error."""
+        """Answer the next ``count`` matching requests with a rate limit, a server error, or a
+        refusal (403 "not accessible by integration", 422)."""
         self.state.faults.append(
-            Fault(kind, path_prefix, None, remaining=count, retry_after=retry_after)
+            Fault(kind, path_prefix, method, remaining=count, retry_after=retry_after)
         )
+
+    def deliveries(self, event: str | None = None) -> list[Delivery]:
+        """The webhook deliveries so far (newest last), for replaying into an app under test."""
+        found = list(self.sender.deliveries) if self.sender else []
+        return [d for d in found if event is None or d.event == event]
 
     def write_secrets(self, directory: Path) -> None:
         """Write the App's credentials as secret files, named as the platform reads them."""
@@ -208,6 +220,17 @@ def running_fake_github(
         # so two fakes with the same id and different keys would see each other's tokens.
         app_id=100_000 + secrets.randbelow(900_000),
     )
-    with serving(create_app(state, store, root_url), port):
+    app = create_app(state, store, root_url)
+    with serving(app, port):
         app_id = state.app.id if state.app else 0
-        yield FakeGitHub(state, store, root_url, app_id, private_pem, webhook_secret, org, inst_id)
+        yield FakeGitHub(
+            state,
+            store,
+            root_url,
+            app_id,
+            private_pem,
+            webhook_secret,
+            org,
+            inst_id,
+            sender=app.state.sender,
+        )

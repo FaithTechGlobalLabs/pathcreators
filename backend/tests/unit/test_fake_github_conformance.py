@@ -18,7 +18,7 @@ from pydantic import BaseModel
 
 from tests.fakes.github.gitstore import GitStore
 from tests.fakes.github.shapes import Shapes, error_body
-from tests.fakes.github.state import FakeGitHubState
+from tests.fakes.github.state import FakeGitHubState, now
 from tests.fakes.github.testing import generate_app_key, seed
 
 ORG = "faithtech-sandbox"
@@ -44,6 +44,16 @@ def conforms(model: type[BaseModel], data: dict[str, Any]) -> None:
     obj = model.model_validate(data)
     extra = unknown_keys(data, obj.model_dump(by_alias=True, exclude_unset=True, mode="json"))
     assert not extra, f"{model.__name__}: keys not in GitHub's schema: {extra}"
+
+
+def without_variables(shape: dict[str, Any]) -> dict[str, Any]:
+    """The App's "Variables" permission (``actions_variables``, needed for Actions variables,
+    E07.S2) is what GitHub's App settings and docs use, but the REST description's
+    app-permissions schema doesn't list it yet; everything else must still match.
+    Confirm at go-live with one real installation (ADR-004)."""
+    perms = dict(shape["permissions"])
+    assert perms.pop("actions_variables") == "write"
+    return {**shape, "permissions": perms}
 
 
 @pytest.fixture
@@ -74,13 +84,18 @@ def test_rest_shapes(world: tuple[Shapes, FakeGitHubState, int]) -> None:
     inv = st.add_collaborator(repo, "octo-builder", "push", "pathcreators[bot]")
     assert inv
 
-    conforms(m.Installation, sh.installation(inst, st.app))
-    conforms(m.InstallationToken, sh.installation_token(st.issue_installation_token(inst.id)))
+    conforms(m.Installation, without_variables(sh.installation(inst, st.app)))
+    conforms(
+        m.InstallationToken,
+        without_variables(sh.installation_token(st.issue_installation_token(inst.id))),
+    )
     conforms(m.PublicUser, sh.public_user(user))
     conforms(m.FullRepository, sh.full_repository(repo))
     conforms(m.RepositoryInvitation, sh.invitation(inv))
     conforms(m.Collaborator, sh.collaborator(user, "push"))
     conforms(m.ActionsPublicKey, sh.actions_public_key(repo))
+    repo.actions_variables["PC_IMAGE"] = ("ghcr.io/x/team-x", now(), now())
+    conforms(m.ActionsVariable, sh.actions_variable(repo, "PC_IMAGE"))
     conforms(
         m.Commit,
         sh.commit(

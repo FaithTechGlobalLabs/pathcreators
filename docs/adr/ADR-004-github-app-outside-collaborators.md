@@ -39,7 +39,7 @@ Decisions taken with it (orchestrator, 2026-11-29):
 - **Dedicated org.** Team repos live in a dedicated FaithTech-owned GitHub org on **GitHub Free**. D-14's "no paid seats" holds only on Free (see Limits).
 - **Repos before the event.** Teams create their repos before the event, so 50 creations don't land in the same hour and hit the secondary limit (TBX-05 lists it as a to-do).
 - **Actions minutes.** Budget them for now (see Limits). Self-hosted runners stay an option at go-live.
-- **Registry.** Each team gets its own registry repository with a push credential scoped to that team only (ADR-005; E07 implements it).
+- **Registry (E07.S2).** Each team pushes to its own repository's GHCR package (`ghcr.io/<org>/<repo>`) with the workflow run's own `GITHUB_TOKEN` (`packages: write`), which GitHub scopes to that one repository: no push credential is stored anywhere (ADR-005's GHCR option). The cluster pulls with a read-only `ghcr-pull` Secret (`kubernetes.io/dockerconfigjson`) in the team's namespace, made by the repository reconciler from an App installation token limited to that repository with `packages: read`; tokens last an hour, so a periodic job rewrites it before it expires, until the event's end plus a grace period. The template's Deployment and the namespace's `default` ServiceAccount reference it. *Confirm at go-live* that GHCR accepts installation tokens for pulls; if not, a fine-grained token per event behind the same interface (`team_repos/registry.py`).
 
 ### The App
 
@@ -58,6 +58,8 @@ Repository permissions:
 | Contents | Read | Read the template, wait for the first commit, clone in CI checks |
 | Metadata | Read | Mandatory. Get a repo, check a collaborator |
 | Secrets | Read and write | Store the deploy wiring as Actions secrets (GIT-03, GIT-08) |
+| Variables | Read and write | Store the non-secret deploy settings as Actions variables: `PC_IMAGE`, `PC_IMAGE_PULL`, `PC_TEAM`, `PC_NAMESPACE`, `PC_APP_HOST` (E07.S2). The API key is `actions_variables`; GitHub's REST description doesn't list it in the app-permissions schema yet (*confirm at go-live*) |
+| Packages | Read | Mint the read-only, repository-scoped installation token behind each team namespace's `ghcr-pull` Secret (E07.S2, see "Registry" below; *confirm at go-live* that GHCR accepts it) |
 | Actions | Read | *Later (E07)*: deploy status for the team page (GIT-07, GIT-09) |
 
 Organisation permissions:
@@ -78,7 +80,7 @@ The spike enforces this mapping in the fake: the tests run with exactly these pe
    - The copy is asynchronous: the repo exists at once but stays empty (409 "Git Repository is empty") for a few seconds, so the client polls the first commit.
    - A retry after a timeout finds the repo by name and returns it if it was made from our template, or fails with `RepoNameTakenError` if not. "Name taken" is recognised from the structured validation error (`errors[].field == "name"`), with the message text as a fallback.
 3. **Wire (GIT-03, GIT-08).** Fetch the repo's Actions public key and store sealed-box-encrypted secrets. Nothing is committed.
-   - Production: `PC_KUBECONFIG` (the deploy ServiceAccount's kubeconfig, ADR-005), `PC_REGISTRY`, `PC_REGISTRY_TOKEN` (the team-scoped push credential, ADR-005) and `PC_TEAM`.
+   - Production (as built in E07.S2): the Actions secret `PC_KUBECONFIG` (the deploy ServiceAccount's kubeconfig, ADR-005; its token lasts at most 72 h and never past the event's end plus 24 h, and is re-issued when less than 24 h remain), and the Actions variables `PC_IMAGE`, `PC_IMAGE_PULL`, `PC_TEAM`, `PC_NAMESPACE`, `PC_APP_HOST`. No registry credential: see "Registry".
    - Local stand-in: `PC_REGISTRY_PULL` instead of `PC_REGISTRY_TOKEN`. The k3d registry needs no login, but the cluster pulls it under another name than the runner pushes to.
 4. **Invite (GIT-03).** `PUT /repos/{org}/{repo}/collaborators/{username}` with `permission: push`. 201 returns the invitation, 204 means "already a collaborator".
 5. **Accept.** The builder accepts in GitHub. GitHub sends `member` with action `added` ("a user accepted an invitation"), `changes.role_name.to = write`.

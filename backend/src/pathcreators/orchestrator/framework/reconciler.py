@@ -34,6 +34,13 @@ Rules for ``reconcile``:
 ``teardown`` removes what ``reconcile`` made, for a team withdrawn or rejected before the
 event. It runs in reverse dependency order, follows the same retry rules, and treats "already
 gone" as success.
+
+**Team-requested parts** (``requested = True``, E07.S2: the repository). Most parts are
+provisioned as soon as the team is approved. A requested part isn't: it has no row until the team
+asks for it (``service.request_part``, the leader's **Create repository**), which moves the
+environment from ``AwaitingRepo`` to ``CreatingRepo``. From then on it runs like any other part
+(attempts, backoff, retry, re-provision, teardown), and when it succeeds the environment is
+``Ready`` (§6.2). The attribute is optional; without it a part is provisioned.
 """
 
 from __future__ import annotations
@@ -43,9 +50,12 @@ import pkgutil
 import uuid
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from pathcreators.orchestrator.state.machine import PartState
+
+if TYPE_CHECKING:
+    from pathcreators.db.session import Database
 
 
 @dataclass(frozen=True)
@@ -72,6 +82,12 @@ class ReconcileContext:
     reprovision: bool = False
     """A person asked to re-provision this part (it had succeeded before)."""
     parts: Mapping[str, PartState] = field(default_factory=dict)
+    details: Mapping[str, Any] = field(default_factory=dict)
+    """This part's details as they were before the attempt (what the last success returned,
+    plus what a request recorded)."""
+    database: Database | None = None
+    """The platform database, for parts that keep records of their own (the repository's
+    invitations). The engine's session is never shared: open your own."""
 
 
 @dataclass(frozen=True)
@@ -95,6 +111,7 @@ class Reconciler(Protocol):
     part: str
     title: str
     depends_on: tuple[str, ...]
+    # Optional: ``requested: bool`` (see the module docstring), read with ``is_requested``.
 
     async def reconcile(self, ctx: ReconcileContext) -> PartResult: ...
 
@@ -109,6 +126,11 @@ class PeriodicJob:
     name: str
     every: float
     run: Callable[[Any], Awaitable[None]]
+
+
+def is_requested(reconciler: object) -> bool:
+    """True for a team-requested part (see the module docstring)."""
+    return bool(getattr(reconciler, "requested", False))
 
 
 ReconcilerFactory = Callable[[], Reconciler]
@@ -143,6 +165,7 @@ def discover_reconcilers() -> list[Reconciler]:
 class PartInfo:
     part: str
     depends_on: tuple[str, ...]
+    requested: bool = False
 
 
 class _HasPart(Protocol):
@@ -153,11 +176,22 @@ class _HasPart(Protocol):
     def depends_on(self) -> tuple[str, ...]: ...
 
 
-def registered_parts() -> list[str]:
-    """The part names, in dependency order, without building any reconciler (the API)."""
+def registered_parts(*, include_requested: bool = False) -> list[str]:
+    """The part names, in dependency order, without building any reconciler (the API). By
+    default only the parts provisioned on approval; ``include_requested`` adds the
+    team-requested ones."""
     _import_reconcilers()
-    infos = [PartInfo(getattr(f, "part"), tuple(getattr(f, "depends_on", ()))) for f in _registry]  # noqa: B009
-    return [r.part for r in order_reconcilers(infos)]
+    infos = [
+        PartInfo(getattr(f, "part"), tuple(getattr(f, "depends_on", ())), is_requested(f))  # noqa: B009
+        for f in _registry
+    ]
+    return [r.part for r in order_reconcilers(infos) if include_requested or not r.requested]
+
+
+def requested_parts() -> list[str]:
+    """The team-requested part names (the API)."""
+    _import_reconcilers()
+    return sorted(getattr(f, "part") for f in _registry if is_requested(f))  # noqa: B009
 
 
 def order_reconcilers[R: _HasPart](reconcilers: Sequence[R]) -> list[R]:

@@ -123,22 +123,44 @@ def check_transition(current: EnvState | str, target: EnvState | str) -> EnvStat
     return tgt
 
 
-def summarise(current: EnvState, parts: dict[str, PartState]) -> EnvState:
-    """The state the environment should be in, given its parts, while it is provisioning.
+def summarise(
+    current: EnvState,
+    parts: dict[str, PartState],
+    requested: frozenset[str] | set[str] = frozenset(),
+) -> EnvState:
+    """The state the environment should be in, given its parts.
 
-    * every part succeeded: ``AWAITING_REPO`` (the repository is the team's step);
+    ``requested`` names the team-requested parts (the repository): they have a row only once
+    the team asked for them. While provisioning (``APPROVED`` / ``PROVISIONING`` /
+    ``FAILED``):
+
     * any part gave up: ``FAILED``;
+    * every provisioned part succeeded: ``AWAITING_REPO`` if nothing was requested yet,
+      ``READY`` if every requested part succeeded too, otherwise ``CREATING_REPO``;
     * otherwise ``PROVISIONING``.
 
-    Outside ``APPROVED`` / ``PROVISIONING`` / ``FAILED`` the parts don't move the environment
-    (see ``PROVISIONED_STATES``), so ``current`` is returned unchanged.
+    In ``CREATING_REPO`` the requested parts decide: all succeeded is ``READY``, one gave up is
+    ``FAILED``. Elsewhere the parts don't move the environment (see ``PROVISIONED_STATES``), so
+    ``current`` is returned unchanged.
     """
+    wanted = {k: v for k, v in parts.items() if k in requested}
+    provisioned = {k: v for k, v in parts.items() if k not in requested}
+    if current is EnvState.CREATING_REPO:
+        if any(p is PartState.FAILED for p in parts.values()):
+            return EnvState.FAILED
+        if wanted and all(p is PartState.SUCCEEDED for p in wanted.values()):
+            return EnvState.READY
+        return current
     if current not in (EnvState.APPROVED, EnvState.PROVISIONING, EnvState.FAILED):
         return current
-    if parts and all(p is PartState.SUCCEEDED for p in parts.values()):
-        return EnvState.AWAITING_REPO
     if any(p is PartState.FAILED for p in parts.values()):
         return EnvState.FAILED
+    if provisioned and all(p is PartState.SUCCEEDED for p in provisioned.values()):
+        if not wanted:
+            return EnvState.AWAITING_REPO
+        if all(p is PartState.SUCCEEDED for p in wanted.values()):
+            return EnvState.READY
+        return EnvState.CREATING_REPO
     return EnvState.PROVISIONING
 
 

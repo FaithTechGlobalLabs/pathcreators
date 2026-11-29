@@ -91,6 +91,8 @@ class Token:
     installation_id: int
     expires_at: datetime
     permissions: dict[str, str]
+    repositories: list[str] | None = None
+    """Repository names the token is limited to (None: every repository)."""
 
 
 @dataclass
@@ -114,6 +116,9 @@ class Repo:
     actions_secrets: dict[str, tuple[str, datetime]] = field(
         default_factory=dict
     )  # name -> (sealed b64, updated)
+    actions_variables: dict[str, tuple[str, datetime, datetime]] = field(
+        default_factory=dict
+    )  # name -> (value, created, updated); plain text, unlike secrets
     invitation_times: list[float] = field(default_factory=list)  # for the 50 / 24 h limit
 
     @property
@@ -157,7 +162,7 @@ class Limits:
 class Fault:
     """An injected error for the next matching requests (rate limits, 5xx)."""
 
-    kind: Literal["primary", "secondary", "server_error"]
+    kind: Literal["primary", "secondary", "server_error", "forbidden", "unprocessable"]
     path_prefix: str = ""
     method: str | None = None
     remaining: int = 1
@@ -327,15 +332,37 @@ class FakeGitHubState:
 
     # --- tokens --------------------------------------------------------------------------
 
-    def issue_installation_token(self, installation_id: int) -> Token:
+    def issue_installation_token(
+        self,
+        installation_id: int,
+        *,
+        repositories: list[str] | None = None,
+        permissions: dict[str, str] | None = None,
+    ) -> Token:
+        """POST /app/installations/{id}/access_tokens, optionally scoped down to some
+        repositories and a subset of the installation's permissions (as GitHub allows)."""
         inst = self.installations.get(installation_id)
         if not inst:
             raise FakeError(404, "Not Found")
+        granted = dict(inst.permissions)
+        if permissions is not None:
+            order = {"read": 1, "write": 2, "admin": 3}
+            for name, level in permissions.items():
+                have = granted.get(name)
+                if have is None or order.get(level, 9) > order[have]:
+                    raise FakeError(
+                        422, "The permissions requested are not granted to this installation."
+                    )
+            granted = dict(permissions)
+        if repositories is not None:
+            for name in repositories:
+                self.get_repo(inst.account, name)  # 404 for a repository it can't see
         tok = Token(
             "ghs_" + secrets.token_hex(18),
             inst.id,
             now() + timedelta(seconds=self.limits.installation_token_ttl),
-            dict(inst.permissions),
+            granted,
+            list(repositories) if repositories is not None else None,
         )
         self.tokens[tok.value] = tok
         return tok

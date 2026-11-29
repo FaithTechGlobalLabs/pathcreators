@@ -224,6 +224,18 @@ def create_app(state: FakeGitHubState, store: GitStore, root_url: str) -> FastAP
             )
         if fault and fault.kind == "server_error":
             return JSONResponse({"message": "Server Error"}, status_code=502, headers=rl)
+        if fault and fault.kind == "forbidden":
+            return JSONResponse(
+                {"message": "Resource not accessible by integration", "status": "403"},
+                status_code=403,
+                headers=rl,
+            )
+        if fault and fault.kind == "unprocessable":
+            return JSONResponse(
+                error_body(422, "Validation Failed", [{"code": "custom", "message": "refused"}]),
+                status_code=422,
+                headers=rl,
+            )
         response = await call_next(request)
         for k, v in rl.items():
             response.headers[k] = v
@@ -239,7 +251,14 @@ def create_app(state: FakeGitHubState, store: GitStore, root_url: str) -> FastAP
     @app.post("/api/v3/app/installations/{installation_id}/access_tokens", status_code=201)
     async def create_access_token(installation_id: int, request: Request) -> Any:
         need_app(principal(request))
-        return shapes.installation_token(state.issue_installation_token(installation_id))
+        raw = await request.body()
+        body = await request.json() if raw else {}
+        tok = state.issue_installation_token(
+            installation_id,
+            repositories=body.get("repositories"),
+            permissions=body.get("permissions"),
+        )
+        return shapes.installation_token(tok)
 
     # --- users ---------------------------------------------------------------------------
 
@@ -251,7 +270,7 @@ def create_app(state: FakeGitHubState, store: GitStore, root_url: str) -> FastAP
             raise FakeError(404, "Not Found")
         return shapes.public_user(user)
 
-    @app.get("/api/v3/user/{account_id}")
+    @app.get("/api/v3/user/{account_id:int}")
     async def get_user_by_id(account_id: int, request: Request) -> Any:
         """GET /user/{account_id}: the durable id, which survives a rename."""
         principal(request)
@@ -432,6 +451,22 @@ def create_app(state: FakeGitHubState, store: GitStore, root_url: str) -> FastAP
             del state.invitations[invitation_id]
         return Response(status_code=204)
 
+    @app.get("/api/v3/user/repository_invitations")
+    async def list_my_invitations(request: Request) -> Any:
+        """GET /user/repository_invitations: the open invitations of the signed-in person."""
+        p = principal(request)
+        if p.kind != "user" or not p.user:
+            raise FakeError(401, "Requires authentication")
+        login = p.user.login.lower()
+        return paged(
+            request,
+            [
+                shapes.invitation(i)
+                for i in state.invitations.values()
+                if i.invitee.lower() == login and not i.expired
+            ],
+        )
+
     @app.patch("/api/v3/user/repository_invitations/{invitation_id}", status_code=204)
     async def accept_invitation(
         invitation_id: int, request: Request, background: BackgroundTasks
@@ -483,6 +518,53 @@ def create_app(state: FakeGitHubState, store: GitStore, root_url: str) -> FastAP
         existed = name.upper() in r.actions_secrets
         r.actions_secrets[name.upper()] = (body["encrypted_value"], now())
         return Response(status_code=204 if existed else 201)
+
+    # --- Actions variables (non-secret deploy settings: image, app host, GIT-03) -----------
+
+    def _variable_name(raw: str) -> str:
+        name = raw.upper()
+        if not name or not all(c.isalnum() or c == "_" for c in name) or name[0].isdigit():
+            raise FakeError(
+                422,
+                "Validation Failed",
+                [{"resource": "Variable", "code": "invalid", "field": "name"}],
+            )
+        return name
+
+    @app.post("/api/v3/repos/{owner}/{repo}/actions/variables", status_code=201)
+    async def create_actions_variable(owner: str, repo: str, request: Request) -> Any:
+        need_installation(principal(request), owner, "actions_variables", "write")
+        r = state.get_repo(owner, repo)
+        body = await request.json()
+        name = _variable_name(str(body.get("name", "")))
+        if name in r.actions_variables:
+            raise FakeError(409, "Already exists - Variable already exists")
+        stamp = now()
+        r.actions_variables[name] = (str(body.get("value", "")), stamp, stamp)
+        return JSONResponse({}, status_code=201)
+
+    @app.patch("/api/v3/repos/{owner}/{repo}/actions/variables/{name}", status_code=204)
+    async def update_actions_variable(
+        owner: str, repo: str, name: str, request: Request
+    ) -> Response:
+        need_installation(principal(request), owner, "actions_variables", "write")
+        r = state.get_repo(owner, repo)
+        key = _variable_name(name)
+        if key not in r.actions_variables:
+            raise FakeError(404, "Not Found")
+        body = await request.json()
+        _, created, _ = r.actions_variables[key]
+        r.actions_variables[key] = (str(body.get("value", "")), created, now())
+        return Response(status_code=204)
+
+    @app.get("/api/v3/repos/{owner}/{repo}/actions/variables/{name}")
+    async def get_actions_variable(owner: str, repo: str, name: str, request: Request) -> Any:
+        need_installation(principal(request), owner, "actions_variables", "read")
+        r = state.get_repo(owner, repo)
+        key = _variable_name(name)
+        if key not in r.actions_variables:
+            raise FakeError(404, "Not Found")
+        return shapes.actions_variable(r, key)
 
     # --- git over smart HTTP ---------------------------------------------------------------
 
@@ -608,7 +690,8 @@ def create_app(state: FakeGitHubState, store: GitStore, root_url: str) -> FastAP
 
     @app.get("/_fake/repos/{owner}/{repo}/actions")
     async def fake_actions_env(owner: str, repo: str) -> Any:
-        """What a workflow run in this repo receives: the decrypted Actions secrets."""
+        """What a workflow run in this repo receives: the decrypted Actions secrets, and the
+        variables."""
         r = state.get_repo(owner, repo)
         box = SealedBox(r.actions_key)
         return {
@@ -617,6 +700,7 @@ def create_app(state: FakeGitHubState, store: GitStore, root_url: str) -> FastAP
                 for k, (v, _) in r.actions_secrets.items()
             },
             "updated": {k: iso(t) for k, (_, t) in r.actions_secrets.items()},
+            "variables": {k: v for k, (v, _, _) in r.actions_variables.items()},
         }
 
     @app.get("/_fake/health")

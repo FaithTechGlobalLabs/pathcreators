@@ -6,7 +6,9 @@ credentials. Requests (``service.py``) only write the desired state; the job,
 ``reconcile_team``, then compares it with the team's current status:
 
 * **approved**: run each due part's reconciler, record the outcome per part, and move the
-  environment along §6.2 (``machine.py``);
+  environment along §6.2 (``machine.py``). A team-requested part (the repository) runs only
+  once the team asked for it (``service.request_part``); its success makes the environment
+  ``Ready``;
 * **not approved** (withdrawn, rejected): tear each part down in reverse order, then delete
   the row (``Removing``). An environment past ``Ready`` is left to the close policy (E13).
 
@@ -51,6 +53,7 @@ from pathcreators.orchestrator.framework.reconciler import (
     ReconcileContext,
     ReconcileError,
     Reconciler,
+    is_requested,
     order_reconcilers,
 )
 from pathcreators.orchestrator.framework.runner import JobRunner
@@ -123,6 +126,7 @@ class Orchestrator:
         self.runner = runner
         self.reconcilers = order_reconcilers(reconcilers)
         self.by_part = {r.part: r for r in self.reconcilers}
+        self.requested_parts = frozenset(r.part for r in self.reconcilers if is_requested(r))
         self.settings = settings
         self.clock = clock
         self.backoff = Backoff(
@@ -149,7 +153,8 @@ class Orchestrator:
 
     @property
     def parts(self) -> list[str]:
-        return [r.part for r in self.reconcilers]
+        """The parts provisioned on approval (team-requested ones are left out)."""
+        return [r.part for r in self.reconcilers if r.part not in self.requested_parts]
 
     # --- requests: thin wrappers over service.py with this orchestrator's parts -----------
 
@@ -332,16 +337,20 @@ class Orchestrator:
                     requeue(row)
                 await self._audit(session, env, "team_environment.removal_cancelled")
             for reconciler in self.reconcilers:
-                if reconciler.part not in parts:
+                if reconciler.part not in parts and reconciler.part not in self.requested_parts:
                     parts[reconciler.part] = new_part(env, reconciler.part)
                     session.add(parts[reconciler.part])
             await session.commit()
 
             for reconciler in self.reconcilers:
-                row = parts[reconciler.part]
-                if not self._due(row):
-                    continue
-                if any(parts[d].state != PartState.SUCCEEDED.value for d in reconciler.depends_on):
+                found = parts.get(reconciler.part)
+                if found is None or not self._due(found):
+                    continue  # a team-requested part nobody asked for yet, or not due
+                row = found
+                if any(
+                    d not in parts or parts[d].state != PartState.SUCCEEDED.value
+                    for d in reconciler.depends_on
+                ):
                     continue
                 if env.state == EnvState.APPROVED.value:
                     move(env, EnvState.PROVISIONING)
@@ -383,6 +392,8 @@ class Orchestrator:
             attempt=row.attempts,
             reprovision=reprovision,
             parts={k: PartState(v.state) for k, v in parts.items()},
+            details=dict(row.details or {}),
+            database=self.database,
         )
         log_ = log.bind(team_id=str(env.team_id), step=step, attempt=ctx.attempt)
         error: ReconcileError | None = None
@@ -471,20 +482,20 @@ class Orchestrator:
     ) -> None:
         states = {k: PartState(v.state) for k, v in parts.items()}
         current = EnvState(env.state)
-        target = summarise(current, states)
+        target = summarise(current, states, self.requested_parts)
         failed = [p for p in parts.values() if p.state == PartState.FAILED.value]
         env.last_error = failed[0].last_error if failed else None
         if target != current:
             for step in path_to(current, target):
                 move(env, step)
-            if target in (EnvState.AWAITING_REPO, EnvState.FAILED):
+            action = {
+                EnvState.AWAITING_REPO: "team_environment.provisioned",
+                EnvState.READY: "team_environment.ready",
+                EnvState.FAILED: "team_environment.failed",
+            }.get(target)
+            if action is not None:
                 await self._audit(
-                    session,
-                    env,
-                    "team_environment.provisioned"
-                    if target is EnvState.AWAITING_REPO
-                    else "team_environment.failed",
-                    {"parts": {k: v.value for k, v in states.items()}},
+                    session, env, action, {"parts": {k: v.value for k, v in states.items()}}
                 )
             log.info("orchestrator.environment_state", team_id=str(env.team_id), state=target.value)
         await session.commit()

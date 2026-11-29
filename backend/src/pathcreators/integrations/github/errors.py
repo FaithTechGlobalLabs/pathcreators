@@ -32,3 +32,12 @@ class PermissionMissingError(GitHubError):
 class GitHubConfigError(ValueError):
     """The GitHub settings are unsafe or incomplete for this environment. The API refuses to
     start."""
+
+
+class CollaboratorLimitError(GitHubError):
+    """GitHub refused an invitation: 50 invitations per repository per 24 hours, or no paid seat
+    left for an outside collaborator on a private repository (ADR-004 "Limits")."""
+
+
+class RepoNameTakenError(GitHubError):
+    """A repository with this name exists in the org and wasn't made from our template."""

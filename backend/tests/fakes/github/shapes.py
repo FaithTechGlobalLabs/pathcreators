@@ -126,7 +126,7 @@ class Shapes:
             "token": tok.value,
             "expires_at": iso(tok.expires_at),
             "permissions": dict(tok.permissions),
-            "repository_selection": "all",
+            "repository_selection": "all" if tok.repositories is None else "selected",
         }
 
     # --- repositories --------------------------------------------------------------------
@@ -323,6 +323,16 @@ class Shapes:
         return {
             "key_id": repo.actions_key_id,
             "key": base64.b64encode(bytes(repo.actions_key.public_key)).decode(),
+        }
+
+    def actions_variable(self, repo: Repo, name: str) -> dict[str, Any]:
+        """GET /repos/{owner}/{repo}/actions/variables/{name} (actions-variable)."""
+        value, created, updated = repo.actions_variables[name]
+        return {
+            "name": name,
+            "value": value,
+            "created_at": iso(created),
+            "updated_at": iso(updated),
         }
 
     # --- webhooks ------------------------------------------------------------------------

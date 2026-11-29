@@ -676,6 +676,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/team-repository/teams/{team_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Repository */
+        get: operations["get_repository_api_team_repository_teams__team_id__get"];
+        put?: never;
+        /** Create Repository */
+        post: operations["create_repository_api_team_repository_teams__team_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/team-repository/teams/{team_id}/members/{user_id}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resend Invite */
+        post: operations["resend_invite_api_team_repository_teams__team_id__members__user_id__resend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/teams": {
         parameters: {
             query?: never;
@@ -1161,6 +1196,11 @@ export interface components {
             code: string;
             /** Email */
             email: string;
+        };
+        /** CreateRepositoryIn */
+        CreateRepositoryIn: {
+            /** Name */
+            name: string;
         };
         /**
          * CredentialIn
@@ -1949,6 +1989,37 @@ export interface components {
              */
             user_id: string;
         };
+        /** MemberInviteOut */
+        MemberInviteOut: {
+            /** Accepted At */
+            accepted_at: string | null;
+            /** Accepted Login */
+            accepted_login: string | null;
+            /** Can Resend */
+            can_resend: boolean;
+            /** Display Name */
+            display_name: string;
+            /** Error */
+            error: string | null;
+            /** Github Login */
+            github_login: string | null;
+            /** Invited At */
+            invited_at: string | null;
+            /** Is Builder */
+            is_builder: boolean;
+            /** Is Leader */
+            is_leader: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "no_username" | "username_unconfirmed" | "not_invited" | "pending" | "accepted" | "expired" | "failed" | "removed_on_github" | "removing" | "account_gone";
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
         /** MemberOut */
         MemberOut: {
             /** Display Name */
@@ -1992,6 +2063,24 @@ export interface components {
          * @enum {string}
          */
         MemberRole: "leader" | "member";
+        /**
+         * MissingUsernameOut
+         * @description A builder the repository can't invite yet (GIT-02).
+         */
+        MissingUsernameOut: {
+            /** Display Name */
+            display_name: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "missing" | "unconfirmed";
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
         /** MyIntakeOut */
         MyIntakeOut: {
             answers: components["schemas"]["AnswersOut"];
@@ -2218,6 +2307,15 @@ export interface components {
              */
             windows_command?: string | null;
         };
+        /** RepositoryOut */
+        RepositoryOut: {
+            /** Full Name */
+            full_name: string | null;
+            /** Name */
+            name: string;
+            /** Url */
+            url: string | null;
+        };
         /** RetryIn */
         RetryIn: {
             /** Part */
@@ -2424,6 +2522,8 @@ export interface components {
             namespace: string;
             /** Parts */
             parts: components["schemas"]["PartOut"][];
+            /** Repo Url */
+            repo_url?: string | null;
             state: components["schemas"]["EnvState"];
             /** State Label */
             state_label: string;
@@ -2563,6 +2663,36 @@ export interface components {
              * @description Leader actions: invite, remove, hand over, withdraw
              */
             manage: boolean;
+        };
+        /** TeamRepositoryOut */
+        TeamRepositoryOut: {
+            /** Can Create */
+            can_create: boolean;
+            /** Environment State */
+            environment_state: string | null;
+            /** Error */
+            error: string | null;
+            /** Members */
+            members: components["schemas"]["MemberInviteOut"][];
+            /** Missing Usernames */
+            missing_usernames: components["schemas"]["MissingUsernameOut"][];
+            /** Orphaned Repository */
+            orphaned_repository?: string | null;
+            repository: components["schemas"]["RepositoryOut"] | null;
+            /** Resends Per Day */
+            resends_per_day: number;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "not_approved" | "waiting_for_environment" | "can_create" | "creating" | "ready" | "failed";
+            /** Suggested Name */
+            suggested_name: string | null;
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
         };
         /**
          * TeamStatus
@@ -4061,6 +4191,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TeamEnvironmentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_repository_api_team_repository_teams__team_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamRepositoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_repository_api_team_repository_teams__team_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRepositoryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamRepositoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resend_invite_api_team_repository_teams__team_id__members__user_id__resend_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamRepositoryOut"];
                 };
             };
             /** @description Validation Error */

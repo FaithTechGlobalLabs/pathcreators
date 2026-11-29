@@ -453,6 +453,22 @@
         "title": "CodeIn",
         "type": "object"
       },
+      "CreateRepositoryIn": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "CreateRepositoryIn",
+        "type": "object"
+      },
       "CredentialIn": {
         "additionalProperties": false,
         "description": "A new credential. ``value`` is write-only: it is sealed and never sent back.",
@@ -2191,6 +2207,119 @@
         "title": "MemberIntakeOut",
         "type": "object"
       },
+      "MemberInviteOut": {
+        "properties": {
+          "accepted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          },
+          "accepted_login": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted Login"
+          },
+          "can_resend": {
+            "title": "Can Resend",
+            "type": "boolean"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "github_login": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Github Login"
+          },
+          "invited_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invited At"
+          },
+          "is_builder": {
+            "title": "Is Builder",
+            "type": "boolean"
+          },
+          "is_leader": {
+            "title": "Is Leader",
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "no_username",
+              "username_unconfirmed",
+              "not_invited",
+              "pending",
+              "accepted",
+              "expired",
+              "failed",
+              "removed_on_github",
+              "removing",
+              "account_gone"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "display_name",
+          "is_leader",
+          "is_builder",
+          "github_login",
+          "status",
+          "invited_at",
+          "accepted_at",
+          "accepted_login",
+          "error",
+          "can_resend"
+        ],
+        "title": "MemberInviteOut",
+        "type": "object"
+      },
       "MemberOut": {
         "properties": {
           "display_name": {
@@ -2278,6 +2407,35 @@
         ],
         "title": "MemberRole",
         "type": "string"
+      },
+      "MissingUsernameOut": {
+        "description": "A builder the repository can't invite yet (GIT-02).",
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "missing",
+              "unconfirmed"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "display_name",
+          "reason"
+        ],
+        "title": "MissingUsernameOut",
+        "type": "object"
       },
       "MyIntakeOut": {
         "properties": {
@@ -2857,6 +3015,43 @@
         "title": "ReleaseOut",
         "type": "object"
       },
+      "RepositoryOut": {
+        "properties": {
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "name",
+          "full_name",
+          "url"
+        ],
+        "title": "RepositoryOut",
+        "type": "object"
+      },
       "RetryIn": {
         "additionalProperties": false,
         "properties": {
@@ -3277,6 +3472,17 @@
             "title": "Parts",
             "type": "array"
           },
+          "repo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repo Url"
+          },
           "state": {
             "$ref": "#/components/schemas/EnvState"
           },
@@ -3556,6 +3762,117 @@
           "changes_open"
         ],
         "title": "TeamPermissionsOut",
+        "type": "object"
+      },
+      "TeamRepositoryOut": {
+        "properties": {
+          "can_create": {
+            "title": "Can Create",
+            "type": "boolean"
+          },
+          "environment_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Environment State"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberInviteOut"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "missing_usernames": {
+            "items": {
+              "$ref": "#/components/schemas/MissingUsernameOut"
+            },
+            "title": "Missing Usernames",
+            "type": "array"
+          },
+          "orphaned_repository": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Orphaned Repository"
+          },
+          "repository": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepositoryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resends_per_day": {
+            "title": "Resends Per Day",
+            "type": "integer"
+          },
+          "stage": {
+            "enum": [
+              "not_approved",
+              "waiting_for_environment",
+              "can_create",
+              "creating",
+              "ready",
+              "failed"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "suggested_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Name"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "stage",
+          "environment_state",
+          "can_create",
+          "suggested_name",
+          "repository",
+          "error",
+          "missing_usernames",
+          "members",
+          "resends_per_day"
+        ],
+        "title": "TeamRepositoryOut",
         "type": "object"
       },
       "TeamStatus": {
@@ -5673,6 +5990,153 @@
         "summary": "Retry",
         "tags": [
           "team-environments"
+        ]
+      }
+    },
+    "/api/team-repository/teams/{team_id}": {
+      "get": {
+        "operationId": "get_repository_api_team_repository_teams__team_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamRepositoryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Repository",
+        "tags": [
+          "team-repository"
+        ]
+      },
+      "post": {
+        "operationId": "create_repository_api_team_repository_teams__team_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRepositoryIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamRepositoryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Repository",
+        "tags": [
+          "team-repository"
+        ]
+      }
+    },
+    "/api/team-repository/teams/{team_id}/members/{user_id}/resend": {
+      "post": {
+        "operationId": "resend_invite_api_team_repository_teams__team_id__members__user_id__resend_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamRepositoryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resend Invite",
+        "tags": [
+          "team-repository"
         ]
       }
     },

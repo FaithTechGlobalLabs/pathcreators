@@ -7,8 +7,12 @@
 * ``UnconfiguredGitHubClient`` (``memory.py``): staging or production before the App exists;
   every call says GitHub is unavailable, so nothing blocks on it.
 
-E07.S2 adds repository creation, Actions secrets and collaborator invitations to the protocol
-and to ``GitHubAppClient`` (the spike's versions are in ``spikes/E02.S3/pc_github/client.py``).
+Repositories (E07.S2, ADR-004 flow steps 2 to 7): create a team repo from the template, wait
+for GitHub's asynchronous copy, store Actions secrets (sealed-box encrypted) and variables,
+invite outside collaborators, list invitations (following the ``Link`` header's pages), cancel
+them and remove collaborators. Every method is safe to retry: creating a repo that already exists
+from our template returns it, inviting a collaborator again is a no-op, removing someone who
+isn't there is a no-op. Methods take the repository *name*; the org is the client's.
 
 **Authentication.** The App signs a JWT (RS256, ``iss`` = App id, valid at most 10 minutes) and
 trades it for an installation token (valid 1 hour) for the org's installation. githubkit does
@@ -26,12 +30,13 @@ secondary limits.
 from __future__ import annotations
 
 import asyncio
+import base64
 import time
 from collections.abc import AsyncGenerator, Awaitable, Callable, Generator
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
-from datetime import timedelta
-from typing import Any, Literal, Protocol
+from datetime import datetime, timedelta
+from typing import Any, Literal, Protocol, cast
 
 import anyio
 import httpx
@@ -48,12 +53,15 @@ from githubkit.exception import (
 from githubkit.retry import RetryChainDecision, RetryServerError
 from githubkit.throttling import BaseThrottler
 from githubkit.typing import RetryOption
+from nacl.public import PublicKey, SealedBox
 
 from pathcreators.integrations.github.errors import (
+    CollaboratorLimitError,
     GitHubError,
     GitHubUnavailableError,
     PermissionMissingError,
     RateLimitError,
+    RepoNameTakenError,
 )
 from pathcreators.integrations.github.usernames import is_valid_login
 
@@ -70,6 +78,55 @@ class GitHubUser:
     id: int
     """Stable: logins can be renamed, ids cannot. Store this."""
     avatar_url: str | None = None
+
+
+@dataclass(frozen=True)
+class RepoRef:
+    """A repository in the org."""
+
+    owner: str
+    name: str
+    id: int
+    """Stable: a repository can be renamed, its id stays. Webhooks carry it."""
+    private: bool
+    clone_url: str
+    html_url: str
+    template_full_name: str | None = None
+    """``owner/name`` of the template it was generated from, if any."""
+    created: bool = False
+    """True when this call created it; False when it already existed (a retry)."""
+
+    @property
+    def full_name(self) -> str:
+        return f"{self.owner}/{self.name}"
+
+
+@dataclass(frozen=True)
+class ScopedToken:
+    """An installation token limited to some repositories and permissions (GitHub: 1 hour)."""
+
+    token: str
+    expires_at: datetime
+
+    def __repr__(self) -> str:  # never the token
+        return f"ScopedToken(expires_at={self.expires_at.isoformat()})"
+
+
+@dataclass(frozen=True)
+class InviteResult:
+    status: Literal["invited", "already_collaborator"]
+    invitation_id: int | None = None
+
+
+@dataclass(frozen=True)
+class RepoInvitation:
+    """An open (or expired) invitation to a repository."""
+
+    id: int
+    invitee_login: str | None
+    invitee_id: int | None
+    expired: bool
+    created_at: datetime | None = None
 
 
 class GitHubClient(Protocol):
@@ -92,6 +149,65 @@ class GitHubClient(Protocol):
     async def get_user_by_id(self, user_id: int) -> GitHubUser | None:
         """The person with this stable id, whatever their username is now, or None if the
         account is gone."""
+        ...
+
+    # --- repositories (E07.S2) -------------------------------------------------------------
+
+    async def get_repo(self, name: str) -> RepoRef | None:
+        """The org's repository with this name, or None."""
+        ...
+
+    async def create_repo_from_template(
+        self, name: str, *, template: str, description: str = "", private: bool = True
+    ) -> RepoRef:
+        """Generate ``name`` from the org's ``template`` (GIT-01). If it exists already and was
+        made from that template (a retry after a timeout), it is returned with
+        ``created=False``; if it exists otherwise, ``RepoNameTakenError``."""
+        ...
+
+    async def wait_until_populated(
+        self, name: str, *, max_wait: float = 60.0, interval: float = 1.0
+    ) -> str:
+        """Wait for GitHub's asynchronous template copy (an empty repository answers 409).
+        Returns the first commit's SHA; ``GitHubUnavailableError`` if still empty after
+        ``max_wait`` seconds."""
+        ...
+
+    async def set_actions_secret(self, repo: str, name: str, value: str) -> None:
+        """Encrypt ``value`` with the repository's public key and store it (GIT-03, GIT-08)."""
+        ...
+
+    async def set_actions_variable(self, repo: str, name: str, value: str) -> None:
+        """Create or update a plain-text Actions variable (non-secret deploy settings)."""
+        ...
+
+    async def invite_collaborator(
+        self, repo: str, username: str, *, permission: str = "push"
+    ) -> InviteResult:
+        """Add an outside collaborator (D-14); GitHub emails them an invitation. A second call
+        while it is open returns the same invitation. ``CollaboratorLimitError`` when GitHub
+        refuses (invitation limit, no seat)."""
+        ...
+
+    async def is_collaborator(self, repo: str, username: str) -> bool:
+        """True once they accepted (or were added directly)."""
+        ...
+
+    async def list_invitations(self, repo: str) -> list[RepoInvitation]:
+        """Every open or expired invitation of the repository, all pages."""
+        ...
+
+    async def cancel_invitation(self, repo: str, invitation_id: int) -> None:
+        """Delete an invitation. Already gone is fine."""
+        ...
+
+    async def remove_collaborator(self, repo: str, username: str) -> None:
+        """Take a collaborator's access away. Not a collaborator is fine."""
+        ...
+
+    async def repo_token(self, repo: str, permissions: dict[str, str]) -> ScopedToken:
+        """An installation token for this one repository with only ``permissions`` (for
+        example ``{"packages": "read"}`` for the cluster to pull the team's image)."""
         ...
 
 
@@ -175,6 +291,7 @@ class GitHubAppClient:
         self._transport = _SharedTransport()
         self._app = self._new_app()
         self._inst: GitHub[Any] | None = None
+        self._inst_id: int | None = None
         self._inst_lock = asyncio.Lock()
 
     def _new_app(self) -> GitHub[Any]:
@@ -208,6 +325,7 @@ class GitHubAppClient:
             if self._inst is None:
                 app = self._app
                 resp = await _call(lambda: app.rest.apps.async_get_org_installation(self.org))
+                self._inst_id = resp.parsed_data.id
                 self._inst = app.with_auth(app.auth.as_installation(resp.parsed_data.id))
             return self._inst
 
@@ -221,13 +339,30 @@ class GitHubAppClient:
     async def _get[T](self, fn: Callable[[GitHub[Any]], Awaitable[T]]) -> T | None:
         """Run one read as the installation. None on 404. A 401 resets the credentials and
         retries once."""
+        return await self._run(fn, missing_ok=True)
+
+    async def _run[T](
+        self,
+        fn: Callable[[GitHub[Any]], Awaitable[T]],
+        *,
+        missing_ok: bool = False,
+        refine: Callable[[RequestFailed], GitHubError | None] | None = None,
+    ) -> T | None:
+        """Run one request as the installation. With ``missing_ok`` a 404 gives None. ``refine``
+        may turn a refusal into a more specific error before the generic translation. A 401
+        resets the credentials and retries once."""
         for attempt in (1, 2):
             try:
                 return await fn(await self._installation())
             except RequestFailed as exc:
                 status = exc.response.status_code
-                if status == 404:
+                if status == 404 and missing_ok:
                     return None
+                if refine is not None and not isinstance(exc, RateLimitExceeded):
+                    refined = refine(exc)
+                    if refined is not None:
+                        refined.status = status
+                        raise refined from None
                 if status == 401 and attempt == 1:
                     log.warning("github.credentials_refused", retrying=True)
                     await self._forget_credentials()
@@ -255,6 +390,256 @@ class GitHubAppClient:
     async def get_user_by_id(self, user_id: int) -> GitHubUser | None:
         resp = await self._get(lambda gh: gh.rest.users.async_get_by_id(user_id))
         return None if resp is None else _person(resp.parsed_data)
+
+    # --- repositories (GIT-01, GIT-03) ---------------------------------------------------
+
+    async def _must[T](
+        self,
+        fn: Callable[[GitHub[Any]], Awaitable[T]],
+        refine: Callable[[RequestFailed], GitHubError | None] | None = None,
+    ) -> T:
+        result = await self._run(fn, refine=refine)
+        assert result is not None  # noqa: S101 - _run returns None only with missing_ok
+        return result
+
+    async def get_repo(self, name: str) -> RepoRef | None:
+        resp = await self._get(lambda gh: gh.rest.repos.async_get(self.org, name))
+        return None if resp is None else _repo(resp.parsed_data, created=False)
+
+    async def create_repo_from_template(
+        self, name: str, *, template: str, description: str = "", private: bool = True
+    ) -> RepoRef:
+        taken = False
+
+        def refine(exc: RequestFailed) -> GitHubError | None:
+            nonlocal taken
+            taken = _is_name_taken(exc)
+            return RepoNameTakenError("that repository name is taken") if taken else None
+
+        try:
+            resp = await self._must(
+                lambda gh: gh.rest.repos.async_create_using_template(
+                    self.org,
+                    template,
+                    owner=self.org,
+                    name=name,
+                    description=description,
+                    private=private,
+                    include_all_branches=False,
+                ),
+                refine,
+            )
+        except RepoNameTakenError:
+            existing = await self.get_repo(name)
+            wanted = f"{self.org}/{template}".lower()
+            if existing is None or (existing.template_full_name or "").lower() != wanted:
+                raise RepoNameTakenError(
+                    "a repository with that name exists and wasn't made from the template"
+                ) from None
+            return existing
+        return _repo(resp.parsed_data, created=True)
+
+    async def wait_until_populated(
+        self, name: str, *, max_wait: float = 60.0, interval: float = 1.0
+    ) -> str:
+        deadline = time.monotonic() + max_wait
+
+        def empty(exc: RequestFailed) -> GitHubError | None:
+            return _StillEmptyError() if exc.response.status_code == 409 else None
+
+        while True:
+            try:
+                resp = await self._must(
+                    lambda gh: gh.rest.repos.async_list_commits(self.org, name, per_page=1),
+                    empty,
+                )
+                commits = resp.parsed_data
+                if commits:
+                    return str(commits[0].sha)
+            except _StillEmptyError:
+                pass
+            if time.monotonic() > deadline:
+                raise GitHubUnavailableError(
+                    f"the new repository was still empty after {max_wait:.0f} seconds"
+                )
+            await asyncio.sleep(interval)
+
+    async def set_actions_secret(self, repo: str, name: str, value: str) -> None:
+        key = (
+            await self._must(lambda gh: gh.rest.actions.async_get_repo_public_key(self.org, repo))
+        ).parsed_data
+        sealed = SealedBox(PublicKey(base64.b64decode(key.key))).encrypt(value.encode())
+        await self._must(
+            lambda gh: gh.rest.actions.async_create_or_update_repo_secret(
+                self.org,
+                repo,
+                name,
+                encrypted_value=base64.b64encode(sealed).decode(),
+                key_id=key.key_id,
+            )
+        )
+
+    async def set_actions_variable(self, repo: str, name: str, value: str) -> None:
+        updated = await self._run(
+            lambda gh: gh.rest.actions.async_update_repo_variable(
+                self.org, repo, name, value=value
+            ),
+            missing_ok=True,
+        )
+        if updated is not None:
+            return
+
+        def exists(exc: RequestFailed) -> GitHubError | None:
+            # Created by someone else between our two calls: update it after all.
+            return _AlreadyExistsError() if exc.response.status_code == 409 else None
+
+        try:
+            await self._must(
+                lambda gh: gh.rest.actions.async_create_repo_variable(
+                    self.org, repo, name=name, value=value
+                ),
+                exists,
+            )
+        except _AlreadyExistsError:
+            await self._must(
+                lambda gh: gh.rest.actions.async_update_repo_variable(
+                    self.org, repo, name, value=value
+                )
+            )
+
+    # --- collaborators (GIT-03 to GIT-06) ------------------------------------------------
+
+    async def invite_collaborator(
+        self, repo: str, username: str, *, permission: str = "push"
+    ) -> InviteResult:
+        if not is_valid_login(username):
+            raise GitHubError("that isn't a GitHub username")
+
+        def limit(exc: RequestFailed) -> GitHubError | None:
+            text = _validation_text(exc).lower()
+            # GitHub does not document this body: 422 with "limit" or "seat" is our reading
+            # (ADR-004, confirm at go-live).
+            if exc.response.status_code == 422 and ("limit" in text or "seat" in text):
+                return CollaboratorLimitError("GitHub refused the invitation: " + text[:200])
+            return None
+
+        resp = await self._must(
+            lambda gh: gh.rest.repos.async_add_collaborator(
+                self.org, repo, username, permission=permission
+            ),
+            limit,
+        )
+        if resp.status_code == 204:
+            return InviteResult("already_collaborator")
+        return InviteResult("invited", resp.parsed_data.id)
+
+    async def is_collaborator(self, repo: str, username: str) -> bool:
+        if not is_valid_login(username):
+            return False
+        resp = await self._get(
+            lambda gh: gh.rest.repos.async_check_collaborator(self.org, repo, username)
+        )
+        return resp is not None and resp.status_code == 204
+
+    async def list_invitations(self, repo: str) -> list[RepoInvitation]:
+        async def collect(gh: GitHub[Any]) -> list[RepoInvitation]:
+            out: list[RepoInvitation] = []
+            async for inv in gh.rest.paginate(
+                gh.rest.repos.async_list_invitations, owner=self.org, repo=repo, per_page=100
+            ):
+                invitee = inv.invitee
+                out.append(
+                    RepoInvitation(
+                        id=inv.id,
+                        invitee_login=invitee.login if invitee else None,
+                        invitee_id=invitee.id if invitee else None,
+                        expired=bool(inv.expired),
+                        created_at=inv.created_at,
+                    )
+                )
+            return out
+
+        return await self._must(collect)
+
+    async def cancel_invitation(self, repo: str, invitation_id: int) -> None:
+        await self._run(
+            lambda gh: gh.rest.repos.async_delete_invitation(self.org, repo, invitation_id),
+            missing_ok=True,
+        )
+
+    async def remove_collaborator(self, repo: str, username: str) -> None:
+        if not is_valid_login(username):
+            return
+        await self._run(
+            lambda gh: gh.rest.repos.async_remove_collaborator(self.org, repo, username),
+            missing_ok=True,
+        )
+
+    async def repo_token(self, repo: str, permissions: dict[str, str]) -> ScopedToken:
+        await self._installation()
+        inst_id = self._inst_id
+        assert inst_id is not None  # noqa: S101 - set by _installation
+        app = self._app
+        resp = await _call(
+            lambda: app.rest.apps.async_create_installation_access_token(
+                inst_id, repositories=[repo], permissions=cast(Any, permissions)
+            )
+        )
+        data = resp.parsed_data
+        expires = datetime.fromisoformat(str(data.expires_at).replace("Z", "+00:00"))
+        return ScopedToken(token=data.token, expires_at=expires)
+
+
+class _StillEmptyError(GitHubError):
+    """Internal: the repository has no commits yet (409)."""
+
+
+class _AlreadyExistsError(GitHubError):
+    """Internal: the Actions variable exists already (409)."""
+
+
+def _repo(r: Any, *, created: bool) -> RepoRef:
+    template = getattr(r, "template_repository", None)
+    return RepoRef(
+        owner=r.owner.login,
+        name=r.name,
+        id=r.id,
+        private=bool(r.private),
+        clone_url=r.clone_url,
+        html_url=r.html_url,
+        template_full_name=template.full_name if template else None,
+        created=created,
+    )
+
+
+def _validation(exc: RequestFailed) -> tuple[str, list[dict[str, Any]]]:
+    try:
+        body = exc.response.raw_response.json()
+    except ValueError:
+        return exc.response.raw_response.reason_phrase, []
+    if not isinstance(body, dict):
+        return "", []
+    errors = [e for e in body.get("errors") or [] if isinstance(e, dict)]
+    return str(body.get("message", "")), errors
+
+
+def _validation_text(exc: RequestFailed) -> str:
+    """GitHub's message plus any validation messages; never the whole body."""
+    message, errors = _validation(exc)
+    parts = [message, *(str(e["message"]) for e in errors if e.get("message"))]
+    return "; ".join(p for p in parts if p)
+
+
+def _is_name_taken(exc: RequestFailed) -> bool:
+    """422 from "generate" because the name exists. Matched on the structured error
+    (``errors[].field == "name"``, as GitHub documents validation errors), with the text as a
+    fallback (the exact text is unconfirmed: confirm at go-live)."""
+    if exc.response.status_code != 422:
+        return False
+    _, errors = _validation(exc)
+    if any(e.get("field") == "name" for e in errors):
+        return True
+    return "already exists" in _validation_text(exc).lower()
 
 
 class _SharedTransport(httpx.AsyncBaseTransport):

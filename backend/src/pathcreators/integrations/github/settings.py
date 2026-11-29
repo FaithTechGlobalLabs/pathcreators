@@ -17,6 +17,9 @@ Environment variable                         Meaning
                                              run the real client locally
 ``PATHCREATORS_GITHUB_ORG``                  The org the App is installed on (team repos live
                                              there, ADR-004). Required in ``app`` mode
+``PATHCREATORS_GITHUB_TEMPLATE_REPO``        The starter template repository in the org
+                                             (``templates/team-repo``, "Template repository"
+                                             ticked). Default ``pathcreators-template``
 ``PATHCREATORS_GITHUB_FAKE_USERS``           Fake mode: comma-separated usernames that exist
 ``PATHCREATORS_GITHUB_TIMEOUT_SECONDS``      Per-request timeout (default 10)
 ``PATHCREATORS_GITHUB_MAX_RATE_LIMIT_WAIT_SECONDS``
@@ -48,6 +51,7 @@ class GitHubSettings(ModuleSettings):
     github_mode: Literal["auto", "app", "fake"] = "auto"
     github_api_url: str = GITHUB_API_URL
     github_org: str | None = None
+    github_template_repo: str = "pathcreators-template"
     github_fake_users: str = "octocat"
     github_timeout_seconds: float = 10.0
     github_max_rate_limit_wait_seconds: float = 2.0

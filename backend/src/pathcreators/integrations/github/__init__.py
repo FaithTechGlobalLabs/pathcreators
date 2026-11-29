@@ -1,7 +1,9 @@
 """The FaithTech GitHub App (zone int-github, ADR-004), promoted from spike E02.S3.
 
-* ``client``    the ``GitHubClient`` protocol, ``GitHubUser``, and ``GitHubAppClient``
-                (githubkit: App JWT, cached installation token, rate-limit handling)
+* ``client``    the ``GitHubClient`` protocol, ``GitHubUser``, ``RepoRef``, and ``GitHubAppClient``
+                (githubkit: App JWT, cached installation token, rate-limit handling,
+                repositories, Actions secrets and variables, collaborators)
+* ``webhooks``  the webhook signature check and the ``member``/``organization`` events
 * ``memory``    ``InMemoryGitHubClient`` (fake mode) and ``UnconfiguredGitHubClient``
 * ``runtime``   picking the client from settings; the FastAPI dependency ``GitHubDep``
 * ``usernames`` what a username looks like, checked before GitHub is asked
@@ -24,13 +26,23 @@ retries once. Errors and logs carry the method and status, never the path (paths
 usernames). Callers bound each lookup with their own deadline (the intake uses 5 seconds).
 """
 
-from pathcreators.integrations.github.client import GitHubAppClient, GitHubClient, GitHubUser
+from pathcreators.integrations.github.client import (
+    GitHubAppClient,
+    GitHubClient,
+    GitHubUser,
+    InviteResult,
+    RepoInvitation,
+    RepoRef,
+    ScopedToken,
+)
 from pathcreators.integrations.github.errors import (
+    CollaboratorLimitError,
     GitHubConfigError,
     GitHubError,
     GitHubUnavailableError,
     PermissionMissingError,
     RateLimitError,
+    RepoNameTakenError,
 )
 from pathcreators.integrations.github.memory import (
     InMemoryGitHubClient,
@@ -49,6 +61,7 @@ from pathcreators.integrations.github.settings import GitHubSettings
 from pathcreators.integrations.github.usernames import clean_username, is_valid_login
 
 __all__ = [
+    "CollaboratorLimitError",
     "GitHubAppClient",
     "GitHubClient",
     "GitHubConfigError",
@@ -58,8 +71,13 @@ __all__ = [
     "GitHubUnavailableError",
     "GitHubUser",
     "InMemoryGitHubClient",
+    "InviteResult",
     "PermissionMissingError",
     "RateLimitError",
+    "RepoInvitation",
+    "RepoNameTakenError",
+    "RepoRef",
+    "ScopedToken",
     "UnconfiguredGitHubClient",
     "build_github_client",
     "check_github_settings",

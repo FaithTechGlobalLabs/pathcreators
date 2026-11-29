@@ -1,0 +1,43 @@
+# Every push to main builds the app and puts it live in your team's namespace (GIT-07).
+# PathCreators set the PC_* secret and variables when it created this repository; nobody
+# commits credentials (GIT-08). You don't need to change this file.
+#
+# Actions are pinned to a commit (a tag can be moved, a commit can't); the comment says which
+# release it is. To update: pick the release on github.com/actions/checkout/releases, find its
+# commit with `git ls-remote https://github.com/actions/checkout refs/tags/<tag>`, and replace
+# both the SHA and the comment.
+name: deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  # Push the image to GitHub's container registry with this run's own short-lived token,
+  # which only reaches this repository's package. No registry password is stored anywhere.
+  packages: write
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Log in to GitHub's container registry
+        if: startsWith(vars.PC_IMAGE, 'ghcr.io/')
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and deploy
+        run: deploy/deploy.sh
+        env:
+          PC_KUBECONFIG: ${{ secrets.PC_KUBECONFIG }}
+          PC_IMAGE: ${{ vars.PC_IMAGE }}
+          PC_IMAGE_PULL: ${{ vars.PC_IMAGE_PULL }}
+          PC_TEAM: ${{ vars.PC_TEAM }}
+      - name: Your app is live
+        run: echo "Your app is live at https://$PC_APP_HOST"
+        env:
+          PC_APP_HOST: ${{ vars.PC_APP_HOST }}

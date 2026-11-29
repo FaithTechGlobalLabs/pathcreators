@@ -93,6 +93,33 @@ def test_summarise(current: EnvState, parts: dict[str, PartState], expected: Env
     assert summarise(current, parts) is expected
 
 
+OK, WAIT, BAD = PartState.SUCCEEDED, PartState.PENDING, PartState.FAILED
+REQ = frozenset({"repository"})
+
+
+@pytest.mark.parametrize(
+    ("current", "parts", "expected"),
+    [
+        # Not asked for yet: the repository has no row, the team waits.
+        (EnvState.PROVISIONING, {"namespace": OK, "database": OK}, EnvState.AWAITING_REPO),
+        # Asked for: CreatingRepo until it succeeds, then Ready; Failed if it gives up.
+        (EnvState.CREATING_REPO, {"namespace": OK, "repository": WAIT}, EnvState.CREATING_REPO),
+        (EnvState.CREATING_REPO, {"namespace": OK, "repository": OK}, EnvState.READY),
+        (EnvState.CREATING_REPO, {"namespace": OK, "repository": BAD}, EnvState.FAILED),
+        # Retried after a failure (Failed -> Provisioning): straight on to Ready.
+        (EnvState.PROVISIONING, {"namespace": OK, "repository": WAIT}, EnvState.CREATING_REPO),
+        (EnvState.PROVISIONING, {"namespace": OK, "repository": OK}, EnvState.READY),
+        (EnvState.FAILED, {"namespace": BAD, "repository": OK}, EnvState.FAILED),
+        # Ready: a repository sync or re-provision doesn't move it back.
+        (EnvState.READY, {"namespace": OK, "repository": BAD}, EnvState.READY),
+    ],
+)
+def test_summarise_with_a_requested_part(
+    current: EnvState, parts: dict[str, PartState], expected: EnvState
+) -> None:
+    assert summarise(current, parts, REQ) is expected
+
+
 def test_path_goes_through_provisioning() -> None:
     assert path_to(EnvState.APPROVED, EnvState.AWAITING_REPO) == [
         EnvState.PROVISIONING,

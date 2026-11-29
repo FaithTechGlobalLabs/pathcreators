@@ -1,0 +1,72 @@
+# Team repositories (E07.S2)
+
+Each approved team gets one private repository in the builds org, made from the starter
+template (`templates/team-repo`), with every member invited as an outside collaborator with
+write access (GIT-01 … GIT-06, D-14, ADR-004).
+
+## Flow
+
+1. The environment reaches `AwaitingRepo` (E07.S1). The team page's **Repository** section
+   shows **Create repository** to the leader, with a name suggestion
+   (`<event>-<team>-<6 hex of the team id>`), and lists builders without a verified GitHub
+   username (they don't block it).
+2. The leader clicks (`POST /api/team-repository/teams/{id}`). The name is reserved in
+   `team_repositories` (unique), and `orchestrator.framework.service.request_part` queues the
+   team-requested `repository` part: `AwaitingRepo` → `CreatingRepo`. Audited.
+3. The worker runs `orchestrator/reconcilers/repository.py` → `sync.RepositoryWorker.create`:
+   generate from the template (private); wait for GitHub's copy; store `PC_KUBECONFIG` (a
+   72-hour token of the namespace's `deploy` ServiceAccount) as an Actions secret and
+   `PC_IMAGE`, `PC_IMAGE_PULL`, `PC_TEAM`, `PC_NAMESPACE`, `PC_APP_HOST` as Actions variables;
+   invite every member whose intake has a `github_verified` id (re-resolved by id first).
+   Success: `Ready`. Failure: retries with backoff, then `Failed`; the leader's button tries
+   again. A name GitHub already has for something else gets `-2`, `-3`...
+4. Invite status: signed `member` webhooks (`/api/github/webhook`, deduplicated by delivery
+   GUID in the same transaction), plus `team_repos.poll_invitations` every 15 minutes for open
+   invitations. "Resend" (leader or event manager, 3 a day per member) withdraws the old
+   invitation and sends a new one.
+5. Membership: `team_repos.sync_members` (every minute) invites usernames verified later and
+   removes accounts that are no longer a member's; the outbox subscribers mark leavers at once.
+   A removal GitHub refuses (403, 422) becomes `removal_failed` and is retried with backoff
+   (15 min doubling, at most a day). A team withdrawn or rejected before the event loses all
+   access and its wiring is forgotten (the part's teardown); the repository stays for the close
+   policy (E13). If the team is approved again, **Create repository** re-uses it and wires the
+   new namespace.
+6. Credentials: `team_repos.renew_credentials` (every 10 minutes) re-issues `PC_KUBECONFIG`
+   when less than 24 h remain and rewrites `ghcr-pull` before its hour is up, while the team
+   is Ready or Active, until the event's end plus 24 h.
+
+## The template's pins
+
+`templates/team-repo` pins `actions/checkout` by commit (with the release in a comment) and the
+base image by digest. To update: `git ls-remote https://github.com/actions/checkout
+refs/tags/<tag>` for the commit; `docker pull python:3.12-alpine` then `docker image inspect
+python:3.12-alpine --format '{{index .RepoDigests 0}}'` for the digest. A unit test fails if a
+pin is a tag.
+
+## Settings (`PATHCREATORS_TEAM_REPO_*`)
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `team_repo_image_registry` | `ghcr.io/{org}` | Where workflows push (`<this>/<repo>`). Local: `127.0.0.1:59021/teams` |
+| `team_repo_image_pull_registry` | same | The registry as the cluster names it. Local: `k3d-pc-e01s2-registry:5000/teams` |
+| `team_repo_apps_domain` | `apps.pathcreators.localtest.me` | Apps at `<team>.<event>.<this>`; set `apps.<zone>` |
+| `team_repo_kubernetes_api_url` | the orchestrator's | The API address runners use in `PC_KUBECONFIG`; set the cluster's public endpoint |
+| `team_repo_deploy_token_hours` | 72 | Longest deploy token |
+| `team_repo_credential_grace_hours` | 24 | Credentials are renewed until this long after the event ends |
+| `team_repo_deploy_renew_before_hours` | 24 | Re-issue `PC_KUBECONFIG` when less than this remains |
+| `team_repo_pull_credentials` | `auto` | `github-app` (`ghcr-pull` from a repo-scoped App token), `none` (registry without login), `auto` (`github-app` for `ghcr.io`) |
+| `team_repo_pull_renew_before_minutes` | 30 | Rewrite `ghcr-pull` when less than this remains |
+| `team_repo_credential_check_interval_seconds` | 600 | Renewal job interval |
+| `team_repo_populate_timeout_seconds` | 60 | Wait for the template copy |
+| `team_repo_sync_interval_seconds` | 60 | Membership sync (GIT-04: within 5 minutes) |
+| `team_repo_poll_interval_seconds` | 900 | Invitation polling fallback |
+| `team_repo_resends_per_day` | 3 | Resends per member per 24 hours |
+
+Plus `PATHCREATORS_GITHUB_TEMPLATE_REPO` (default `pathcreators-template`) and the secret file
+`github_webhook_secret` (GitHub settings).
+
+## Tests
+
+`tests/db/test_team_repository.py` (the story demo and the rules, against the fake GitHub with
+real git repositories), `tests/unit/test_github_repos.py` (the client),
+`tests/unit/test_team_repos.py` (names, wiring, webhooks, the template).

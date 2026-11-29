@@ -11,6 +11,8 @@ worker's periodic sweep picks the change up.
   status (events can be retried out of order), and are idempotent.
 * ``retry``, ``reprovision``, ``request_maintenance``: console actions. They take the team's
   advisory lock without waiting (``busy`` if a job holds it), commit, and are audited.
+* ``request_part``: the team asks for a team-requested part (the leader's **Create
+  repository**, E07.S2). Same rules; it moves ``AwaitingRepo`` to ``CreatingRepo``.
 """
 
 from __future__ import annotations
@@ -28,7 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from pathcreators.domain import audit
 from pathcreators.domain.events.models import Event
 from pathcreators.domain.teams.models import Team, TeamStatus
-from pathcreators.orchestrator.framework.reconciler import registered_parts
+from pathcreators.orchestrator.framework.reconciler import registered_parts, requested_parts
 from pathcreators.orchestrator.framework.settings import OrchestratorSettings
 from pathcreators.orchestrator.state.machine import (
     REMOVABLE_STATES,
@@ -354,7 +356,7 @@ async def reprovision(
     """Run one part again from the start, even if it succeeded (PROV-03), e.g. just the
     database after someone deleted it by hand. Reconcilers are idempotent, so this repairs
     what is missing and leaves the rest."""
-    if part not in registered_parts():
+    if part not in registered_parts(include_requested=True):
         raise EnvironmentRequestError("unknown_part", f"There is no part called {part!r}.", 404)
     env = await _require(session, team_id)
     if env.state == EnvState.REMOVING.value:
@@ -362,6 +364,10 @@ async def reprovision(
     await _lock_or_busy(session, team_id)
     parts = await parts_of(session, env.id)
     row = parts.get(part)
+    if row is None and part in requested_parts():
+        raise EnvironmentRequestError(
+            "not_requested", "The team hasn't asked for this yet, so there is nothing to redo."
+        )
     if row is None:
         row = new_part(env, part)
         session.add(row)
@@ -377,6 +383,66 @@ async def reprovision(
         event_id=env.event_id,
         team_id=env.team_id,
         details={"part": part},
+    )
+    queue_after_commit(session, team_id)
+    await session.commit()
+    return env
+
+
+async def request_part(
+    session: AsyncSession,
+    team_id: uuid.UUID,
+    part: str,
+    *,
+    actor: audit.Actor,
+    details: dict[str, object] | None = None,
+) -> TeamEnvironment:
+    """The team asks for a team-requested part (E07.S2: the repository). Commits.
+
+    * ``AwaitingRepo``: the part is queued and the environment moves to ``CreatingRepo``;
+    * ``Failed`` because this part gave up: it is queued again with fresh attempts and the
+      environment goes back to ``Provisioning`` (§6.2 "retry"), from where the worker takes it
+      to ``Ready``;
+    * already asked for (``CreatingRepo`` onwards): ``already_requested``;
+    * otherwise: ``not_ready``.
+
+    ``details`` (non-secret) are merged into the part's details for the reconciler and the
+    console."""
+    if part not in requested_parts():
+        raise EnvironmentRequestError("unknown_part", f"There is no part called {part!r}.", 404)
+    env = await _require(session, team_id)
+    await _lock_or_busy(session, team_id)
+    parts = await parts_of(session, env.id)
+    row = parts.get(part)
+    state = EnvState(env.state)
+    if state is EnvState.AWAITING_REPO:
+        if row is None:
+            row = new_part(env, part)
+            session.add(row)
+        requeue(row)
+        move(env, EnvState.CREATING_REPO)
+    elif state is EnvState.FAILED and row is not None and row.state == PartState.FAILED.value:
+        requeue(row)
+        move(env, EnvState.PROVISIONING)
+        env.last_error = None
+    elif row is not None:
+        raise EnvironmentRequestError("already_requested", "That has been asked for already.")
+    else:
+        raise EnvironmentRequestError(
+            "not_ready",
+            "The team's hosting space and database aren't ready yet. This becomes possible "
+            "once they are.",
+        )
+    row.details = {**(row.details or {}), **(details or {})}
+    await audit.record(
+        session,
+        actor=actor,
+        action="team_environment.part_requested",
+        target_type="team_environment",
+        target_id=env.id,
+        event_id=env.event_id,
+        team_id=env.team_id,
+        details={"part": part, "state": env.state},
     )
     queue_after_commit(session, team_id)
     await session.commit()

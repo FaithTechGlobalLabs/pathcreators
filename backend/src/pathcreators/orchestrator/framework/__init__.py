@@ -10,6 +10,7 @@ from pathcreators.orchestrator.framework.reconciler import (
     ReconcileError,
     Reconciler,
     discover_reconcilers,
+    is_requested,
     register,
 )
 from pathcreators.orchestrator.framework.runner import InProcessRunner, JobRunner
@@ -24,5 +25,6 @@ __all__ = [
     "ReconcileError",
     "Reconciler",
     "discover_reconcilers",
+    "is_requested",
     "register",
 ]

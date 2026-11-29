@@ -76,7 +76,9 @@ def build_github_client(settings: GitHubSettings, environment: Environment) -> G
         and not settings.has_app_credentials
         and environment in DEV_ENVIRONMENTS
     ):
-        return InMemoryGitHubClient(settings.fake_usernames())
+        return InMemoryGitHubClient(
+            settings.fake_usernames(), org=settings.github_org or "faithtech-local"
+        )
     if not settings.has_app_credentials:
         return UnconfiguredGitHubClient()
     app_id, key, org = (

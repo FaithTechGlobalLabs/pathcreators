@@ -18,7 +18,7 @@ from pathcreators.orchestrator.state.models import (
     TeamEnvironmentPart,
 )
 
-PART_TITLES = {"namespace": "Hosting space", "database": "Database"}
+PART_TITLES = {"namespace": "Hosting space", "database": "Database", "repository": "Repository"}
 SAFE_DETAIL_KEYS = frozenset(
     {
         "namespace",
@@ -33,6 +33,13 @@ SAFE_DETAIL_KEYS = frozenset(
         "reprovision_requested",
         "teardown",
         "teardown_failed",
+        "repository",
+        "url",
+        "wired",
+        "invited",
+        "pending",
+        "accepted",
+        "not_invited",
     }
 )
 
@@ -70,6 +77,8 @@ class TeamEnvironmentOut(BaseModel):
     namespace: str
     database_name: str
     db_secret_ref: str | None
+    repo_url: str | None = None
+    """The team's repository on GitHub, once created (E07.S2)."""
     last_error: str | None
     updated_at: datetime
     parts: list[PartOut]
@@ -110,6 +119,7 @@ def environment_out(
         namespace=env.namespace,
         database_name=env.database_name,
         db_secret_ref=env.db_secret_ref,
+        repo_url=env.repo_url,
         last_error=env.last_error,
         updated_at=env.updated_at,
         parts=[
