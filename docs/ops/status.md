@@ -50,7 +50,7 @@ Then: E10.S2/S3/S4 after E10.S1; E15.S1 after E13.S2; E11.S3 after E12.S2 (it lo
 **Follow-ups:**
 - In `chore/security-batch-1` (running): threat-model F-01, F-02, F-04, F-05, F-08; instant token revocation via Redis; sightings on `/design/mcp`; design query stripping; spend `lifetime()` from `ends_at`; alerts tests scoped; `capacity_busy` counted as an event alert when no upstream is healthy.
 - Security batch 2 (after E10.S2 merges; int-k8s, int-github): F-03 (rotate the deploy ServiceAccount on leave; main-only environment), F-06 (scope policy pins restricted PSS and RoleBinding subjects), F-07 (adopt only App-created repos; remove untracked collaborators), F-09 (no projected SA token in team pods).
-- Polish batch (after E12.S2 merges; fe-console-shell): console design usage column; close report and AI request log in the event's time zone; help context "deployed" from the latest successful deploy; `transfer_cancelled` email; registration link on the event page; intake reminder button.
+- Polish batch (after E12.S2 merges; fe-console-shell): console design usage column; close report and AI request log in the event's time zone; help context "deployed" from the latest successful deploy; `transfer_cancelled` email; registration link on the event page; intake reminder button that sends now; a warning in the Close AI access now dialog (sign-out after an hour, repos read-only, close-out timers start, everyone must sign in again after reopening).
 - Gateway: count quota and window refusals per team (they never reach `ai_usage_records`).
 - Close policy: a re-run database copy keeps its first due time and looks 14 days late.
 
