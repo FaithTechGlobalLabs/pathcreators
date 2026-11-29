@@ -36,7 +36,7 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [ ] **E11.S1.T1** Team page consolidation and layout across all sections · 1.5d · deps: —
+- [~] **E11.S1.T1** Team page consolidation and layout across all sections · 1.5d · deps: —
 - [ ] **E11.S1.T2** Readiness checklist with live status · 1d · deps: E11.S1.T1
 - [ ] **E11.S1.T3** Quick-start content (purpose of each tool) to the voice guide · 1.5d · deps: —
 

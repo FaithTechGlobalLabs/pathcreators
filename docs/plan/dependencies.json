@@ -1708,14 +1708,14 @@
       "zones": [
         "fe-console-shell"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E12.S1.T1",
           "title": "Overview API with aggregated per-team status (performance-tested at 50 teams)",
           "estimate_days": 1.5,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E12.S1.T2",
@@ -1917,14 +1917,14 @@
       "zones": [
         "fe-team-page-shell"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E11.S1.T1",
           "title": "Team page consolidation and layout across all sections",
           "estimate_days": 1.5,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E11.S1.T2",

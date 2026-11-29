@@ -36,7 +36,7 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [ ] **E12.S1.T1** Overview API with aggregated per-team status (performance-tested at 50 teams) · 1.5d · deps: —
+- [~] **E12.S1.T1** Overview API with aggregated per-team status (performance-tested at 50 teams) · 1.5d · deps: —
 - [ ] **E12.S1.T2** Frontend overview table with filters · 1.5d · deps: E12.S1.T1
 
 ### E12.S2 — I can act on any team
