@@ -44,7 +44,7 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Sprint:** S7 · **Delivers:** W10, M-1 … M-9 · **Estimate:** 5.5d
 
-**Depends on:** E09.S2, E11.S3, E12.S4, E14.S6, E15.S1 · **Zones:** —
+**Depends on:** E09.S2, E12.S4 · **Zones:** —
 
 **Acceptance criteria**
 
@@ -56,8 +56,8 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [ ] **E15.S2.T1** Pilot plan: recruit a team, schedule, measures, observers · 0.5d · deps: —
-- [ ] **E15.S2.T2** Run the pilot · 2d · deps: E15.S2.T1
+- [~] **E15.S2.T1** Pilot plan: recruit a team, schedule, measures, observers · 0.5d · deps: —
+- [ ] **E15.S2.T2** Run the pilot · 2d · deps: E15.S2.T1, E11.S3.T1, E14.S6.T1, E15.S1.T2
 - [ ] **E15.S2.T3** Retro, fix list, ship fixes · 3d · deps: E15.S2.T2
 
 ### E15.S3 — We launch

@@ -2395,27 +2395,27 @@
       "critical": true,
       "depends_on": [
         "E09.S2",
-        "E11.S3",
-        "E12.S4",
-        "E14.S6",
-        "E15.S1"
+        "E12.S4"
       ],
       "zones": [],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E15.S2.T1",
           "title": "Pilot plan: recruit a team, schedule, measures, observers",
           "estimate_days": 0.5,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E15.S2.T2",
           "title": "Run the pilot",
           "estimate_days": 2.0,
           "deps": [
-            "E15.S2.T1"
+            "E15.S2.T1",
+            "E11.S3.T1",
+            "E14.S6.T1",
+            "E15.S1.T2"
           ],
           "status": "todo"
         },

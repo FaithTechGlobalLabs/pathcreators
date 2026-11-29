@@ -70,7 +70,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 
 ### Overall
 
-`██████████████████▒░` **91%** · 44/55 stories done · 143/163 tasks done, 11 in progress · 196.5/224.5 ideal days
+`██████████████████▒░` **91%** · 44/55 stories done · 143/163 tasks done, 12 in progress · 196.5/224.5 ideal days
 
 ### Milestones
 
@@ -93,7 +93,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | [S4](./sprints.md#s4--teams-ship-their-app-provider-pool-boards-the-skill-guides-them) | Teams ship their app; provider pool; boards; the skill guides them · **M1** | `████████████████████` | 100% | 8/8 | 39 | ✅ Done |
 | [S5](./sprints.md#s5--event-path-design-gateway-team-page-console-close-and-budget) | Event path: design gateway, team page, console, close and budget · **M2** | `██████████████▒▒▒▒▒░` | 82% | 6/9 | 29.5 | 🔄 In progress |
 | [S6](./sprints.md#s6--safe-at-scale-skill-approved-runbook-ready) | Safe at scale, skill approved, runbook ready · **M3** | `█████████████▒▒▒░░░░` | 73% | 7/12 | 29 | 🔄 In progress |
-| [S7](./sprints.md#s7--pilot-and-launch) | Pilot and launch · **M4** | `▒▒▒▒▒░░░░░░░░░░░░░░░` | 12% | 0/3 | 8.5 | 🔄 In progress |
+| [S7](./sprints.md#s7--pilot-and-launch) | Pilot and launch · **M4** | `▒▒▒▒▒▒░░░░░░░░░░░░░░` | 15% | 0/3 | 8.5 | 🔄 In progress |
 
 ### Epics
 
@@ -113,7 +113,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | [E12 — Run the event from one screen](./epics/E12-run-the-event.md) | `███████████████▒▒▒░░` | 82% | 3/4 | 11 | 🔄 In progress |
 | [E13 — Close the event cleanly, within budget](./epics/E13-close-cleanly-within-budget.md) | `████████████████████` | 100% | 3/3 | 8 | ✅ Done |
 | [E14 — Safe and reliable at event scale](./epics/E14-safe-at-event-scale.md) | `███████████▒▒▒░░░░░░` | 62% | 3/6 | 15 | 🔄 In progress |
-| [E15 — Pilot and launch](./epics/E15-pilot-and-launch.md) | `▒▒▒▒▒░░░░░░░░░░░░░░░` | 12% | 0/3 | 8.5 | 🔄 In progress |
+| [E15 — Pilot and launch](./epics/E15-pilot-and-launch.md) | `▒▒▒▒▒▒░░░░░░░░░░░░░░` | 15% | 0/3 | 8.5 | 🔄 In progress |
 
 ### Stories
 
@@ -174,7 +174,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | [E14.S6 — Pre-pilot adversarial review](./epics/E14-safe-at-event-scale.md) | S6 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/1 | ⏳ Not started |
 | [E15.S1 — Event staff can run an event from the runbook](./epics/E15-pilot-and-launch.md) | S6 | `▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒` | 50% | 0/2 | 🔄 In progress |
 | [E10.S3 — Participants browse inspiration on the team page (Should)](./epics/E10-design-and-context-in-claude.md) | S7 | `▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒` | 50% | 0/1 | 🔄 In progress |
-| [E15.S2 — A real team completes the full journey](./epics/E15-pilot-and-launch.md) | S7 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/3 | ⏳ Not started |
+| [E15.S2 — A real team completes the full journey](./epics/E15-pilot-and-launch.md) | S7 | `▒▒░░░░░░░░░░░░░░░░░░` | 5% | 0/3 | 🔄 In progress |
 | [E15.S3 — We launch](./epics/E15-pilot-and-launch.md) | S7 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/1 | ⏳ Not started |
 
 </details>
@@ -192,6 +192,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 - **E14.S2.T1** Gateway HA: replicas, PDB, readiness gates, graceful draining _(story E14.S2)_
 - **E15.S1.T1** Write the runbook _(story E15.S1)_
 - **E15.S1.T2** Staging rehearsal _(story E15.S1)_
+- **E15.S2.T1** Pilot plan: recruit a team, schedule, measures, observers _(story E15.S2)_
 
 <!-- progress:end -->
 
