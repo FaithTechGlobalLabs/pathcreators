@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>{% if hours_before == 1 %}1 hour left: AI access for {{ event_name }} ends at {{ clock }}{% else %}AI access for {{ event_name }} ends {{ when_short }}{% endif %}</title>
+</head>
+<body style="margin:0;padding:24px;background:#fafafa;color:#111111;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;">
+<div style="max-width:480px;margin:0 auto;background:#ffffff;border:1px solid #e4e4e7;border-radius:8px;padding:24px;">
+<p style="margin:0 0 16px;">Hello {{ name }},</p>
+<p style="margin:0 0 16px;">{% if hours_before == 1 %}<strong>About an hour left.</strong> AI access for <strong>{{ event_name }}</strong> ends {{ when }}.{% else %}AI access for <strong>{{ event_name }}</strong> ends {{ when }}, about a day from now.{% endif %}</p>
+<p style="margin:0 0 16px;">At that time Creator stops answering for everyone at the event. There's nothing you need to do on your laptop.</p>
+<p style="margin:0 0 8px;"><strong>Your team's work is yours to keep.</strong> Here's how:</p>
+<ol style="margin:0 0 16px;padding-left:20px;">
+<li style="margin:0 0 12px;"><strong>Your code.</strong> Commit and push your changes now: save them and send them to your team's repository, your shared code folder on GitHub.{% if repo_url %} It's here: <a href="{{ repo_url }}" style="color:#111111;">{{ repo_url }}</a>.{% endif %} The copy on your laptop stays yours whatever happens, and your repository stays in FaithTech's GitHub.{% if close_policy %} After the event we keep it read-only, and your team leader can move it to their own GitHub account within {{ repo_transfer_days }} days.{% endif %}</li>
+<li style="margin:0 0 12px;"><strong>Your Miro board.</strong> Export it before you go: open {% if board_url %}<a href="{{ board_url }}" style="color:#111111;">the board</a>{% else %}the board{% endif %}, open the menu at the top left, choose Board, then Export, and save it as a PDF or an image.</li>
+{% if close_policy %}<li style="margin:0 0 12px;"><strong>Your live app.</strong> {% if app_keep_days %}It stays online for {{ app_keep_days }} days after the event, for demos and judging. Then we remove it.{% else %}We remove it when the event closes.{% endif %}</li>
+<li style="margin:0 0 12px;"><strong>Your app's data.</strong> Your team page will offer a download of your app's database. {% if database_keep_days %}We delete the database {{ database_keep_days }} days after the event.{% else %}We delete the database when the event closes.{% endif %}</li>
+{% endif %}</ol>
+<p style="margin:0 0 24px;"><a href="{{ team_link }}" style="display:inline-block;background:#111111;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:6px;">Open your team page</a></p>
+<p style="margin:0 0 16px;">Your team page shows what happens next, and the new closing time if the organisers change it.</p>
+<p style="margin:0 0 16px;">Thank you for building with {{ team_name }}.</p>
+<p style="margin:0;color:#52525b;">PathCreators, from FaithTech</p>
+</div>
+</body>
+</html>

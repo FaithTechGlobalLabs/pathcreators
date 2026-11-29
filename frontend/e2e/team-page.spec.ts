@@ -195,6 +195,19 @@ async function mockTeamPage(page: Page, role: Role, checklist: () => unknown) {
       },
     }),
   )
+  await page.route('**/api/event-close/teams/team-1/window', (route) =>
+    route.fulfill({
+      json: {
+        team_id: 'team-1',
+        event_name: 'Build Night Beirut',
+        timezone: 'Asia/Beirut',
+        opens_at: '2030-03-14T16:00:00Z',
+        closes_at: '2030-03-14T20:00:00Z',
+        closed_early: false,
+        state: 'open',
+      },
+    }),
+  )
   await page.route('**/api/team-boards/team-1', (route) =>
     route.fulfill({
       json: {
@@ -241,6 +254,7 @@ const ORDER: Record<Role, string[]> = {
     'Intake and project',
     'Repository',
     'Your app',
+    'AI access',
     'AI budget',
     'Brainstorming board',
     'Design inspiration',
@@ -254,6 +268,7 @@ const ORDER: Record<Role, string[]> = {
     "Your team's code on your computer",
     'Repository',
     'Your app',
+    'AI access',
     'AI budget',
     'Brainstorming board',
     'Design inspiration',
@@ -272,6 +287,7 @@ const ORDER: Record<Role, string[]> = {
     'Intake and project',
     'Repository',
     'Your app',
+    'AI access',
     'AI budget',
     'Get help',
   ],

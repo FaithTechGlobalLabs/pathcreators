@@ -5,6 +5,10 @@ Every request runs these steps in order; the first one that refuses ends it:
 1. ``TokenStep``: the builder token is valid (``TokenVerifier``; the real one is E06.S1's
    ``security/device/lookup.py``). No token or a bad token: **401**. A token that only
    expired because its event's window closed (plus grace) is "event closed", a policy denial.
+   So is a token the close job revoked (E13.S1, ``ClosedTokenSource``; real, from
+   ``gateway/window``): revoking at close must not turn "event closed" into "sign in again".
+   If the window was extended after that close, the token stays revoked and the builder is
+   told to run ``creator login`` (``signed_out_at_close``).
 2. ``BuilderStep``: the builder is still a builder on the team (``BuilderDirectory``; real,
    from team membership, in ``directory.py``).
    A builder suspended by an event manager (GW-08, ``suspensions.py``) is refused here.
@@ -36,7 +40,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
@@ -90,6 +94,9 @@ MESSAGES = {
     "access is off. Your code is safe in your team repo.",
     "event_unknown": "PathCreators: we can't find the event your sign-in belongs to. Run "
     "`creator login` again.",
+    # A token revoked when the window closed, after the window was extended again (E13.S1).
+    "signed_out_at_close": "PathCreators: AI access for {event} was opened again after it "
+    "closed. Computers were signed out at the close, so run `creator login` to sign in again.",
     # Quota and rate limits (E06.S3, GW-02, GW-06). "team quota reached" is the phrase the
     # acceptance criterion and the Creator docs use: keep it at the start.
     "quota_budget": "PathCreators: team quota reached. Your team has used all of its AI "
@@ -137,6 +144,15 @@ class ExpiredToken:
 
 
 @dataclass(frozen=True)
+class SignedOutAtClose:
+    """A token the close job revoked (E13.S1) whose event's window was extended since. It
+    stays revoked (revoked tokens never come back, E06.S1): the builder signs in again."""
+
+    claims: TokenClaims
+    event_name: str
+
+
+@dataclass(frozen=True)
 class BuilderStatus:
     on_team: bool
     suspended: bool = False
@@ -173,6 +189,17 @@ class TokenVerifier(Protocol):
     async def verify(self, token: str) -> TokenClaims | ExpiredToken | None:
         """The claims of a valid token; ``ExpiredToken`` once its event's window has closed
         (plus grace); ``None`` for anything else (malformed, unknown, revoked, disabled)."""
+        ...
+
+
+@runtime_checkable
+class ClosedTokenSource(Protocol):
+    async def closed_token(
+        self, token: str, now: datetime
+    ) -> ExpiredToken | SignedOutAtClose | None:
+        """For a token the verifier refused: ``ExpiredToken`` if the close job revoked it and
+        its event's window is still closed, ``SignedOutAtClose`` if the window has been
+        extended since, ``None`` if a close didn't revoke it (it stays a 401)."""
         ...
 
 
@@ -239,19 +266,28 @@ class AccessStep(Protocol):
 class TokenStep:
     name = "token"
 
-    def __init__(self, verifier: TokenVerifier) -> None:
+    def __init__(self, verifier: TokenVerifier, closed: ClosedTokenSource | None = None) -> None:
         self.verifier = verifier
+        self.closed = closed
 
     async def check(self, ctx: AccessContext) -> None:
         token = ctx.caller.token
         if not token:
             raise AccessDenied("no_token", MESSAGES["no_token"], DenialKind.AUTH)
+        claims: TokenClaims | ExpiredToken | SignedOutAtClose | None
         claims = await self.verifier.verify(token)
+        if claims is None and self.closed is not None:
+            claims = await self.closed.closed_token(token, ctx.caller.now)
         if claims is None:
             raise AccessDenied("bad_token", MESSAGES["bad_token"], DenialKind.AUTH)
         if isinstance(claims, ExpiredToken):
             raise AccessDenied(
                 "event_closed", MESSAGES["event_closed"].format(event=claims.event_name)
+            )
+        if isinstance(claims, SignedOutAtClose):
+            raise AccessDenied(
+                "signed_out_at_close",
+                MESSAGES["signed_out_at_close"].format(event=claims.event_name),
             )
         ctx.claims = claims
 
@@ -311,9 +347,15 @@ class EventWindowStep:
 
 
 class AccessPipeline:
+    """The steps every request runs. Each gateway (AI today, design with E10) builds one; it
+    must start with the token step and include the event window step, so no gateway can be
+    put together that forgets to stop at the event's close (GW-07, DES-05, CLS-01)."""
+
     def __init__(self, steps: Sequence[AccessStep]) -> None:
         if not steps or steps[0].name != "token":
             raise ValueError("the access pipeline must start with the token step")
+        if not any(s.name == "window" for s in steps):
+            raise ValueError("the access pipeline must check the event window")
         self.steps = list(steps)
 
     @property
@@ -345,11 +387,19 @@ def standard_pipeline(
     builders: BuilderDirectory,
     teams: TeamDirectory,
     windows: EventWindowSource,
+    closed: ClosedTokenSource | None = None,
 ) -> AccessPipeline:
-    """token → builder → team approved → event window (GW-02)."""
+    """token → builder → team approved → event window (GW-02).
+
+    ``closed`` explains tokens the close job revoked (E13.S1). Left out, the window source
+    answers if it can (``gateway/window``'s ``DbEventWindows`` does), so every gateway built
+    on the database window source refuses them with "event closed", without wiring of its own.
+    """
+    if closed is None and isinstance(windows, ClosedTokenSource):
+        closed = windows
     return AccessPipeline(
         [
-            TokenStep(tokens),
+            TokenStep(tokens, closed),
             BuilderStep(builders),
             TeamApprovedStep(teams),
             EventWindowStep(windows),

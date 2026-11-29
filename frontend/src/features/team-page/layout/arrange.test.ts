@@ -84,11 +84,14 @@ describe('arranging the team page for a role', () => {
       'help',
       'settings',
     ])
-    expect(ids(leader)[2]).toEqual(['build', ['repository', 'deployments', 'ai-budget']])
+    expect(ids(leader)[2]).toEqual([
+      'build',
+      ['repository', 'deployments', 'ai-access', 'ai-budget'],
+    ])
     // A builder goes straight to Claude Code and the code.
     expect(ids(builder)[1]).toEqual([
       'build',
-      ['install-claude', 'builder-repo', 'repository', 'deployments', 'ai-budget'],
+      ['install-claude', 'builder-repo', 'repository', 'deployments', 'ai-access', 'ai-budget'],
     ])
     // A participant goes to ideas and design, and never sees builder-only sections.
     expect(ids(participant)[1]).toEqual(['ideas', ['miro-board', 'inspiration']])

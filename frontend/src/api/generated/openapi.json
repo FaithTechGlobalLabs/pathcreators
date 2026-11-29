@@ -7356,6 +7356,57 @@
         "title": "TeamSummaryOut",
         "type": "object"
       },
+      "TeamWindowOut": {
+        "properties": {
+          "closed_early": {
+            "title": "Closed Early",
+            "type": "boolean"
+          },
+          "closes_at": {
+            "format": "date-time",
+            "title": "Closes At",
+            "type": "string"
+          },
+          "event_name": {
+            "title": "Event Name",
+            "type": "string"
+          },
+          "opens_at": {
+            "format": "date-time",
+            "title": "Opens At",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "upcoming",
+              "open",
+              "closed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "event_name",
+          "timezone",
+          "opens_at",
+          "closes_at",
+          "closed_early",
+          "state"
+        ],
+        "title": "TeamWindowOut",
+        "type": "object"
+      },
       "TokenIn": {
         "additionalProperties": false,
         "properties": {
@@ -9680,6 +9731,52 @@
         "summary": "Team Deployments",
         "tags": [
           "deployments"
+        ]
+      }
+    },
+    "/api/event-close/teams/{team_id}/window": {
+      "get": {
+        "operationId": "get_team_window_api_event_close_teams__team_id__window_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamWindowOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such team, or you're not on it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "When your team's AI access opens and closes",
+        "tags": [
+          "event-close"
         ]
       }
     },

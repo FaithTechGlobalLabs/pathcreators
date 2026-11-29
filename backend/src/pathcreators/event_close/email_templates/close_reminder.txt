@@ -1,0 +1,26 @@
+Hello {{ name }},
+
+{% if hours_before == 1 %}About an hour left. AI access for {{ event_name }} ends {{ when }}.{% else %}AI access for {{ event_name }} ends {{ when }}, about a day from now.{% endif %}
+
+At that time Creator stops answering for everyone at the event. There's nothing you need to do on your laptop.
+
+Your team's work is yours to keep. Here's how:
+
+1. Your code. Commit and push your changes now: save them and send them to your team's repository, your shared code folder on GitHub.{% if repo_url %} It's here:
+   {{ repo_url }}{% endif %}
+   The copy on your laptop stays yours whatever happens, and your repository stays in FaithTech's GitHub.{% if close_policy %} After the event we keep it read-only, and your team leader can move it to their own GitHub account within {{ repo_transfer_days }} days.{% endif %}
+
+2. Your Miro board. Export it before you go: open the board, open the menu at the top left, choose Board, then Export, and save it as a PDF or an image.{% if board_url %}
+   {{ board_url }}{% endif %}
+{% if close_policy %}
+3. Your live app. {% if app_keep_days %}It stays online for {{ app_keep_days }} days after the event, for demos and judging. Then we remove it.{% else %}We remove it when the event closes.{% endif %}
+
+4. Your app's data. Your team page will offer a download of your app's database. {% if database_keep_days %}We delete the database {{ database_keep_days }} days after the event.{% else %}We delete the database when the event closes.{% endif %}
+{% endif %}
+Your team page shows what happens next, and the new closing time if the organisers change it:
+
+{{ team_link }}
+
+Thank you for building with {{ team_name }}.
+
+PathCreators, from FaithTech

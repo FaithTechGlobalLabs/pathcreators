@@ -49,6 +49,8 @@ class RevokedReason(StrEnum):
     NO_LONGER_BUILDER = "no_longer_builder"
     ADMIN = "admin"
     """Revoked by hand (``python -m pathcreators.security.device revoke``)."""
+    EVENT_CLOSED = "event_closed"
+    """The event's AI window closed (E13.S1's close job, ``gateway/window/close.py``)."""
 
 
 class AuthorizationStatus(StrEnum):
@@ -82,6 +84,7 @@ class BuilderToken(UUIDPrimaryKey, Base):
             postgresql_where=text("revoked_at IS NULL"),
         ),
         Index("ix_builder_tokens_team_id", "team_id"),
+        Index("ix_builder_tokens_event_id", "event_id"),
     )
 
     token_hash: Mapped[bytes] = mapped_column(LargeBinary(32), unique=True)

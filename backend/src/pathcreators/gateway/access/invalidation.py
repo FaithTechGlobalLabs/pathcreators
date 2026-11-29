@@ -116,14 +116,16 @@ class _ForgetAll:
 
 
 def caches_of(pipeline: Any) -> list[ForgetsAccess]:
-    """The caches behind an ``AccessPipeline``'s steps (token verifier, directories, window
-    source), each able to ``forget_access``."""
+    """The caches behind an ``AccessPipeline``'s steps (token verifier, closed tokens,
+    directories, window source), each able to ``forget_access``, each once."""
     found: list[ForgetsAccess] = []
+    seen: set[int] = set()
     for step in getattr(pipeline, "steps", []):
-        for attr in ("verifier", "directory", "windows"):
+        for attr in ("verifier", "closed", "directory", "windows"):
             target = getattr(step, attr, None)
-            if target is None:
+            if target is None or id(target) in seen:
                 continue
+            seen.add(id(target))
             if isinstance(target, ForgetsAccess):
                 found.append(target)
             elif callable(getattr(target, "forget", None)):

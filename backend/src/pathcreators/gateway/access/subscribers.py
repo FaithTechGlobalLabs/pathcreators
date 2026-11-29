@@ -3,6 +3,8 @@
 Publishes an ``Invalidation`` on Redis (``invalidation.py``) for:
 
 * ``event.updated``: the event's window may have moved (close early, extend, an edit);
+* ``event.access_closed``: the close job revoked the event's builder tokens (E13.S1), so
+  cached token answers for it go at once;
 * ``access.suspended`` / ``access.restored``: a team or a builder (E06.S4);
 * ``team.rejected`` / ``team.withdrawn`` / ``team.member_left`` / ``team.member_removed`` /
   ``team.builder_changed``: the team's status or its builders changed (E05.S4).
@@ -31,6 +33,7 @@ log = structlog.get_logger(__name__)
 SUBSCRIBER_NAME = "gateway-access-caches"
 TYPES = (
     "event.updated",
+    "event.access_closed",
     "access.suspended",
     "access.restored",
     "team.rejected",
@@ -49,7 +52,7 @@ def _id(payload: dict[str, Any], key: str) -> uuid.UUID | None:
 def invalidation_for(event: DomainEvent) -> Invalidation:
     payload = dict(event.payload)
     try:
-        if event.type == "event.updated":
+        if event.type.startswith("event."):
             return Invalidation("event", event_id=_id(payload, "event_id"))
         team_id = _id(payload, "team_id")
         user_id = _id(payload, "user_id")

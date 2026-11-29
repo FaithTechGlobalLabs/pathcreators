@@ -1,0 +1,1 @@
+{% if hours_before == 1 %}1 hour left: AI access for {{ event_name }} ends at {{ clock }}{% else %}AI access for {{ event_name }} ends {{ when_short }}{% endif %}

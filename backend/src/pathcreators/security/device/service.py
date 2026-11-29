@@ -4,9 +4,10 @@ Nothing here commits: the router (or the outbox, for subscribers) commits the tr
 a change and its audit entry land together.
 
 Who may approve: a builder (``memberships.is_builder``) on an **approved** team whose event's
-AI window has not closed more than the grace period ago. That is the same rule as the
-``builder`` role (``domain/teams/roles.py``), checked again when Creator collects the token,
-so a team rejected between approval and collection gets nothing.
+AI window has not closed (E13.S1: no new sign-ins once AI access has ended; an extension opens
+them again). Team membership and approval follow the ``builder`` role
+(``domain/teams/roles.py``). It is checked again when Creator collects the token, so a team
+rejected (or a window closed) between approval and collection gets nothing.
 """
 
 from __future__ import annotations
@@ -220,7 +221,9 @@ async def builder_options(
             reason = "team_pending"
         elif not is_builder:
             reason = "not_builder"
-        elif expires <= now:
+        elif event.window_closes_at <= now:
+            # Once AI access has closed, no new sign-ins (E13.S1). Tokens already issued keep
+            # their grace (`creator whoami`, clock skew); an extension opens sign-in again.
             reason = "event_over"
         if reason is not None:
             blocked.append(Blocked(team.id, team.name, event.name, reason))

@@ -20,6 +20,9 @@ class VersionedCache[K, V]:
         self._entries: dict[K, tuple[float, V]] = {}
         self._generation = 0
 
+    def __len__(self) -> int:
+        return len(self._entries)
+
     def get(self, key: K) -> tuple[bool, V | None]:
         hit = self._entries.get(key)
         if hit is not None and self._clock() < hit[0]:
@@ -43,4 +46,10 @@ class VersionedCache[K, V]:
             self._entries.clear()
             return
         for key in [k for k in self._entries if not keep(k)]:
+            self._entries.pop(key, None)
+
+    def drop_values(self, keep: Callable[[V], bool]) -> None:
+        """Drop the entries whose value ``keep`` rejects."""
+        self._generation += 1
+        for key in [k for k, (_, v) in self._entries.items() if not keep(v)]:
             self._entries.pop(key, None)

@@ -15,7 +15,9 @@ it. Each prompt alternates replicas.
 
 Sealed like ``test_quota_demo.py``: throwaway HOME / config dirs, ``HTTP(S)_PROXY`` at an
 egress trap that must stay empty, fake keys generated per run. Skipped without ``claude``.
-Ports are chosen at runtime (``tests/ports.py``).
+Ports are chosen at runtime (``tests/ports.py``). Between closing early and extending, E13.S1's
+close job runs as the worker would: within the grace period it signs nobody out, so Maya
+continues with the same token.
 
     cd backend && uv run pytest tests/db/test_event_window_demo.py -v -s
 """
@@ -97,6 +99,7 @@ class Demo:
     trap_port: int
     trap_log: Path
     owner_url: str
+    app_url: str
     token: str = ""
     turn: int = 0
 
@@ -218,6 +221,7 @@ def demo(
         trap_port=trap_port,
         trap_log=logs / "trap.jsonl",
         owner_url=migrated_database_url,
+        app_url=app_database_url,
     )
     uvicorn = [*py, "uvicorn", "--host", "127.0.0.1", "--no-access-log", "--factory"]
     gateway_app = "pathcreators.gateway.app:create_app"
@@ -393,6 +397,30 @@ def manager_does(demo: Demo, url: str, body: dict[str, Any] | None = None) -> fl
     return clicked
 
 
+async def _run_close_job(demo: Demo) -> int:
+    """``event_close.cut_off`` for this event, as the worker runs it. Returns tokens revoked."""
+    from pydantic import SecretStr
+
+    from pathcreators.db.session import Database
+    from pathcreators.db.settings import DatabaseSettings
+    from pathcreators.gateway.window.close import close_due_events
+    from pathcreators.security.device.settings import DeviceAuthSettings
+
+    database = Database.from_settings(DatabaseSettings(database_url=SecretStr(demo.app_url)))
+    assert database is not None
+    try:
+        report = await close_due_events(
+            database,
+            now=datetime.now(UTC),
+            grace=DeviceAuthSettings().grace(),
+            lookback=timedelta(hours=72),
+            event_id=demo.event_id,
+        )
+    finally:
+        await database.dispose()
+    return report.tokens_revoked
+
+
 async def _audit_actions(owner_url: str, event_id: uuid.UUID) -> list[str]:
     engine = create_async_engine(owner_url)
     try:
@@ -430,6 +458,9 @@ def test_demo_close_early_extend_suspend_restore_with_claude_code(demo: Demo) ->
     clicked = manager_does(demo, f"{event}/window/close", {"reason": "Venue is closing"})
     out("The manager closed AI access early.\n")
     refused_on_both(demo, CLOSED, clicked)
+    # The worker's close job (E13.S1) runs meanwhile: within the grace period it signs nobody
+    # out, so the extension below restores access with the same token.
+    assert asyncio.run(_run_close_job(demo)) == 0
 
     # 2. Extend it (an hour past the event's end): she continues, with the same token.
     info_page, _ = browser(demo, demo.manager_email)
