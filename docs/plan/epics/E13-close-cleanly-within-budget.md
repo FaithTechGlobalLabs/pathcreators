@@ -35,7 +35,7 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [ ] **E13.S1.T1** Close job: gateway cut-off (AI + design), token revocation · 1d · deps: —
+- [~] **E13.S1.T1** Close job: gateway cut-off (AI + design), token revocation · 1d · deps: —
 - [ ] **E13.S1.T2** Close reminders (T-24 h, T-1 h) · 0.5d · deps: —
 
 ### E13.S2 — Team work is kept or retired per policy
@@ -76,5 +76,5 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [ ] **E13.S3.T1** Cost model + event-setup validation · 1d · deps: —
+- [~] **E13.S3.T1** Cost model + event-setup validation · 1d · deps: —
 - [ ] **E13.S3.T2** Spend estimates per team/event on the console · 1.5d · deps: E13.S3.T1

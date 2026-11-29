@@ -56,7 +56,7 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [ ] **E12.S2.T1** Per-team action bar with confirmations (reusing story APIs) · 2d · deps: —
+- [~] **E12.S2.T1** Per-team action bar with confirmations (reusing story APIs) · 2d · deps: —
 - [ ] **E12.S2.T2** Audit log viewer · 1d · deps: —
 
 ### E12.S3 — Problems reach me before teams notice
@@ -76,7 +76,7 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [ ] **E12.S3.T1** Alert rules + delivery (email, chat webhook) · 1.5d · deps: —
+- [~] **E12.S3.T1** Alert rules + delivery (email, chat webhook) · 1.5d · deps: —
 - [ ] **E12.S3.T2** Builder-token anomaly detection + console flag · 1d · deps: —
 
 ### E12.S4 — Admins manage providers, models, prices and credentials

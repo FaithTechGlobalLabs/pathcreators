@@ -1745,14 +1745,14 @@
         "domain-events",
         "fe-events"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E13.S3.T1",
           "title": "Cost model + event-setup validation",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E13.S3.T2",
@@ -1960,14 +1960,14 @@
       "zones": [
         "fe-console-shell"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E12.S2.T1",
           "title": "Per-team action bar with confirmations (reusing story APIs)",
           "estimate_days": 2.0,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E12.S2.T2",
@@ -1992,14 +1992,14 @@
         "E12.S1"
       ],
       "zones": [],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E12.S3.T1",
           "title": "Alert rules + delivery (email, chat webhook)",
           "estimate_days": 1.5,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E12.S3.T2",
@@ -2054,14 +2054,14 @@
       "zones": [
         "gateway-core"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E13.S1.T1",
           "title": "Close job: gateway cut-off (AI + design), token revocation",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E13.S1.T2",
