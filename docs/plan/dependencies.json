@@ -1109,14 +1109,14 @@
         "E07.S1"
       ],
       "zones": [],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E08.S1.T1",
           "title": "Miro integration per ADR-007: board-per-team reconciler from a template, sharing settings",
           "estimate_days": 2.0,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E08.S1.T2",
@@ -1125,7 +1125,7 @@
           "deps": [
             "E08.S1.T1"
           ],
-          "status": "todo"
+          "status": "done"
         }
       ]
     },

@@ -36,5 +36,5 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [~] **E08.S1.T1** Miro integration per ADR-007: board-per-team reconciler from a template, sharing settings · 2d · deps: —
-- [ ] **E08.S1.T2** Embed the board on the team page · 0.5d · deps: E08.S1.T1
+- [x] **E08.S1.T1** Miro integration per ADR-007: board-per-team reconciler from a template, sharing settings · 2d · deps: —
+- [x] **E08.S1.T2** Embed the board on the team page · 0.5d · deps: E08.S1.T1
