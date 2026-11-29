@@ -1,0 +1,581 @@
+INFO[0000] Creating node 'k3d-pc-e02s3-registry'        
+INFO[0001] Pulling image 'docker.io/library/registry:2' 
+INFO[0004] Successfully created registry 'k3d-pc-e02s3-registry' 
+INFO[0004] Starting node 'k3d-pc-e02s3-registry'        
+INFO[0005] Successfully created registry 'k3d-pc-e02s3-registry' 
+# You can now use the registry like this (example):
+# 1. create a new cluster that uses this registry
+k3d cluster create --registry-use k3d-pc-e02s3-registry:59081
+
+# 2. tag an existing local image to be pushed to the registry
+docker tag nginx:latest k3d-pc-e02s3-registry:59081/mynginx:v0.1
+
+# 3. push that image to the registry
+docker push k3d-pc-e02s3-registry:59081/mynginx:v0.1
+
+# 4. run a pod that uses this image
+kubectl run mynginx --image k3d-pc-e02s3-registry:59081/mynginx:v0.1
+
+INFO[0000] portmapping '127.0.0.1:59082:80' targets the loadbalancer: defaulting to [servers:*:proxy agents:*:proxy] 
+INFO[0000] portmapping '127.0.0.1:59083:443' targets the loadbalancer: defaulting to [servers:*:proxy agents:*:proxy] 
+INFO[0000] Prep: Network                                
+INFO[0000] Created network 'k3d-pc-e02s3'               
+INFO[0000] Created image volume k3d-pc-e02s3-images     
+INFO[0000] Starting new tools node...                   
+INFO[0001] Creating node 'k3d-pc-e02s3-server-0'        
+INFO[0001] Pulling image 'ghcr.io/k3d-io/k3d-tools:5.9.0' 
+INFO[0002] Pulling image 'docker.io/rancher/k3s:v1.35.5-k3s1' 
+INFO[0004] Starting node 'k3d-pc-e02s3-tools'           
+INFO[0012] Creating node 'k3d-pc-e02s3-agent-0'         
+INFO[0012] Creating LoadBalancer 'k3d-pc-e02s3-serverlb' 
+INFO[0013] Pulling image 'ghcr.io/k3d-io/k3d-proxy:5.9.0' 
+INFO[0022] Using the k3d-tools node to gather environment information 
+INFO[0022] HostIP: using network gateway 172.18.0.1 address 
+INFO[0022] Starting cluster 'pc-e02s3'                  
+INFO[0022] Starting servers...                          
+INFO[0022] Starting node 'k3d-pc-e02s3-server-0'        
+INFO[0025] Starting agents...                           
+INFO[0025] Starting node 'k3d-pc-e02s3-agent-0'         
+INFO[0036] Starting helpers...                          
+INFO[0036] Starting node 'k3d-pc-e02s3-serverlb'        
+INFO[0043] Injecting records for hostAliases (incl. host.k3d.internal) and for 4 network members into CoreDNS configmap... 
+INFO[0046] Cluster 'pc-e02s3' created successfully!     
+INFO[0046] You can now use it like this:                
+export KUBECONFIG=$(k3d kubeconfig write pc-e02s3)
+kubectl cluster-info
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  + create
+
+Terraform will perform the following actions:
+
+  # kubernetes_namespace_v1.platform will be created
+  + resource "kubernetes_namespace_v1" "platform" {
+      + id                               = (known after apply)
+      + wait_for_default_service_account = false
+
+      + metadata {
+          + generation       = (known after apply)
+          + labels           = {
+              + "app.kubernetes.io/part-of"   = "pathcreators"
+              + "pathcreators.io/environment" = "local-staging"
+            }
+          + name             = "pathcreators-system"
+          + resource_version = (known after apply)
+          + uid              = (known after apply)
+        }
+    }
+
+  # kubernetes_secret_v1.infra will be created
+  + resource "kubernetes_secret_v1" "infra" {
+      + binary_data_wo                 = (write-only attribute)
+      + data                           = (sensitive value)
+      + data_wo                        = (write-only attribute)
+      + id                             = (known after apply)
+      + type                           = "Opaque"
+      + wait_for_service_account_token = true
+
+      + metadata {
+          + generation       = (known after apply)
+          + labels           = {
+              + "app.kubernetes.io/managed-by" = "terraform"
+              + "app.kubernetes.io/part-of"    = "pathcreators"
+            }
+          + name             = "pathcreators-infra"
+          + namespace        = "pathcreators-system"
+          + resource_version = (known after apply)
+          + uid              = (known after apply)
+        }
+    }
+
+  # module.addons.helm_release.cert_manager will be created
+  + resource "helm_release" "cert_manager" {
+      + atomic                     = false
+      + chart                      = "cert-manager"
+      + cleanup_on_fail            = false
+      + create_namespace           = false
+      + dependency_update          = false
+      + disable_crd_hooks          = false
+      + disable_openapi_validation = false
+      + disable_webhooks           = false
+      + force_update               = false
+      + id                         = (known after apply)
+      + lint                       = false
+      + max_history                = 0
+      + metadata                   = (known after apply)
+      + name                       = "cert-manager"
+      + namespace                  = "cert-manager"
+      + pass_credentials           = false
+      + recreate_pods              = false
+      + render_subchart_notes      = true
+      + replace                    = false
+      + repository                 = "https://charts.jetstack.io"
+      + reset_values               = false
+      + reuse_values               = false
+      + set_wo                     = (write-only attribute)
+      + skip_crds                  = false
+      + status                     = "deployed"
+      + take_ownership             = false
+      + timeout                    = 600
+      + upgrade_install            = false
+      + values                     = [
+          + <<-EOT
+                "cainjector":
+                  "nodeSelector":
+                    "pathcreators.io/pool": "system"
+                "crds":
+                  "enabled": true
+                "extraArgs": []
+                "nodeSelector":
+                  "pathcreators.io/pool": "system"
+                "startupapicheck":
+                  "nodeSelector":
+                    "pathcreators.io/pool": "system"
+                "webhook":
+                  "nodeSelector":
+                    "pathcreators.io/pool": "system"
+            EOT,
+        ]
+      + verify                     = false
+      + version                    = "v1.21.3"
+      + wait                       = true
+      + wait_for_jobs              = false
+    }
+
+  # module.addons.helm_release.cluster_issuers will be created
+  + resource "helm_release" "cluster_issuers" {
+      + atomic                     = false
+      + chart                      = "../../modules/cluster-addons/charts/cluster-issuers"
+      + cleanup_on_fail            = false
+      + create_namespace           = false
+      + dependency_update          = false
+      + disable_crd_hooks          = false
+      + disable_openapi_validation = false
+      + disable_webhooks           = false
+      + force_update               = false
+      + id                         = (known after apply)
+      + lint                       = false
+      + max_history                = 0
+      + metadata                   = (known after apply)
+      + name                       = "pathcreators-cluster-issuers"
+      + namespace                  = "cert-manager"
+      + pass_credentials           = false
+      + recreate_pods              = false
+      + render_subchart_notes      = true
+      + replace                    = false
+      + reset_values               = false
+      + reuse_values               = false
+      + set_wo                     = (write-only attribute)
+      + skip_crds                  = false
+      + status                     = "deployed"
+      + take_ownership             = false
+      + timeout                    = 300
+      + upgrade_install            = false
+      + values                     = [
+          + <<-EOT
+                "letsencrypt":
+                  "email": ""
+                  "name": "letsencrypt"
+                  "server": "https://acme-v02.api.letsencrypt.org/directory"
+                  "tokenSecretKey": "access-token"
+                  "tokenSecretName": "digitalocean-dns"
+                "localCA":
+                  "commonName": "PathCreators local-staging CA"
+                  "name": "pathcreators-local-ca"
+                  "secretName": "pathcreators-local-ca"
+                "mode": "local-ca"
+            EOT,
+        ]
+      + verify                     = false
+      + version                    = "0.1.0"
+      + wait                       = true
+      + wait_for_jobs              = false
+    }
+
+  # module.addons.helm_release.envoy_gateway will be created
+  + resource "helm_release" "envoy_gateway" {
+      + atomic                     = false
+      + chart                      = "gateway-helm"
+      + cleanup_on_fail            = false
+      + create_namespace           = false
+      + dependency_update          = false
+      + disable_crd_hooks          = false
+      + disable_openapi_validation = false
+      + disable_webhooks           = false
+      + force_update               = false
+      + id                         = (known after apply)
+      + lint                       = false
+      + max_history                = 0
+      + metadata                   = (known after apply)
+      + name                       = "envoy-gateway"
+      + namespace                  = "envoy-gateway-system"
+      + pass_credentials           = false
+      + recreate_pods              = false
+      + render_subchart_notes      = true
+      + replace                    = false
+      + repository                 = "oci://docker.io/envoyproxy"
+      + reset_values               = false
+      + reuse_values               = false
+      + set_wo                     = (write-only attribute)
+      + skip_crds                  = false
+      + status                     = "deployed"
+      + take_ownership             = false
+      + timeout                    = 600
+      + upgrade_install            = false
+      + values                     = [
+          + <<-EOT
+                "certgen":
+                  "job":
+                    "nodeSelector":
+                      "pathcreators.io/pool": "system"
+                "deployment":
+                  "pod":
+                    "nodeSelector":
+                      "pathcreators.io/pool": "system"
+            EOT,
+        ]
+      + verify                     = false
+      + version                    = "v1.9.4"
+      + wait                       = true
+      + wait_for_jobs              = false
+    }
+
+  # module.addons.helm_release.metrics_server will be created
+  + resource "helm_release" "metrics_server" {
+      + atomic                     = false
+      + chart                      = "metrics-server"
+      + cleanup_on_fail            = false
+      + create_namespace           = false
+      + dependency_update          = false
+      + disable_crd_hooks          = false
+      + disable_openapi_validation = false
+      + disable_webhooks           = false
+      + force_update               = false
+      + id                         = (known after apply)
+      + lint                       = false
+      + max_history                = 0
+      + metadata                   = (known after apply)
+      + name                       = "metrics-server"
+      + namespace                  = "kube-system"
+      + pass_credentials           = false
+      + recreate_pods              = false
+      + render_subchart_notes      = true
+      + replace                    = false
+      + repository                 = "https://kubernetes-sigs.github.io/metrics-server/"
+      + reset_values               = false
+      + reuse_values               = false
+      + set_wo                     = (write-only attribute)
+      + skip_crds                  = false
+      + status                     = "deployed"
+      + take_ownership             = false
+      + timeout                    = 300
+      + upgrade_install            = false
+      + values                     = [
+          + <<-EOT
+                "args":
+                - "--kubelet-insecure-tls"
+                "nodeSelector":
+                  "pathcreators.io/pool": "system"
+            EOT,
+        ]
+      + verify                     = false
+      + version                    = "3.14.0"
+      + wait                       = true
+      + wait_for_jobs              = false
+    }
+
+  # module.addons.helm_release.platform_gateway will be created
+  + resource "helm_release" "platform_gateway" {
+      + atomic                     = false
+      + chart                      = "../../modules/cluster-addons/charts/platform-gateway"
+      + cleanup_on_fail            = false
+      + create_namespace           = false
+      + dependency_update          = false
+      + disable_crd_hooks          = false
+      + disable_openapi_validation = false
+      + disable_webhooks           = false
+      + force_update               = false
+      + id                         = (known after apply)
+      + lint                       = false
+      + max_history                = 0
+      + metadata                   = (known after apply)
+      + name                       = "pathcreators-platform-gateway"
+      + namespace                  = "pathcreators-gateway"
+      + pass_credentials           = false
+      + recreate_pods              = false
+      + render_subchart_notes      = true
+      + replace                    = false
+      + reset_values               = false
+      + reuse_values               = false
+      + set_wo                     = (write-only attribute)
+      + skip_crds                  = false
+      + status                     = "deployed"
+      + take_ownership             = false
+      + timeout                    = 600
+      + upgrade_install            = false
+      + values                     = [
+          + <<-EOT
+                "clusterIssuer": "pathcreators-local-ca"
+                "domain": "e02s3.pathcreators.localtest.me"
+                "environment": "local-staging"
+                "gatewayName": "pathcreators"
+                "httpsRedirectPort": 59083
+                "nodeSelector":
+                  "pathcreators.io/pool": "system"
+                "proxyNamespace": "envoy-gateway-system"
+                "proxyProtocol": false
+                "replicas": 1
+                "serviceAnnotations": {}
+                "serviceName": "pathcreators-gateway"
+                "sourceCIDRs":
+                - "10.0.0.0/8"
+                - "172.16.0.0/12"
+                - "192.168.0.0/16"
+            EOT,
+        ]
+      + verify                     = false
+      + version                    = "0.1.0"
+      + wait                       = true
+      + wait_for_jobs              = false
+    }
+
+  # module.addons.kubernetes_namespace_v1.cert_manager will be created
+  + resource "kubernetes_namespace_v1" "cert_manager" {
+      + id                               = (known after apply)
+      + wait_for_default_service_account = false
+
+      + metadata {
+          + generation       = (known after apply)
+          + labels           = {
+              + "app.kubernetes.io/managed-by" = "terraform"
+              + "app.kubernetes.io/part-of"    = "pathcreators"
+              + "pathcreators.io/environment"  = "local-staging"
+            }
+          + name             = "cert-manager"
+          + resource_version = (known after apply)
+          + uid              = (known after apply)
+        }
+    }
+
+  # module.addons.kubernetes_namespace_v1.envoy_gateway will be created
+  + resource "kubernetes_namespace_v1" "envoy_gateway" {
+      + id                               = (known after apply)
+      + wait_for_default_service_account = false
+
+      + metadata {
+          + generation       = (known after apply)
+          + labels           = {
+              + "app.kubernetes.io/managed-by" = "terraform"
+              + "app.kubernetes.io/part-of"    = "pathcreators"
+              + "pathcreators.io/environment"  = "local-staging"
+            }
+          + name             = "envoy-gateway-system"
+          + resource_version = (known after apply)
+          + uid              = (known after apply)
+        }
+    }
+
+  # module.addons.kubernetes_namespace_v1.gateway will be created
+  + resource "kubernetes_namespace_v1" "gateway" {
+      + id                               = (known after apply)
+      + wait_for_default_service_account = false
+
+      + metadata {
+          + generation       = (known after apply)
+          + labels           = {
+              + "app.kubernetes.io/managed-by" = "terraform"
+              + "app.kubernetes.io/part-of"    = "pathcreators"
+              + "pathcreators.io/environment"  = "local-staging"
+            }
+          + name             = "pathcreators-gateway"
+          + resource_version = (known after apply)
+          + uid              = (known after apply)
+        }
+    }
+
+  # module.data.helm_release.data will be created
+  + resource "helm_release" "data" {
+      + atomic                     = false
+      + chart                      = "../../modules/local-data/chart"
+      + cleanup_on_fail            = false
+      + create_namespace           = false
+      + dependency_update          = false
+      + disable_crd_hooks          = false
+      + disable_openapi_validation = false
+      + disable_webhooks           = false
+      + force_update               = false
+      + id                         = (known after apply)
+      + lint                       = false
+      + max_history                = 0
+      + metadata                   = (known after apply)
+      + name                       = "pathcreators-local-data"
+      + namespace                  = "pathcreators-system"
+      + pass_credentials           = false
+      + recreate_pods              = false
+      + render_subchart_notes      = true
+      + replace                    = false
+      + reset_values               = false
+      + reuse_values               = false
+      + set_sensitive              = [
+          + {
+              + name  = "postgres.password"
+              + value = (sensitive value)
+            },
+          + {
+              + name  = "redis.password"
+              + value = (sensitive value)
+            },
+        ]
+      + set_wo                     = (write-only attribute)
+      + skip_crds                  = false
+      + status                     = "deployed"
+      + take_ownership             = false
+      + timeout                    = 300
+      + upgrade_install            = false
+      + values                     = [
+          + <<-EOT
+                "nodeSelector":
+                  "pathcreators.io/pool": "system"
+                "postgres":
+                  "database": "pathcreators"
+                  "image": "postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d"
+                  "storage": "2Gi"
+                  "user": "pathcreators"
+                "redis":
+                  "image": "redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe"
+            EOT,
+        ]
+      + verify                     = false
+      + version                    = "0.1.0"
+      + wait                       = true
+      + wait_for_jobs              = false
+    }
+
+  # module.data.random_password.postgres will be created
+  + resource "random_password" "postgres" {
+      + bcrypt_hash = (sensitive value)
+      + id          = (known after apply)
+      + length      = 32
+      + lower       = true
+      + min_lower   = 0
+      + min_numeric = 0
+      + min_special = 0
+      + min_upper   = 0
+      + number      = true
+      + numeric     = true
+      + result      = (sensitive value)
+      + special     = false
+      + upper       = true
+    }
+
+  # module.data.random_password.redis will be created
+  + resource "random_password" "redis" {
+      + bcrypt_hash = (sensitive value)
+      + id          = (known after apply)
+      + length      = 32
+      + lower       = true
+      + min_lower   = 0
+      + min_numeric = 0
+      + min_special = 0
+      + min_upper   = 0
+      + number      = true
+      + numeric     = true
+      + result      = (sensitive value)
+      + special     = false
+      + upper       = true
+    }
+
+Plan: 13 to add, 0 to change, 0 to destroy.
+
+Changes to Outputs:
+  + cluster_issuer   = "pathcreators-local-ca"
+  + gateway          = {
+      + listeners = {
+          + apex     = "https-apex"
+          + apps     = "https-apps"
+          + services = "https-services"
+        }
+      + name      = "pathcreators"
+      + namespace = "pathcreators-gateway"
+    }
+  + namespace        = "pathcreators-system"
+  + postgres_service = {
+      + database  = "pathcreators"
+      + name      = "pathcreators-postgres"
+      + namespace = "pathcreators-system"
+      + user      = "pathcreators"
+    }
+module.addons.kubernetes_namespace_v1.cert_manager: Creating...
+module.addons.kubernetes_namespace_v1.gateway: Creating...
+kubernetes_namespace_v1.platform: Creating...
+module.addons.kubernetes_namespace_v1.envoy_gateway: Creating...
+module.data.random_password.postgres: Creating...
+module.data.random_password.redis: Creating...
+module.addons.kubernetes_namespace_v1.gateway: Creation complete after 0s [id=pathcreators-gateway]
+module.addons.kubernetes_namespace_v1.cert_manager: Creation complete after 0s [id=cert-manager]
+module.addons.kubernetes_namespace_v1.envoy_gateway: Creation complete after 0s [id=envoy-gateway-system]
+kubernetes_namespace_v1.platform: Creation complete after 0s [id=pathcreators-system]
+module.data.random_password.postgres: Creation complete after 0s [id=none]
+module.data.random_password.redis: Creation complete after 0s [id=none]
+module.addons.helm_release.metrics_server: Creating...
+module.addons.helm_release.envoy_gateway: Creating...
+module.data.helm_release.data: Creating...
+module.addons.helm_release.cert_manager: Creating...
+module.addons.helm_release.metrics_server: Still creating... [00m10s elapsed]
+module.addons.helm_release.envoy_gateway: Still creating... [00m10s elapsed]
+module.data.helm_release.data: Still creating... [00m10s elapsed]
+module.addons.helm_release.cert_manager: Still creating... [00m10s elapsed]
+module.addons.helm_release.metrics_server: Still creating... [00m20s elapsed]
+module.addons.helm_release.envoy_gateway: Still creating... [00m20s elapsed]
+module.data.helm_release.data: Still creating... [00m20s elapsed]
+module.addons.helm_release.cert_manager: Still creating... [00m20s elapsed]
+module.addons.helm_release.metrics_server: Still creating... [00m30s elapsed]
+module.addons.helm_release.envoy_gateway: Still creating... [00m30s elapsed]
+module.data.helm_release.data: Still creating... [00m30s elapsed]
+module.addons.helm_release.cert_manager: Still creating... [00m30s elapsed]
+module.addons.helm_release.metrics_server: Creation complete after 34s [id=metrics-server]
+module.addons.helm_release.envoy_gateway: Creation complete after 35s [id=envoy-gateway]
+module.data.helm_release.data: Still creating... [00m40s elapsed]
+module.addons.helm_release.cert_manager: Still creating... [00m40s elapsed]
+module.addons.helm_release.cert_manager: Creation complete after 42s [id=cert-manager]
+module.addons.helm_release.cluster_issuers: Creating...
+module.addons.helm_release.cluster_issuers: Creation complete after 0s [id=pathcreators-cluster-issuers]
+module.addons.helm_release.platform_gateway: Creating...
+module.addons.helm_release.platform_gateway: Creation complete after 0s [id=pathcreators-platform-gateway]
+module.data.helm_release.data: Creation complete after 42s [id=pathcreators-local-data]
+kubernetes_secret_v1.infra: Creating...
+kubernetes_secret_v1.infra: Creation complete after 0s [id=pathcreators-system/pathcreators-infra]
+
+Apply complete! Resources: 13 added, 0 changed, 0 destroyed.
+
+Outputs:
+
+cluster_issuer = "pathcreators-local-ca"
+gateway = {
+  "listeners" = {
+    "apex" = "https-apex"
+    "apps" = "https-apps"
+    "services" = "https-services"
+  }
+  "name" = "pathcreators"
+  "namespace" = "pathcreators-gateway"
+}
+namespace = "pathcreators-system"
+postgres_service = {
+  "database" = "pathcreators"
+  "name" = "pathcreators-postgres"
+  "namespace" = "pathcreators-system"
+  "user" = "pathcreators"
+}
+k8s-secrets: target context k3d-pc-e02s3, namespace pathcreators-system.
+k8s-secrets: pathcreators-app: 3 keys: builder_token_pepper, credentials_master_key, session_secret
+k8s-secrets: not set (skipped): github_app_id, github_app_private_key, github_webhook_secret, magic_link_secret, miro_access_token, mobbin_api_key, smtp_password
+k8s-secrets: applied to namespace pathcreators-system.
+
+Local staging is up.
+  export KUBECONFIG=/home/pc/pc/.run/k3d-pc-e02s3.kubeconfig
+  Deploy the app: just deploy-local-staging   then open https://e02s3.pathcreators.localtest.me:59083
+Waiting for 1 pods to be ready...
+partitioned roll out complete: 1 new pods have been updated...
+command terminated with exit code 2

@@ -1,0 +1,12 @@
+# The backend's rules (so the client layer and the fake can move there in E07.S2), plus what
+# a spike's scripts and tests need: printing, running git, asserts and generated test tokens.
+extend = "../../backend/pyproject.toml"
+src = ["."]
+
+[lint.per-file-ignores]
+# Demo scripts print wide tables and drive the demo step by step (blocking calls on purpose).
+"scripts/**" = ["T20", "S603", "S607", "E501", "ASYNC210", "ASYNC212", "ASYNC251"]
+"cost/**" = ["T20", "E501"]
+"sample-app/**" = ["T20", "S104", "E501"]
+"fakegithub/gitstore.py" = ["S603", "S607"]
+"tests/**" = ["S101", "S105", "S106", "S603", "S607", "S108"]

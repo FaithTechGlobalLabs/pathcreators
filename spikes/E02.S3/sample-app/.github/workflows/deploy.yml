@@ -1,0 +1,30 @@
+# Push to main -> build -> deploy into the team's namespace (GIT-07).
+# PathCreators sets the PC_* secrets when it creates the repo; nobody commits credentials (GIT-08).
+name: deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Log in to the registry
+        run: echo "$PC_REGISTRY_TOKEN" | docker login "${PC_REGISTRY%%/*}" -u pathcreators --password-stdin
+        env:
+          PC_REGISTRY: ${{ secrets.PC_REGISTRY }}
+          PC_REGISTRY_TOKEN: ${{ secrets.PC_REGISTRY_TOKEN }}
+      - name: Build and deploy
+        run: deploy/deploy.sh
+        env:
+          PC_KUBECONFIG: ${{ secrets.PC_KUBECONFIG }}
+          PC_REGISTRY: ${{ secrets.PC_REGISTRY }}
+          PC_REGISTRY_PULL: ${{ secrets.PC_REGISTRY_PULL }}
+          PC_TEAM: ${{ secrets.PC_TEAM }}

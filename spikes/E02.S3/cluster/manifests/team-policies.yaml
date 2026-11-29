@@ -1,0 +1,77 @@
+# Cluster-side rules for every team namespace (label pathcreators.io/kind=team). Team members
+# control their repo, its workflow and its manifests, so anything that matters is enforced
+# here, not in the template. Pod Security "restricted" is set on each namespace by label.
+#
+# Team workloads must run on the tainted teams node pool, never next to the platform.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: pathcreators-team-placement
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector: { matchLabels: { pathcreators.io/kind: team } }
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+      - apiGroups: [apps]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [deployments, statefulsets, replicasets, daemonsets]
+  variables:
+    - name: podSpec
+      expression: "object.kind == 'Pod' ? object.spec : object.spec.template.spec"
+  validations:
+    - expression: >-
+        has(variables.podSpec.nodeSelector) &&
+        'pathcreators.io/pool' in variables.podSpec.nodeSelector &&
+        variables.podSpec.nodeSelector['pathcreators.io/pool'] == 'teams'
+      message: >-
+        Team apps run on the teams node pool. Keep "nodeSelector: pathcreators.io/pool: teams"
+        and its toleration from the starter template's deploy/k8s/app.yaml.
+      reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: pathcreators-team-placement
+spec:
+  policyName: pathcreators-team-placement
+  validationActions: [Deny]
+---
+# No Service may become a way out of the namespace:
+# - type ExternalName makes the shared Envoy (which may reach every namespace) proxy the
+#   team's public URL to any name the team picks, e.g. a platform service;
+# - spec.externalIPs lets a Service capture traffic for arbitrary addresses cluster-wide
+#   (CVE-2020-8554).
+# The team owns Service "web", so this has to be refused at admission.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: pathcreators-team-services
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector: { matchLabels: { pathcreators.io/kind: team } }
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [services]
+  validations:
+    - expression: "!has(object.spec.type) || object.spec.type != 'ExternalName'"
+      message: "Services of type ExternalName are not allowed in team namespaces."
+      reason: Forbidden
+    - expression: "!has(object.spec.externalIPs) || size(object.spec.externalIPs) == 0"
+      message: "Services with externalIPs are not allowed in team namespaces."
+      reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: pathcreators-team-services
+spec:
+  policyName: pathcreators-team-services
+  validationActions: [Deny]

@@ -1,0 +1,38 @@
+GitHub App GitHubAppSettings(app_id=697607, org='faithtech-sandbox', api_url='http://127.0.0.1:59090/api/v3', template='pathcreators-template')
+secrets read from files: github_app_id, github_app_private_key, github_webhook_secret
+
+== lumen: repo faithtech-sandbox/bn1-lumen-1e54832e5b
+   usernames (INT-02):
+     alice-lumen            valid, id 1006
+     ben-lumen              valid, id 1007
+     no-such-builder-zz     NOT FOUND (blocks the intake step)
+   repo created=True private=True from template; head 0ff12744c7fa 'Initial commit'
+   re-run is idempotent: created=False, same id=True
+   Actions secrets set (sealed-box encrypted): PC_KUBECONFIG, PC_REGISTRY, PC_REGISTRY_PULL, PC_TEAM
+   invite alice-lumen    -> invited (invitation 1011); status pending
+   invite ben-lumen      -> invited (invitation 1012); status pending
+   webhook member.accepted  alice-lumen    id 1006 role write (delivery 32a9a9db…, HMAC-SHA256 verified)
+   webhook member.accepted  ben-lumen      id 1007 role write (delivery 5bedea9e…, HMAC-SHA256 verified)
+   status alice-lumen    -> accepted
+   status ben-lumen      -> accepted
+   alice-lumen pushed 27593658b917 to main as themself (write access works)
+   chloe-orbit (other team) cannot clone it: private repo, not a collaborator (GIT-06)
+
+== orbit: repo faithtech-sandbox/bn1-orbit-72c0b7c0cf
+   usernames (INT-02):
+     chloe-orbit            valid, id 1008
+     dan-orbit              valid, id 1009
+     no-such-builder-zz     NOT FOUND (blocks the intake step)
+   repo created=True private=True from template; head 601a08b173af 'Initial commit'
+   re-run is idempotent: created=False, same id=True
+   Actions secrets set (sealed-box encrypted): PC_KUBECONFIG, PC_REGISTRY, PC_REGISTRY_PULL, PC_TEAM
+   invite chloe-orbit    -> invited (invitation 1014); status pending
+   invite dan-orbit      -> invited (invitation 1015); status pending
+   webhook member.accepted  chloe-orbit    id 1008 role write (delivery 027f38c9…, HMAC-SHA256 verified)
+   webhook member.accepted  dan-orbit      id 1009 role write (delivery 45df914f…, HMAC-SHA256 verified)
+   status chloe-orbit    -> accepted
+   status dan-orbit      -> accepted
+   chloe-orbit pushed 9f949efa51a9 to main as themself (write access works)
+   alice-lumen (other team) cannot clone it: private repo, not a collaborator (GIT-06)
+
+fake GitHub delivered 4 webhooks; receiver answered: [202]

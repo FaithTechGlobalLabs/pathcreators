@@ -1,0 +1,214 @@
+# One team's namespace, as the orchestrator provisions it (PROV-01a). Rendered by
+# provision-team.sh with envsubst: ${NS} ${TEAM} ${EVENT} ${TEAM_KEY} ${TEAM_DB} ${HOST}
+# ${GATEWAY_NAME} ${GATEWAY_SECTION}
+# (the event's ListenerSet and its listener, from provision-event.sh).
+# In E07 this becomes the team-namespace Helm chart. Sizes are configuration (NFR-07).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ${NS}
+  labels:
+    app.kubernetes.io/part-of: pathcreators
+    pathcreators.io/kind: team
+    pathcreators.io/event: ${EVENT}
+    pathcreators.io/team: ${TEAM}
+    pathcreators.io/team-key: ${TEAM_KEY}
+    # The shared Gateway's apps listeners accept routes only from namespaces with this label.
+    pathcreators.io/team-routes: allowed
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+  annotations:
+    # The team's database, for the size job. Read from here (the platform's mapping), never
+    # from anything the team can influence.
+    pathcreators.io/db: ${TEAM_DB}
+---
+# Fixed small limits per namespace (D-07). No LoadBalancer or NodePort Services: the only way
+# in is the shared Gateway. No volumes: state lives in the team database.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: team
+  namespace: ${NS}
+spec:
+  hard:
+    requests.cpu: 500m
+    requests.memory: 512Mi
+    limits.cpu: "2"
+    limits.memory: 1Gi
+    pods: "4"
+    services: "2"
+    services.loadbalancers: "0"
+    services.nodeports: "0"
+    persistentvolumeclaims: "0"
+    configmaps: "10"
+    secrets: "6"
+    count/deployments.apps: "2"
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: team
+  namespace: ${NS}
+spec:
+  limits:
+    - type: Container
+      defaultRequest: { cpu: 50m, memory: 128Mi }
+      default: { cpu: 500m, memory: 256Mi }
+      max: { cpu: "1", memory: 512Mi }
+---
+# Network isolation (HOST-03): deny everything, then allow only what a team app needs.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: ${NS}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-from-gateway
+  namespace: ${NS}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: envoy-gateway-system } }
+          podSelector: { matchLabels: { pathcreators.io/role: gateway-proxy } }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-same-namespace
+  namespace: ${NS}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress: [{ from: [{ podSelector: {} }] }]
+  egress: [{ to: [{ podSelector: {} }] }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+  namespace: ${NS}
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports: [{ protocol: UDP, port: 53 }, { protocol: TCP, port: 53 }]
+---
+# The team's own database server. On DigitalOcean: an ipBlock with the teams DB's private
+# address and port 25060 instead of the in-cluster stand-in.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-teams-db
+  namespace: ${NS}
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: pathcreators-teams-db } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: teams-postgres } }
+      ports: [{ protocol: TCP, port: 5432 }]
+---
+# Public internet on HTTP(S), so apps can call APIs. Never private ranges: no other team, no
+# platform service, no node (kubelet), no VPC, no cloud metadata endpoint (169.254.169.254),
+# no Kubernetes API (the API Service and the nodes are in these ranges). On DigitalOcean also
+# add the cluster API endpoint's public address (a Terraform output) as a /32 to "except".
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-internet-https
+  namespace: ${NS}
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16]
+      ports: [{ protocol: TCP, port: 443 }, { protocol: TCP, port: 80 }]
+---
+# Pods get no Kubernetes API token unless they ask: the namespace's default ServiceAccount
+# does not mount one.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: default
+  namespace: ${NS}
+automountServiceAccountToken: false
+---
+# The deploy identity (HOST-04): what the team's GitHub Actions workflow uses. RBAC is the
+# boundary: the credential works only in this namespace. Within it, a team member with push
+# access can make the workflow print the credential, and a Deployment it creates can mount
+# the namespace's Secrets (the team's own DB credentials). That is the team's own data; the
+# credential can still not change routes, quotas, network policies or RBAC, exec, or touch any
+# other namespace.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: deploy
+  namespace: ${NS}
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: deploy
+  namespace: ${NS}
+rules:
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [apps]
+    resources: [deployments/scale]
+    verbs: [get, update, patch]
+  - apiGroups: [apps]
+    resources: [replicasets]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [services, configmaps]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch, delete]
+  - apiGroups: [""]
+    resources: [pods/log, events]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: deploy
+  namespace: ${NS}
+subjects:
+  - { kind: ServiceAccount, name: deploy, namespace: ${NS} }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: deploy }
+---
+# The team's public URL (HOST-02). Owned by PathCreators, not the team: the hostname is fixed
+# here, so a team cannot claim another team's (or the platform's) hostname.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: web
+  namespace: ${NS}
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: ListenerSet
+      namespace: pathcreators-gateway
+      name: ${GATEWAY_NAME}
+      sectionName: ${GATEWAY_SECTION}
+  hostnames: ["${HOST}"]
+  rules:
+    - backendRefs: [{ name: web, port: 80 }]

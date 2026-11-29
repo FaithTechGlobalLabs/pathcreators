@@ -1,0 +1,99 @@
+
+== Namespace template (HOST-01, HOST-03)
+  PASS  team-bn1-lumen-1e54832e5b: ResourceQuota, LimitRange, default-deny NetworkPolicy present
+  PASS  team-bn1-lumen-1e54832e5b: labelled for team routes, event, team; Pod Security 'restricted'
+  PASS  team-bn1-orbit-72c0b7c0cf: ResourceQuota, LimitRange, default-deny NetworkPolicy present
+  PASS  team-bn1-orbit-72c0b7c0cf: labelled for team routes, event, team; Pod Security 'restricted'
+  PASS  names do not collide: bn1 + x-lumen -> team-bn1-x-lumen-639613b5c2, bn1-x + lumen -> team-bn1-x-lumen-24b5d0fccd
+  PASS  lumen's pod runs on the teams pool (k3d-pc-e02s3-agent-0)
+
+== Deploy identity: namespace-scoped RBAC (HOST-04)
+  PASS  deploy SA reads its own Deployment
+  PASS  deploy SA may patch Deployments in its namespace
+  PASS  deploy SA cannot list pods in team orbit  [Forbidden]
+  PASS  deploy SA cannot create a Deployment in team orbit  [forbidden]
+  PASS  deploy SA cannot read the platform namespace  [Forbidden]
+  PASS  deploy SA cannot list namespaces  [Forbidden]
+  PASS  deploy SA cannot read Secrets through the API  [Forbidden]
+  PASS  deploy SA cannot exec into pods  [forbidden]
+  PASS  deploy SA cannot delete the ResourceQuota  [Forbidden]
+  PASS  deploy SA cannot delete a NetworkPolicy  [Forbidden]
+  PASS  deploy SA cannot grant itself more (RoleBinding to admin)  [forbidden]
+  PASS  deploy SA cannot create a Role  [Forbidden]
+  PASS  deploy SA cannot create RoleBindings  [can-i create rolebindings.rbac.authorization.k8s.io: no]
+  PASS  deploy SA cannot escalate Roles  [can-i escalate roles.rbac.authorization.k8s.io: no]
+  PASS  deploy SA cannot bind ClusterRoles  [can-i bind clusterroles.rbac.authorization.k8s.io: no]
+  PASS  deploy SA cannot impersonate  [can-i impersonate serviceaccounts: no]
+  PASS  deploy SA cannot request ServiceAccount tokens  [can-i create serviceaccounts --subresource=token: no]
+  PASS  deploy SA cannot claim team orbit's hostname with its own HTTPRoute  [Forbidden]
+  PASS  as documented: the deploy SA can create a Deployment mounting its own namespace's DB Secret
+  PASS  no API token in team pods (default and deploy SAs: automountServiceAccountToken=false; pod volumes: team-db-ca)
+
+== Services cannot lead out of the namespace (admission policy)
+  PASS  deploy SA cannot create an ExternalName Service  [ExternalName are not allowed]
+  PASS  deploy SA cannot turn Service web into an ExternalName  [ExternalName are not allowed]
+  PASS  deploy SA cannot create a Service with externalIPs  [externalIPs are not allowed]
+  PASS  not even cluster-admin can add an ExternalName Service to a team namespace  [ExternalName are not allowed]
+  INFO  Envoy Gateway did not serve the ExternalName target (ResolvedRefs False/UnsupportedValue; response: ). The policy blocks it either way.
+
+== Quota and limits (D-07)
+  PASS  no LoadBalancer Service (only way in is the Gateway)  [exceeded quota]
+  PASS  no NodePort Service  [exceeded quota]
+  PASS  workload off the teams pool is refused (admission policy)  [teams node pool]
+  PASS  a 2Gi container is refused by the LimitRange  [max 512Mi]
+  PASS  a third Deployment exceeds count/deployments.apps=2  [exceeded quota]
+  PASS  scaling to 8 replicas stops at the pod quota (4 pods)
+  PASS  a privileged pod is flagged by Pod Security 'restricted' (pods are refused)
+
+== Network isolation (HOST-03)
+  PASS  lumen cannot reach orbit's Service  [Refused]
+  PASS  lumen cannot reach orbit's pod directly (10.42.1.3:8080)  [Refused]
+  PASS  orbit cannot reach lumen's pod directly (10.42.1.4:8080)  [Refused]
+  PASS  lumen cannot reach the platform Postgres  [Refused]
+  PASS  lumen cannot reach the platform Redis  [Refused]
+  PASS  lumen cannot reach the Kubernetes API Service  [Refused]
+  PASS  lumen cannot reach the API server on the node (172.18.0.3:6443)  [Refused]
+  PASS  lumen cannot reach the kubelet on its own node (172.18.0.4:10250)  [Refused]
+  PASS  lumen cannot reach the cloud metadata address (169.254.169.254:80)  [Refused]
+  PASS  lumen reaches the teams database server
+  PASS  control: orbit reaches its own Service (so 'refused' above is the policy)
+  PASS  a pod outside team namespaces cannot reach the teams database  [Refused]
+  PASS  control: without team policies the node's API server and kubelet answer (so the refusals above are the policy)
+
+== Per-team database (DATA-01, DATA-02, DATA-03)
+  PASS  lumen's app connects to its own database with the injected Secret
+  PASS  the connection is TLS with certificate and hostname verified (sslmode=verify-full): [True, 'TLSv1.3']
+  PASS  plain-text connections are refused by the server  [no encryption]
+  PASS  verify-full checks the hostname (connecting by IP fails)  [certificate verify failed]
+  PASS  lumen's credentials cannot open orbit's database  [permission denied for database]
+  PASS  lumen's credentials cannot open the maintenance database  [permission denied for database]
+  PASS  connection limit: a 6th concurrent connection is refused  [too many connections for role]
+  PASS  the platform admin owns t_bn1_lumen_1e54832e5b, not the team role
+  size check, lumen's limit set just below its size (23623 KB):
+        namespace        database                  size_kb   limit_kb   used  state
+        team-bn1-lumen-1e54832e5b t_bn1_lumen_1e54832e5b      23623      21504   109%  read-only
+        team-bn1-orbit-72c0b7c0cf t_bn1_orbit_72c0b7c0cf       7591     102400     7%  ok
+  PASS  over the limit, writes fail with a clear error  [cannot execute INSERT in a read-only transaction]
+  PASS  over the limit, reads still work
+  PASS  the team cannot lift the read-only setting (it does not own the database)  [must be owner of database]
+  INFO  a team can still switch read-only off inside its own session (bypassed): hence the hard stop at 120 %
+        team-bn1-lumen-1e54832e5b t_bn1_lumen_1e54832e5b      23623      17408   135%  stopped
+  PASS  far over the limit, the role is stopped (connection limit 0)  [too many connections for role]
+  recovery without raising the limit: cleanup window, the team deletes, the platform compacts
+        team-bn1-lumen-1e54832e5b: cleanup window open until 23:05:02Z; t_bn1_lumen_1e54832e5b accepts writes
+  PASS  in the cleanup window the team can delete its data
+        team-bn1-lumen-1e54832e5b: compacted t_bn1_lumen_1e54832e5b from 23623 KB to 7607 KB
+        namespace        database                  size_kb   limit_kb   used  state
+        team-bn1-lumen-1e54832e5b t_bn1_lumen_1e54832e5b       7607      17408    43%  ok
+  PASS  after compaction the database is under 80 % of the same limit and unlocked
+  PASS  lumen reads and writes again
+
+== Wildcard TLS route via the shared Gateway (HOST-02)
+  PASS  https://lumen.bn1.apps.e02s3.pathcreators.localtest.me:59083/ serves lumen, reading its own DB (certificate verified)
+  PASS  https://orbit.bn1.apps.e02s3.pathcreators.localtest.me:59083/ serves orbit, reading its own DB
+  PASS  visit counter persists in the DB (3 -> 4)
+  PASS  certificate: DNS:*.bn1.apps.e02s3.pathcreators.localtest.me, issuer=CN = PathCreators local-staging CA
+  PASS  plain HTTP redirects to HTTPS (301 https://lumen.bn1.apps.e02s3.pathcreators.localtest.me:59083/)
+  PASS  a route from an unlabelled namespace is refused by the apps listener (False/NotAllowedByListeners)
+
+71 passed, 0 failed

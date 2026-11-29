@@ -1,0 +1,589 @@
+"""The fake GitHub as a FastAPI app.
+
+REST under /api/v3, git under /{owner}/{repo}.git, test controls under /_fake.
+"""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import secrets
+import threading
+import time
+from pathlib import Path
+from typing import Any
+
+import jwt
+from fastapi import BackgroundTasks, FastAPI, Request, Response
+from fastapi.responses import JSONResponse
+from nacl.public import SealedBox
+
+from fakegithub.gitstore import GitStore
+from fakegithub.hooks import WebhookSender
+from fakegithub.shapes import Shapes, error_body
+from fakegithub.state import App, FakeError, FakeGitHubState, Fault, Token, User, iso, now
+
+LEVEL = {"read": 1, "write": 2, "admin": 3}
+JWT_MAX_LIFETIME = 600  # GitHub: "no more than 10 minutes into the future"
+CLOCK_LEEWAY = 60
+
+
+class Principal:
+    def __init__(
+        self, kind: str, *, token: Token | None = None, user: User | None = None, raw: str = ""
+    ) -> None:
+        self.kind = kind  # "app" | "installation" | "user" | "anonymous"
+        self.token = token
+        self.user = user
+        self.raw = raw
+
+
+def create_app(state: FakeGitHubState, store: GitStore, root_url: str) -> FastAPI:
+    app = FastAPI(title="fake GitHub", docs_url=None, redoc_url=None, openapi_url=None)
+    shapes = Shapes(state, root_url)
+    gh_app = state.app
+    sender = WebhookSender(
+        url=gh_app.webhook_url if gh_app else None,
+        secret=gh_app.webhook_secret if gh_app else None,
+        app_id=gh_app.id if gh_app else 0,
+    )
+    app.state.fake = state
+    app.state.sender = sender
+    app.state.store = store
+    app.state.shapes = shapes
+
+    # --- auth ----------------------------------------------------------------------------
+
+    def principal(request: Request) -> Principal:
+        header = request.headers.get("authorization", "")
+        scheme, _, cred = header.partition(" ")
+        cred = cred.strip()
+        if not cred:
+            return Principal("anonymous")
+        if scheme.lower() == "basic":
+            try:
+                _user, _, cred = base64.b64decode(cred).decode().partition(":")
+            except (binascii.Error, UnicodeDecodeError) as exc:
+                raise FakeError(401, "Bad credentials") from exc
+        if cred.count(".") == 2:
+            return Principal("app", raw=_verify_jwt(cred))
+        tok = state.token(cred)
+        if tok:
+            return Principal("installation", token=tok, raw=cred)
+        user = state.user_by_token(cred)
+        if user:
+            return Principal("user", user=user, raw=cred)
+        raise FakeError(401, "Bad credentials")
+
+    def _verify_jwt(token: str) -> str:
+        if not state.app:
+            raise FakeError(401, "A JSON web token could not be decoded")
+        try:
+            claims = jwt.decode(
+                token,
+                state.app.public_key_pem,
+                algorithms=["RS256"],
+                options={"require": ["iat", "exp", "iss"], "verify_iat": False},
+                leeway=CLOCK_LEEWAY,
+            )
+        except jwt.ExpiredSignatureError as exc:
+            raise FakeError(
+                401,
+                "'Expiration time' claim ('exp') must be a numeric value representing the "
+                "future time at which the assertion expires",
+            ) from exc
+        except jwt.PyJWTError as exc:
+            raise FakeError(401, "A JSON web token could not be decoded") from exc
+        if str(claims["iss"]) != str(state.app.id):
+            raise FakeError(401, "Integration not found")
+        if claims["iat"] > time.time() + CLOCK_LEEWAY:
+            raise FakeError(
+                401,
+                "'Issued at' claim ('iat') must be an Integer representing the time that the "
+                "assertion was issued",
+            )
+        if claims["exp"] - time.time() > JWT_MAX_LIFETIME + CLOCK_LEEWAY:
+            raise FakeError(401, "'Expiration time' claim ('exp') is too far in the future")
+        return token
+
+    def need_app(p: Principal) -> None:
+        if p.kind != "app":
+            raise FakeError(401, "A JSON web token could not be decoded")
+
+    def need_installation(p: Principal, org: str, permission: str, level: str) -> Token:
+        if p.kind != "installation" or not p.token:
+            raise FakeError(
+                401 if p.kind == "anonymous" else 403,
+                "Requires authentication"
+                if p.kind == "anonymous"
+                else "Resource not accessible by integration",
+            )
+        inst = state.installations[p.token.installation_id]
+        if inst.account.lower() != org.lower():
+            raise FakeError(404, "Not Found")
+        have = p.token.permissions.get(permission)
+        if not have or LEVEL[have] < LEVEL[level]:
+            raise FakeError(403, "Resource not accessible by integration")
+        return p.token
+
+    def require_app() -> App:
+        if state.app is None:
+            raise FakeError(500, "no GitHub App registered in the fake")
+        return state.app
+
+    def bot() -> User:
+        return state.get_user(f"{require_app().slug}[bot]")
+
+    def paged(request: Request, items: list[Any], default_per_page: int = 30) -> JSONResponse:
+        """GitHub-style pagination: page/per_page (max 100) and a Link header (next, last)."""
+        try:
+            page = max(1, int(request.query_params.get("page", "1")))
+            per_page = min(100, max(1, int(request.query_params.get("per_page", default_per_page))))
+        except ValueError as exc:
+            raise FakeError(
+                422, "Validation Failed", [{"code": "invalid", "field": "page"}]
+            ) from exc
+        last = max(1, -(-len(items) // per_page))
+        chunk = items[(page - 1) * per_page : page * per_page]
+        links = []
+        base = str(request.url.replace(query=None))
+
+        def link(n: int, rel: str) -> str:
+            return f'<{base}?per_page={per_page}&page={n}>; rel="{rel}"'
+
+        if page > 1:
+            links += [link(page - 1, "prev"), link(1, "first")]
+        if page < last:
+            links += [link(page + 1, "next"), link(last, "last")]
+        headers = {"Link": ", ".join(links)} if links else {}
+        return JSONResponse(chunk, headers=headers)
+
+    # --- errors, rate limits, faults -----------------------------------------------------
+
+    @app.exception_handler(FakeError)
+    async def _fake_error(_request: Request, exc: FakeError) -> JSONResponse:
+        return JSONResponse(
+            error_body(exc.status, exc.message, exc.errors),
+            status_code=exc.status,
+            headers=exc.headers,
+        )
+
+    @app.middleware("http")
+    async def _api_middleware(request: Request, call_next):
+        if not request.url.path.startswith("/api/v3/"):
+            return await call_next(request)
+        path = request.url.path[len("/api/v3") :]
+        cred = request.headers.get("authorization", "") or (
+            request.client.host if request.client else "anon"
+        )
+        fault = state.take_fault(request.method, path)
+        limit, remaining, reset, exceeded = state.count_request(cred)
+        rl = {
+            "x-ratelimit-limit": str(limit),
+            "x-ratelimit-remaining": str(remaining),
+            "x-ratelimit-used": str(limit - remaining),
+            "x-ratelimit-reset": str(reset),
+            "x-ratelimit-resource": "core",
+            "x-github-api-version-selected": "2022-11-28",
+            "x-github-request-id": secrets.token_hex(8).upper(),
+        }
+        if exceeded or (fault and fault.kind == "primary"):
+            reset_at = int(time.time()) + (fault.retry_after if fault else reset - int(time.time()))
+            rl.update(
+                {
+                    "x-ratelimit-remaining": "0",
+                    "x-ratelimit-used": str(limit),
+                    "x-ratelimit-reset": str(reset_at),
+                }
+            )
+            return JSONResponse(
+                {
+                    "message": "API rate limit exceeded for installation.",
+                    "documentation_url": "https://docs.github.com/rest/using-the-rest-api/rate-limits-for-the-rest-api",
+                    "status": "403",
+                },
+                status_code=403,
+                headers=rl,
+            )
+        if fault and fault.kind == "secondary":
+            rl["retry-after"] = str(fault.retry_after)
+            return JSONResponse(
+                {
+                    "message": "You have exceeded a secondary rate limit. "
+                    "Please wait a few minutes before you try again.",
+                    "documentation_url": "https://docs.github.com/rest/using-the-rest-api/"
+                    "rate-limits-for-the-rest-api#about-secondary-rate-limits",
+                    "status": "403",
+                },
+                status_code=403,
+                headers=rl,
+            )
+        if fault and fault.kind == "server_error":
+            return JSONResponse({"message": "Server Error"}, status_code=502, headers=rl)
+        response = await call_next(request)
+        for k, v in rl.items():
+            response.headers[k] = v
+        return response
+
+    # --- apps ----------------------------------------------------------------------------
+
+    @app.get("/api/v3/orgs/{org}/installation")
+    async def get_org_installation(org: str, request: Request) -> Any:
+        need_app(principal(request))
+        return shapes.installation(state.installation_for_org(org), require_app())
+
+    @app.post("/api/v3/app/installations/{installation_id}/access_tokens", status_code=201)
+    async def create_access_token(installation_id: int, request: Request) -> Any:
+        need_app(principal(request))
+        return shapes.installation_token(state.issue_installation_token(installation_id))
+
+    # --- users ---------------------------------------------------------------------------
+
+    @app.get("/api/v3/users/{username}")
+    async def get_user(username: str, request: Request) -> Any:
+        principal(request)  # any valid credential, or none
+        user = state.users.get(username.lower()) or state.orgs.get(username.lower())
+        if not user:
+            raise FakeError(404, "Not Found")
+        return shapes.public_user(user)
+
+    # --- repositories --------------------------------------------------------------------
+
+    @app.get("/api/v3/repos/{owner}/{repo}")
+    async def get_repo(owner: str, repo: str, request: Request) -> Any:
+        p = principal(request)
+        r = state.get_repo(owner, repo)
+        if p.kind == "installation":
+            need_installation(p, owner, "metadata", "read")
+        elif not (p.user and state.can_access(r, p.user.login, write=False)) and r.private:
+            raise FakeError(404, "Not Found")
+        return shapes.full_repository(r)
+
+    @app.post("/api/v3/repos/{template_owner}/{template_repo}/generate", status_code=201)
+    async def generate(template_owner: str, template_repo: str, request: Request) -> Any:
+        body = await request.json()
+        owner, name = body.get("owner"), body.get("name")
+        if not owner or not name:
+            raise FakeError(
+                422,
+                "Validation Failed",
+                [{"resource": "Repository", "code": "missing_field", "field": "name"}],
+            )
+        p = principal(request)
+        need_installation(p, template_owner, "contents", "read")
+        need_installation(p, owner, "administration", "write")
+        template = state.get_repo(template_owner, template_repo)
+        if not template.is_template:
+            raise FakeError(
+                422,
+                "Validation Failed",
+                [
+                    {
+                        "resource": "Repository",
+                        "code": "custom",
+                        "field": "template",
+                        "message": f"{template.full_name} is not a template repository",
+                    }
+                ],
+            )
+        new = state.add_repo(
+            owner,
+            name,
+            private=bool(body.get("private", False)),
+            description=body.get("description"),
+        )
+        new.template_full_name = template.full_name
+        store.init_bare(new.owner, new.name, template.default_branch)
+        delay = state.limits.template_copy_delay
+        new.ready_at = time.time() + delay
+
+        def populate() -> None:
+            sha = store.generate_from_template(
+                (template.owner, template.name), (new.owner, new.name), template.default_branch
+            )
+            new.pushed_at = now()
+            return sha
+
+        if delay > 0:
+            threading.Timer(delay, populate).start()
+        else:
+            populate()
+        return shapes.full_repository(new)
+
+    @app.get("/api/v3/repos/{owner}/{repo}/commits")
+    async def list_commits(owner: str, repo: str, request: Request) -> Any:
+        need_installation(principal(request), owner, "contents", "read")
+        r = state.get_repo(owner, repo)
+        commits = store.log(r.owner, r.name, 1000)
+        if not commits:
+            raise FakeError(409, "Git Repository is empty.")
+        return paged(
+            request,
+            [
+                shapes.commit(r, c.sha, c.message, c.author, c.email, c.date, c.parents)
+                for c in commits
+            ],
+        )
+
+    # --- collaborators and invitations ---------------------------------------------------
+
+    @app.get("/api/v3/repos/{owner}/{repo}/collaborators")
+    async def list_collaborators(
+        owner: str, repo: str, request: Request, affiliation: str = "all"
+    ) -> Any:
+        need_installation(principal(request), owner, "metadata", "read")
+        r = state.get_repo(owner, repo)
+        members = state.org_members.get(r.owner.lower(), set()) | state.org_owners.get(
+            r.owner.lower(), set()
+        )
+        out = []
+        for login, perm in r.collaborators.items():
+            if affiliation == "outside" and login in members:
+                continue
+            if affiliation == "direct" or affiliation in ("all", "outside"):
+                out.append(shapes.collaborator(state.get_user(login), perm))
+        return paged(request, out)
+
+    @app.get("/api/v3/repos/{owner}/{repo}/collaborators/{username}")
+    async def check_collaborator(
+        owner: str, repo: str, username: str, request: Request
+    ) -> Response:
+        need_installation(principal(request), owner, "metadata", "read")
+        r = state.get_repo(owner, repo)
+        return Response(status_code=204 if username.lower() in r.collaborators else 404)
+
+    @app.put("/api/v3/repos/{owner}/{repo}/collaborators/{username}")
+    async def add_collaborator(owner: str, repo: str, username: str, request: Request) -> Any:
+        need_installation(principal(request), owner, "administration", "write")
+        raw = await request.body()
+        body = await request.json() if raw else {}
+        permission = body.get("permission", "push")
+        if permission not in ("pull", "triage", "push", "maintain", "admin"):
+            raise FakeError(
+                422,
+                "Validation Failed",
+                [{"resource": "Repository", "code": "invalid", "field": "permission"}],
+            )
+        r = state.get_repo(owner, repo)
+        inv = state.add_collaborator(r, username, permission, bot().login)
+        if inv is None:
+            return Response(status_code=204)
+        return JSONResponse(shapes.invitation(inv), status_code=201)
+
+    @app.delete("/api/v3/repos/{owner}/{repo}/collaborators/{username}", status_code=204)
+    async def remove_collaborator(
+        owner: str, repo: str, username: str, request: Request, background: BackgroundTasks
+    ) -> Response:
+        p = principal(request)
+        tok = need_installation(p, owner, "administration", "write")
+        r = state.get_repo(owner, repo)
+        if state.remove_collaborator(r, username):
+            member = state.get_user(username)
+            background.add_task(
+                sender.send,
+                "member",
+                shapes.member_event(
+                    "removed", r, member, bot(), state.installations[tok.installation_id], None
+                ),
+            )
+        return Response(status_code=204, background=background)
+
+    @app.get("/api/v3/repos/{owner}/{repo}/invitations")
+    async def list_invitations(owner: str, repo: str, request: Request) -> Any:
+        need_installation(principal(request), owner, "administration", "read")
+        r = state.get_repo(owner, repo)
+        return paged(
+            request,
+            [shapes.invitation(i) for i in state.invitations.values() if i.repo == r.full_name],
+        )
+
+    @app.delete("/api/v3/repos/{owner}/{repo}/invitations/{invitation_id}", status_code=204)
+    async def delete_invitation(
+        owner: str, repo: str, invitation_id: int, request: Request
+    ) -> Response:
+        need_installation(principal(request), owner, "administration", "write")
+        r = state.get_repo(owner, repo)
+        inv = state.invitations.get(invitation_id)
+        if inv and inv.repo == r.full_name:
+            del state.invitations[invitation_id]
+        return Response(status_code=204)
+
+    @app.patch("/api/v3/user/repository_invitations/{invitation_id}", status_code=204)
+    async def accept_invitation(
+        invitation_id: int, request: Request, background: BackgroundTasks
+    ) -> Response:
+        p = principal(request)
+        if p.kind != "user" or not p.user:
+            raise FakeError(
+                401 if p.kind == "anonymous" else 403,
+                "Requires authentication"
+                if p.kind == "anonymous"
+                else "Resource not accessible by integration",
+            )
+        repo, inv = state.accept_invitation(invitation_id, p.user)
+        inst = state.installation_for_org(repo.owner)
+        # member.added: "A GitHub user accepted an invitation to a repository."
+        background.add_task(
+            sender.send,
+            "member",
+            shapes.member_event("added", repo, p.user, p.user, inst, inv.permission),
+        )
+        return Response(status_code=204, background=background)
+
+    # --- Actions secrets (wiring the deploy workflow to the team namespace, GIT-03) -------
+
+    @app.get("/api/v3/repos/{owner}/{repo}/actions/secrets/public-key")
+    async def actions_public_key(owner: str, repo: str, request: Request) -> Any:
+        need_installation(principal(request), owner, "secrets", "read")
+        return shapes.actions_public_key(state.get_repo(owner, repo))
+
+    @app.put("/api/v3/repos/{owner}/{repo}/actions/secrets/{name}")
+    async def put_actions_secret(owner: str, repo: str, name: str, request: Request) -> Response:
+        need_installation(principal(request), owner, "secrets", "write")
+        r = state.get_repo(owner, repo)
+        body = await request.json()
+        if body.get("key_id") != r.actions_key_id:
+            raise FakeError(
+                422,
+                "Validation Failed",
+                [{"resource": "Secret", "code": "invalid", "field": "key_id"}],
+            )
+        try:
+            SealedBox(r.actions_key).decrypt(base64.b64decode(body["encrypted_value"]))
+        except Exception as exc:
+            raise FakeError(
+                422,
+                "Validation Failed",
+                [{"resource": "Secret", "code": "invalid", "field": "encrypted_value"}],
+            ) from exc
+        existed = name.upper() in r.actions_secrets
+        r.actions_secrets[name.upper()] = (body["encrypted_value"], now())
+        return Response(status_code=204 if existed else 201)
+
+    # --- git over smart HTTP ---------------------------------------------------------------
+
+    @app.api_route("/{owner}/{repo}.git/{rest:path}", methods=["GET", "POST"])
+    async def git_http(owner: str, repo: str, rest: str, request: Request) -> Response:
+        r = state.get_repo(owner, repo)
+        service = request.query_params.get("service", "") or rest.rsplit("/", 1)[-1]
+        write = "receive-pack" in service
+        try:
+            p = principal(request)
+        except FakeError:
+            p = Principal("anonymous")
+        allowed = False
+        who = "anonymous"
+        if (
+            p.kind == "installation"
+            and p.token
+            and state.installations[p.token.installation_id].account.lower() == r.owner.lower()
+        ):
+            have = p.token.permissions.get("contents", "")
+            allowed = bool(have) and (LEVEL[have] >= LEVEL["write"] if write else True)
+            who = "x-access-token"
+        elif p.kind == "user" and p.user:
+            allowed = state.can_access(r, p.user.login, write=write)
+            who = p.user.login
+        elif not r.private and not write:
+            allowed = True
+        if not allowed:
+            if p.kind == "anonymous":
+                return Response(
+                    "Authentication required\n",
+                    status_code=401,
+                    headers={"WWW-Authenticate": 'Basic realm="GitHub"'},
+                )
+            return Response(
+                f"remote: Permission to {r.full_name}.git denied to {who}.\n", status_code=403
+            )
+        status, headers, payload = store.http_backend(
+            method=request.method,
+            path_info=f"/{r.owner.lower()}/{r.name.lower()}.git/{rest}",
+            query=request.url.query,
+            content_type=request.headers.get("content-type"),
+            content_encoding=request.headers.get("content-encoding"),
+            body=await request.body(),
+            remote_user=who,
+        )
+        if write and status == 200 and request.method == "POST":
+            r.pushed_at = now()
+        return Response(payload, status_code=status, headers=dict(headers))
+
+    # --- test controls (not GitHub) ------------------------------------------------------
+
+    @app.post("/_fake/users")
+    async def fake_add_user(request: Request) -> Any:
+        body = await request.json()
+        user = state.users.get(body["login"].lower()) or state.add_user(
+            body["login"], name=body.get("name")
+        )
+        return {"login": user.login, "id": user.id, "token": user.token}
+
+    @app.post("/_fake/orgs/{org}/members")
+    async def fake_org_member(org: str, request: Request, background: BackgroundTasks) -> Response:
+        """An org owner adds/removes a member in the UI: emits the ``organization`` webhook."""
+        body = await request.json()
+        o = state.get_org(org)
+        user = state.get_user(body["login"])
+        action = body.get("action", "member_added")
+        members = state.org_members[o.login.lower()]
+        (members.add if action == "member_added" else members.discard)(user.login.lower())
+        inst = state.installation_for_org(o.login)
+        background.add_task(
+            sender.send, "organization", shapes.organization_event(action, o, user, bot(), inst)
+        )
+        return Response(status_code=204, background=background)
+
+    @app.get("/_fake/deliveries")
+    async def fake_deliveries() -> Any:
+        return [d.summary() for d in sender.deliveries]
+
+    @app.post("/_fake/deliveries/{guid}/redeliver")
+    async def fake_redeliver(guid: str) -> Any:
+        return (await sender.redeliver(guid)).summary()
+
+    @app.post("/_fake/faults", status_code=204)
+    async def fake_fault(request: Request) -> Response:
+        body = await request.json()
+        state.faults.append(
+            Fault(
+                body["kind"],
+                body.get("path_prefix", ""),
+                body.get("method"),
+                int(body.get("count", 1)),
+                int(body.get("retry_after", 1)),
+            )
+        )
+        return Response(status_code=204)
+
+    @app.post("/_fake/limits", status_code=204)
+    async def fake_limits(request: Request) -> Response:
+        for key, value in (await request.json()).items():
+            setattr(state.limits, key, value)
+        return Response(status_code=204)
+
+    @app.post("/_fake/invitations/{invitation_id}/expire", status_code=204)
+    async def fake_expire(invitation_id: int) -> Response:
+        from datetime import timedelta
+
+        state.invitations[invitation_id].created_at = now() - timedelta(days=8)
+        return Response(status_code=204)
+
+    @app.get("/_fake/repos/{owner}/{repo}/actions")
+    async def fake_actions_env(owner: str, repo: str) -> Any:
+        """What a workflow run in this repo receives: the decrypted Actions secrets."""
+        r = state.get_repo(owner, repo)
+        box = SealedBox(r.actions_key)
+        return {
+            "secrets": {
+                k: box.decrypt(base64.b64decode(v)).decode()
+                for k, (v, _) in r.actions_secrets.items()
+            },
+            "updated": {k: iso(t) for k, (_, t) in r.actions_secrets.items()},
+        }
+
+    @app.get("/_fake/health")
+    async def fake_health() -> Any:
+        return {"ok": True, "root": root_url, "git_root": str(Path(store.root))}
+
+    return app

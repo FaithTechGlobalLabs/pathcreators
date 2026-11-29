@@ -1,0 +1,32 @@
+== workflow 'deploy' for faithtech-sandbox/bn1-lumen-1e54832e5b (push to main)
+   checkout 27593658b917fdc467061ace1e12505380600e15 (Say hello)
+   secrets available to the run: PC_KUBECONFIG, PC_REGISTRY, PC_REGISTRY_PULL, PC_TEAM
+   | ::group::build 127.0.0.1:59081/teams/lumen/web:27593658b917fdc467061ace1e12505380600e15
+   | DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+   |             Install the buildx component to build images with BuildKit:
+   |             https://docs.docker.com/go/buildx/
+   | 
+   | sha256:2d3ebae1fc84f9a52b06f788825bb962a9afb6fc7e44d8a0df25f27970588f38
+   | ::endgroup::
+   | deploying k3d-pc-e02s3-registry:59081/teams/lumen/web@sha256:2d3ebae1fc84f9a52b06f788825bb962a9afb6fc7e44d8a0df25f27970588f38
+   | deployment.apps/web created
+   | service/web created
+   | Waiting for deployment "web" rollout to finish: 0 of 1 updated replicas are available...
+   | deployment "web" successfully rolled out
+   workflow succeeded
+== workflow 'deploy' for faithtech-sandbox/bn1-orbit-72c0b7c0cf (push to main)
+   checkout 9f949efa51a99a23d114e4c3866580f9f75f3720 (Say hello)
+   secrets available to the run: PC_KUBECONFIG, PC_REGISTRY, PC_REGISTRY_PULL, PC_TEAM
+   | ::group::build 127.0.0.1:59081/teams/orbit/web:9f949efa51a99a23d114e4c3866580f9f75f3720
+   | DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+   |             Install the buildx component to build images with BuildKit:
+   |             https://docs.docker.com/go/buildx/
+   | 
+   | sha256:2d3ebae1fc84f9a52b06f788825bb962a9afb6fc7e44d8a0df25f27970588f38
+   | ::endgroup::
+   | deploying k3d-pc-e02s3-registry:59081/teams/orbit/web@sha256:2d3ebae1fc84f9a52b06f788825bb962a9afb6fc7e44d8a0df25f27970588f38
+   | deployment.apps/web created
+   | service/web created
+   | Waiting for deployment "web" rollout to finish: 0 of 1 updated replicas are available...
+   | deployment "web" successfully rolled out
+   workflow succeeded

@@ -1,0 +1,41 @@
+certificate.cert-manager.io/apps-bn1 created
+listenerset.gateway.networking.k8s.io/apps-bn1 created
+event bn1: certificate *.bn1.apps.e02s3.pathcreators.localtest.me ready, ListenerSet pathcreators-gateway/apps-bn1
+== team lumen (event bn1): namespace team-bn1-lumen-1e54832e5b, https://lumen.bn1.apps.e02s3.pathcreators.localtest.me:59083/
+Warning: resource serviceaccounts/default is missing the kubectl.kubernetes.io/last-applied-configuration annotation which is required by kubectl apply. kubectl apply should only be used on resources created declaratively by either kubectl create --save-config or kubectl apply. The missing annotation will be patched automatically.
+   namespace/team-bn1-lumen-1e54832e5b created
+   resourcequota/team created
+   limitrange/team created
+   networkpolicy.networking.k8s.io/default-deny created
+   networkpolicy.networking.k8s.io/allow-from-gateway created
+   networkpolicy.networking.k8s.io/allow-same-namespace created
+   networkpolicy.networking.k8s.io/allow-dns created
+   networkpolicy.networking.k8s.io/allow-teams-db created
+   networkpolicy.networking.k8s.io/allow-internet-https created
+   serviceaccount/default configured
+   serviceaccount/deploy created
+   role.rbac.authorization.k8s.io/deploy created
+   rolebinding.rbac.authorization.k8s.io/deploy created
+   httproute.gateway.networking.k8s.io/web created
+   database t_bn1_lumen_1e54832e5b, role t_bn1_lumen_1e54832e5b, connection limit 5
+   secret team-bn1-lumen-1e54832e5b/team-db (database_url with sslmode=verify-full, PG*, ca.crt)
+   deploy ServiceAccount token (ttl 72h) -> /home/pc/pc/.run/e02s3/teams/bn1-lumen/deploy-kubeconfig
+== team orbit (event bn1): namespace team-bn1-orbit-72c0b7c0cf, https://orbit.bn1.apps.e02s3.pathcreators.localtest.me:59083/
+Warning: resource serviceaccounts/default is missing the kubectl.kubernetes.io/last-applied-configuration annotation which is required by kubectl apply. kubectl apply should only be used on resources created declaratively by either kubectl create --save-config or kubectl apply. The missing annotation will be patched automatically.
+   namespace/team-bn1-orbit-72c0b7c0cf created
+   resourcequota/team created
+   limitrange/team created
+   networkpolicy.networking.k8s.io/default-deny created
+   networkpolicy.networking.k8s.io/allow-from-gateway created
+   networkpolicy.networking.k8s.io/allow-same-namespace created
+   networkpolicy.networking.k8s.io/allow-dns created
+   networkpolicy.networking.k8s.io/allow-teams-db created
+   networkpolicy.networking.k8s.io/allow-internet-https created
+   serviceaccount/default configured
+   serviceaccount/deploy created
+   role.rbac.authorization.k8s.io/deploy created
+   rolebinding.rbac.authorization.k8s.io/deploy created
+   httproute.gateway.networking.k8s.io/web created
+   database t_bn1_orbit_72c0b7c0cf, role t_bn1_orbit_72c0b7c0cf, connection limit 5
+   secret team-bn1-orbit-72c0b7c0cf/team-db (database_url with sslmode=verify-full, PG*, ca.crt)
+   deploy ServiceAccount token (ttl 72h) -> /home/pc/pc/.run/e02s3/teams/bn1-orbit/deploy-kubeconfig
