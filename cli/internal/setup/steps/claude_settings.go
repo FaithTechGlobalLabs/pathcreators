@@ -80,12 +80,13 @@ func (s *claudeSettings) machine() (*machine, error) {
 	if s.m != nil {
 		return s.m, nil
 	}
+	// Not cached: the registered step lives for the whole process, and the folders it
+	// works on come from the environment (tests change it between runs).
 	m, err := thisMachine()
 	if err != nil {
 		return nil, err
 	}
-	s.m = &m
-	return s.m, nil
+	return &m, nil
 }
 
 func (s *claudeSettings) file(m *machine) string { return filepath.Join(m.claudeDir, "settings.json") }
@@ -217,16 +218,43 @@ func (s *claudeSettings) Apply(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	ours := hasCreatorHelper(settings)
 	if !found || rec.File != path {
 		_, hadEnv := settings.get("env")
 		rec = settingsRecord{File: path, CreatedFile: !existed, CreatedEnv: !hadEnv, Changes: map[string]change{}}
+		if ours {
+			// The record was lost but PathCreators' values are there: an "env" or a file
+			// holding nothing else is PathCreators' too, for undo to remove.
+			rest := settings.clone()
+			removeKey(rest, keyHelper)
+			removeKey(rest, keyBaseURL)
+			if env, ok := rest.get("env"); ok {
+				if o, err := parseObject(env); err == nil && o.len() == 0 {
+					rec.CreatedEnv = true
+					rest.remove("env")
+				}
+			}
+			rec.CreatedFile = rec.CreatedFile || rest.len() == 0
+		}
 	}
 	for key, value := range p.set {
 		current, present := getKey(settings, key)
 		c, known := rec.Changes[key]
-		if !known || !c.stillHolds(current, present) {
-			// First change of this key, or the builder set it since setup last ran: what is
-			// there now is what undo must give back.
+		switch {
+		case known && c.stillHolds(current, present):
+			// Unchanged since setup wrote it.
+		case ours && managed(key):
+			// Repair. The settings still run a creator as apiKeyHelper, so the helper and
+			// the gateway address are still PathCreators' own, drifted (a moved creator, an
+			// edited address): they are not the builder's to give back. Undo keeps
+			// returning what was there before PathCreators first set the key (nothing, if
+			// the record was lost).
+			if !known {
+				c = change{}
+			}
+		default:
+			// First change of this key, or the builder took it over since setup last ran:
+			// what is there now is what undo must give back.
 			c = change{HadPrevious: present, Previous: current}
 		}
 		if value == nil {
@@ -250,6 +278,71 @@ func (s *claudeSettings) Apply(ctx context.Context) error {
 		}
 	}
 	return writeSettings(path, settings)
+}
+
+// managed are the keys PathCreators owns while Claude Code runs a creator as apiKeyHelper.
+// (A key setup removed, such as env.ANTHROPIC_API_KEY, is always the builder's.)
+func managed(key string) bool { return key == keyHelper || key == keyBaseURL }
+
+// hasCreatorHelper reports whether the settings' apiKeyHelper runs a creator's "token" command
+// (this one or any other copy, wherever it is).
+func hasCreatorHelper(settings *object) bool {
+	raw, ok := settings.get(keyHelper)
+	if !ok {
+		return false
+	}
+	var helper string
+	if json.Unmarshal(raw, &helper) != nil {
+		return false
+	}
+	return isCreatorHelper(helper)
+}
+
+// isCreatorHelper reports whether an apiKeyHelper command is "<path to creator> token ...",
+// with the path plain, single-quoted (sh) or double-quoted (Windows), as quoteArg writes it.
+func isCreatorHelper(helper string) bool {
+	program, rest, ok := splitCommand(strings.TrimSpace(helper))
+	if !ok {
+		return false
+	}
+	args := strings.Fields(rest)
+	if len(args) == 0 || args[0] != "token" {
+		return false
+	}
+	if i := strings.LastIndexAny(program, `/\`); i >= 0 {
+		program = program[i+1:]
+	}
+	return strings.TrimSuffix(strings.ToLower(program), ".exe") == "creator"
+}
+
+// splitCommand splits "program rest" where program may be quoted as quoteArg quotes it.
+func splitCommand(cmd string) (program, rest string, ok bool) {
+	switch {
+	case strings.HasPrefix(cmd, "'"):
+		var b strings.Builder
+		for i := 1; i < len(cmd); {
+			switch {
+			case strings.HasPrefix(cmd[i:], `'\''`):
+				b.WriteByte('\'')
+				i += 4
+			case cmd[i] == '\'':
+				return b.String(), cmd[i+1:], i+1 == len(cmd) || cmd[i+1] == ' '
+			default:
+				b.WriteByte(cmd[i])
+				i++
+			}
+		}
+		return "", "", false
+	case strings.HasPrefix(cmd, `"`):
+		end := strings.Index(cmd[1:], `"`) + 1
+		if end == 0 {
+			return "", "", false
+		}
+		return cmd[1:end], cmd[end+1:], end+1 == len(cmd) || cmd[end+1] == ' '
+	default:
+		program, rest, _ = strings.Cut(cmd, " ")
+		return program, rest, program != ""
+	}
 }
 
 // stillHolds reports whether a key still has the value setup left there.

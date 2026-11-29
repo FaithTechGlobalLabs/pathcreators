@@ -13,36 +13,57 @@ import (
 	"github.com/zalando/go-keyring"
 )
 
-// TestRegisteredChecks runs the real sign-in check: keep it off the real keychain.
+// TestRegisteredChecks runs the real checks: keep them off the real keychain.
 func init() { keyring.MockInit() }
 
+var testNow = time.Date(2027, 1, 1, 19, 0, 0, 0, time.UTC)
+
+const testToken = "pcb_" + "testtokentesttokentesttokentesttokentesttok"
+
+func signedInSession() session {
+	return session{
+		Server: "https://pc.example",
+		Cred:   signin.Credential{Token: testToken, Builder: "Daniel", Team: "Lamplight", ExpiresAt: testNow.Add(time.Hour)},
+		Where:  "the macOS Keychain",
+	}
+}
+
 func TestSigninCheck(t *testing.T) {
-	now := time.Date(2027, 1, 1, 19, 0, 0, 0, time.UTC)
-	cred := signin.Credential{Builder: "Daniel", Team: "Lamplight", ExpiresAt: now.Add(time.Hour)}
+	me := signin.WhoAmI{Builder: signin.Builder{DisplayName: "Daniel"}, Team: signin.Team{Name: "Lamplight"}, AIAccess: true, AccessEndsAt: testNow.Add(time.Hour)}
+	accepts := func(context.Context, string, string) (signin.WhoAmI, error) { return me, nil }
+	ended := signedInSession()
+	ended.Cred.ExpiresAt = testNow.Add(-time.Minute)
+	noAccess := me
+	noAccess.AIAccess = false
 	cases := []struct {
 		name   string
-		load   func() (signin.Credential, string, error)
+		s      session
+		verify func(context.Context, string, string) (signin.WhoAmI, error)
 		status framework.Status
 		text   string
 	}{
-		{"signed in", func() (signin.Credential, string, error) { return cred, "the macOS Keychain", nil }, framework.OK, "Signed in as Daniel on team Lamplight"},
-		{"not signed in", func() (signin.Credential, string, error) {
-			return signin.Credential{}, "https://pc.example", keychain.ErrNotFound
-		}, framework.Warn, "isn't signed in"},
-		{"ended", func() (signin.Credential, string, error) {
-			old := cred
-			old.ExpiresAt = now.Add(-time.Minute)
-			return old, "x", nil
-		}, framework.Warn, "ended"},
-		{"unreadable", func() (signin.Credential, string, error) { return cred, "", errors.New("damaged") }, framework.Fail, "can't read"},
+		{"signed in and accepted", signedInSession(), accepts, framework.OK, "accepted by PathCreators"},
+		{"not signed in", session{Server: "https://pc.example", Err: keychain.ErrNotFound}, accepts, framework.Fail, "isn't signed in"},
+		{"ended", ended, accepts, framework.Fail, "ended"},
+		{"unreadable", session{Err: errors.New("damaged")}, accepts, framework.Fail, "can't read"},
+		{"revoked on the server", signedInSession(), func(context.Context, string, string) (signin.WhoAmI, error) {
+			return signin.WhoAmI{}, signin.ErrUnauthorized
+		}, framework.Fail, "no longer accepts"},
+		{"server unreachable", signedInSession(), func(context.Context, string, string) (signin.WhoAmI, error) {
+			return signin.WhoAmI{}, errors.New("connection refused")
+		}, framework.Warn, "couldn't be reached"},
+		{"no AI access", signedInSession(), func(context.Context, string, string) (signin.WhoAmI, error) { return noAccess, nil }, framework.Warn, "AI access is off"},
 	}
 	for _, c := range cases {
-		res := signinCheck{load: c.load, now: func() time.Time { return now }}.Run(context.Background())
+		res := signinCheck{load: func() session { return c.s }, verify: c.verify, now: func() time.Time { return testNow }}.Run(context.Background())
 		if res.Status != c.status || !strings.Contains(res.Message, c.text) {
 			t.Errorf("%s: %v %q", c.name, res.Status, res.Message)
 		}
-		if res.Status != framework.OK && !strings.Contains(res.Fix, "creator login") {
-			t.Errorf("%s: Fix should say what to run: %q", c.name, res.Fix)
+		if res.Status != framework.OK && res.Fix == "" {
+			t.Errorf("%s: Fix should say what to do", c.name)
+		}
+		if strings.Contains(res.Message+res.Fix, testToken) {
+			t.Errorf("%s: the token was printed", c.name)
 		}
 	}
 }

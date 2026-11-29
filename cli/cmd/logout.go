@@ -14,12 +14,15 @@ func init() { register(newLogoutCmd) }
 func newLogoutCmd() *cobra.Command {
 	var server string
 	cmd := &cobra.Command{
-		Use:   "logout",
-		Short: "Sign this computer out of PathCreators",
+		Use:     "logout",
+		Aliases: []string{"sign-out", "signout"},
+		Short:   "Sign this computer out of PathCreators (also: creator sign-out)",
 		Long: `Sign this computer out of PathCreators.
 
-Your builder token stops working on the server and is removed from this
-computer. Run "creator login" to sign in again.`,
+Your builder token stops working on the server (when it can be reached) and
+is removed from this computer's keychain or credentials file. Your setup is
+kept: Claude Code stays set up, and works again after "creator login".
+To remove PathCreators from this computer completely, run "creator uninstall".`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out, errOut := cmd.OutOrStdout(), cmd.ErrOrStderr()
@@ -42,6 +45,7 @@ computer. Run "creator login" to sign in again.`,
 				return fmt.Errorf("couldn't remove the saved sign-in: %w", err)
 			}
 			fmt.Fprintln(out, "Signed out. Your builder token was removed from this computer.")
+			fmt.Fprintln(out, "Your setup is kept. To sign in again, run: creator login")
 			return nil
 		},
 	}

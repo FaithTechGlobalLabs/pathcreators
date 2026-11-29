@@ -34,6 +34,10 @@ type Options struct {
 	InstallClaudeCode bool
 	// Out receives notes the steps print while they work (what they ran, what they left).
 	Out io.Writer
+	// SignIn runs "creator login" (the sign-in step uses it; nil means sign-in can't run here).
+	SignIn func(ctx context.Context) error
+	// RemoveClaudeCode lets "creator uninstall --remove-claude-code" remove Claude Code too.
+	RemoveClaudeCode bool
 }
 
 var options = Options{Out: io.Discard}
@@ -110,9 +114,55 @@ func loadRecords(dir string) (map[string]json.RawMessage, error) {
 		return nil, err
 	}
 	if err := json.Unmarshal(data, &records); err != nil || records == nil {
-		return nil, fmt.Errorf("%s is damaged; delete it and run setup again", filepath.Join(dir, stateFile))
+		return nil, fmt.Errorf("%s is damaged; run: creator setup --repair", filepath.Join(dir, stateFile))
 	}
 	return records, nil
+}
+
+// RecoverState is "creator setup --repair" for Creator's own record: a damaged
+// setup-state.json is moved aside (to setup-state.json.damaged-<time>, never over an earlier
+// one) so setup can start a new one.
+// The steps then recognise their own values without it (see claudeSettings.Apply). It returns
+// a line for the builder when it moved something, or "".
+func RecoverState() (string, error) {
+	dir, err := config.Dir()
+	if err != nil {
+		return "", err
+	}
+	return recoverState(dir)
+}
+
+func recoverState(dir string) (string, error) {
+	path := filepath.Join(dir, stateFile)
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err // unreadable for another reason (permissions): say so, don't guess
+	}
+	var records map[string]json.RawMessage
+	if json.Unmarshal(data, &records) == nil && records != nil {
+		return "", nil
+	}
+	aside := damagedName(path, time.Now())
+	if err := os.Rename(path, aside); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("Setup's record (%s) was damaged; it was moved to %s and a new one will be written.", path, aside), nil
+}
+
+// damagedName is a name next to path that no earlier repair used:
+// setup-state.json.damaged-20261129T100403Z, with -2, -3... if that is taken.
+func damagedName(path string, now time.Time) string {
+	base := path + ".damaged-" + now.UTC().Format("20060102T150405Z")
+	name := base
+	for i := 2; ; i++ {
+		if _, err := os.Lstat(name); errors.Is(err, fs.ErrNotExist) {
+			return name
+		}
+		name = fmt.Sprintf("%s-%d", base, i)
+	}
 }
 
 // loadRecord reads step id's entry into v. It reports whether there was one.
@@ -296,6 +346,14 @@ func (o *object) remove(key string) {
 }
 
 func (o *object) len() int { return len(o.keys) }
+
+func (o *object) clone() *object {
+	c := newObject()
+	for _, k := range o.keys {
+		c.set(k, o.values[k])
+	}
+	return c
+}
 
 // compact is the object as compact JSON, keys in order, values as they were.
 func (o *object) compact() []byte {

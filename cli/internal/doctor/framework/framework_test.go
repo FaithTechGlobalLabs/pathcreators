@@ -116,3 +116,19 @@ func TestDefaultRegistry(t *testing.T) {
 	}()
 	Register(fakeCheck{id: "zz-test-a"})
 }
+
+func TestSkipNeverWorsensOverall(t *testing.T) {
+	skip := fakeCheck{id: "s", res: Result{Status: Skip, Message: "not offered yet"}}
+	ok := fakeCheck{id: "o", res: Result{Status: OK, Message: "fine"}}
+	rep := RunAll(context.Background(), []Check{skip, ok})
+	if rep.Overall != OK || rep.Count(Skip) != 1 {
+		t.Fatalf("overall %v, skips %d", rep.Overall, rep.Count(Skip))
+	}
+	data, _ := json.Marshal(rep)
+	if !strings.Contains(string(data), `"status":"skip"`) {
+		t.Fatalf("JSON: %s", data)
+	}
+	if only := RunAll(context.Background(), []Check{skip}); only.Overall != OK {
+		t.Fatalf("only skips: %v", only.Overall)
+	}
+}

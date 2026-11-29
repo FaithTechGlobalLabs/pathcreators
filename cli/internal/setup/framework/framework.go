@@ -51,6 +51,25 @@ type Previewer interface {
 	Preview(ctx context.Context) ([]string, error)
 }
 
+// Remover is optional, for "creator uninstall". Remove takes away whatever is still on the
+// computer from the step's change after its Undo has run, including when the step's record is
+// missing or damaged (Undo needs the record; Remove recognises what is ours without it). It
+// must be safe to run when there is nothing left, and must never take away what a successful
+// Undo has just put back (RemoveOptions.Undone). It returns one plain-language line per thing
+// removed (or, in a dry run, that it would remove).
+type Remover interface {
+	Remove(ctx context.Context, opts RemoveOptions) ([]string, error)
+}
+
+// RemoveOptions tell a Remover what has happened so far.
+type RemoveOptions struct {
+	// DryRun: change nothing, only say what would be removed.
+	DryRun bool
+	// Undone: the step's Undo has just succeeded, restoring what setup recorded. Only what is
+	// unmistakably ours and still left (for example a helper the builder moved) may go.
+	Undone bool
+}
+
 var defaultRegistry = registry.New[Step]("setup step")
 
 // Register adds a step to the list "creator setup" runs. It panics if the
@@ -88,7 +107,7 @@ type Summary struct {
 type StepError struct {
 	StepID string
 	Title  string
-	Phase  string // "check", "apply", "verify" or "undo"
+	Phase  string // "check", "apply", "verify", "undo" or "remove"
 	Err    error
 }
 
@@ -160,13 +179,7 @@ func UndoAll(ctx context.Context, steps []Step, opts Options) (Summary, error) {
 			return sum, errors.Join(append(errs, err)...)
 		}
 		s := steps[i]
-		var done bool
-		var err error
-		if r, ok := s.(Recorder); ok {
-			done, err = r.HasRecord(ctx)
-		} else {
-			done, err = s.Check(ctx)
-		}
+		done, err := hasRecord(ctx, s)
 		if err != nil {
 			errs = append(errs, fail(w, s, "check", err))
 			continue
@@ -189,6 +202,79 @@ func UndoAll(ctx context.Context, steps []Step, opts Options) (Summary, error) {
 		sum.Changed = append(sum.Changed, s.ID())
 	}
 	return sum, errors.Join(errs...)
+}
+
+// RemoveAll is UndoAll for "creator uninstall": in reverse order it undoes each step's
+// recorded change, then asks each Remover to clear whatever is left. It is meant for partial
+// or damaged state: a record that can't be read, or an Undo that fails, is reported and the
+// step's Remover still runs. It keeps going after failures and returns them all joined.
+// Summary.Changed lists the steps that changed (or would change) something.
+func RemoveAll(ctx context.Context, steps []Step, opts Options) (Summary, error) {
+	w := opts.out()
+	var sum Summary
+	var errs []error
+	for i := len(steps) - 1; i >= 0; i-- {
+		if err := ctx.Err(); err != nil {
+			return sum, errors.Join(append(errs, err)...)
+		}
+		s := steps[i]
+		changed, undone := false, false
+		recorded, err := hasRecord(ctx, s)
+		_, canRemove := s.(Remover)
+		var pending string // said only if the Remover then finds something
+		switch {
+		case err != nil && canRemove:
+			pending = fmt.Sprintf("Can't read what setup recorded for: %s (%v). Removing what is recognisably ours instead.\n", s.Title(), err)
+		case err != nil:
+			errs = append(errs, fail(w, s, "check", err))
+		case recorded && opts.DryRun:
+			fmt.Fprintf(w, "Would undo: %s\n", s.Title())
+			changed = true
+		case recorded:
+			fmt.Fprintf(w, "Undoing: %s\n", s.Title())
+			if err := s.Undo(ctx); err != nil {
+				if !canRemove {
+					errs = append(errs, fail(w, s, "undo", err))
+				} else {
+					pending = fmt.Sprintf("  Undo didn't finish (%v). Removing what is recognisably ours instead.\n", err)
+				}
+			} else {
+				changed, undone = true, true
+			}
+		}
+		// In a dry run Undo hasn't happened, so a Remover would list what Undo is about to
+		// put back; it is asked only when there is no record to undo from.
+		if r, ok := s.(Remover); ok && !(opts.DryRun && changed) {
+			lines, err := r.Remove(ctx, RemoveOptions{DryRun: opts.DryRun, Undone: undone})
+			if len(lines) > 0 || err != nil {
+				fmt.Fprint(w, pending)
+			}
+			verb := "Removed"
+			if opts.DryRun {
+				verb = "Would remove"
+			}
+			for _, line := range lines {
+				fmt.Fprintf(w, "%s: %s\n", verb, line)
+			}
+			if err != nil {
+				errs = append(errs, fail(w, s, "remove", err))
+			}
+			changed = changed || len(lines) > 0
+		}
+		if changed {
+			sum.Changed = append(sum.Changed, s.ID())
+		} else {
+			sum.AlreadyDone = append(sum.AlreadyDone, s.ID())
+		}
+	}
+	return sum, errors.Join(errs...)
+}
+
+func hasRecord(ctx context.Context, s Step) (bool, error) {
+	if r, ok := s.(Recorder); ok {
+		return r.HasRecord(ctx)
+	}
+	return s.Check(ctx)
 }
 
 func preview(ctx context.Context, w io.Writer, s Step) error {

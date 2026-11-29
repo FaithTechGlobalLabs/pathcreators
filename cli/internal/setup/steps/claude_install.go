@@ -57,12 +57,13 @@ func (s *installClaude) machine() (*machine, error) {
 	if s.m != nil {
 		return s.m, nil
 	}
+	// Not cached: the registered step lives for the whole process, and the folders it
+	// works on come from the environment (tests change it between runs).
 	m, err := thisMachine()
 	if err != nil {
 		return nil, err
 	}
-	s.m = &m
-	return s.m, nil
+	return &m, nil
 }
 
 // findClaude returns the claude program: on PATH, or where the native installer puts it.
@@ -156,4 +157,67 @@ func tail(out []byte, n int) string {
 		return "(no output)"
 	}
 	return text
+}
+
+// Remove is "creator uninstall --remove-claude-code" (framework.Remover). Without that flag
+// it does nothing: Claude Code is the builder's, and stays. With it, Claude Code is removed
+// only when it is unmistakably a native installation: ~/.local/bin/claude is a symlink into
+// ~/.local/share/claude/versions/, the layout Anthropic's installer creates. Then both go,
+// as Anthropic's uninstall steps say. Anything else (Homebrew, npm, a package manager, a
+// launcher of the builder's own, native Windows) is left alone with an explanation, because
+// Creator never guesses what it may delete. Claude Code's own settings (~/.claude) stay.
+func (s *installClaude) Remove(_ context.Context, opts framework.RemoveOptions) ([]string, error) {
+	if !options.RemoveClaudeCode {
+		return nil, nil
+	}
+	m, err := s.machine()
+	if err != nil {
+		return nil, err
+	}
+	found := findClaude(m)
+	if found == "" {
+		return nil, nil
+	}
+	launcher := filepath.Join(m.home, ".local", "bin", "claude")
+	share := filepath.Join(m.home, ".local", "share", "claude")
+	if why := notNative(m, found, launcher, share); why != "" {
+		return nil, fmt.Errorf("creator won't remove Claude Code at %s: %s. Remove it the way it was installed (for example: brew uninstall --cask claude-code, npm uninstall -g @anthropic-ai/claude-code, or Anthropic's steps at %s)", found, why, ClaudeDocsURL)
+	}
+	lines := []string{fmt.Sprintf("Claude Code (%s and %s; its settings in %s stay)", launcher, share, m.claudeDir)}
+	if opts.DryRun {
+		return lines, nil
+	}
+	if err := os.Remove(launcher); err != nil && !os.IsNotExist(err) {
+		return nil, err
+	}
+	if err := os.RemoveAll(share); err != nil {
+		return nil, err
+	}
+	return lines, saveRecord(m.creatorDir, installStepID, nil)
+}
+
+// notNative says why the claude found isn't a native installation ("" when it is).
+func notNative(m *machine, found, launcher, share string) string {
+	if m.goos == "windows" {
+		return "on Windows Creator can't tell a native installation from another one"
+	}
+	if filepath.Clean(found) != filepath.Clean(launcher) {
+		return fmt.Sprintf("the claude you run isn't the native launcher %s", launcher)
+	}
+	info, err := os.Lstat(launcher)
+	if err != nil || info.Mode()&os.ModeSymlink == 0 {
+		return fmt.Sprintf("%s isn't the link Anthropic's installer makes (it may be your own launcher)", launcher)
+	}
+	target, err := filepath.EvalSymlinks(launcher)
+	if err != nil {
+		return fmt.Sprintf("%s points to a file that doesn't exist", launcher)
+	}
+	versions, err := filepath.EvalSymlinks(filepath.Join(share, "versions"))
+	if err != nil {
+		return fmt.Sprintf("%s doesn't exist", filepath.Join(share, "versions"))
+	}
+	if rel, err := filepath.Rel(versions, target); err != nil || rel == "." || strings.HasPrefix(rel, "..") {
+		return fmt.Sprintf("%s doesn't point into %s", launcher, filepath.Join(share, "versions"))
+	}
+	return ""
 }

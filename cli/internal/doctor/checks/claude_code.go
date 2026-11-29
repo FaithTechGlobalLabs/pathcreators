@@ -21,19 +21,17 @@ func init() {
 			defer cancel()
 			return exec.CommandContext(ctx, name, args...).CombinedOutput()
 		},
-		getenv: os.Getenv,
-		home:   os.UserHomeDir,
-		goos:   runtime.GOOS,
+		home: os.UserHomeDir,
+		goos: runtime.GOOS,
 	})
 }
 
-// claudeCodeCheck reports whether Claude Code is installed and starts, and whether a
-// variable in the shell would make it skip PathCreators (ANTHROPIC_AUTH_TOKEN and
-// ANTHROPIC_API_KEY take priority over the apiKeyHelper "creator setup" writes).
+// claudeCodeCheck reports whether Claude Code is installed and starts ("claude --version").
+// Settings that make it skip PathCreators are the claude-settings and anthropic-credentials
+// checks'.
 type claudeCodeCheck struct {
 	lookPath func(string) (string, error)
 	run      func(ctx context.Context, name string, args ...string) ([]byte, error)
-	getenv   func(string) string
 	home     func() (string, error)
 	goos     string
 }
@@ -77,15 +75,6 @@ func (c claudeCodeCheck) Run(ctx context.Context) framework.Result {
 			Status:  framework.Fail,
 			Message: fmt.Sprintf("Claude Code is installed (%s) but didn't start.", path),
 			Fix:     "Reinstall it with Anthropic's steps at https://code.claude.com/docs/en/setup, then run creator doctor again.",
-		}
-	}
-	for _, name := range []string{"ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY"} {
-		if c.getenv(name) != "" {
-			return framework.Result{
-				Status:  framework.Warn,
-				Message: fmt.Sprintf("Claude Code %s works, but %s is set in your shell, so it won't use PathCreators.", version, name),
-				Fix:     fmt.Sprintf("Remove %s from your shell profile (for example ~/.zshrc or ~/.bashrc), then open a new terminal.", name),
-			}
 		}
 	}
 	return framework.Result{Status: framework.OK, Message: fmt.Sprintf("Claude Code %s.", version)}

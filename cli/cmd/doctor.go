@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/faithtech/pathcreators/cli/internal/doctor/framework"
+	"github.com/faithtech/pathcreators/cli/internal/version"
 	"github.com/spf13/cobra"
 )
 
@@ -16,6 +17,7 @@ func init() { register(newDoctorCmd) }
 var doctorChecks = framework.All
 
 var statusMarker = map[framework.Status]string{
+	framework.Skip: "[SKIP]",
 	framework.OK:   "[ OK ]",
 	framework.Warn: "[WARN]",
 	framework.Fail: "[FAIL]",
@@ -29,8 +31,13 @@ func newDoctorCmd() *cobra.Command {
 		Long: `Check that your computer is ready and everything works.
 
 Doctor only looks; it never changes anything. Each line says OK, WARN
-(worth a look, but not blocking) or FAIL (must be fixed), and tells you
-how to fix anything that is wrong.`,
+(worth a look, but not blocking), FAIL (must be fixed) or SKIP (doesn't
+apply here yet), and tells you how to fix anything that is wrong. Most
+problems are fixed by running "creator setup" again.
+
+It checks your sign-in and the AI gateway with the PathCreators server,
+your team's AI quota, Claude Code and its settings, and this computer's
+keychain. Add --json to attach the report to a help request.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			rep := framework.RunAll(cmd.Context(), doctorChecks())
@@ -38,7 +45,7 @@ how to fix anything that is wrong.`,
 			if asJSON {
 				enc := json.NewEncoder(out)
 				enc.SetIndent("", "  ")
-				if err := enc.Encode(rep); err != nil {
+				if err := enc.Encode(jsonReport{Creator: version.Get().Version, Report: rep}); err != nil {
 					return err
 				}
 			} else {
@@ -52,6 +59,13 @@ how to fix anything that is wrong.`,
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "print the results as JSON, for other programs to read")
 	return cmd
+}
+
+// jsonReport is "creator doctor --json": the report plus which Creator made it (for help
+// requests).
+type jsonReport struct {
+	Creator string `json:"creator_version"`
+	framework.Report
 }
 
 func printReport(w io.Writer, rep framework.Report) {

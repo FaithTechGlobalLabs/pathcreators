@@ -16,16 +16,21 @@ import (
 // Status is the outcome of a check. Higher values are worse.
 type Status int
 
-// Possible statuses, from best to worst.
+// Possible statuses, from best to worst. Skip is below OK: the check doesn't apply here
+// (for example the server doesn't offer what it looks at yet), so it never worsens Overall.
 const (
 	OK Status = iota
 	Warn
 	Fail
+
+	Skip Status = -1
 )
 
-// String returns "ok", "warn" or "fail".
+// String returns "skip", "ok", "warn" or "fail".
 func (s Status) String() string {
 	switch s {
+	case Skip:
+		return "skip"
 	case OK:
 		return "ok"
 	case Warn:
@@ -37,7 +42,7 @@ func (s Status) String() string {
 	}
 }
 
-// MarshalText makes a Status appear as "ok", "warn" or "fail" in JSON.
+// MarshalText makes a Status appear as "skip", "ok", "warn" or "fail" in JSON.
 func (s Status) MarshalText() ([]byte, error) { return []byte(s.String()), nil }
 
 // Result is what a check found.
@@ -50,6 +55,9 @@ type Result struct {
 }
 
 // Check looks at one thing on the builder's computer.
+//
+// Checks that need the network should bound their own calls (a few seconds), so that one
+// unreachable service never holds up the whole report, and must never print a secret.
 type Check interface {
 	// ID is a short, stable, lower-case name such as "platform".
 	ID() string

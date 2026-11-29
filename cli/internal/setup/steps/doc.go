@@ -1,7 +1,9 @@
 // Package steps holds the individual steps run by "creator setup".
 //
-// Steps so far: claude_install.go (Claude Code is installed) and claude_settings.go (Claude
-// Code points at the AI gateway), sharing claude_common.go. To add one:
+// Steps so far: claude_install.go (Claude Code is installed), claude_settings.go (Claude
+// Code points at the AI gateway; claude_inspect.go has what doctor and uninstall read from
+// it) and signin.go (this computer holds a builder token the server accepts), sharing
+// claude_common.go. To add one:
 //
 //  1. Create one new file in this folder, for example claude_settings.go.
 //
@@ -13,6 +15,14 @@
 //  3. Register it from init():
 //
 //     func init() { framework.Register(claudeSettings{}) }
+//
+// Every step also implements framework.Previewer (setup lists exactly what it will change
+// before it asks) and framework.Recorder (undo works from a record, offline); a step that
+// changes files implements framework.Remover too, so "creator uninstall" can clean up when
+// the record is lost or damaged. TestEveryStepPreviewsAndRecords enforces this.
+//
+// Re-running setup is how a builder repairs drift (INS-08): Check must notice anything that
+// drifted, and Apply must fix it without duplicating anything.
 //
 // Rules:
 //

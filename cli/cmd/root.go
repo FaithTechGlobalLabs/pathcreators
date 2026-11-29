@@ -27,10 +27,12 @@ It gets your computer ready, checks that everything works,
 and helps you start building with Claude Code.
 
 Start with:
-  creator login     connect this computer to your PathCreators team
-  creator setup     get your computer ready
-  creator doctor    check that everything works
-  creator whoami    see who you are signed in as`,
+  creator login       connect this computer to your PathCreators team
+  creator setup       get your computer ready (run it again to repair)
+  creator doctor      check that everything works
+  creator whoami      see who you are signed in as
+  creator sign-out    sign this computer out, keeping the setup
+  creator uninstall   remove PathCreators from this computer`,
 		Version:       version.Get().String(),
 		SilenceUsage:  true,
 		SilenceErrors: true,

@@ -11,6 +11,11 @@
 //
 //     func init() { framework.Register(gitCheck{}) }
 //
+// Checks that talk to PathCreators with the builder's sign-in use session.go: loadSession
+// for the saved sign-in, gatewayAddress for the gateway the server vouches for (the token is
+// never sent to an address read from a settings file), and networkTimeout to bound each
+// call. A check that doesn't apply yet (the server doesn't offer it) returns framework.Skip.
+//
 // Rules:
 //
 //   - ID is short, lower case, and uses dashes: "git".

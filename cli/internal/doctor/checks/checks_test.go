@@ -2,6 +2,7 @@ package checks
 
 import (
 	"context"
+	"net"
 	"regexp"
 	"testing"
 
@@ -12,6 +13,13 @@ var idPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 // TestRegisteredChecks validates every check that registered itself in init().
 func TestRegisteredChecks(t *testing.T) {
+	// The real checks read this computer: point them at empty folders and a server that
+	// isn't there, so they run fast and never touch the developer's own setup.
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", home)
+	t.Setenv("CLAUDE_CONFIG_DIR", home+"/.claude")
+	t.Setenv("PATHCREATORS_URL", closedServer(t))
 	all := framework.All()
 	if len(all) == 0 {
 		t.Fatal("no doctor checks are registered")
@@ -30,11 +38,23 @@ func TestRegisteredChecks(t *testing.T) {
 			t.Errorf("check %q: Title is empty", id)
 		}
 		res := c.Run(context.Background())
-		if res.Status < framework.OK || res.Status > framework.Fail {
+		if res.Status < framework.Skip || res.Status > framework.Fail {
 			t.Errorf("check %q: unknown status %v", id, res.Status)
 		}
 		if res.Message == "" {
 			t.Errorf("check %q: Message is empty", id)
 		}
 	}
+}
+
+// closedServer is a loopback address nothing listens on.
+func closedServer(t *testing.T) string {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := l.Addr().String()
+	l.Close()
+	return "http://" + addr
 }
