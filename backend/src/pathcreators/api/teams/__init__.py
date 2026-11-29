@@ -10,11 +10,19 @@ Who may do what (the API is the authority; the web app only hides buttons):
 * **Invite, cancel invites, join links, remove people, hand over, withdraw**: the leader only.
 * **Builder flag**: each member for themselves, the leader for anyone (REG-03).
 * **Leave**: any member except the leader.
+* **Approve or reject** (E05.S4, D-11): event managers of the team's event and admins, with a
+  reason for a rejection; the leader is told by email. ``GET /api/teams/events/{event_id}``
+  lists the event's teams for them. An event can approve teams as they register instead
+  (``events.auto_approve_teams``).
 * **Accept an invite**: anyone signed in with the token; an email invite only for the address
   it was sent to. Previewing an invite needs no sign-in, so the join page can say what it is.
 
-Everything that changes a team writes an audit entry in the same transaction. Errors answer
-``{"detail": {"code", "message"}}`` with words a person can act on.
+Everything that changes a team writes an audit entry in the same transaction, and approval,
+rejection, withdrawal, leaving, removal and builder changes also write a domain event
+(``team.approved``, ``team.rejected``, ``team.withdrawn``, ``team.member_left``,
+``team.member_removed``, ``team.builder_changed``) to the outbox, dispatched after the response
+(``pathcreators.outbox.after_commit``). Errors answer ``{"detail": {"code", "message"}}`` with
+words a person can act on.
 
 Importing this module registers the team ``EventRoleSource``, so ``require_event_role`` sees
 participant, builder and leader roles from membership.
@@ -24,17 +32,30 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 
+from pathcreators import outbox
+from pathcreators.db.session import Database, get_database
+from pathcreators.domain.events.models import Event
 from pathcreators.domain.teams import roles as _roles  # noqa: F401  (registers the role source)
+from pathcreators.domain.teams.approval import Decision, decide, event_teams
+from pathcreators.domain.teams.decisions import approved_count
 from pathcreators.domain.teams.models import InviteKind, MemberRole, Team, TeamStatus
-from pathcreators.domain.teams.notify import join_url, send_invite, send_withdrawn
+from pathcreators.domain.teams.notify import (
+    join_url,
+    send_decision,
+    send_invite,
+    send_withdrawn,
+)
 from pathcreators.domain.teams.schemas import (
     AcceptOut,
+    DecisionIn,
     EventBriefOut,
+    EventTeamOut,
+    EventTeamsOut,
     InviteIn,
     InviteOut,
     InvitePreviewOut,
@@ -75,7 +96,13 @@ from pathcreators.domain.teams.service import (
 from pathcreators.domain.teams.settings import TeamSettings
 from pathcreators.domain.users.roles import Role
 from pathcreators.integrations.email import EmailDeliveryError
-from pathcreators.security.auth.dependencies import Auth, CurrentUser, Db, csrf_protect
+from pathcreators.security.auth.dependencies import (
+    Auth,
+    CurrentUser,
+    Db,
+    csrf_protect,
+    require_event_role,
+)
 from pathcreators.security.auth.email_provider import mask_email
 from pathcreators.security.auth.roles import Principal
 from pathcreators.settings import get_settings
@@ -83,6 +110,9 @@ from pathcreators.settings import get_settings
 log = structlog.get_logger(__name__)
 
 router = APIRouter(prefix="/api/teams", tags=["teams"])
+
+Manager = Annotated[Principal, Depends(require_event_role(Role.EVENT_MANAGER))]
+Databases = Annotated[Database, Depends(get_database)]
 
 STATUS_OF: dict[str, int] = {
     "not_found": status.HTTP_404_NOT_FOUND,
@@ -92,6 +122,8 @@ STATUS_OF: dict[str, int] = {
     "invalid_email": status.HTTP_422_UNPROCESSABLE_CONTENT,
     "invite_invalid": status.HTTP_410_GONE,
     "too_many_invites": status.HTTP_429_TOO_MANY_REQUESTS,
+    "reason_required": status.HTTP_422_UNPROCESSABLE_CONTENT,
+    "reason_too_long": status.HTTP_422_UNPROCESSABLE_CONTENT,
     "email_not_sent": status.HTTP_503_SERVICE_UNAVAILABLE,
 }
 """Every other code is a conflict with the team's current state (409)."""
@@ -149,6 +181,8 @@ async def _team_out(db: Db, team: Team, user: Principal) -> TeamOut:
         ),
         created_at=team.created_at,
         withdrawn_at=team.withdrawn_at,
+        decided_at=team.decided_at,
+        decision_reason=team.decision_reason,
     )
 
 
@@ -223,7 +257,9 @@ async def read_my_teams(user: CurrentUser, db: Db) -> list[TeamSummaryOut]:
     response_model=TeamOut,
     status_code=status.HTTP_201_CREATED,
 )
-async def register(body: TeamIn, user: CurrentUser, db: Db) -> TeamOut:
+async def register(
+    body: TeamIn, user: CurrentUser, db: Db, database: Databases, background: BackgroundTasks
+) -> TeamOut:
     try:
         team = await register_team(
             db,
@@ -236,7 +272,33 @@ async def register(body: TeamIn, user: CurrentUser, db: Db) -> TeamOut:
     except TeamError as problem:
         raise _http(problem) from None
     await db.commit()
+    if team.status == TeamStatus.APPROVED.value:  # auto-approved: team.approved is waiting
+        background.add_task(outbox.after_commit, database)
     return await _team_out(db, team, user)
+
+
+# --- an event's teams, for its managers (E05.S4) -------------------------------------------
+
+
+@router.get(
+    "/events/{event_id}",
+    summary="Every team registered for an event, waiting ones first (event managers)",
+    response_model=EventTeamsOut,
+)
+async def read_event_teams(event_id: uuid.UUID, user: Manager, db: Db) -> EventTeamsOut:
+    event = await db.get(Event, event_id)
+    if event is None:  # pragma: no cover - require_event_role answers 404 first
+        raise _http(TeamError("not_found", "We can't find that event."))
+    rows = await event_teams(db, event_id)
+    return EventTeamsOut(
+        event_id=event.id,
+        max_teams=event.max_teams,
+        approved=await approved_count(db, event.id),
+        pending=sum(1 for r in rows if r.team.status == TeamStatus.PENDING.value),
+        auto_approve_teams=event.auto_approve_teams,
+        decisions_open=_now() < event.ends_at,
+        teams=[EventTeamOut.of(r) for r in rows],
+    )
 
 
 # --- joining (no team id: the token says which team) --------------------------------------
@@ -426,10 +488,16 @@ async def turn_off_join_link(team_id: uuid.UUID, user: CurrentUser, db: Db) -> I
     response_model=TeamOut,
 )
 async def change_member(
-    team_id: uuid.UUID, user_id: uuid.UUID, body: MemberPatch, user: CurrentUser, db: Db
+    team_id: uuid.UUID,
+    user_id: uuid.UUID,
+    body: MemberPatch,
+    user: CurrentUser,
+    db: Db,
+    database: Databases,
+    background: BackgroundTasks,
 ) -> TeamOut:
     try:
-        await set_builder(
+        changed = await set_builder(
             db,
             team_id,
             target_user_id=user_id,
@@ -440,6 +508,8 @@ async def change_member(
     except TeamError as problem:
         raise _http(problem) from None
     await db.commit()
+    if changed:  # team.builder_changed is waiting
+        background.add_task(outbox.after_commit, database)
     return await _reload(db, team_id, user)
 
 
@@ -449,7 +519,13 @@ async def change_member(
     response_model=MemberRemovedOut,
 )
 async def remove(
-    team_id: uuid.UUID, user_id: uuid.UUID, user: CurrentUser, db: Db, auth: Auth
+    team_id: uuid.UUID,
+    user_id: uuid.UUID,
+    user: CurrentUser,
+    db: Db,
+    auth: Auth,
+    database: Databases,
+    background: BackgroundTasks,
 ) -> MemberRemovedOut:
     try:
         replaced = await remove_member(
@@ -463,6 +539,7 @@ async def remove(
     except TeamError as problem:
         raise _http(problem) from None
     await db.commit()
+    background.add_task(outbox.after_commit, database)  # team.member_left / member_removed
     link = None
     if replaced is not None:
         new, token = replaced
@@ -497,12 +574,20 @@ async def hand_over(team_id: uuid.UUID, body: LeaderIn, user: CurrentUser, db: D
     summary="Withdraw the team before the event (leader). Members are told by email",
     response_model=TeamOut,
 )
-async def withdraw(team_id: uuid.UUID, user: CurrentUser, db: Db, auth: Auth) -> TeamOut:
+async def withdraw(
+    team_id: uuid.UUID,
+    user: CurrentUser,
+    db: Db,
+    auth: Auth,
+    database: Databases,
+    background: BackgroundTasks,
+) -> TeamOut:
     try:
         withdrawal = await withdraw_team(db, team_id, actor_id=user.user_id, now=_now())
     except TeamError as problem:
         raise _http(problem) from None
     await db.commit()
+    background.add_task(outbox.after_commit, database)
     sent = await send_withdrawn(
         auth.email,
         to=withdrawal.notify,
@@ -512,3 +597,82 @@ async def withdraw(team_id: uuid.UUID, user: CurrentUser, db: Db, auth: Auth) ->
     )
     log.info("teams.withdrawn", team_id=str(team_id), notified=sent)
     return await _reload(db, team_id, user)
+
+
+# --- approval (E05.S4) ---------------------------------------------------------------------
+
+
+async def _decide(
+    team_id: uuid.UUID,
+    decision: Decision,
+    body: DecisionIn,
+    user: Principal,
+    db: Db,
+    auth: Auth,
+    database: Database,
+    background: BackgroundTasks,
+) -> EventTeamOut:
+    try:
+        decided = await decide(
+            db, team_id, decision, principal=user, reason=body.reason, now=_now()
+        )
+    except TeamError as problem:
+        raise _http(problem) from None
+    team = decided.team
+    await db.commit()
+    # Committed: the decision, its audit entry and its domain event stand together. Dispatch
+    # runs after the response; the email is best effort.
+    background.add_task(outbox.after_commit, database)
+    sent = await send_decision(
+        auth.email,
+        to=decided.leader_email,
+        approved=decision is Decision.APPROVE,
+        event=decided.event,
+        team_name=team.name,
+        team_id=team.id,
+        reason=team.decision_reason,
+        public_base_url=auth.config.public_base_url,
+    )
+    log.info(
+        "teams.decided",
+        team_id=str(team.id),
+        status=team.status,
+        previous_status=decided.previous_status.value,
+        leader_notified=sent,
+    )
+    [row] = await event_teams(db, team.event_id, team_id=team.id)
+    return EventTeamOut.of(row)
+
+
+@router.post(
+    "/{team_id}/approve",
+    summary="Approve a team (event managers). Its builders get the builder role",
+    response_model=EventTeamOut,
+)
+async def approve(
+    team_id: uuid.UUID,
+    body: DecisionIn,
+    user: CurrentUser,
+    db: Db,
+    auth: Auth,
+    database: Databases,
+    background: BackgroundTasks,
+) -> EventTeamOut:
+    return await _decide(team_id, Decision.APPROVE, body, user, db, auth, database, background)
+
+
+@router.post(
+    "/{team_id}/reject",
+    summary="Reject a team, with a reason the leader gets by email (event managers)",
+    response_model=EventTeamOut,
+)
+async def reject(
+    team_id: uuid.UUID,
+    body: DecisionIn,
+    user: CurrentUser,
+    db: Db,
+    auth: Auth,
+    database: Databases,
+    background: BackgroundTasks,
+) -> EventTeamOut:
+    return await _decide(team_id, Decision.REJECT, body, user, db, auth, database, background)

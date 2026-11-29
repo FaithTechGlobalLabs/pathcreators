@@ -9,11 +9,19 @@ export type EventInput = Schemas['EventIn']
 export type EventChanges = Schemas['EventPatch']
 export type Capacity = Schemas['CapacityOut']
 export type CapacityCheck = Schemas['CapacityCheckOut']
+/** The teams registered for an event, as its managers see them (E05.S4). */
+export type EventTeams = Schemas['EventTeamsOut']
+export type EventTeam = Schemas['EventTeamOut']
+export type Decision = 'approve' | 'reject'
 
 export const EVENTS_QUERY_KEY = ['events'] as const
 
 export function eventQueryKey(id: string) {
   return ['events', id] as const
+}
+
+export function eventTeamsQueryKey(id: string) {
+  return ['events', id, 'teams'] as const
 }
 
 async function getJson<T>(url: string): Promise<T> {
@@ -74,17 +82,55 @@ export function updateEvent(client: QueryClient, id: string, changes: EventChang
   })
 }
 
+/** Every team registered for the event, waiting ones first. */
+export function useEventTeams(id: string) {
+  return useQuery({
+    queryKey: eventTeamsQueryKey(id),
+    queryFn: () => getJson<EventTeams>(`/api/teams/events/${encodeURIComponent(id)}`),
+  })
+}
+
+/** Approve or reject a team. A rejection needs a reason; the leader gets it by email. */
+export function decideTeam(
+  client: QueryClient,
+  teamId: string,
+  decision: Decision,
+  reason: string,
+) {
+  const trimmed = reason.trim()
+  return sendJson<EventTeam>(
+    client,
+    'POST',
+    `/api/teams/${encodeURIComponent(teamId)}/${decision}`,
+    { reason: trimmed === '' ? null : trimmed },
+    { updateSession: false },
+  )
+}
+
+/** Codes whose API message already says what happened and what to do (voice guide §4). */
+const API_WORDS = new Set([
+  'reason_required',
+  'reason_too_long',
+  'event_full',
+  'event_ended',
+  'team_withdrawn',
+  'already_approved',
+  'already_rejected',
+])
+
 const MESSAGES: Record<string, string> = {
   forbidden: "Your account can't do this. Ask a FaithTech admin if you think it should.",
   not_found: "We can't find that event. It may have been removed.",
   event_locked:
     "AI access for this event has opened, so its times, time zone and default budgets can't change any more.",
   not_signed_in: 'Your session has ended. Sign in again, then try once more.',
+  csrf_failed: 'This page is out of date. Reload it, then try again.',
 }
 
 /** Plain words for whatever went wrong (voice guide §4). */
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) {
+    if (API_WORDS.has(error.code)) return error.message
     if (error.code === 'invalid_event') {
       return `${error.message} Each one is marked below.`
     }

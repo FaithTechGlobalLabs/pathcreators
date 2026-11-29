@@ -61,6 +61,11 @@ class EventIn(BaseModel):
     max_team_size: int
     default_quotas: QuotasIn
     spend_cap_usd: int = Field(description="Hard spend cap per team, whole US dollars")
+    auto_approve_teams: bool = Field(
+        default=False,
+        description="Approve teams as they register, up to max_teams (D-11). Off: an event "
+        "manager approves each team",
+    )
 
     def draft(self) -> EventDraft:
         return EventDraft(
@@ -77,12 +82,13 @@ class EventIn(BaseModel):
             quota_ai_requests=self.default_quotas.ai_requests,
             quota_design_requests=self.default_quotas.design_requests,
             spend_cap_usd=self.spend_cap_usd,
+            auto_approve_teams=self.auto_approve_teams,
         )
 
 
 class EventPatch(BaseModel):
-    """Only the fields to change. Once AI access opens, only the name, team limits and spend
-    cap can change (409 ``event_locked`` otherwise)."""
+    """Only the fields to change. Once AI access opens, only the name, team limits, spend cap
+    and auto-approval can change (409 ``event_locked`` otherwise)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -97,6 +103,7 @@ class EventPatch(BaseModel):
     max_team_size: int | None = None
     default_quotas: QuotasPatch | None = None
     spend_cap_usd: int | None = None
+    auto_approve_teams: bool | None = None
 
     def changes(self) -> dict[str, Any]:
         """Draft field names to new values, for fields that were sent (null means unchanged)."""
@@ -190,6 +197,9 @@ class EventOut(BaseModel):
     max_team_size: int
     default_quotas: QuotasOut
     spend_cap_usd: int
+    auto_approve_teams: bool = Field(
+        description="Teams are approved as they register, up to max_teams (D-11)"
+    )
     status: EventStatus
     locked_fields: list[str] = Field(
         description="Fields that can't change any more because AI access has opened"
@@ -217,6 +227,7 @@ class EventOut(BaseModel):
                 design_requests=event.quota_design_requests,
             ),
             spend_cap_usd=event.spend_cap_usd,
+            auto_approve_teams=event.auto_approve_teams,
             status=status_of(event, now),
             locked_fields=[api_field(f) for f in locked_fields(event, now)],
             capacity=CapacityOut.of(capacity),

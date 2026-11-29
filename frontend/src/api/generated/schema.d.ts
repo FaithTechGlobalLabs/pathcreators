@@ -367,6 +367,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/teams/events/{event_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every team registered for an event, waiting ones first (event managers) */
+        get: operations["read_event_teams_api_teams_events__event_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/teams/invites/accept": {
         parameters: {
             query?: never;
@@ -446,6 +463,23 @@ export interface paths {
         get: operations["read_team_api_teams__team_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teams/{team_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a team (event managers). Its builders get the builder role */
+        post: operations["approve_api_teams__team_id__approve_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -538,6 +572,23 @@ export interface paths {
         head?: never;
         /** Mark a member as builder or participant (yourself, or anyone as leader) */
         patch: operations["change_member_api_teams__team_id__members__user_id__patch"];
+        trace?: never;
+    };
+    "/api/teams/{team_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a team, with a reason the leader gets by email (event managers) */
+        post: operations["reject_api_teams__team_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/teams/{team_id}/withdraw": {
@@ -847,6 +898,14 @@ export interface components {
          */
         DatabaseState: "connected" | "unavailable" | "not_configured";
         /**
+         * DecisionIn
+         * @description An approval or rejection. A rejection needs a reason; it goes to the team leader.
+         */
+        DecisionIn: {
+            /** Reason */
+            reason?: string | null;
+        };
+        /**
          * DeviceFamily
          * @enum {string}
          */
@@ -921,6 +980,12 @@ export interface components {
          */
         EventIn: {
             /**
+             * Auto Approve Teams
+             * @description Approve teams as they register, up to max_teams (D-11). Off: an event manager approves each team
+             * @default false
+             */
+            auto_approve_teams: boolean;
+            /**
              * Build Starts At
              * Format: date-time
              */
@@ -968,6 +1033,11 @@ export interface components {
         };
         /** EventOut */
         EventOut: {
+            /**
+             * Auto Approve Teams
+             * @description Teams are approved as they register, up to max_teams (D-11)
+             */
+            auto_approve_teams: boolean;
             /**
              * Build Starts At
              * Format: date-time
@@ -1029,10 +1099,12 @@ export interface components {
         };
         /**
          * EventPatch
-         * @description Only the fields to change. Once AI access opens, only the name, team limits and spend
-         *     cap can change (409 ``event_locked`` otherwise).
+         * @description Only the fields to change. Once AI access opens, only the name, team limits, spend cap
+         *     and auto-approval can change (409 ``event_locked`` otherwise).
          */
         EventPatch: {
+            /** Auto Approve Teams */
+            auto_approve_teams?: boolean | null;
             /** Build Starts At */
             build_starts_at?: string | null;
             default_quotas?: components["schemas"]["QuotasPatch"] | null;
@@ -1070,6 +1142,70 @@ export interface components {
          * @enum {string}
          */
         EventStatus: "upcoming" | "open" | "ended";
+        /**
+         * EventTeamOut
+         * @description A team on its event's list, as an event manager sees it.
+         */
+        EventTeamOut: {
+            /** Auto Approved */
+            auto_approved: boolean;
+            /** Builders */
+            builders: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at: string | null;
+            /**
+             * Decided By Name
+             * @description The event manager who decided; null when auto-approved
+             */
+            decided_by_name: string | null;
+            /** Decision Reason */
+            decision_reason: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Leader Name */
+            leader_name: string;
+            /** Members */
+            members: number;
+            /** Name */
+            name: string;
+            status: components["schemas"]["TeamStatus"];
+            /** Withdrawn At */
+            withdrawn_at: string | null;
+        };
+        /** EventTeamsOut */
+        EventTeamsOut: {
+            /**
+             * Approved
+             * @description Approved teams (at most max_teams)
+             */
+            approved: number;
+            /** Auto Approve Teams */
+            auto_approve_teams: boolean;
+            /**
+             * Decisions Open
+             * @description Teams can still be approved or rejected (the event hasn't ended)
+             */
+            decisions_open: boolean;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Max Teams */
+            max_teams: number;
+            /** Pending */
+            pending: number;
+            /** Teams */
+            teams: components["schemas"]["EventTeamOut"][];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1556,6 +1692,16 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Decided At
+             * @description When the team was last approved or rejected
+             */
+            decided_at?: string | null;
+            /**
+             * Decision Reason
+             * @description The event manager's reason (always set for a rejected team)
+             */
+            decision_reason?: string | null;
             event: components["schemas"]["EventBriefOut"];
             /**
              * Id
@@ -1612,7 +1758,7 @@ export interface components {
          * TeamStatus
          * @enum {string}
          */
-        TeamStatus: "pending" | "approved" | "withdrawn";
+        TeamStatus: "pending" | "approved" | "rejected" | "withdrawn";
         /**
          * TeamSummaryOut
          * @description A team you're on, for the list of your teams.
@@ -2465,6 +2611,37 @@ export interface operations {
             };
         };
     };
+    read_event_teams_api_teams_events__event_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventTeamsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     accept_api_teams_invites_accept_post: {
         parameters: {
             query?: never;
@@ -2589,6 +2766,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TeamOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_api_teams__team_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventTeamOut"];
                 };
             };
             /** @description Validation Error */
@@ -2852,6 +3064,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TeamOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_api_teams__team_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventTeamOut"];
                 };
             };
             /** @description Validation Error */

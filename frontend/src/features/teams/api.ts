@@ -193,6 +193,7 @@ const API_WORDS = new Set([
   'invite_invalid',
   'invite_wrong_account',
   'team_withdrawn',
+  'team_rejected',
   'leader_cannot_leave',
   'too_many_invites',
   'email_not_sent',

@@ -84,6 +84,7 @@ function makeEvent(overrides: Partial<EventItem> = {}): EventItem {
     max_team_size: 6,
     default_quotas: { ai_tokens: 2_000_000, ai_requests: 2_000, design_requests: 200 },
     spend_cap_usd: 50,
+    auto_approve_teams: false,
     status: 'upcoming',
     locked_fields: [],
     capacity: okCapacity,
@@ -268,6 +269,7 @@ describe('create an event', () => {
       max_team_size: 6,
       default_quotas: { ai_tokens: 2_000_000, ai_requests: 2_000, design_requests: 200 },
       spend_cap_usd: 50,
+      auto_approve_teams: false,
     })
   })
 
@@ -419,6 +421,7 @@ describe('form helpers', () => {
       ai_requests: 6,
       design_requests: 0,
       spend_cap_usd: 9,
+      auto_approve_teams: true,
     } satisfies EventFormValues
     expect(toEventChanges(values, { ai_tokens: true, design_requests: true })).toEqual({
       default_quotas: { ai_tokens: 5, design_requests: 0 },

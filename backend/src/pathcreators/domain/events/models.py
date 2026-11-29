@@ -18,7 +18,16 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Integer, String
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    false,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from pathcreators.db.base import Base, Timestamps, UUIDPrimaryKey
@@ -73,6 +82,10 @@ class Event(UUIDPrimaryKey, Timestamps, Base):
     """Design gateway (Mobbin) calls per team for the whole event."""
     spend_cap_usd: Mapped[int] = mapped_column(Integer)
     """Hard spend cap per team, in whole US dollars (COST-01, D-06)."""
+
+    auto_approve_teams: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    """Approve teams as they register, up to ``max_teams`` (D-11). Off: an event manager
+    approves each one. Managers can reject a team either way."""
 
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")

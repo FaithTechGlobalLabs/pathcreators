@@ -56,6 +56,8 @@ class EventDraft:
     quota_ai_requests: int
     quota_design_requests: int
     spend_cap_usd: int
+    auto_approve_teams: bool = False
+    """Approve teams as they register, up to ``max_teams`` (D-11, E05.S4). No rules to check."""
 
 
 # API field names (``default_quotas.ai_tokens``) for the draft's flat attributes.

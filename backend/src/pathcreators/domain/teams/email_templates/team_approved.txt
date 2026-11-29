@@ -1,0 +1,15 @@
+Hello,
+
+Good news: {{ team_name }} is approved for {{ event_name }}.
+
+Builders on your team can now set up Claude Code from the team page. Everyone else can follow along there too.
+{% if reason %}
+A note from your event manager:
+
+{{ reason }}
+{% endif %}
+Open your team page:
+
+{{ link }}
+
+PathCreators, from FaithTech

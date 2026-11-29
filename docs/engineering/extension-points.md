@@ -10,6 +10,7 @@ first, or ask the orchestrator (see [dependencies.md](../plan/dependencies.md)).
 | API endpoints | `backend/src/pathcreators/api/<feature>.py` or `api/<feature>/__init__.py` | module-level `router = APIRouter(prefix=..., tags=[...])` | `pathcreators.api.discover_routers()` in the app factory |
 | Settings for a module | `backend/src/pathcreators/<feature>/settings.py` | `class XSettings(ModuleSettings)`, read with `get_settings(XSettings)` | `pathcreators.settings` |
 | Database tables | `backend/src/pathcreators/<feature>/models.py` (or `models/`) | subclasses of `pathcreators.db.base.Base` | `pathcreators.db.registry.import_all_models()` (Alembic) |
+| A reaction to a domain event (`team.approved`...) | `backend/src/pathcreators/<feature>/subscribers.py` (or `subscribers/`) | `@subscriber("team.approved", name="...")` on `async def (db, event)` | `pathcreators.outbox.load_subscribers()` before each dispatch ([outbox README](../../backend/src/pathcreators/outbox/README.md)) |
 | A migration | `backend/src/pathcreators/db/migrations/versions/*.py` | `just backend::migration "message"` | Alembic; `just db-check-heads` guards the single head |
 | A web page | `frontend/src/features/<feature>/routes.tsx` | `export const routes: RouteObject[]` (paths relative to `/`) | `import.meta.glob` in `frontend/src/app/router.tsx` |
 | A header nav link | `frontend/src/features/<feature>/nav.ts` | `export const nav: NavItem` (or `NavItem[]`): `id`, `label`, `to`, `order`, optional `end`, `roles` | `import.meta.glob` in `frontend/src/app/nav.ts` |

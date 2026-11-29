@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/button'
 import { errorMessage, useEvent, type EventItem } from './api'
 import { CapacityNotice, CapacityTable } from './CapacityNotice'
 import { EventStatusBadge } from './EventStatusBadge'
+import { EventTeams } from './EventTeams'
 import { formatDateTime, formatNumber } from './format'
 import { linkClass } from './helpers'
 
@@ -73,7 +74,8 @@ function EventDetails({ event, saved }: { event: EventItem; saved?: SavedState['
           <AlertDescription>
             <p>
               AI access has opened, so its times, time zone and default budgets can't change any
-              more. You can still change the name, the team limits and the spend cap.
+              more. You can still change the name, the team limits, the spend cap and how teams are
+              approved.
             </p>
           </AlertDescription>
         </Alert>
@@ -116,9 +118,13 @@ function EventDetails({ event, saved }: { event: EventItem; saved?: SavedState['
             <dd>{formatNumber(q.design_requests)}</dd>
             <dt className="text-muted-foreground">Spend cap per team</dt>
             <dd>${formatNumber(event.spend_cap_usd)}</dd>
+            <dt className="text-muted-foreground">Approving teams</dt>
+            <dd>{event.auto_approve_teams ? 'Automatic, up to the most teams' : 'By you'}</dd>
           </dl>
         </div>
       </div>
+
+      <EventTeams event={event} />
 
       <div className="space-y-3">
         <h2 className="text-lg font-semibold">Capacity</h2>

@@ -13,7 +13,7 @@ tokens, AI requests, design searches) and a per-team spend cap in whole US dolla
 | `GET /api/events/defaults` | anyone signed in; the default time zone for a new event |
 | `POST /api/events` | admins and platform-wide event managers |
 | `GET /api/events/{id}` | admins and managers of that event (or of every event) |
-| `PATCH /api/events/{id}` | the same; once AI access opens only name, team limits and spend cap (else 409 `event_locked` with `fields`) |
+| `PATCH /api/events/{id}` | the same; once AI access opens only name, team limits, spend cap and auto-approve (else 409 `event_locked` with `fields`) |
 | `GET /api/events/{id}/audit` | the same; the event's audit log |
 
 Every create and change is written to the audit log in the same transaction. An edit locks
@@ -23,6 +23,10 @@ time changes, so E06.S4's window extend/close path can reuse `validation.validat
 answers 422 with `{"code": "invalid_event", "message": "2 fields need attention.", "fields":
 {"window_closes_at": "AI access has to close after it opens.", ...}}`. The rules are in
 `validation.py`.
+
+`auto_approve_teams` (D-11, E05.S4) approves teams as they register, up to `max_teams`;
+off (the default), an event manager approves each one. Approval itself lives in the teams
+feature (`domain/teams/approval.py`).
 
 ## Capacity estimate (EVT-02)
 

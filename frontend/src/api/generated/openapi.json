@@ -540,6 +540,26 @@
         "title": "DatabaseState",
         "type": "string"
       },
+      "DecisionIn": {
+        "additionalProperties": false,
+        "description": "An approval or rejection. A rejection needs a reason; it goes to the team leader.",
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "title": "DecisionIn",
+        "type": "object"
+      },
       "DeviceFamily": {
         "enum": [
           "macos",
@@ -690,6 +710,12 @@
         "additionalProperties": false,
         "description": "A new event. Times need a time zone (ISO 8601 with an offset, e.g. ``\u2026T18:00:00Z``).",
         "properties": {
+          "auto_approve_teams": {
+            "default": false,
+            "description": "Approve teams as they register, up to max_teams (D-11). Off: an event manager approves each team",
+            "title": "Auto Approve Teams",
+            "type": "boolean"
+          },
           "build_starts_at": {
             "format": "date-time",
             "title": "Build Starts At",
@@ -772,6 +798,11 @@
       },
       "EventOut": {
         "properties": {
+          "auto_approve_teams": {
+            "description": "Teams are approved as they register, up to max_teams (D-11)",
+            "title": "Auto Approve Teams",
+            "type": "boolean"
+          },
           "build_starts_at": {
             "format": "date-time",
             "title": "Build Starts At",
@@ -863,6 +894,7 @@
           "max_team_size",
           "default_quotas",
           "spend_cap_usd",
+          "auto_approve_teams",
           "status",
           "locked_fields",
           "capacity",
@@ -874,8 +906,19 @@
       },
       "EventPatch": {
         "additionalProperties": false,
-        "description": "Only the fields to change. Once AI access opens, only the name, team limits and spend\ncap can change (409 ``event_locked`` otherwise).",
+        "description": "Only the fields to change. Once AI access opens, only the name, team limits, spend cap\nand auto-approval can change (409 ``event_locked`` otherwise).",
         "properties": {
+          "auto_approve_teams": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Approve Teams"
+          },
           "build_starts_at": {
             "anyOf": [
               {
@@ -1034,6 +1077,156 @@
         ],
         "title": "EventStatus",
         "type": "string"
+      },
+      "EventTeamOut": {
+        "description": "A team on its event's list, as an event manager sees it.",
+        "properties": {
+          "auto_approved": {
+            "title": "Auto Approved",
+            "type": "boolean"
+          },
+          "builders": {
+            "title": "Builders",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The event manager who decided; null when auto-approved",
+            "title": "Decided By Name"
+          },
+          "decision_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Reason"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "leader_name": {
+            "title": "Leader Name",
+            "type": "string"
+          },
+          "members": {
+            "title": "Members",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TeamStatus"
+          },
+          "withdrawn_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn At"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "leader_name",
+          "members",
+          "builders",
+          "created_at",
+          "decided_at",
+          "decided_by_name",
+          "auto_approved",
+          "decision_reason",
+          "withdrawn_at"
+        ],
+        "title": "EventTeamOut",
+        "type": "object"
+      },
+      "EventTeamsOut": {
+        "properties": {
+          "approved": {
+            "description": "Approved teams (at most max_teams)",
+            "title": "Approved",
+            "type": "integer"
+          },
+          "auto_approve_teams": {
+            "title": "Auto Approve Teams",
+            "type": "boolean"
+          },
+          "decisions_open": {
+            "description": "Teams can still be approved or rejected (the event hasn't ended)",
+            "title": "Decisions Open",
+            "type": "boolean"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "max_teams": {
+            "title": "Max Teams",
+            "type": "integer"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/EventTeamOut"
+            },
+            "title": "Teams",
+            "type": "array"
+          }
+        },
+        "required": [
+          "event_id",
+          "max_teams",
+          "approved",
+          "pending",
+          "auto_approve_teams",
+          "decisions_open",
+          "teams"
+        ],
+        "title": "EventTeamsOut",
+        "type": "object"
       },
       "HTTPValidationError": {
         "properties": {
@@ -2084,6 +2277,31 @@
             "title": "Created At",
             "type": "string"
           },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the team was last approved or rejected",
+            "title": "Decided At"
+          },
+          "decision_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The event manager's reason (always set for a rejected team)",
+            "title": "Decision Reason"
+          },
           "event": {
             "$ref": "#/components/schemas/EventBriefOut"
           },
@@ -2193,6 +2411,7 @@
         "enum": [
           "pending",
           "approved",
+          "rejected",
           "withdrawn"
         ],
         "title": "TeamStatus",
@@ -3481,6 +3700,49 @@
         ]
       }
     },
+    "/api/teams/events/{event_id}": {
+      "get": {
+        "operationId": "read_event_teams_api_teams_events__event_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventTeamsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Every team registered for an event, waiting ones first (event managers)",
+        "tags": [
+          "teams"
+        ]
+      }
+    },
     "/api/teams/invites/accept": {
       "post": {
         "operationId": "accept_api_teams_invites_accept_post",
@@ -3651,6 +3913,59 @@
           }
         },
         "summary": "A team, its members and their roles",
+        "tags": [
+          "teams"
+        ]
+      }
+    },
+    "/api/teams/{team_id}/approve": {
+      "post": {
+        "operationId": "approve_api_teams__team_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventTeamOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve a team (event managers). Its builders get the builder role",
         "tags": [
           "teams"
         ]
@@ -4049,6 +4364,59 @@
           }
         },
         "summary": "Mark a member as builder or participant (yourself, or anyone as leader)",
+        "tags": [
+          "teams"
+        ]
+      }
+    },
+    "/api/teams/{team_id}/reject": {
+      "post": {
+        "operationId": "reject_api_teams__team_id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventTeamOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reject a team, with a reason the leader gets by email (event managers)",
         "tags": [
           "teams"
         ]

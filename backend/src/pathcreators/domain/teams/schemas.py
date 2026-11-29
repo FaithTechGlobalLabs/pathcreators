@@ -9,7 +9,9 @@ from typing import Literal
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from pathcreators.domain.events.models import Event
+from pathcreators.domain.teams.approval import EventTeamRow
 from pathcreators.domain.teams.models import (
+    DECISION_REASON_MAX_LENGTH,
     TEAM_NAME_MAX_LENGTH,
     InviteKind,
     MemberRole,
@@ -114,6 +116,13 @@ class TeamOut(BaseModel):
     permissions: TeamPermissionsOut
     created_at: datetime
     withdrawn_at: datetime | None
+    decided_at: datetime | None = Field(
+        default=None, description="When the team was last approved or rejected"
+    )
+    decision_reason: str | None = Field(
+        default=None,
+        description="The event manager's reason (always set for a rejected team)",
+    )
 
 
 class TeamSummaryOut(BaseModel):
@@ -211,3 +220,66 @@ class LeaderIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     user_id: uuid.UUID
+
+
+# --- approval (E05.S4) ---------------------------------------------------------------------
+
+
+class DecisionIn(BaseModel):
+    """An approval or rejection. A rejection needs a reason; it goes to the team leader."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # Checked again, with friendlier words, by the service.
+    reason: str | None = Field(default=None, max_length=DECISION_REASON_MAX_LENGTH * 2)
+
+
+class EventTeamOut(BaseModel):
+    """A team on its event's list, as an event manager sees it."""
+
+    id: uuid.UUID
+    name: str
+    status: TeamStatus
+    leader_name: str
+    members: int
+    builders: int
+    created_at: datetime
+    decided_at: datetime | None
+    decided_by_name: str | None = Field(
+        description="The event manager who decided; null when auto-approved"
+    )
+    auto_approved: bool
+    decision_reason: str | None
+    withdrawn_at: datetime | None
+
+    @classmethod
+    def of(cls, row: EventTeamRow) -> EventTeamOut:
+        team = row.team
+        return cls(
+            id=team.id,
+            name=team.name,
+            status=TeamStatus(team.status),
+            leader_name=row.leader_name,
+            members=row.members,
+            builders=row.builders,
+            created_at=team.created_at,
+            decided_at=team.decided_at,
+            decided_by_name=row.decided_by_name,
+            auto_approved=team.decided_at is not None
+            and team.decided_by_user_id is None
+            and team.status == TeamStatus.APPROVED.value,
+            decision_reason=team.decision_reason,
+            withdrawn_at=team.withdrawn_at,
+        )
+
+
+class EventTeamsOut(BaseModel):
+    event_id: uuid.UUID
+    max_teams: int
+    approved: int = Field(description="Approved teams (at most max_teams)")
+    pending: int
+    auto_approve_teams: bool
+    decisions_open: bool = Field(
+        description="Teams can still be approved or rejected (the event hasn't ended)"
+    )
+    teams: list[EventTeamOut]

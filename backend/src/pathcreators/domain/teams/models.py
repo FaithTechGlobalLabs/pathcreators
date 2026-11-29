@@ -20,6 +20,14 @@ constraint can't count rows.
 Leaving or being removed deletes the membership row (the audit log keeps the history). A
 withdrawn team keeps its row, status ``withdrawn``, with no memberships, so its people are free
 to join another team for the event.
+
+**Approval (E05.S4, D-11).** An event manager approves or rejects a team (``decided_*``
+columns record the latest decision), or the event approves teams as they register
+(``events.auto_approve_teams``). A rejected team keeps its members, so the leader can read
+why and the manager can still change their mind; it doesn't count towards the event's
+``max_teams`` and gives nobody the builder role. A rejection always has a reason
+(``approval.check_reason``; not a database constraint, so tools and other features' tests
+can set a status directly).
 """
 
 from __future__ import annotations
@@ -51,12 +59,16 @@ from pathcreators.db.base import Base, Timestamps, UUIDPrimaryKey
 from pathcreators.domain.users.models import EMAIL_MAX_LENGTH
 
 TEAM_NAME_MAX_LENGTH = 80
+DECISION_REASON_MAX_LENGTH = 500
 
 
 class TeamStatus(StrEnum):
     PENDING = "pending"
     """Registered, waiting for an event manager's approval (REG-01; approval is E05)."""
     APPROVED = "approved"
+    """An event manager approved it, or it was approved on registration (auto-approve)."""
+    REJECTED = "rejected"
+    """An event manager rejected it, with a reason. Members stay on it; no builder role."""
     WITHDRAWN = "withdrawn"
     """The leader withdrew the team before the event (REG-06)."""
 
@@ -78,7 +90,7 @@ class Team(UUIDPrimaryKey, Timestamps, Base):
     __tablename__ = "teams"
     __table_args__ = (
         CheckConstraint(
-            "status IN ('pending', 'approved', 'withdrawn')",
+            "status IN ('pending', 'approved', 'rejected', 'withdrawn')",
             name="known_status",
         ),
         CheckConstraint(
@@ -97,6 +109,15 @@ class Team(UUIDPrimaryKey, Timestamps, Base):
     """The team leader (REG-01, REG-05). Always the member whose role is ``leader``."""
     status: Mapped[str] = mapped_column(String(16), default=TeamStatus.PENDING.value)
     withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    """When the latest approval or rejection happened (null while pending)."""
+    decided_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    """The event manager who decided; null for auto-approval (or a deleted account)."""
+    decision_reason: Mapped[str | None] = mapped_column(String(DECISION_REASON_MAX_LENGTH))
+    """Why, in the manager's words: required for a rejection, optional for an approval. The
+    leader reads it in their email and on the team page."""
 
 
 class Membership(UUIDPrimaryKey, Base):

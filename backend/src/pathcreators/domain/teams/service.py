@@ -34,6 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from pathcreators.domain import audit
 from pathcreators.domain.events.models import Event
+from pathcreators.domain.teams.decisions import auto_approve, emit_team_event
 from pathcreators.domain.teams.models import (
     TEAM_NAME_MAX_LENGTH,
     InviteKind,
@@ -49,6 +50,7 @@ from pathcreators.security.auth.email_provider import mask_email
 
 TOKEN_PURPOSE = b"pathcreators-team-invite\x00"
 LIVE_STATUSES = (TeamStatus.PENDING.value, TeamStatus.APPROVED.value)
+"""Teams that count towards ``max_teams`` at registration. Rejected and withdrawn ones don't."""
 
 
 class TeamError(Exception):
@@ -116,6 +118,14 @@ def _team_full(event: Event) -> TeamError:
         "team_full",
         f"This team is full: teams at {event.name} can have up to {event.max_team_size} people. "
         "Ask the team leader to make room first.",
+    )
+
+
+def _rejected() -> TeamError:
+    return TeamError(
+        "team_rejected",
+        "The event manager didn't approve this team, so it can't take new members right now. "
+        "Ask the team leader, who can see why on the team page.",
     )
 
 
@@ -301,7 +311,9 @@ async def register_team(
     is_builder: bool,
     now: datetime,
 ) -> Team:
-    """Create a *pending* team with ``user_id`` as its leader. Does not commit."""
+    """Create a *pending* team with ``user_id`` as its leader, approved straight away if the
+    event approves teams automatically and has room (``decisions.auto_approve``). Does not
+    commit."""
     clean = check_team_name(name)
     event = (
         await db.execute(
@@ -353,6 +365,7 @@ async def register_team(
         **_audit_team(team),
         details={"name": clean, "status": team.status, "leader_is_builder": is_builder},
     )
+    await auto_approve(db, team, event, now=now)  # the event row is still locked
     await db.refresh(team)
     return team
 
@@ -444,6 +457,8 @@ async def create_email_invite(
     team, event = await lock_live_team(db, team_id, actor_id=actor_id, leader_only=True)
     if not registration_open(event, now):
         raise _closed(event)
+    if team.status == TeamStatus.REJECTED.value:
+        raise _rejected()
     await _check_invite_limits(db, team.id, now)
     already = await db.scalar(
         select(func.count())
@@ -607,6 +622,8 @@ async def create_join_link(
     team, event = await lock_live_team(db, team_id, actor_id=actor_id, leader_only=True)
     if not registration_open(event, now):
         raise _closed(event)
+    if team.status == TeamStatus.REJECTED.value:
+        raise _rejected()
     link, token, replaced = await _new_join_link(
         db, team, event, actor_id=actor_id, now=now, ttl_hours=ttl_hours
     )
@@ -657,6 +674,8 @@ async def preview_invite(db: AsyncSession, token: str, now: datetime) -> InviteP
     event = await event_of(db, team)
     if not registration_open(event, now):
         raise _closed(event)
+    if team.status == TeamStatus.REJECTED.value:
+        raise _rejected()
     leader = await db.get(User, team.leader_user_id)
     return InvitePreview(
         invite=invite,
@@ -736,6 +755,8 @@ async def accept_invite(
             )
         return team, False
     await _already_on_team(db, event, user_id)
+    if team.status == TeamStatus.REJECTED.value:
+        raise _rejected()
     if await member_count(db, team.id) >= event.max_team_size:
         raise _team_full(event)
     db.add(
@@ -813,6 +834,9 @@ async def set_builder(
         target_id=target_user_id,
         **_audit_team(team),
         details={"is_builder": {"from": not is_builder, "to": is_builder}},
+    )
+    await emit_team_event(
+        db, "team.builder_changed", team, {"user_id": target_user_id, "is_builder": is_builder}
     )
     await db.flush()
     return True
@@ -893,6 +917,12 @@ async def remove_member(
         **_audit_team(team),
         details={"was_builder": target.is_builder},
     )
+    await emit_team_event(
+        db,
+        "team.member_left" if leaving else "team.member_removed",
+        team,
+        {"user_id": target_user_id, "was_builder": target.is_builder},
+    )
     await db.flush()
     if leaving:
         return None
@@ -938,7 +968,8 @@ async def withdraw_team(
     """Withdraw the team before the event (REG-06). Everyone leaves it, every invite stops
     working and the team keeps its row as *withdrawn*. Does not commit.
 
-    Provisioned resources (E05 onwards) follow the team's status per the close policy.
+    Emits ``team.withdrawn``: provisioned resources (E06, E07) follow the team's status per
+    the close policy.
     """
     team, event = await lock_live_team(db, team_id, actor_id=actor_id)
     if team.leader_user_id != actor_id:
@@ -989,6 +1020,17 @@ async def withdraw_team(
             "member_user_ids": [m.user_id for m, _ in members],
             "revoked_invite_ids": list(revoked),
             "members_notified": len(notify),
+        },
+    )
+    # Anything an approval set in motion (builder tokens, namespace...) reacts to this.
+    await emit_team_event(
+        db,
+        "team.withdrawn",
+        team,
+        {
+            "previous_status": previous,
+            "member_user_ids": [m.user_id for m, _ in members],
+            "builder_user_ids": [m.user_id for m, _ in members if m.is_builder],
         },
     )
     await db.flush()

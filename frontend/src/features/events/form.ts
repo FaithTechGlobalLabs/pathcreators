@@ -67,6 +67,7 @@ export function eventFormSchema(savedOpening?: number) {
       ai_requests: whole('AI requests per team', 0, LIMITS.aiRequests),
       design_requests: whole('Design searches per team', 0, LIMITS.designRequests),
       spend_cap_usd: whole('The spend cap per team, in US dollars,', 1, LIMITS.spendCap),
+      auto_approve_teams: z.boolean(),
     })
     .superRefine(
       (values, ctx) => {
@@ -159,6 +160,8 @@ const NEW_EVENT_DEFAULTS: EventFormInput = {
   ai_requests: 2_000,
   design_requests: 200,
   spend_cap_usd: 50,
+  // D-11: manual approval for the pilot and the first event.
+  auto_approve_teams: false,
 }
 
 export function formValuesOf(event: EventItem): EventFormInput {
@@ -177,6 +180,7 @@ export function formValuesOf(event: EventItem): EventFormInput {
     ai_requests: event.default_quotas.ai_requests,
     design_requests: event.default_quotas.design_requests,
     spend_cap_usd: event.spend_cap_usd,
+    auto_approve_teams: event.auto_approve_teams,
   }
 }
 
@@ -198,6 +202,7 @@ export function toEventInput(values: EventFormValues): EventInput {
       design_requests: values.design_requests,
     },
     spend_cap_usd: values.spend_cap_usd,
+    auto_approve_teams: values.auto_approve_teams,
   }
 }
 
@@ -217,6 +222,7 @@ export function toEventChanges(
   if (dirty.max_teams) changes.max_teams = full.max_teams
   if (dirty.max_team_size) changes.max_team_size = full.max_team_size
   if (dirty.spend_cap_usd) changes.spend_cap_usd = full.spend_cap_usd
+  if (dirty.auto_approve_teams) changes.auto_approve_teams = full.auto_approve_teams
   const quotas: NonNullable<EventChanges['default_quotas']> = {}
   if (dirty.ai_tokens) quotas.ai_tokens = values.ai_tokens
   if (dirty.ai_requests) quotas.ai_requests = values.ai_requests

@@ -1,0 +1,360 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
+
+import type { paths } from '../../api/client'
+import { applyRouteGuards } from '../../app/auth/guards'
+import { callTo, CSRF, signedIn, stubApi, type Reply } from '../../app/auth/testing'
+import type { SessionState } from '../../app/auth/session'
+import { axePage } from '../../test/axe'
+import type { EventItem, EventTeam, EventTeams } from './api'
+import { nav } from './nav'
+import { routes } from './routes'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+const manager = signedIn({
+  roles: ['participant'],
+  event_roles: [{ event_id: 'ev-1', role: 'event-manager' }],
+})
+
+function makeEvent(overrides: Partial<EventItem> = {}): EventItem {
+  return {
+    id: 'ev-1',
+    name: 'Build Night Beirut',
+    timezone: 'Asia/Beirut',
+    starts_at: '2030-03-10T16:00:00Z',
+    ends_at: '2030-03-10T22:00:00Z',
+    build_starts_at: '2030-03-10T16:30:00Z',
+    window_opens_at: '2030-03-10T16:00:00Z',
+    window_closes_at: '2030-03-10T21:30:00Z',
+    max_teams: 10,
+    max_team_size: 6,
+    default_quotas: { ai_tokens: 2_000_000, ai_requests: 2_000, design_requests: 200 },
+    spend_cap_usd: 50,
+    auto_approve_teams: false,
+    status: 'upcoming',
+    locked_fields: [],
+    capacity: {
+      status: 'ok',
+      source: 'settings',
+      peak_factor: 2,
+      overlapping_events: 0,
+      checks: [],
+    },
+    created_at: '2030-01-01T00:00:00Z',
+    updated_at: '2030-01-01T00:00:00Z',
+    ...overrides,
+  }
+}
+
+function makeTeam(overrides: Partial<EventTeam> = {}): EventTeam {
+  return {
+    id: 'team-1',
+    name: 'Lamplight',
+    status: 'pending',
+    leader_name: 'Lina Haddad',
+    members: 3,
+    builders: 1,
+    created_at: '2030-01-02T10:00:00Z',
+    decided_at: null,
+    decided_by_name: null,
+    auto_approved: false,
+    decision_reason: null,
+    withdrawn_at: null,
+    ...overrides,
+  }
+}
+
+function makeTeams(teams: EventTeam[], overrides: Partial<EventTeams> = {}): EventTeams {
+  return {
+    event_id: 'ev-1',
+    max_teams: 10,
+    approved: teams.filter((t) => t.status === 'approved').length,
+    pending: teams.filter((t) => t.status === 'pending').length,
+    auto_approve_teams: false,
+    decisions_open: true,
+    teams,
+    ...overrides,
+  }
+}
+
+const APPROVED = makeTeam({
+  id: 'team-2',
+  name: 'Beacon',
+  status: 'approved',
+  leader_name: 'Omar Khalil',
+  members: 1,
+  builders: 0,
+  decided_at: '2030-01-03T10:00:00Z',
+  decided_by_name: 'Sam Manager',
+})
+const REJECTED = makeTeam({
+  id: 'team-3',
+  name: 'Harbor',
+  status: 'rejected',
+  decided_at: '2030-01-03T11:00:00Z',
+  decided_by_name: 'Sam Manager',
+  decision_reason: 'Your project summary is empty.',
+})
+const WITHDRAWN = makeTeam({
+  id: 'team-4',
+  name: 'Gone',
+  status: 'withdrawn',
+  withdrawn_at: '2030-01-04T10:00:00Z',
+})
+
+function renderAt(path: string, session: SessionState, api: Record<string, () => Reply> = {}) {
+  const mock = stubApi(session, api)
+  const router = createMemoryRouter(
+    [...applyRouteGuards(routes, [nav]), { index: true, element: <h1>Home page</h1> }],
+    { initialEntries: [path] },
+  )
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const view = render(
+    <QueryClientProvider client={client}>
+      <main>
+        <RouterProvider router={router} />
+      </main>
+    </QueryClientProvider>,
+  )
+  return { mock, router, ...view }
+}
+
+async function row(teamId: string) {
+  return within(await screen.findByTestId(`team-row-${teamId}`))
+}
+
+describe('API contract', () => {
+  it('the approval paths are in the OpenAPI document', () => {
+    expectTypeOf<paths>().toHaveProperty('/api/teams/events/{event_id}')
+    expectTypeOf<paths>().toHaveProperty('/api/teams/{team_id}/approve')
+    expectTypeOf<paths>().toHaveProperty('/api/teams/{team_id}/reject')
+  })
+})
+
+describe("the event's teams", () => {
+  it('lists teams with their status, waiting ones first, with no axe violations', async () => {
+    const { container } = renderAt('/events/ev-1', manager, {
+      'GET /api/events/ev-1': () => ({ body: makeEvent() }),
+      'GET /api/teams/events/ev-1': () => ({
+        body: makeTeams([makeTeam(), APPROVED, REJECTED, WITHDRAWN]),
+      }),
+    })
+    const pending = await row('team-1')
+    expect(screen.getByTestId('approval-count')).toHaveTextContent('1 of 10 approved · 1 waiting')
+    expect(screen.getByText(/You approve each team/)).toBeVisible()
+    expect(pending.getByText('Waiting for approval')).toBeVisible()
+    expect(pending.getByText('3 people, 1 builder')).toBeVisible()
+    expect(pending.getByRole('button', { name: 'Approve Lamplight' })).toBeVisible()
+    expect(pending.getByRole('button', { name: 'Reject Lamplight' })).toBeVisible()
+
+    const approved = await row('team-2')
+    expect(approved.getByText('Approved')).toBeVisible()
+    expect(approved.getByText('1 person, 0 builders')).toBeVisible()
+    expect(approved.getByText(/Approved by Sam Manager, Thu, 3 Jan 2030, 12:00/)).toBeVisible()
+    expect(approved.queryByRole('button', { name: /^Approve/ })).toBeNull()
+    expect(approved.getByRole('button', { name: 'Reject Beacon' })).toBeVisible()
+
+    const rejected = await row('team-3')
+    expect(rejected.getByText('Not approved')).toBeVisible()
+    expect(rejected.getByText('Your project summary is empty.')).toBeVisible()
+    expect(rejected.getByRole('button', { name: 'Approve Harbor' })).toBeVisible()
+    expect(rejected.queryByRole('button', { name: /^Reject/ })).toBeNull()
+
+    const withdrawn = await row('team-4')
+    expect(withdrawn.getByText('Withdrawn')).toBeVisible()
+    expect(withdrawn.queryAllByRole('button')).toHaveLength(0)
+
+    expect(await axePage(container)).toHaveNoViolations()
+  })
+
+  it('approves a team with an optional note and says the leader was emailed', async () => {
+    let decided = false
+    const { mock, container } = renderAt('/events/ev-1', manager, {
+      'GET /api/events/ev-1': () => ({ body: makeEvent() }),
+      'GET /api/teams/events/ev-1': () => ({
+        body: makeTeams([
+          decided
+            ? makeTeam({
+                status: 'approved',
+                decided_at: '2030-01-05T10:00:00Z',
+                decided_by_name: 'Maya',
+              })
+            : makeTeam(),
+        ]),
+      }),
+      'POST /api/teams/team-1/approve': () => {
+        decided = true
+        return { body: makeTeam({ status: 'approved' }) }
+      },
+    })
+    await userEvent.click(await screen.findByRole('button', { name: 'Approve Lamplight' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Approve Lamplight?' })
+    expect(within(dialog).getByLabelText(/^Note for the team leader/)).toHaveAccessibleDescription(
+      'Optional. It goes in the approval email.',
+    )
+    expect(await axePage(container.ownerDocument.body)).toHaveNoViolations()
+    await userEvent.type(within(dialog).getByRole('textbox'), '  Welcome aboard!  ')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Approve team' }))
+
+    expect(
+      await screen.findByText("Lamplight is approved. We've emailed the team leader."),
+    ).toBeVisible()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    const call = callTo(mock, '/api/teams/team-1/approve')
+    expect(call.body).toEqual({ reason: 'Welcome aboard!' })
+    expect(call.headers.get('X-CSRF-Token')).toBe(CSRF)
+    expect(await (await row('team-1')).findByText('Approved')).toBeVisible()
+  })
+
+  it('an approval without a note sends no reason', async () => {
+    const { mock } = renderAt('/events/ev-1', manager, {
+      'GET /api/events/ev-1': () => ({ body: makeEvent() }),
+      'GET /api/teams/events/ev-1': () => ({ body: makeTeams([makeTeam()]) }),
+      'POST /api/teams/team-1/approve': () => ({ body: makeTeam({ status: 'approved' }) }),
+    })
+    await userEvent.click(await screen.findByRole('button', { name: 'Approve Lamplight' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Approve team' }))
+    await screen.findByText(/Lamplight is approved/)
+    expect(callTo(mock, '/api/teams/team-1/approve').body).toEqual({ reason: null })
+  })
+
+  it('rejecting needs a reason, which goes to the leader', async () => {
+    const { mock } = renderAt('/events/ev-1', manager, {
+      'GET /api/events/ev-1': () => ({ body: makeEvent() }),
+      'GET /api/teams/events/ev-1': () => ({ body: makeTeams([makeTeam()]) }),
+      'POST /api/teams/team-1/reject': () => ({
+        body: makeTeam({ status: 'rejected', decision_reason: 'Add your project summary.' }),
+      }),
+    })
+    await userEvent.click(await screen.findByRole('button', { name: 'Reject Lamplight' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Reject Lamplight?' })
+    const reason = within(dialog).getByLabelText(/^Reason/)
+    await userEvent.type(reason, 'no')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Reject team' }))
+    expect(reason).toHaveAttribute('aria-invalid', 'true')
+    expect(reason).toHaveAccessibleDescription(/Tell the team leader why/)
+    expect(callTo(mock, '/api/teams/team-1/reject').count).toBe(0)
+
+    await userEvent.clear(reason)
+    await userEvent.type(reason, 'Add your project summary.')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Reject team' }))
+    expect(
+      await screen.findByText("Lamplight was rejected. We've emailed the team leader your reason."),
+    ).toBeVisible()
+    expect(callTo(mock, '/api/teams/team-1/reject').body).toEqual({
+      reason: 'Add your project summary.',
+    })
+  })
+
+  it("keeps the dialog open with the API's words when it refuses", async () => {
+    renderAt('/events/ev-1', manager, {
+      'GET /api/events/ev-1': () => ({ body: makeEvent() }),
+      'GET /api/teams/events/ev-1': () => ({ body: makeTeams([REJECTED]) }),
+      'POST /api/teams/team-3/approve': () => ({
+        status: 409,
+        body: {
+          detail: {
+            code: 'event_full',
+            message: 'Build Night Beirut already has as many approved teams as it can take (10).',
+          },
+        },
+      }),
+    })
+    await userEvent.click(await screen.findByRole('button', { name: 'Approve Harbor' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Approve team' }))
+    const dialog = screen.getByRole('dialog')
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'already has as many approved teams as it can take (10)',
+    )
+  })
+
+  it('after the event ends there is nothing to decide', async () => {
+    renderAt('/events/ev-1', manager, {
+      'GET /api/events/ev-1': () => ({ body: makeEvent({ status: 'ended' }) }),
+      'GET /api/teams/events/ev-1': () => ({
+        body: makeTeams([makeTeam()], { decisions_open: false }),
+      }),
+    })
+    expect(
+      await screen.findByText("This event has ended, so teams can't be approved or rejected."),
+    ).toBeVisible()
+    expect((await row('team-1')).queryAllByRole('button')).toHaveLength(0)
+  })
+
+  it('an event without teams says where they will appear', async () => {
+    renderAt('/events/ev-1', manager, {
+      'GET /api/events/ev-1': () => ({ body: makeEvent({ auto_approve_teams: true }) }),
+      'GET /api/teams/events/ev-1': () => ({ body: makeTeams([], { auto_approve_teams: true }) }),
+    })
+    expect(await screen.findByRole('heading', { name: 'No teams yet' })).toBeVisible()
+    expect(screen.getByText(/approved automatically as they register, up to 10/)).toBeVisible()
+    expect(screen.getByText('Automatic, up to the most teams')).toBeVisible()
+  })
+
+  it('an auto-approved team says so', async () => {
+    renderAt('/events/ev-1', manager, {
+      'GET /api/events/ev-1': () => ({ body: makeEvent({ auto_approve_teams: true }) }),
+      'GET /api/teams/events/ev-1': () => ({
+        body: makeTeams([
+          makeTeam({ status: 'approved', decided_at: '2030-01-02T10:00:00Z', auto_approved: true }),
+        ]),
+      }),
+    })
+    expect(await (await row('team-1')).findByText(/Approved automatically/)).toBeVisible()
+  })
+})
+
+describe('auto-approve setting', () => {
+  it('is off for a new event and can be switched on', async () => {
+    const { mock } = renderAt('/events/new', signedIn({ roles: ['event-manager'] }), {
+      'GET /api/events/defaults': () => ({ body: { timezone: 'UTC' } }),
+      'POST /api/events': () => ({ status: 201, body: makeEvent({ auto_approve_teams: true }) }),
+      'GET /api/events/ev-1': () => ({ body: makeEvent({ auto_approve_teams: true }) }),
+      'GET /api/teams/events/ev-1': () => ({ body: makeTeams([]) }),
+    })
+    await screen.findByRole('heading', { name: 'Create an event' })
+    const toggle = screen.getByRole('checkbox', { name: 'Approve teams automatically' })
+    expect(toggle).not.toBeChecked()
+    expect(toggle).toHaveAccessibleDescription(/up to the most teams above/)
+    await userEvent.type(screen.getByLabelText(/^Event name/), 'Build Night Beirut')
+    for (const [label, value] of [
+      ['Starts', '2030-03-10T18:00'],
+      ['Building starts', '2030-03-10T18:30'],
+      ['Ends', '2030-03-11T00:00'],
+      ['AI access opens', '2030-03-10T18:00'],
+      ['AI access closes', '2030-03-10T23:30'],
+    ] as const) {
+      const field = screen.getByLabelText(new RegExp(`^${label}`))
+      await userEvent.clear(field)
+      await userEvent.type(field, value)
+    }
+    await userEvent.click(toggle)
+    await userEvent.click(screen.getByRole('button', { name: 'Create event' }))
+    expect(await screen.findByText('Event created.')).toBeVisible()
+    expect(callTo(mock, '/api/events').body).toMatchObject({ auto_approve_teams: true })
+  })
+
+  it('edit sends only the toggle when that is all that changed', async () => {
+    const event = makeEvent()
+    const { mock } = renderAt('/events/ev-1/edit', manager, {
+      'GET /api/events/ev-1': () => ({ body: event }),
+      'PATCH /api/events/ev-1': () => ({ body: { ...event, auto_approve_teams: true } }),
+      'GET /api/teams/events/ev-1': () => ({ body: makeTeams([]) }),
+    })
+    await userEvent.click(
+      await screen.findByRole('checkbox', { name: 'Approve teams automatically' }),
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(await screen.findByText('Changes saved.')).toBeVisible()
+    const patch = mock.mock.calls.find(([, init]) => init?.method === 'PATCH')?.[1]
+    expect(JSON.parse(typeof patch?.body === 'string' ? patch.body : '')).toEqual({
+      auto_approve_teams: true,
+    })
+  })
+})

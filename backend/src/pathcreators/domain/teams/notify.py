@@ -11,6 +11,7 @@ Nothing here logs an address or a token.
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Iterable
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -84,3 +85,39 @@ async def send_withdrawn(
     if failed:
         log.warning("teams.withdrawn_email_failed", failed=failed, sent=sent)
     return sent
+
+
+def team_url(public_base_url: str, team_id: uuid.UUID) -> str:
+    return f"{public_base_url.rstrip('/')}{TEAMS_PATH}/{team_id}"
+
+
+async def send_decision(
+    email: EmailService,
+    *,
+    to: str,
+    approved: bool,
+    event: Event,
+    team_name: str,
+    team_id: uuid.UUID,
+    reason: str | None,
+    public_base_url: str,
+) -> bool:
+    """Tell the leader their team was approved or rejected (E05.S4), with the manager's
+    reason. Best effort: the decision stands even if the email fails. Returns whether it was
+    sent."""
+    if not to:
+        return False
+    try:
+        await email.send_template(
+            TEMPLATES,
+            "team_approved" if approved else "team_rejected",
+            to=to,
+            event_name=event.name,
+            team_name=team_name,
+            reason=reason or "",
+            link=team_url(public_base_url, team_id),
+        )
+    except EmailDeliveryError:
+        log.warning("teams.decision_email_failed", approved=approved)
+        return False
+    return True

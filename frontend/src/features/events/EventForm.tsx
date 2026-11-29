@@ -1,9 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMemo, type ReactNode } from 'react'
-import { useForm, useWatch, type FieldErrors } from 'react-hook-form'
+import { Controller, useForm, useWatch, type FieldErrors } from 'react-hook-form'
 
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
 import { Button } from '../../components/ui/button'
+import { Checkbox } from '../../components/ui/checkbox'
 import { FormField } from '../../components/ui/form-field'
 import { Input } from '../../components/ui/input'
 import { inputClasses } from '../../components/ui/styles'
@@ -195,6 +196,31 @@ export function EventForm({
           1,
           'A hard limit on what one team can cost.',
         )}
+      </fieldset>
+
+      <fieldset className="grid items-start gap-4">
+        <legend className="mb-2 text-lg font-semibold">Approving teams</legend>
+        <Controller
+          control={control}
+          name="auto_approve_teams"
+          render={({ field }) => (
+            <FormField
+              layout="inline"
+              label="Approve teams automatically"
+              description="Teams are approved as they register, up to the most teams above. Leave this off to approve each team yourself. You can reject a team either way."
+            >
+              <Checkbox
+                name={field.name}
+                ref={field.ref}
+                checked={field.value}
+                onBlur={field.onBlur}
+                onCheckedChange={(checked) => {
+                  field.onChange(checked === true)
+                }}
+              />
+            </FormField>
+          )}
+        />
       </fieldset>
 
       <div className="flex flex-wrap items-center gap-3">

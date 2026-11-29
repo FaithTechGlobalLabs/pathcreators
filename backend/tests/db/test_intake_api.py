@@ -467,19 +467,11 @@ async def test_saving_after_the_membership_went_away_is_not_found(
 
 
 async def _set_team_status(migrated_database_url: str, team_id: str, status: str) -> None:
-    """Give the team a status, as E05.S4's approval flow will. ``rejected`` isn't allowed by
-    main's check constraint yet, so the test widens it (as the table owner) for its duration."""
+    """Give the team a status directly (E05.S4's approval flow is tested in its own file)."""
     from sqlalchemy.ext.asyncio import create_async_engine
 
     engine = create_async_engine(migrated_database_url)
     async with engine.begin() as conn:
-        await conn.execute(text("ALTER TABLE teams DROP CONSTRAINT ck_teams_known_status"))
-        await conn.execute(
-            text(
-                "ALTER TABLE teams ADD CONSTRAINT ck_teams_known_status CHECK (status IN "
-                "('pending', 'approved', 'withdrawn', 'rejected')) NOT VALID"
-            )
-        )
         await conn.execute(
             text("UPDATE teams SET status = :s WHERE id = :t"),
             {"s": status, "t": uuid.UUID(team_id)},
@@ -488,18 +480,12 @@ async def _set_team_status(migrated_database_url: str, team_id: str, status: str
 
 
 async def _restore_team_status_constraint(migrated_database_url: str) -> None:
+    """Put rejected teams back to pending (stands in for a re-approval)."""
     from sqlalchemy.ext.asyncio import create_async_engine
 
     engine = create_async_engine(migrated_database_url)
     async with engine.begin() as conn:
         await conn.execute(text("UPDATE teams SET status = 'pending' WHERE status = 'rejected'"))
-        await conn.execute(text("ALTER TABLE teams DROP CONSTRAINT ck_teams_known_status"))
-        await conn.execute(
-            text(
-                "ALTER TABLE teams ADD CONSTRAINT ck_teams_known_status CHECK (status IN "
-                "('pending', 'approved', 'withdrawn'))"
-            )
-        )
     await engine.dispose()
 
 

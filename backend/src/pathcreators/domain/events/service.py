@@ -6,7 +6,8 @@ in the session.
 What can change when (EVT-01, coordinator decision 2026-11-29):
 
 * Until AI access opens, everything.
-* Once it has opened, only the name, the team limits and the spend cap. The times, the time
+* Once it has opened, only the name, the team limits, the spend cap and auto-approval
+  (E05.S4). The times, the time
   zone and the default quotas are locked; moving the window later is E06.S4's extend/close
   path, which reuses ``validation.validate``.
 """
@@ -42,7 +43,7 @@ from pathcreators.domain.events.validation import (
 DRAFT_FIELDS: tuple[str, ...] = tuple(f.name for f in dataclasses.fields(EventDraft))
 
 EDITABLE_AFTER_OPEN: frozenset[str] = frozenset(
-    {"name", "max_teams", "max_team_size", "spend_cap_usd"}
+    {"name", "max_teams", "max_team_size", "spend_cap_usd", "auto_approve_teams"}
 )
 """Fields that can still change once AI access has opened."""
 
