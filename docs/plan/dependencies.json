@@ -835,7 +835,7 @@
       "depends_on": [
         "E01.S2",
         "E02.S3",
-        "E05.S4"
+        "E04.S3"
       ],
       "zones": [
         "orchestrator-core",
@@ -892,7 +892,8 @@
           "title": "Integration tests on k3d + local Postgres (multi-team, failure injection, isolation)",
           "estimate_days": 2.0,
           "deps": [
-            "E07.S1.T5"
+            "E07.S1.T5",
+            "E05.S4.T1"
           ],
           "status": "todo"
         }
@@ -961,8 +962,7 @@
       "critical": true,
       "depends_on": [
         "E01.S2",
-        "E02.S1",
-        "E06.S1"
+        "E02.S1"
       ],
       "zones": [
         "be-credentials",
@@ -970,29 +970,31 @@
         "gateway-proxy",
         "gateway-providers"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E06.S2.T1",
           "title": "Encrypted org-credential store (envelope encryption, AES-GCM) + write-only admin API/screen",
           "estimate_days": 2.0,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E06.S2.T2",
           "title": "Gateway service: separate entrypoint, Redis, access-check pipeline (token → builder → team approved)",
           "estimate_days": 2.0,
-          "deps": [],
+          "deps": [
+            "E06.S1.T1",
+            "E05.S4.T1"
+          ],
           "status": "todo"
         },
         {
           "id": "E06.S2.T3",
-          "title": "Gateway proxy with a provider-adapter interface; first adapter: Anthropic API key pool (SSE passthrough, header handling, model allow-list/mapping)",
+          "title": "Gateway proxy with a provider-adapter interface; first adapter: Anthropic API key pool (SSE passthrough, header handling, model allow-list/mapping); tested with a stub access check until T2",
           "estimate_days": 3.0,
           "deps": [
-            "E06.S2.T1",
-            "E06.S2.T2"
+            "E06.S2.T1"
           ],
           "status": "todo"
         },
@@ -1001,7 +1003,8 @@
           "title": "`creator setup`: install/verify Claude Code and write its settings (base URL, `apiKeyHelper` → `creator token`)",
           "estimate_days": 2.0,
           "deps": [
-            "E06.S2.T3"
+            "E06.S2.T3",
+            "E06.S1.T2"
           ],
           "status": "todo"
         },

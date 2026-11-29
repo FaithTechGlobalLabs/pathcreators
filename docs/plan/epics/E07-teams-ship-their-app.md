@@ -24,7 +24,9 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Sprint:** S3 · **Delivers:** PROV-01 (a, b), PROV-02 … PROV-04, HOST-01, HOST-03, HOST-04, DATA-01, DATA-03 · **Estimate:** 11.5d
 
-**Depends on:** E01.S2, E02.S3, E05.S4 · **Zones:** orchestrator-core, int-k8s, helm-team
+**Depends on:** E01.S2, E02.S3, E04.S3 · **Zones:** orchestrator-core, int-k8s, helm-team
+
+Plan change 2026-11-29: the reconcilers start once teams exist. Only the end-to-end trigger from approval (T6) waits on E05.S4.T1.
 
 **Acceptance criteria**
 
@@ -43,7 +45,7 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 - [ ] **E07.S1.T3** Namespace reconciler (Kubernetes client) · 2d · deps: E07.S1.T1, E07.S1.T2
 - [ ] **E07.S1.T4** Team database reconciler (DB + role + size limit + namespace Secret) · 2d · deps: E07.S1.T1
 - [ ] **E07.S1.T5** Retries, failure isolation, alerts; console status + retry / re-provision actions · 2d · deps: E07.S1.T3, E07.S1.T4
-- [ ] **E07.S1.T6** Integration tests on k3d + local Postgres (multi-team, failure injection, isolation) · 2d · deps: E07.S1.T5
+- [ ] **E07.S1.T6** Integration tests on k3d + local Postgres (multi-team, failure injection, isolation) · 2d · deps: E07.S1.T5, E05.S4.T1
 
 ### E07.S2 — The leader creates the repository and everyone is invited
 

@@ -48,7 +48,9 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Sprint:** S2 · **Delivers:** GW-02 (identity checks), GW-03, GW-04, GW-10, GW-11, INS-03, NFR-01 · **Estimate:** 9.5d
 
-**Depends on:** E01.S2, E02.S1, E06.S1 · **Zones:** be-credentials, gateway-core, gateway-proxy, gateway-providers
+**Depends on:** E01.S2, E02.S1 · **Zones:** be-credentials, gateway-core, gateway-proxy, gateway-providers
+
+Plan change 2026-11-29: the gateway core starts in parallel. T2 waits on E06.S1.T1 + E05.S4.T1, and T4 on E06.S1.T2 (task-level deps).
 
 **Acceptance criteria**
 
@@ -62,10 +64,10 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [ ] **E06.S2.T1** Encrypted org-credential store (envelope encryption, AES-GCM) + write-only admin API/screen · 2d · deps: —
-- [ ] **E06.S2.T2** Gateway service: separate entrypoint, Redis, access-check pipeline (token → builder → team approved) · 2d · deps: —
-- [ ] **E06.S2.T3** Gateway proxy with a provider-adapter interface; first adapter: Anthropic API key pool (SSE passthrough, header handling, model allow-list/mapping) · 3d · deps: E06.S2.T1, E06.S2.T2
-- [ ] **E06.S2.T4** `creator setup`: install/verify Claude Code and write its settings (base URL, `apiKeyHelper` → `creator token`) · 2d · deps: E06.S2.T3
+- [~] **E06.S2.T1** Encrypted org-credential store (envelope encryption, AES-GCM) + write-only admin API/screen · 2d · deps: —
+- [ ] **E06.S2.T2** Gateway service: separate entrypoint, Redis, access-check pipeline (token → builder → team approved) · 2d · deps: E06.S1.T1, E05.S4.T1
+- [ ] **E06.S2.T3** Gateway proxy with a provider-adapter interface; first adapter: Anthropic API key pool (SSE passthrough, header handling, model allow-list/mapping); tested with a stub access check until T2 · 3d · deps: E06.S2.T1
+- [ ] **E06.S2.T4** `creator setup`: install/verify Claude Code and write its settings (base URL, `apiKeyHelper` → `creator token`) · 2d · deps: E06.S2.T3, E06.S1.T2
 - [ ] **E06.S2.T5** No-content-logging guarantee with tests · 0.5d · deps: E06.S2.T3
 
 ### E06.S3 — Each team uses its fair share
