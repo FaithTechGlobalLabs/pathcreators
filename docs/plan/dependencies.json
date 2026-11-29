@@ -1782,14 +1782,14 @@
         "skill",
         "creator-plugin"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E09.S1.T1",
           "title": "Skill outline and pedagogy (new vs. experienced builders), agreed with FaithTech",
           "estimate_days": 1.5,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E09.S1.T2",
@@ -2125,7 +2125,7 @@
       "zones": [
         "ci"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E14.S4.T1",
@@ -2134,7 +2134,7 @@
           "deps": [
             "E02.S4.T3"
           ],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E14.S4.T2",

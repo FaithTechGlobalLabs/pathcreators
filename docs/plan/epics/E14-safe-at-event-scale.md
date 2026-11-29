@@ -95,7 +95,7 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [ ] **E14.S4.T1** Release pipeline with signing and notarisation · 2d · deps: E02.S4.T3
+- [~] **E14.S4.T1** Release pipeline with signing and notarisation · 2d · deps: E02.S4.T3
 - [ ] **E14.S4.T2** Device test matrix and fixes · 2d · deps: E14.S4.T1
 - [ ] **E14.S4.T3** Scheduled compatibility smoke test: Creator + plugin vs. the latest Claude Code release · 1d · deps: E14.S4.T1
 
