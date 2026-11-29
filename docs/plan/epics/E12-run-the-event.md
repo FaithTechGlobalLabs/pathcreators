@@ -96,4 +96,4 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [ ] **E12.S4.T1** Admin screens: upstream pool, routing policies, models, prices, capacity, credential rotation · 2.5d · deps: —
+- [~] **E12.S4.T1** Admin screens: upstream pool, routing policies, models, prices, capacity, credential rotation · 2.5d · deps: —

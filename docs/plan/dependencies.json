@@ -2027,14 +2027,14 @@
         "be-pricing",
         "gateway-providers"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E12.S4.T1",
           "title": "Admin screens: upstream pool, routing policies, models, prices, capacity, credential rotation",
           "estimate_days": 2.5,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         }
       ]
     },
@@ -2089,14 +2089,14 @@
         "helm-platform",
         "gateway-proxy"
       ],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E14.S2.T1",
           "title": "Gateway HA: replicas, PDB, readiness gates, graceful draining",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E14.S2.T2",

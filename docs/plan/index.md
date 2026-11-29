@@ -70,7 +70,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 
 ### Overall
 
-`██████████████░░░░░░` **71%** · 34/55 stories done · 114/163 tasks done, 5 in progress · 155/224.5 ideal days
+`██████████████▒░░░░░` **71%** · 34/55 stories done · 114/163 tasks done, 7 in progress · 155/224.5 ideal days
 
 ### Milestones
 
@@ -79,8 +79,8 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | **M0** | S1 | `████████████████████` | 100% | 12/12 |
 | **M1** | S4 | `██████████████████░░` | 91% | 29/31 |
 | **M2** | S5 | `████████████████▒░░░` | 83% | 32/40 |
-| **M3** | S6 | `██████████████▒░░░░░` | 73% | 34/52 |
-| **M4** | S7 | `██████████████░░░░░░` | 71% | 34/55 |
+| **M3** | S6 | `██████████████▒░░░░░` | 74% | 34/52 |
+| **M4** | S7 | `██████████████▒░░░░░` | 71% | 34/55 |
 
 ### Sprints
 
@@ -92,7 +92,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | [S3](./sprints.md#s3--fair-share-event-windows-and-creator-environments-appear-automatically) | Fair share, event windows and Creator; environments appear automatically | `███████████████▒▒░░░` | 80% | 4/5 | 32 | 🔄 In progress |
 | [S4](./sprints.md#s4--teams-ship-their-app-provider-pool-boards-the-skill-guides-them) | Teams ship their app; provider pool; boards; the skill guides them · **M1** | `████████████████░░░░` | 82% | 7/8 | 39 | 🔄 In progress |
 | [S5](./sprints.md#s5--event-path-design-gateway-team-page-console-close-and-budget) | Event path: design gateway, team page, console, close and budget · **M2** | `██████▒▒▒░░░░░░░░░░░` | 37% | 3/9 | 29.5 | 🔄 In progress |
-| [S6](./sprints.md#s6--safe-at-scale-skill-approved-runbook-ready) | Safe at scale, skill approved, runbook ready · **M3** | `██▒░░░░░░░░░░░░░░░░░` | 13% | 2/12 | 29 | 🔄 In progress |
+| [S6](./sprints.md#s6--safe-at-scale-skill-approved-runbook-ready) | Safe at scale, skill approved, runbook ready · **M3** | `██▒▒▒▒░░░░░░░░░░░░░░` | 19% | 2/12 | 29 | 🔄 In progress |
 | [S7](./sprints.md#s7--pilot-and-launch) | Pilot and launch · **M4** | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/3 | 8.5 | ⏳ Not started |
 
 ### Epics
@@ -110,9 +110,9 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | [E09 — Guided from idea to deployed app (FaithTech skill)](./epics/E09-guided-by-the-skill.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/2 | 9 | ⏳ Not started |
 | [E10 — Design inspiration & team context in Claude](./epics/E10-design-and-context-in-claude.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/4 | 15.5 | ⏳ Not started |
 | [E11 — One place to start and get help](./epics/E11-one-place-to-start.md) | `█████████████████░░░` | 86% | 2/3 | 7 | 🔄 In progress |
-| [E12 — Run the event from one screen](./epics/E12-run-the-event.md) | `█████▒▒▒▒▒▒▒░░░░░░░░` | 43% | 1/4 | 11 | 🔄 In progress |
+| [E12 — Run the event from one screen](./epics/E12-run-the-event.md) | `█████▒▒▒▒▒▒▒▒▒▒▒░░░░` | 55% | 1/4 | 11 | 🔄 In progress |
 | [E13 — Close the event cleanly, within budget](./epics/E13-close-cleanly-within-budget.md) | `▒▒▒▒▒░░░░░░░░░░░░░░░` | 12% | 0/3 | 8 | 🔄 In progress |
-| [E14 — Safe and reliable at event scale](./epics/E14-safe-at-event-scale.md) | `████░░░░░░░░░░░░░░░░` | 20% | 2/6 | 15 | 🔄 In progress |
+| [E14 — Safe and reliable at event scale](./epics/E14-safe-at-event-scale.md) | `████▒░░░░░░░░░░░░░░░` | 23% | 2/6 | 15 | 🔄 In progress |
 | [E15 — Pilot and launch](./epics/E15-pilot-and-launch.md) | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/3 | 8.5 | ⏳ Not started |
 
 ### Stories
@@ -164,10 +164,10 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | [E09.S2 — The skill is proven and approved](./epics/E09-guided-by-the-skill.md) | S6 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/2 | ⏳ Not started |
 | [E11.S3 — Everyone can use it](./epics/E11-one-place-to-start.md) | S6 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/1 | ⏳ Not started |
 | [E12.S3 — Problems reach me before teams notice](./epics/E12-run-the-event.md) | S6 | `▒▒▒▒▒▒▒▒▒▒▒▒░░░░░░░░` | 30% | 0/2 | 🔄 In progress |
-| [E12.S4 — Admins manage providers, models, prices and credentials](./epics/E12-run-the-event.md) | S6 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/1 | ⏳ Not started |
+| [E12.S4 — Admins manage providers, models, prices and credentials](./epics/E12-run-the-event.md) | S6 | `▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒` | 50% | 0/1 | 🔄 In progress |
 | [E13.S2 — Team work is kept or retired per policy](./epics/E13-close-cleanly-within-budget.md) | S6 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/2 | ⏳ Not started |
 | [E14.S1 — Teams can't reach each other](./epics/E14-safe-at-event-scale.md) | S6 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/2 | ⏳ Not started |
-| [E14.S2 — The gateway stays fast under event load](./epics/E14-safe-at-event-scale.md) | S6 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/2 | ⏳ Not started |
+| [E14.S2 — The gateway stays fast under event load](./epics/E14-safe-at-event-scale.md) | S6 | `▒▒▒▒▒▒▒░░░░░░░░░░░░░` | 17% | 0/2 | 🔄 In progress |
 | [E14.S3 — We see problems before teams do](./epics/E14-safe-at-event-scale.md) | S6 | `████████████████████` | 100% | 1/1 | ✅ Done |
 | [E14.S4 — Creator is trusted on every supported OS](./epics/E14-safe-at-event-scale.md) | S6 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/3 | ⏳ Not started |
 | [E14.S5 — Personal data is handled responsibly](./epics/E14-safe-at-event-scale.md) | S6 | `████████████████████` | 100% | 1/1 | ✅ Done |
@@ -184,8 +184,10 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 - **E06.S6.T1** `creator` launcher: banner, pre-flight checks with auto-fix, launch Claude Code in the team repo _(story E06.S6)_
 - **E12.S2.T1** Per-team action bar with confirmations (reusing story APIs) _(story E12.S2)_
 - **E12.S3.T1** Alert rules + delivery (email, chat webhook) _(story E12.S3)_
+- **E12.S4.T1** Admin screens: upstream pool, routing policies, models, prices, capacity, credential rotation _(story E12.S4)_
 - **E13.S1.T1** Close job: gateway cut-off (AI + design), token revocation _(story E13.S1)_
 - **E13.S3.T1** Cost model + event-setup validation _(story E13.S3)_
+- **E14.S2.T1** Gateway HA: replicas, PDB, readiness gates, graceful draining _(story E14.S2)_
 
 <!-- progress:end -->
 

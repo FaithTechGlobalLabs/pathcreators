@@ -273,7 +273,7 @@ flowchart LR
   classDef run fill:#9ad1ff,stroke:#2c6ea3,color:#0f1b2d
   class E01_S1,E03_S1,E03_S2,E04_S1,E04_S2,E04_S3,E05_S4,E06_S1,E06_S2,E06_S3,E06_S6,E09_S1,E09_S2,E15_S2,E15_S3 crit
   class E01_S1,E01_S2,E02_S1,E02_S2,E02_S3,E02_S4,E02_S5,E03_S1,E03_S2,E04_S1,E04_S2,E04_S3,E05_S1,E05_S2,E05_S3,E05_S4,E06_S1,E06_S2,E06_S3,E06_S4,E06_S5,E06_S7,E07_S1,E07_S2,E07_S3,E07_S4,E07_S5,E07_S6,E08_S1,E11_S1,E11_S2,E12_S1,E14_S3,E14_S5 done
-  class E06_S6,E12_S2,E12_S3,E13_S1,E13_S3 run
+  class E06_S6,E12_S2,E12_S3,E12_S4,E13_S1,E13_S3,E14_S2 run
 ```
 
 ### Epic dependency overview
@@ -481,8 +481,8 @@ These pairs are independent by dependency, so they *could* be dispatched togethe
 | [E14.S4](./epics/E14-safe-at-event-scale.md) Creator is trusted on every supported OS | S6 | 12 | E02.S4, E06.S6 | ci | 5 | 12.5 | todo |
 | [E11.S1](./epics/E11-one-place-to-start.md) My team page tells me what to do next | S5 | 12 | E07.S3, E07.S4, E08.S1 | fe-team-page-shell | 4 | 11.5 | done |
 | [E12.S3](./epics/E12-run-the-event.md) Problems reach me before teams notice | S6 | 12 | E06.S3, E12.S1 | — | 2.5 | 11 | running |
-| [E14.S2](./epics/E14-safe-at-event-scale.md) The gateway stays fast under event load | S6 | 12 | E06.S4, E06.S7 | helm-platform, gateway-proxy | 3 | 10.5 | todo |
-| [E12.S4](./epics/E12-run-the-event.md) Admins manage providers, models, prices… | S6 | 12 | E06.S7 | be-credentials, be-pricing, gateway-providers | 2.5 | 9 | todo |
+| [E14.S2](./epics/E14-safe-at-event-scale.md) The gateway stays fast under event load | S6 | 12 | E06.S4, E06.S7 | helm-platform, gateway-proxy | 3 | 10.5 | running |
+| [E12.S4](./epics/E12-run-the-event.md) Admins manage providers, models, prices… | S6 | 12 | E06.S7 | be-credentials, be-pricing, gateway-providers | 2.5 | 9 | running |
 | [E10.S4](./epics/E10-design-and-context-in-claude.md) Creator commands for inspiration and sh… | S5 | 12 | E06.S6, E07.S4, E10.S1 | creator-plugin | 3 | 3 | todo |
 | [E12.S2](./epics/E12-run-the-event.md) I can act on any team | S5 | 12 | E04.S2, E12.S1 | fe-console-shell | 3 | 3 | running |
 | [E13.S2](./epics/E13-close-cleanly-within-budget.md) Team work is kept or retired per policy | S6 | 13 | E07.S5, E07.S6, E13.S1 | orchestrator-core, int-github | 4 | 12.5 | todo |
