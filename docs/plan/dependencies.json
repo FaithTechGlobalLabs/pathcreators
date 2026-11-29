@@ -1647,7 +1647,7 @@
         },
         {
           "id": "E10.S1.T5",
-          "title": "Creator registers MCP servers (`claude mcp add`) + `doctor` check",
+          "title": "Creator registers MCP servers (`claude mcp add-json` with a header helper, so the token is never stored in plain text) + `doctor` check",
           "estimate_days": 1.0,
           "deps": [
             "E10.S1.T1"
