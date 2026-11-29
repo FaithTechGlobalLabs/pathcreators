@@ -70,7 +70,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 
 ### Overall
 
-`█████████████████▒░░` **87%** · 43/55 stories done · 141/163 tasks done, 3 in progress · 192.5/224.5 ideal days
+`█████████████████▒░░` **88%** · 43/55 stories done · 141/163 tasks done, 7 in progress · 192.5/224.5 ideal days
 
 ### Milestones
 
@@ -78,9 +78,9 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | --- | --- | --- | ---: | ---: |
 | **M0** | S1 | `████████████████████` | 100% | 12/12 |
 | **M1** | S4 | `████████████████████` | 100% | 31/31 |
-| **M2** | S5 | `███████████████████░` | 95% | 37/40 |
-| **M3** | S6 | `██████████████████░░` | 91% | 43/52 |
-| **M4** | S7 | `█████████████████▒░░` | 87% | 43/55 |
+| **M2** | S5 | `███████████████████▒` | 96% | 37/40 |
+| **M3** | S6 | `██████████████████▒░` | 91% | 43/52 |
+| **M4** | S7 | `█████████████████▒░░` | 88% | 43/55 |
 
 ### Sprints
 
@@ -91,9 +91,9 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | [S2](./sprints.md#s2--teams-arrive-prepared-a-builder-talks-to-claude) | Teams arrive prepared; a builder talks to Claude | `████████████████████` | 100% | 6/6 | 26.5 | ✅ Done |
 | [S3](./sprints.md#s3--fair-share-event-windows-and-creator-environments-appear-automatically) | Fair share, event windows and Creator; environments appear automatically | `████████████████████` | 100% | 5/5 | 32 | ✅ Done |
 | [S4](./sprints.md#s4--teams-ship-their-app-provider-pool-boards-the-skill-guides-them) | Teams ship their app; provider pool; boards; the skill guides them · **M1** | `████████████████████` | 100% | 8/8 | 39 | ✅ Done |
-| [S5](./sprints.md#s5--event-path-design-gateway-team-page-console-close-and-budget) | Event path: design gateway, team page, console, close and budget · **M2** | `██████████████▒░░░░░` | 71% | 6/9 | 29.5 | 🔄 In progress |
+| [S5](./sprints.md#s5--event-path-design-gateway-team-page-console-close-and-budget) | Event path: design gateway, team page, console, close and budget · **M2** | `██████████████▒▒▒░░░` | 76% | 6/9 | 29.5 | 🔄 In progress |
 | [S6](./sprints.md#s6--safe-at-scale-skill-approved-runbook-ready) | Safe at scale, skill approved, runbook ready · **M3** | `██████████▒▒▒░░░░░░░` | 59% | 6/12 | 29 | 🔄 In progress |
-| [S7](./sprints.md#s7--pilot-and-launch) | Pilot and launch · **M4** | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/3 | 8.5 | ⏳ Not started |
+| [S7](./sprints.md#s7--pilot-and-launch) | Pilot and launch · **M4** | `▒▒▒▒▒░░░░░░░░░░░░░░░` | 12% | 0/3 | 8.5 | 🔄 In progress |
 
 ### Epics
 
@@ -108,7 +108,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | [E07 — Teams ship their app](./epics/E07-teams-ship-their-app.md) | `████████████████████` | 100% | 6/6 | 30 | ✅ Done |
 | [E08 — Brainstorm together (Miro)](./epics/E08-brainstorm-together.md) | `████████████████████` | 100% | 1/1 | 2.5 | ✅ Done |
 | [E09 — Guided from idea to deployed app (FaithTech skill)](./epics/E09-guided-by-the-skill.md) | `████████████████████` | 100% | 2/2 | 9 | ✅ Done |
-| [E10 — Design inspiration & team context in Claude](./epics/E10-design-and-context-in-claude.md) | `█████████░░░░░░░░░░░` | 45% | 1/4 | 15.5 | 🔄 In progress |
+| [E10 — Design inspiration & team context in Claude](./epics/E10-design-and-context-in-claude.md) | `█████████▒▒▒▒▒▒░░░░░` | 61% | 1/4 | 15.5 | 🔄 In progress |
 | [E11 — One place to start and get help](./epics/E11-one-place-to-start.md) | `█████████████████░░░` | 86% | 2/3 | 7 | 🔄 In progress |
 | [E12 — Run the event from one screen](./epics/E12-run-the-event.md) | `███████████████▒▒▒░░` | 82% | 3/4 | 11 | 🔄 In progress |
 | [E13 — Close the event cleanly, within budget](./epics/E13-close-cleanly-within-budget.md) | `██████████▒▒▒▒▒▒▒▒░░` | 69% | 2/3 | 8 | 🔄 In progress |
@@ -154,7 +154,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | [E09.S1 — A new builder is guided by the FaithTech skill](./epics/E09-guided-by-the-skill.md) | S4 | `████████████████████` | 100% | 4/4 | ✅ Done |
 | [E10.S1 — I ask Claude for design inspiration](./epics/E10-design-and-context-in-claude.md) | S5 | `████████████████████` | 100% | 5/5 | ✅ Done |
 | [E10.S2 — Claude knows my team's environment](./epics/E10-design-and-context-in-claude.md) | S5 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/2 | ⏳ Not started |
-| [E10.S4 — Creator commands for inspiration and shipping](./epics/E10-design-and-context-in-claude.md) | S5 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/3 | ⏳ Not started |
+| [E10.S4 — Creator commands for inspiration and shipping](./epics/E10-design-and-context-in-claude.md) | S5 | `▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒` | 50% | 0/3 | 🔄 In progress |
 | [E11.S1 — My team page tells me what to do next](./epics/E11-one-place-to-start.md) | S5 | `████████████████████` | 100% | 3/3 | ✅ Done |
 | [E11.S2 — I can get help when I'm stuck](./epics/E11-one-place-to-start.md) | S5 | `████████████████████` | 100% | 2/2 | ✅ Done |
 | [E12.S1 — I see every team's readiness and usage](./epics/E12-run-the-event.md) | S5 | `████████████████████` | 100% | 2/2 | ✅ Done |
@@ -173,7 +173,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | [E14.S5 — Personal data is handled responsibly](./epics/E14-safe-at-event-scale.md) | S6 | `████████████████████` | 100% | 1/1 | ✅ Done |
 | [E14.S6 — Pre-pilot adversarial review](./epics/E14-safe-at-event-scale.md) | S6 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/1 | ⏳ Not started |
 | [E15.S1 — Event staff can run an event from the runbook](./epics/E15-pilot-and-launch.md) | S6 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/2 | ⏳ Not started |
-| [E10.S3 — Participants browse inspiration on the team page (Should)](./epics/E10-design-and-context-in-claude.md) | S7 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/1 | ⏳ Not started |
+| [E10.S3 — Participants browse inspiration on the team page (Should)](./epics/E10-design-and-context-in-claude.md) | S7 | `▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒` | 50% | 0/1 | 🔄 In progress |
 | [E15.S2 — A real team completes the full journey](./epics/E15-pilot-and-launch.md) | S7 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/3 | ⏳ Not started |
 | [E15.S3 — We launch](./epics/E15-pilot-and-launch.md) | S7 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/1 | ⏳ Not started |
 
@@ -181,6 +181,10 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 
 ### In progress now
 
+- **E10.S3.T1** Team-page inspiration search through the design gateway _(story E10.S3)_
+- **E10.S4.T1** `/inspire` command (design gateway) _(story E10.S4)_
+- **E10.S4.T2** Put-it-live flow in the skill (commit, push, follow deploy via the PathCreators MCP, explain failures; no `/ship` command) _(story E10.S4)_
+- **E10.S4.T3** Status line: last deploy + app URL _(story E10.S4)_
 - **E12.S2.T1** Per-team action bar with confirmations (reusing story APIs) _(story E12.S2)_
 - **E13.S2.T1** Close policy engine (repo, app, DB timers and actions) _(story E13.S2)_
 - **E14.S2.T1** Gateway HA: replicas, PDB, readiness gates, graceful draining _(story E14.S2)_
