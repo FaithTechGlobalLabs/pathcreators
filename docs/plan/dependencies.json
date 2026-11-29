@@ -454,14 +454,14 @@
         "helm-platform",
         "infra-tf"
       ],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E14.S3.T1",
           "title": "Metrics, dashboards, Sentry, uptime checks, SLO alerts",
           "estimate_days": 2.0,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         }
       ]
     },
