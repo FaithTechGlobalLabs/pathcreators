@@ -229,6 +229,23 @@ def ember_world() -> dict[str, Any]:
     }
 
 
+SERVER_ENV_KEEP = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "TZ")
+
+
+def server_env(run: Path) -> dict[str, str]:
+    """A hermetic environment for the demo's servers: only what Python needs from this
+    machine, and this run's own (empty) secrets directory. Never the checkout's ``.secrets/``
+    (a developer's or another worktree's database and Redis, up or not, would make the
+    gateway database-backed and every model request a 500), and no proxy, ``PATHCREATORS_*``,
+    ``ANTHROPIC*`` or other setting from the developer's shell."""
+    return {
+        **{k: os.environ[k] for k in SERVER_ENV_KEEP if k in os.environ},
+        "PATHCREATORS_ENVIRONMENT": "test",
+        "PATHCREATORS_LOG_JSON": "true",
+        "PATHCREATORS_SECRETS_DIR": str(run / "secrets"),
+    }
+
+
 @dataclass
 class Demo:
     run: Path
@@ -324,7 +341,7 @@ class Demo:
 @pytest.fixture(scope="module")
 def demo(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Demo]:
     run = tmp_path_factory.mktemp("claude-team-context")
-    for sub in ("logs", "devices"):
+    for sub in ("logs", "devices", "secrets"):
         (run / sub).mkdir()
     with ExitStack() as stack:
         password = secrets.token_urlsafe(18) + "/x@"
@@ -345,15 +362,7 @@ def demo(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Demo]:
         (run / "tokens.json").write_text(json.dumps(tokens))
         gateway, upstream, trap = free_ports(3)
         d = Demo(run, creator, gateway, trap, tokens, run / "logs" / "trap.jsonl", password)
-        base_env = {
-            **{
-                k: v
-                for k, v in os.environ.items()
-                if not k.startswith(("ANTHROPIC", "PATHCREATORS", "MOBBIN"))
-            },
-            "PATHCREATORS_ENVIRONMENT": "test",
-            "PATHCREATORS_LOG_JSON": "true",
-        }
+        base_env = server_env(run)
         py = [sys.executable, "-m"]
         commands = {
             upstream: [*py, "tests.gateway.fakes.anthropic_upstream", "--port", str(upstream),

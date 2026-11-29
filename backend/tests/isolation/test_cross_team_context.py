@@ -22,8 +22,8 @@ builder tokens from the device flow:
 * ``GET /api/team-context/teams/{id}`` answers members and the event's managers only.
 
 The gateway is served the way uvicorn serves it: each request gets its own copy of the lifespan
-state (ASGI spec). ``asgi_lifespan`` shares one dict between requests instead, which exposes
-finding F-19 (``test_a_denial_for_one_team_never_reaches_another``).
+state (ASGI spec). ``asgi_lifespan`` shares one dict between requests instead, which exposed
+finding F-19 (fixed; ``test_a_denial_for_one_team_never_reaches_another`` guards it).
 """
 
 from __future__ import annotations
@@ -374,17 +374,6 @@ async def test_revoked_and_suspended_tokens_get_nothing(
         assert not await refused(gw, world.token_b)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "E14.S1 finding F-19 (low, latent): DesignMCPEndpoint keeps each request's access grant "
-        "or denial in scope['state'] (design_gateway/server.py:252-259), the lifespan state, "
-        "and never clears the denial. uvicorn copies that dict per request, so production is "
-        "safe today; a server or middleware that shares it (asgi_lifespan does) hands team A's "
-        "denial to team B's later calls. Fix: keep per-request auth in its own scope key or a "
-        "ContextVar, not in the lifespan state."
-    ),
-)
 async def test_a_denial_for_one_team_never_reaches_another(
     world: World, app_database_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:

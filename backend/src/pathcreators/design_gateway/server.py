@@ -49,8 +49,11 @@ log = structlog.get_logger(__name__)
 SERVER_NAME = "pathcreators"
 MCP_PATH = "/design/mcp"
 STATUS_PATH = "/design/status"
-GRANT = "design_grant"
-DENIAL = "design_denial"
+GRANT = "pathcreators.design_grant"
+DENIAL = "pathcreators.design_denial"
+"""Keys in the request's own ASGI scope, never ``scope["state"]``: a server may share that dict
+between requests (uvicorn copies it per request; a test harness's lifespan state doesn't), and
+one request's access result must never answer another's (F-19)."""
 
 INSTRUCTIONS = (
     "Design inspiration from Mobbin, through FaithTech's PathCreators design gateway. Use "
@@ -180,9 +183,9 @@ def build_server(
         if name not in ("search_screens", "search_flows") and name not in extra:
             return _error(f"PathCreators: there is no tool called {name[:40]!r}.")
         request = server.request_context.request
-        state = request.scope.get("state", {}) if request is not None else {}
-        denial: AccessDenied | None = state.get(DENIAL)
-        grant: AccessGrant | None = state.get(GRANT)
+        scope = request.scope if request is not None else {}
+        denial: AccessDenied | None = scope.get(DENIAL)
+        grant: AccessGrant | None = scope.get(GRANT)
         if denial is not None or grant is None:
             if denial is None:
                 return _error("PathCreators: not signed in.")
@@ -249,14 +252,14 @@ class DesignMCPEndpoint:
         )
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        state = scope.setdefault("state", {})
+        scope[GRANT] = scope[DENIAL] = None  # this request's own answer only
         try:
-            state[GRANT] = await self.gateway.authorize(_bearer(scope))
+            scope[GRANT] = await self.gateway.authorize(_bearer(scope))
         except AccessDenied as denial:
             if denial.kind is DenialKind.AUTH:
                 await _unauthorized(denial)(scope, receive, send)
                 return
-            state[DENIAL] = denial  # the session works; each tool call says why not
+            scope[DENIAL] = denial  # the session works; each tool call says why not
         await self.manager.handle_request(scope, receive, send)
 
 
