@@ -28,13 +28,19 @@ See [`../plan/index.md`](../plan/index.md) for the live numbers.
 | E01.S1 Local skeleton | `1e8ff81` | macOS-safe start/stop, port-override safety, nav registry, fail-loud discovery, auto-installed gitleaks hook, per-project compose volumes |
 | E02.S1 Claude gateway spikes | `40a8f1b` | gzip passthrough, truncated-stream errors, reproducible mid-stream evidence, header/query pass-through, real auth-stripping test, ADRs aligned with ADR-010 |
 | E03.S2 Branded shell | `d7c4f05` | offline `just test`, colour guard across features, fresh screenshots, gallery out of prod nav, FormField/Progress a11y, e2e on prod build |
+| E01.S2 CI + local staging | `f8a39ca` | DNS blocker, client-IP trust, **Envoy Gateway replaces the retired ingress-nginx (ADR-012)**, control-plane firewall, DB isolation, promotion by digest |
+| E04.S1 Own sign-in ⭐ | `56786e2` | proxy IP, Redis fail-closed, targeted lockout, login-CSRF notice, SMTP/env defaults, per-event managers |
+| E04.S2 Events + audit ⭐ | `f8cbd18` | divide-by-zero, row lock + DB checks, safe downgrade, **least-privilege app DB role**, post-open edit rules, peak factor, event time zones |
+| E02.S3 Repo + app spike | `d26504f` | scripts can't hit the shared cluster, Service-based isolation bypass blocked, ADR claims corrected, collision-free names, webhook redelivery, DB ownership |
+| E02.S5 **M0: GO** | `bc1f09d` | decided by the orchestrator ([ADR-013](../adr/ADR-013-m0-go-no-go.md)); ADR-002, ADR-008 and ADR-009 accepted |
 
 **Running:**
 
 | Story | State |
 | --- | --- |
-| E01.S2 CI + local staging (k3d `pc-e01s2`) | Fixing review findings: DNS blocker, client-IP trust, Envoy Gateway migration (ADR-012), control-plane firewall, DB isolation, promotion by digest |
-| E04.S1 Own sign-in ⭐ | Fixing review findings: proxy IP, Redis fail-closed, targeted lockout, login-CSRF notice, SMTP/env defaults, per-event manager nav |
+| E04.S3 Teams + invites ⭐ | building |
+| E06.S2 AI gateway | building T1/T3/T5; T2 and T4 wait on E06.S1 and E05.S4 |
+| E14.S3 Observability | fixing review findings, plus the chart settings E04.S1 and E04.S2 need. **Until it merges, `just deploy-local-staging` from main fails**, because the API refuses to start without the E04 settings. |
 
 ## Decisions taken by the orchestrator
 
@@ -45,12 +51,15 @@ See [`../plan/index.md`](../plan/index.md) for the live numbers.
 | Installer trust: checksum-verified scripted install plus a minisign-signed `SHA256SUMS`. No certificates for launch; signing stays optional in the pipeline. | `docs/vendor/code-signing.md`, go-live G-22 |
 | E02.S2.T2 is done-locally against the fake Mobbin backend | go-live G-20 |
 | E03.S2 depends only on E03.S1.T1 and T3. E04.S1 depends only on E02.S4.T1 and takes over the email service from E04.S3. | plan |
+| E06.S2 starts before E06.S1, with task-level deps. E07.S1 depends on E04.S3, not E05.S4. | plan, 2026-11-29 |
+| Ingress is Envoy Gateway, not ingress-nginx (retired 2026-03) | ADR-012 |
+| A dedicated GitHub org on Free for team repos; teams create repos before the event | ADR-004 |
+| **Host constraint:** only one k3d cluster fits (inotify limit, no sudo). `pc-e01s2` is the shared local staging; disposable clusters run in a VM. | AGENT_RULES |
 
 ## Next dispatch
 
-- After E04.S1: **E04.S2** ⭐ (events, audit).
-- After E01.S2: **E02.S3** (GitHub App + cluster spike against a fake GitHub and k3d) and **E14.S3** (observability).
-- After E02.S3: **E02.S5**, the M0 go/no-go, decided by the orchestrator (ADR-011).
+- After E04.S3: **E05.S1** (intake), **E05.S4** ⭐ (approval) and **E07.S1** (team environments), in parallel.
+- After E05.S4: **E06.S1** ⭐ (builder sign-in from the terminal), then the waiting E06.S2 tasks.
 
 ## Housekeeping
 
