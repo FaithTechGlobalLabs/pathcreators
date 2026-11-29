@@ -272,8 +272,8 @@ flowchart LR
   classDef done fill:#2a9d8f,stroke:#1d6b62,color:#fff
   classDef run fill:#9ad1ff,stroke:#2c6ea3,color:#0f1b2d
   class E01_S1,E03_S1,E03_S2,E04_S1,E04_S2,E04_S3,E05_S4,E06_S1,E06_S2,E06_S3,E06_S6,E09_S1,E09_S2,E15_S2,E15_S3 crit
-  class E01_S1,E01_S2,E02_S1,E02_S2,E02_S3,E02_S4,E02_S5,E03_S1,E03_S2,E04_S1,E04_S2,E04_S3,E05_S1,E05_S2,E05_S3,E05_S4,E06_S1,E06_S2,E06_S3,E06_S4,E06_S5,E06_S6,E06_S7,E07_S1,E07_S2,E07_S3,E07_S4,E07_S5,E07_S6,E08_S1,E09_S1,E09_S2,E10_S1,E11_S1,E11_S2,E12_S1,E12_S3,E12_S4,E13_S1,E13_S2,E13_S3,E14_S3,E14_S4,E14_S5 done
-  class E10_S2,E10_S3,E10_S4,E12_S2,E14_S1,E14_S2,E15_S1,E15_S2 run
+  class E01_S1,E01_S2,E02_S1,E02_S2,E02_S3,E02_S4,E02_S5,E03_S1,E03_S2,E04_S1,E04_S2,E04_S3,E05_S1,E05_S2,E05_S3,E05_S4,E06_S1,E06_S2,E06_S3,E06_S4,E06_S5,E06_S6,E06_S7,E07_S1,E07_S2,E07_S3,E07_S4,E07_S5,E07_S6,E08_S1,E09_S1,E09_S2,E10_S1,E10_S3,E11_S1,E11_S2,E12_S1,E12_S3,E12_S4,E13_S1,E13_S2,E13_S3,E14_S3,E14_S4,E14_S5 done
+  class E10_S2,E10_S4,E12_S2,E14_S1,E14_S2,E15_S1,E15_S2 run
 ```
 
 ### Epic dependency overview
@@ -489,7 +489,7 @@ These pairs are independent by dependency, so they *could* be dispatched togethe
 | [E14.S1](./epics/E14-safe-at-event-scale.md) Teams can't reach each other | S6 | 13 | E07.S6 | — | 3 | 10.5 | running |
 | [E09.S2](./epics/E09-guided-by-the-skill.md) The skill is proven and approved | S6 | 13 | E09.S1 | skill | 2 | 8.5 | done |
 | [E11.S3](./epics/E11-one-place-to-start.md) Everyone can use it | S6 | 13 | E11.S1, E11.S2 | fe-shell, fe-components, fe-team-page-shell, fe-intake, fe-events, fe-console-shell | 1 | 7.5 | todo |
-| [E10.S3](./epics/E10-design-and-context-in-claude.md) Participants browse inspiration on the… | S7 | 13 | E10.S1, E11.S1 | — | 2 | 2 | running |
+| [E10.S3](./epics/E10-design-and-context-in-claude.md) Participants browse inspiration on the… | S7 | 13 | E10.S1, E11.S1 | — | 2 | 2 | done |
 | [E15.S1](./epics/E15-pilot-and-launch.md) Event staff can run an event from the r… | S6 | 14 | E12.S3, E13.S2 | docs-runbook | 2 | 8.5 | running |
 | [E14.S6](./epics/E14-safe-at-event-scale.md) Pre-pilot adversarial review | S6 | 14 | E14.S1, E14.S2, E14.S3, E14.S4, E14.S5 | — | 1 | 7.5 | todo |
 | [E15.S2](./epics/E15-pilot-and-launch.md) A real team completes the full journey | S7 | 15 | E09.S2, E12.S4 | — | 5.5 | 6.5 | running |

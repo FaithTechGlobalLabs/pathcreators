@@ -67,3 +67,7 @@ ADR-010 makes the Mobbin email optional; nothing waits on it. If the owner sends
 7. Contact for abuse, key revocation and event-day escalation.
 
 Trademark and licence review remains with FaithTech.
+
+## Amendment (2026-11-29, E10.S3)
+
+Option B (a search view on the team page for participants without a Mobbin seat, DES-06) is now **built but switched off** outside local development. It runs through the same design gateway service, quotas, workspace limits and metering as the builders' MCP tools, and keeps the same licence rules: no caching, nothing stored, images loaded by the browser from Mobbin's hosts only, Mobbin credited. The switch is `PATHCREATORS_INSPIRATION_WEB_SEARCH`. Turning it on in staging or production needs Mobbin's written confirmation of D-02 (go-live G-20b). Until then the decision above stands: option A, builders only.

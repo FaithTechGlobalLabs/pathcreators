@@ -79,7 +79,7 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [~] **E10.S3.T1** Team-page inspiration search through the design gateway · 2d · deps: —
+- [x] **E10.S3.T1** Team-page inspiration search through the design gateway · 2d · deps: —
 
 ### E10.S4 — Creator commands for inspiration and shipping
 

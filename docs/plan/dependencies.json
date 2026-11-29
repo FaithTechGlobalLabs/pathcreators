@@ -2205,14 +2205,14 @@
         "E11.S1"
       ],
       "zones": [],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E10.S3.T1",
           "title": "Team-page inspiration search through the design gateway",
           "estimate_days": 2.0,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         }
       ]
     },
