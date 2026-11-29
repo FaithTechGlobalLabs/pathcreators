@@ -2027,14 +2027,14 @@
         "be-pricing",
         "gateway-providers"
       ],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E12.S4.T1",
           "title": "Admin screens: upstream pool, routing policies, models, prices, capacity, credential rotation",
           "estimate_days": 2.5,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         }
       ]
     },
