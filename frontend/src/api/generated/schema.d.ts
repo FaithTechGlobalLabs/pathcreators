@@ -1188,6 +1188,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inspiration/teams/{team_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Can your team search for design inspiration on the team page, and how many searches are left (spends nothing) */
+        get: operations["read_inspiration_status_api_inspiration_teams__team_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inspiration/teams/{team_id}/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Search Mobbin for design inspiration (uses one of your team's design searches) */
+        post: operations["search_inspiration_api_inspiration_teams__team_id__search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/intake-summary/events/{event_id}": {
         parameters: {
             query?: never;
@@ -3792,6 +3826,89 @@ export interface components {
             managers: components["schemas"]["PersonOut"][];
             /** Requests */
             requests: components["schemas"]["InboxItemOut"][];
+        };
+        /** InspirationResultOut */
+        InspirationResultOut: {
+            /** App */
+            app: string;
+            /** Id */
+            id: string;
+            /** Image Url */
+            image_url: string | null;
+            /** Link */
+            link: string | null;
+            /** Platform */
+            platform: string;
+            /** Screens */
+            screens?: number | null;
+            /** Title */
+            title: string;
+        };
+        /** InspirationResultsOut */
+        InspirationResultsOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "screen" | "flow";
+            /** Platform */
+            platform: string;
+            /** Query */
+            query: string;
+            /** Results */
+            results: components["schemas"]["InspirationResultOut"][];
+            /** Searches Left */
+            searches_left: number;
+            /** Searches Limit */
+            searches_limit: number;
+            /** Searches Used */
+            searches_used: number;
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+        };
+        /** InspirationSearchIn */
+        InspirationSearchIn: {
+            /**
+             * Kind
+             * @default screen
+             * @enum {string}
+             */
+            kind: "screen" | "flow";
+            /**
+             * Platform
+             * @default web
+             * @enum {string}
+             */
+            platform: "web" | "ios";
+            /** Query */
+            query: string;
+        };
+        /**
+         * InspirationStatusOut
+         * @description Whether the team can search from the team page now, and how many searches are left.
+         */
+        InspirationStatusOut: {
+            /** Message */
+            message?: string | null;
+            /** Searches Left */
+            searches_left?: number | null;
+            /** Searches Limit */
+            searches_limit?: number | null;
+            /** Searches Used */
+            searches_used?: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ready" | "quota_reached" | "off" | "not_set_up" | "unavailable";
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
         };
         /** IntakeCount */
         IntakeCount: {
@@ -8835,6 +8952,114 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    read_inspiration_status_api_inspiration_teams__team_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InspirationStatusOut"];
+                };
+            };
+            /** @description No such team, or you're not on it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_inspiration_api_inspiration_teams__team_id__search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InspirationSearchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InspirationResultsOut"];
+                };
+            };
+            /** @description Switched off (D-02), or not allowed now (window, approval) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such team, or you're not on it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Design quota reached, or searching too fast */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Mobbin didn't answer properly */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Design inspiration isn't set up, or is paused for a moment */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

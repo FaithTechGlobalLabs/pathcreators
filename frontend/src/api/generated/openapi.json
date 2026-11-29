@@ -4249,6 +4249,229 @@
         "title": "InboxOut",
         "type": "object"
       },
+      "InspirationResultOut": {
+        "properties": {
+          "app": {
+            "title": "App",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "platform": {
+            "title": "Platform",
+            "type": "string"
+          },
+          "screens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Screens"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "app",
+          "platform",
+          "image_url",
+          "link"
+        ],
+        "title": "InspirationResultOut",
+        "type": "object"
+      },
+      "InspirationResultsOut": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "screen",
+              "flow"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "platform": {
+            "title": "Platform",
+            "type": "string"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/InspirationResultOut"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "searches_left": {
+            "title": "Searches Left",
+            "type": "integer"
+          },
+          "searches_limit": {
+            "title": "Searches Limit",
+            "type": "integer"
+          },
+          "searches_used": {
+            "title": "Searches Used",
+            "type": "integer"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "query",
+          "kind",
+          "platform",
+          "results",
+          "searches_used",
+          "searches_limit",
+          "searches_left"
+        ],
+        "title": "InspirationResultsOut",
+        "type": "object"
+      },
+      "InspirationSearchIn": {
+        "properties": {
+          "kind": {
+            "default": "screen",
+            "enum": [
+              "screen",
+              "flow"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "platform": {
+            "default": "web",
+            "enum": [
+              "web",
+              "ios"
+            ],
+            "title": "Platform",
+            "type": "string"
+          },
+          "query": {
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "title": "InspirationSearchIn",
+        "type": "object"
+      },
+      "InspirationStatusOut": {
+        "description": "Whether the team can search from the team page now, and how many searches are left.",
+        "properties": {
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "searches_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Searches Left"
+          },
+          "searches_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Searches Limit"
+          },
+          "searches_used": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Searches Used"
+          },
+          "state": {
+            "enum": [
+              "ready",
+              "quota_reached",
+              "off",
+              "not_set_up",
+              "unavailable"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "state"
+        ],
+        "title": "InspirationStatusOut",
+        "type": "object"
+      },
       "IntakeCount": {
         "properties": {
           "count": {
@@ -13595,6 +13818,120 @@
         "summary": "Your help requests for this team, and where each one is",
         "tags": [
           "help"
+        ]
+      }
+    },
+    "/api/inspiration/teams/{team_id}": {
+      "get": {
+        "operationId": "read_inspiration_status_api_inspiration_teams__team_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspirationStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such team, or you're not on it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Can your team search for design inspiration on the team page, and how many searches are left (spends nothing)",
+        "tags": [
+          "inspiration"
+        ]
+      }
+    },
+    "/api/inspiration/teams/{team_id}/search": {
+      "post": {
+        "operationId": "search_inspiration_api_inspiration_teams__team_id__search_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InspirationSearchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspirationResultsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Switched off (D-02), or not allowed now (window, approval)"
+          },
+          "404": {
+            "description": "No such team, or you're not on it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Design quota reached, or searching too fast"
+          },
+          "502": {
+            "description": "Mobbin didn't answer properly"
+          },
+          "503": {
+            "description": "Design inspiration isn't set up, or is paused for a moment"
+          }
+        },
+        "summary": "Search Mobbin for design inspiration (uses one of your team's design searches)",
+        "tags": [
+          "inspiration"
         ]
       }
     },
