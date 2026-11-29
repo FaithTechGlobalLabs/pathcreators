@@ -20,6 +20,8 @@ export interface ConsolePanel {
   Component: ComponentType
   /** `overview`: full width above the panels (the console's own sections). Default `panels`. */
   area?: 'overview' | 'panels'
+  /** A panel that needs room (a list people work through) spans both columns on wide screens. */
+  wide?: boolean
 }
 
 interface PanelModule {

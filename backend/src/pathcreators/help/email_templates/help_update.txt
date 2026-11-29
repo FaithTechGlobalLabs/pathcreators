@@ -1,0 +1,13 @@
+Hello,
+
+{% if resolved %}{{ manager }} marked your help request for {{ team_name }} as resolved. If it still isn't working, ask again from your team page.{% else %}{{ manager }} is looking at your help request for {{ team_name }}.{% endif %}
+{% if note %}
+A note from {{ manager }}:
+
+{{ note }}
+{% endif %}
+Open your team page:
+
+{{ link }}
+
+PathCreators, from FaithTech

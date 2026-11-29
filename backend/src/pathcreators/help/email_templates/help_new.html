@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>A team at {{ event_name }} asked for help</title>
+</head>
+<body style="margin:0;padding:24px;background:#fafafa;color:#111111;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;">
+<div style="max-width:480px;margin:0 auto;background:#ffffff;border:1px solid #e4e4e7;border-radius:8px;padding:24px;">
+<p style="margin:0 0 16px;">Hello,</p>
+<p style="margin:0 0 16px;"><strong>{{ team_name }}</strong> asked for help at <strong>{{ event_name }}</strong>.{% if with_report %} Their computer's check results (creator doctor) are attached to the request.{% endif %}</p>
+<p style="margin:0 0 16px;">Open the help inbox on the console to see the request, assign it and reply.</p>
+<p style="margin:0 0 24px;"><a href="{{ link }}" style="display:inline-block;background:#111111;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:6px;">Open the help inbox</a></p>
+<p style="margin:0;color:#52525b;">PathCreators, from FaithTech</p>
+</div>
+</body>
+</html>

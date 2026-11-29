@@ -603,6 +603,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/help/creator": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask for help from Creator, with the doctor report (`creator doctor --send`) */
+        post: operations["ask_for_help_from_creator_api_help_creator_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/help/events/{event_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The help inbox for an event (its managers) */
+        get: operations["help_inbox_api_help_events__event_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/help/requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One help request with its team context and doctor report (the event's managers) */
+        get: operations["help_request_detail_api_help_requests__request_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Assign a help request, set its status or its note (the event's managers) */
+        patch: operations["update_help_request_api_help_requests__request_id__patch"];
+        trace?: never;
+    };
+    "/api/help/teams/{team_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask your event's managers for help (team page) */
+        post: operations["ask_for_help_api_help_teams__team_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/help/teams/{team_id}/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your help requests for this team, and where each one is */
+        get: operations["my_help_requests_api_help_teams__team_id__mine_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/intake-summary/events/{event_id}": {
         parameters: {
             query?: never;
@@ -1766,6 +1852,24 @@ export interface components {
             options: components["schemas"]["DeviceOptionOut"][];
         };
         /**
+         * DoctorSummaryOut
+         * @description The doctor report at a glance: its overall result and how many checks failed or
+         *     warned.
+         */
+        DoctorSummaryOut: {
+            /** Creator Version */
+            creator_version: string;
+            /** Failed */
+            failed: number;
+            /**
+             * Overall
+             * @enum {string}
+             */
+            overall: "ok" | "warn" | "fail";
+            /** Warnings */
+            warnings: number;
+        };
+        /**
          * EnvState
          * @enum {string}
          */
@@ -2232,6 +2336,200 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** HelpRequestCreatedOut */
+        HelpRequestCreatedOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            handled_by: components["schemas"]["PersonOut"] | null;
+            /** Has Doctor Report */
+            has_doctor_report: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Message */
+            message: string | null;
+            /** Note */
+            note: string | null;
+            /** Redactions */
+            redactions: number;
+            /** Resolved At */
+            resolved_at: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "web" | "creator";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "in_progress" | "resolved";
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+            /** Team Page Url */
+            team_page_url: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * HelpRequestDetailOut
+         * @description One request with everything it carries: the team context and the doctor report.
+         */
+        HelpRequestDetailOut: {
+            /** Assigned At */
+            assigned_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            doctor: components["schemas"]["DoctorSummaryOut"] | null;
+            /** Doctor Report */
+            doctor_report: {
+                [key: string]: unknown;
+            } | null;
+            handled_by: components["schemas"]["PersonOut"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Message */
+            message: string | null;
+            /** Note */
+            note: string | null;
+            raised_by: components["schemas"]["PersonOut"] | null;
+            /** Redactions */
+            redactions: number;
+            /** Resolved At */
+            resolved_at: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "web" | "creator";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "in_progress" | "resolved";
+            /** Team Context */
+            team_context: {
+                [key: string]: unknown;
+            };
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * HelpRequestIn
+         * @description The team page's **Get help**: an optional message. The team context is added by the
+         *     server.
+         */
+        HelpRequestIn: {
+            /** Message */
+            message?: string | null;
+        };
+        /**
+         * HelpRequestUpdateIn
+         * @description What a manager changes. Fields left out stay as they are; ``handled_by_user_id: null``
+         *     unassigns and ``note: ""`` clears the note.
+         */
+        HelpRequestUpdateIn: {
+            /** Handled By User Id */
+            handled_by_user_id?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Status */
+            status?: ("open" | "in_progress" | "resolved") | null;
+        };
+        /**
+         * InboxItemOut
+         * @description A request in the managers' inbox.
+         */
+        InboxItemOut: {
+            /** Assigned At */
+            assigned_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            doctor: components["schemas"]["DoctorSummaryOut"] | null;
+            handled_by: components["schemas"]["PersonOut"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Message */
+            message: string | null;
+            /** Note */
+            note: string | null;
+            raised_by: components["schemas"]["PersonOut"] | null;
+            /** Redactions */
+            redactions: number;
+            /** Resolved At */
+            resolved_at: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "web" | "creator";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "in_progress" | "resolved";
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** InboxOut */
+        InboxOut: {
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Managers */
+            managers: components["schemas"]["PersonOut"][];
+            /** Requests */
+            requests: components["schemas"]["InboxItemOut"][];
+        };
         /** IntakeCount */
         IntakeCount: {
             /** Count */
@@ -2564,6 +2862,62 @@ export interface components {
              */
             user_id: string;
         };
+        /**
+         * MyHelpRequestOut
+         * @description A request as the member who sent it sees it on the team page.
+         */
+        MyHelpRequestOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            handled_by: components["schemas"]["PersonOut"] | null;
+            /** Has Doctor Report */
+            has_doctor_report: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Message */
+            message: string | null;
+            /** Note */
+            note: string | null;
+            /** Redactions */
+            redactions: number;
+            /** Resolved At */
+            resolved_at: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "web" | "creator";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "in_progress" | "resolved";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** MyHelpRequestsOut */
+        MyHelpRequestsOut: {
+            /** Can Ask */
+            can_ask: boolean;
+            /** Requests */
+            requests: components["schemas"]["MyHelpRequestOut"][];
+            /** Retry After Seconds */
+            retry_after_seconds: number | null;
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+        };
         /** MyIntakeOut */
         MyIntakeOut: {
             answers: components["schemas"]["AnswersOut"];
@@ -2683,6 +3037,16 @@ export interface components {
          * @enum {string}
          */
         PartState: "pending" | "in_progress" | "retrying" | "succeeded" | "failed";
+        /** PersonOut */
+        PersonOut: {
+            /** Display Name */
+            display_name: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
         /** ProfileIn */
         ProfileIn: {
             /** Display Name */
@@ -4562,6 +4926,284 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    ask_for_help_from_creator_api_help_creator_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Doctor Report */
+                    doctor_report?: {
+                        [key: string]: unknown;
+                    } | null;
+                    /** Message */
+                    message?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelpRequestCreatedOut"];
+                };
+            };
+            /** @description No valid builder token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description You're no longer on the team */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is too big */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The doctor report isn't one Creator writes */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests for now; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    help_inbox_api_help_events__event_id__get: {
+        parameters: {
+            query?: {
+                status?: ("open" | "in_progress" | "resolved") | null;
+            };
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxOut"];
+                };
+            };
+            /** @description You don't manage this event */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    help_request_detail_api_help_requests__request_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelpRequestDetailOut"];
+                };
+            };
+            /** @description No such request, or you don't manage its event */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_help_request_api_help_requests__request_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HelpRequestUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelpRequestDetailOut"];
+                };
+            };
+            /** @description No such request, or you don't manage its event */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The person isn't one of the event's managers */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ask_for_help_api_help_teams__team_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HelpRequestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelpRequestCreatedOut"];
+                };
+            };
+            /** @description No such team, or you're not on it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The team was withdrawn */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many requests for now; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    my_help_requests_api_help_teams__team_id__mine_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyHelpRequestsOut"];
+                };
+            };
+            /** @description No such team, or you're not on it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

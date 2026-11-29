@@ -1,0 +1,9 @@
+Hello,
+
+{{ assigned_by }} gave you a help request from {{ team_name }} at {{ event_name }}.
+
+Open the help inbox on the console to see it:
+
+{{ link }}
+
+PathCreators, from FaithTech

@@ -1,0 +1,1 @@
+{% if resolved %}Your help request is resolved{% else %}Someone is looking at your help request{% endif %}

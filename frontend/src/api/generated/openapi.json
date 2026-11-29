@@ -1303,6 +1303,40 @@
         "title": "DevicesOut",
         "type": "object"
       },
+      "DoctorSummaryOut": {
+        "description": "The doctor report at a glance: its overall result and how many checks failed or\nwarned.",
+        "properties": {
+          "creator_version": {
+            "title": "Creator Version",
+            "type": "string"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "overall": {
+            "enum": [
+              "ok",
+              "warn",
+              "fail"
+            ],
+            "title": "Overall",
+            "type": "string"
+          },
+          "warnings": {
+            "title": "Warnings",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "overall",
+          "failed",
+          "warnings",
+          "creator_version"
+        ],
+        "title": "DoctorSummaryOut",
+        "type": "object"
+      },
       "EnvState": {
         "enum": [
           "approved",
@@ -2295,6 +2329,535 @@
         "title": "HealthResponse",
         "type": "object"
       },
+      "HelpRequestCreatedOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "handled_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has_doctor_report": {
+            "title": "Has Doctor Report",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "redactions": {
+            "title": "Redactions",
+            "type": "integer"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "source": {
+            "enum": [
+              "web",
+              "creator"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "in_progress",
+              "resolved"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_page_url": {
+            "title": "Team Page Url",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "source",
+          "message",
+          "created_at",
+          "updated_at",
+          "resolved_at",
+          "handled_by",
+          "note",
+          "has_doctor_report",
+          "redactions",
+          "team_id",
+          "team_page_url"
+        ],
+        "title": "HelpRequestCreatedOut",
+        "type": "object"
+      },
+      "HelpRequestDetailOut": {
+        "description": "One request with everything it carries: the team context and the doctor report.",
+        "properties": {
+          "assigned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "doctor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DoctorSummaryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "doctor_report": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doctor Report"
+          },
+          "handled_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "raised_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "redactions": {
+            "title": "Redactions",
+            "type": "integer"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "source": {
+            "enum": [
+              "web",
+              "creator"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "in_progress",
+              "resolved"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "team_context": {
+            "additionalProperties": true,
+            "title": "Team Context",
+            "type": "object"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "source",
+          "team_id",
+          "team_name",
+          "raised_by",
+          "message",
+          "created_at",
+          "updated_at",
+          "assigned_at",
+          "resolved_at",
+          "handled_by",
+          "note",
+          "doctor",
+          "redactions",
+          "team_context",
+          "doctor_report"
+        ],
+        "title": "HelpRequestDetailOut",
+        "type": "object"
+      },
+      "HelpRequestIn": {
+        "additionalProperties": false,
+        "description": "The team page's **Get help**: an optional message. The team context is added by the\nserver.",
+        "properties": {
+          "message": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          }
+        },
+        "title": "HelpRequestIn",
+        "type": "object"
+      },
+      "HelpRequestUpdateIn": {
+        "additionalProperties": false,
+        "description": "What a manager changes. Fields left out stay as they are; ``handled_by_user_id: null``\nunassigns and ``note: \"\"`` clears the note.",
+        "properties": {
+          "handled_by_user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handled By User Id"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "open",
+                  "in_progress",
+                  "resolved"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "title": "HelpRequestUpdateIn",
+        "type": "object"
+      },
+      "InboxItemOut": {
+        "description": "A request in the managers' inbox.",
+        "properties": {
+          "assigned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "doctor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DoctorSummaryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "handled_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "raised_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "redactions": {
+            "title": "Redactions",
+            "type": "integer"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "source": {
+            "enum": [
+              "web",
+              "creator"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "in_progress",
+              "resolved"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "source",
+          "team_id",
+          "team_name",
+          "raised_by",
+          "message",
+          "created_at",
+          "updated_at",
+          "assigned_at",
+          "resolved_at",
+          "handled_by",
+          "note",
+          "doctor",
+          "redactions"
+        ],
+        "title": "InboxItemOut",
+        "type": "object"
+      },
+      "InboxOut": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "managers": {
+            "items": {
+              "$ref": "#/components/schemas/PersonOut"
+            },
+            "title": "Managers",
+            "type": "array"
+          },
+          "requests": {
+            "items": {
+              "$ref": "#/components/schemas/InboxItemOut"
+            },
+            "title": "Requests",
+            "type": "array"
+          }
+        },
+        "required": [
+          "event_id",
+          "counts",
+          "requests",
+          "managers"
+        ],
+        "title": "InboxOut",
+        "type": "object"
+      },
       "IntakeCount": {
         "properties": {
           "count": {
@@ -3061,6 +3624,149 @@
         "title": "MissingUsernameOut",
         "type": "object"
       },
+      "MyHelpRequestOut": {
+        "description": "A request as the member who sent it sees it on the team page.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "handled_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has_doctor_report": {
+            "title": "Has Doctor Report",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "redactions": {
+            "title": "Redactions",
+            "type": "integer"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "source": {
+            "enum": [
+              "web",
+              "creator"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "in_progress",
+              "resolved"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "source",
+          "message",
+          "created_at",
+          "updated_at",
+          "resolved_at",
+          "handled_by",
+          "note",
+          "has_doctor_report",
+          "redactions"
+        ],
+        "title": "MyHelpRequestOut",
+        "type": "object"
+      },
+      "MyHelpRequestsOut": {
+        "properties": {
+          "can_ask": {
+            "title": "Can Ask",
+            "type": "boolean"
+          },
+          "requests": {
+            "items": {
+              "$ref": "#/components/schemas/MyHelpRequestOut"
+            },
+            "title": "Requests",
+            "type": "array"
+          },
+          "retry_after_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry After Seconds"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "requests",
+          "can_ask",
+          "retry_after_seconds"
+        ],
+        "title": "MyHelpRequestsOut",
+        "type": "object"
+      },
       "MyIntakeOut": {
         "properties": {
           "answers": {
@@ -3352,6 +4058,25 @@
         ],
         "title": "PartState",
         "type": "string"
+      },
+      "PersonOut": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "display_name"
+        ],
+        "title": "PersonOut",
+        "type": "object"
       },
       "ProfileIn": {
         "properties": {
@@ -6514,6 +7239,349 @@
         "summary": "API and database health",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/help/creator": {
+      "post": {
+        "operationId": "ask_for_help_from_creator_api_help_creator_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "``creator doctor --send``: the report from ``creator doctor --json`` and an optional\nmessage. The server checks the report's size and shape and removes anything that looks\nlike a secret before keeping it.",
+                "properties": {
+                  "doctor_report": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": true,
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Doctor Report"
+                  },
+                  "message": {
+                    "anyOf": [
+                      {
+                        "maxLength": 2000,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Message"
+                  }
+                },
+                "title": "CreatorHelpRequestIn",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HelpRequestCreatedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No valid builder token"
+          },
+          "404": {
+            "description": "You're no longer on the team"
+          },
+          "413": {
+            "description": "The request is too big"
+          },
+          "422": {
+            "description": "The doctor report isn't one Creator writes"
+          },
+          "429": {
+            "description": "Too many requests for now; see Retry-After"
+          }
+        },
+        "summary": "Ask for help from Creator, with the doctor report (`creator doctor --send`)",
+        "tags": [
+          "help"
+        ]
+      }
+    },
+    "/api/help/events/{event_id}": {
+      "get": {
+        "operationId": "help_inbox_api_help_events__event_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "open",
+                    "in_progress",
+                    "resolved"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "You don't manage this event"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The help inbox for an event (its managers)",
+        "tags": [
+          "help"
+        ]
+      }
+    },
+    "/api/help/requests/{request_id}": {
+      "get": {
+        "operationId": "help_request_detail_api_help_requests__request_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HelpRequestDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such request, or you don't manage its event"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "One help request with its team context and doctor report (the event's managers)",
+        "tags": [
+          "help"
+        ]
+      },
+      "patch": {
+        "operationId": "update_help_request_api_help_requests__request_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HelpRequestUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HelpRequestDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such request, or you don't manage its event"
+          },
+          "422": {
+            "description": "The person isn't one of the event's managers"
+          }
+        },
+        "summary": "Assign a help request, set its status or its note (the event's managers)",
+        "tags": [
+          "help"
+        ]
+      }
+    },
+    "/api/help/teams/{team_id}": {
+      "post": {
+        "operationId": "ask_for_help_api_help_teams__team_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HelpRequestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HelpRequestCreatedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such team, or you're not on it"
+          },
+          "409": {
+            "description": "The team was withdrawn"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Too many requests for now; see Retry-After"
+          }
+        },
+        "summary": "Ask your event's managers for help (team page)",
+        "tags": [
+          "help"
+        ]
+      }
+    },
+    "/api/help/teams/{team_id}/mine": {
+      "get": {
+        "operationId": "my_help_requests_api_help_teams__team_id__mine_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyHelpRequestsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such team, or you're not on it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Your help requests for this team, and where each one is",
+        "tags": [
+          "help"
         ]
       }
     },

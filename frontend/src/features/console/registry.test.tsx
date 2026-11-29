@@ -67,6 +67,16 @@ describe('console panel registry', () => {
     expect(headings).toEqual(['Overview', 'A panel'])
   })
 
+  it('lets a wide panel span both columns', () => {
+    renderConsole([
+      { id: 'w', title: 'Wide', order: 0, wide: true, Component: Stub },
+      { id: 'n', title: 'Narrow', order: 1, Component: Stub },
+    ])
+    const section = (name: string) => screen.getByRole('heading', { name }).closest('section')
+    expect(section('Wide')).toHaveClass('md:col-span-2')
+    expect(section('Narrow')).not.toHaveClass('md:col-span-2')
+  })
+
   it('discovers overview sections too', () => {
     const overview = consolePanels.filter((p) => p.area === 'overview').map((p) => p.id)
     expect(overview).toEqual(['intake-summary'])

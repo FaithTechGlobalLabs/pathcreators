@@ -1,0 +1,9 @@
+Hello,
+
+{{ team_name }} asked for help at {{ event_name }}.{% if with_report %} Their computer's check results (creator doctor) are attached to the request.{% endif %}
+
+Open the help inbox on the console to see the request, assign it and reply:
+
+{{ link }}
+
+PathCreators, from FaithTech

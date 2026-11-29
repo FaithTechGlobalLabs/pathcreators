@@ -1,3 +1,4 @@
+import { cn } from '../../components/cn'
 import { ConsoleLayout } from './layout/ConsoleLayout'
 import { consolePanels, type ConsolePanel } from './registry'
 
@@ -20,11 +21,14 @@ export function Console({ panels = consolePanels }: { panels?: ConsolePanel[] })
         </section>
       ))}
       <div className="grid gap-4 md:grid-cols-2">
-        {rest.map(({ id, title, Component }) => (
+        {rest.map(({ id, title, wide, Component }) => (
           <section
             key={id}
             aria-labelledby={`panel-${id}`}
-            className="rounded-lg border bg-card p-4 text-card-foreground"
+            className={cn(
+              'rounded-lg border bg-card p-4 text-card-foreground',
+              wide && 'md:col-span-2',
+            )}
           >
             <h2 id={`panel-${id}`} className="mb-2 font-semibold">
               {title}

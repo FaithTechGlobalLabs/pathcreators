@@ -1,0 +1,228 @@
+import { expect, test, type Page } from '@playwright/test'
+
+import { eventManagerSession, gotoReady, preparePage, scan, THEMES } from './fixtures'
+
+/**
+ * Help requests (E11.S2, TBX-04, INS-10) with the API answered by the test: axe in both themes
+ * at desktop and phone size for the console's help inbox (a request opened to show its team
+ * context and doctor report) and the team page's Get help section (form open, a resolved
+ * request with the manager's note). The end-to-end demo is backend/tests/db/test_help_requests.py.
+ */
+
+const EVENT = '11111111-1111-4111-8111-111111111111'
+const REQUEST = '44444444-4444-4444-8444-444444444444'
+const ME = eventManagerSession.user.id
+
+const item = {
+  id: REQUEST,
+  status: 'in_progress',
+  source: 'creator',
+  team_id: 'team-1',
+  team_name: 'Lamplight',
+  raised_by: { user_id: 'u-daniel', display_name: 'Daniel Saad' },
+  message: "Claude Code says it can't reach the gateway.",
+  created_at: '2030-03-10T18:05:00Z',
+  updated_at: '2030-03-10T18:07:00Z',
+  assigned_at: '2030-03-10T18:07:00Z',
+  resolved_at: null,
+  handled_by: { user_id: ME, display_name: 'Sam Event' },
+  note: 'Looking at the gateway now.',
+  doctor: { overall: 'fail', failed: 1, warnings: 1, creator_version: '1.2.3' },
+  redactions: 1,
+}
+
+const second = {
+  ...item,
+  id: '55555555-5555-4555-8555-555555555555',
+  status: 'open',
+  source: 'web',
+  team_id: 'team-2',
+  team_name: 'Beacon',
+  raised_by: { user_id: 'u-lina', display_name: 'Lina Haddad' },
+  message: null,
+  handled_by: null,
+  assigned_at: null,
+  note: null,
+  doctor: null,
+  redactions: 0,
+}
+
+const detail = {
+  ...item,
+  team_context: {
+    team: { status: 'approved', members: 3, builders: 2 },
+    event: { status: 'open' },
+    environment: { state: 'failed', last_error: 'The database server refused the connection.' },
+    repository: { stage: 'ready', full_name: 'faithtech/lamplight', last_error: null },
+    app: { deployed: true, url: 'https://lamplight.apps.pathcreators.test' },
+  },
+  doctor_report: {
+    creator_version: '1.2.3',
+    overall: 'fail',
+    checks: [
+      { id: 'signin', title: 'Sign-in', status: 'ok', message: 'Signed in as Daniel Saad.' },
+      {
+        id: 'gateway',
+        title: 'AI gateway',
+        status: 'fail',
+        message: "The AI gateway didn't answer.",
+        fix: 'Check your internet connection, then run creator doctor again.',
+      },
+      {
+        id: 'quota',
+        title: 'Team AI quota',
+        status: 'warn',
+        message: 'Your team has used 85% of its AI quota.',
+        fix: 'Ask an organiser whether your team can get more.',
+      },
+    ],
+  },
+}
+
+async function mockConsole(page: Page) {
+  await page.route('**/api/events', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: EVENT,
+          name: 'Build Night Beirut',
+          status: 'open',
+          timezone: 'Asia/Beirut',
+          starts_at: '2030-03-10T16:00:00Z',
+          ends_at: '2030-03-10T22:00:00Z',
+        },
+      ],
+    }),
+  )
+  await page.route(`**/api/intake-summary/events/${EVENT}`, (route) =>
+    route.fulfill({ status: 404, json: { detail: { code: 'not_found', message: 'none' } } }),
+  )
+  await page.route(`**/api/team-environments/events/${EVENT}`, (route) =>
+    route.fulfill({
+      json: {
+        event_id: EVENT,
+        provisioning_enabled: true,
+        environments: [],
+        approved_without_environment: [],
+      },
+    }),
+  )
+  await page.route(`**/api/help/events/${EVENT}*`, (route) =>
+    route.fulfill({
+      json: {
+        event_id: EVENT,
+        counts: { open: 1, in_progress: 1, resolved: 0 },
+        requests: [second, item],
+        managers: [
+          { user_id: ME, display_name: 'Sam Event' },
+          { user_id: 'u-ruth', display_name: 'Ruth Manager' },
+        ],
+      },
+    }),
+  )
+  await page.route(`**/api/help/requests/${REQUEST}`, (route) => route.fulfill({ json: detail }))
+}
+
+const participant = {
+  ...eventManagerSession,
+  user: { ...eventManagerSession.user, display_name: 'Daniel Saad', roles: ['participant'] },
+}
+
+const team = {
+  id: 'team-1',
+  name: 'Lamplight',
+  status: 'approved',
+  event: {
+    id: EVENT,
+    name: 'Build Night Beirut',
+    timezone: 'Asia/Beirut',
+    starts_at: '2030-03-10T16:00:00Z',
+    ends_at: '2030-03-10T22:00:00Z',
+    max_team_size: 6,
+  },
+  leader_user_id: 'u-lina',
+  members: [
+    {
+      user_id: 'u-lina',
+      display_name: 'Lina Haddad',
+      role: 'leader',
+      is_builder: false,
+      joined_at: '2030-01-02T10:00:00Z',
+    },
+    {
+      user_id: ME,
+      display_name: 'Daniel Saad',
+      role: 'member',
+      is_builder: true,
+      joined_at: '2030-01-02T10:00:00Z',
+    },
+  ],
+  my_user_id: ME,
+  my_role: 'member',
+  decided_at: '2030-01-05T10:00:00Z',
+  permissions: { manage: false, edit_own_flag: true, leave: true, changes_open: true },
+  created_at: '2030-01-01T10:00:00Z',
+  withdrawn_at: null,
+}
+
+async function mockTeamPage(page: Page) {
+  await page.route('**/api/teams/team-1', (route) => route.fulfill({ json: team }))
+  await page.route('**/api/help/teams/team-1/mine', (route) =>
+    route.fulfill({
+      json: {
+        team_id: 'team-1',
+        can_ask: true,
+        retry_after_seconds: null,
+        requests: [
+          {
+            id: REQUEST,
+            status: 'resolved',
+            source: 'creator',
+            message: "Claude Code says it can't reach the gateway.",
+            created_at: '2030-03-10T18:05:00Z',
+            updated_at: '2030-03-10T18:20:00Z',
+            resolved_at: '2030-03-10T18:20:00Z',
+            handled_by: { user_id: 'u-ruth', display_name: 'Ruth Manager' },
+            note: 'The gateway was down for 5 minutes. Try again now.',
+            has_doctor_report: true,
+            redactions: 1,
+          },
+        ],
+      },
+    }),
+  )
+}
+
+for (const theme of THEMES) {
+  test.describe(`help requests, ${theme} theme`, () => {
+    test('the console help inbox, with a request opened: no axe violations', async ({ page }) => {
+      await preparePage(page, theme)
+      await mockConsole(page)
+      await gotoReady(page, '/console', theme)
+      const inbox = page.getByRole('list', { name: 'Help requests' })
+      const lamplight = inbox.getByRole('listitem').filter({
+        has: page.getByRole('heading', { name: 'Lamplight' }),
+      })
+      await expect(lamplight.getByText('Doctor: 1 failed')).toBeVisible()
+      await expect(inbox.getByRole('heading', { name: 'Beacon' })).toBeVisible()
+      await lamplight
+        .getByRole('button', { name: 'Show the team context and doctor report' })
+        .click()
+      await expect(lamplight.getByRole('list', { name: 'Doctor checks' })).toBeVisible()
+      expect((await scan(page)).violations).toEqual([])
+    })
+
+    test('the team page Get help section: no axe violations', async ({ page }) => {
+      await preparePage(page, theme, { session: participant })
+      await mockTeamPage(page)
+      await gotoReady(page, '/teams/team-1', theme)
+      const help = page.locator('section', {
+        has: page.getByRole('heading', { name: 'Get help', level: 2 }),
+      })
+      await expect(help.getByText('Ruth Manager marked it as resolved.')).toBeVisible()
+      await help.getByRole('button', { name: 'Get help' }).click()
+      await expect(help.getByLabel(/What's wrong/)).toBeVisible()
+      expect((await scan(page)).violations).toEqual([])
+    })
+  })
+}

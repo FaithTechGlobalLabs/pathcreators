@@ -1,0 +1,35 @@
+{
+  "message": "Claude Code says it can't reach the gateway.",
+  "doctor_report": {
+    "creator_version": "0.0.0-dev",
+    "overall": "fail",
+    "checks": [
+      {
+        "id": "signin",
+        "title": "Sign-in",
+        "status": "ok",
+        "message": "Signed in as Daniel on team Lamplight, accepted by PathCreators."
+      },
+      {
+        "id": "gateway",
+        "title": "AI gateway",
+        "status": "fail",
+        "message": "The AI gateway at https://ai.pathcreators.test didn't answer.",
+        "fix": "Check your internet connection, then run creator doctor again."
+      },
+      {
+        "id": "quota",
+        "title": "Team AI quota",
+        "status": "warn",
+        "message": "Your team has used 85% of its AI quota.",
+        "fix": "Ask an organiser whether your team can get more."
+      },
+      {
+        "id": "claude-code",
+        "title": "Claude Code",
+        "status": "skip",
+        "message": "Not checked: Claude Code isn't installed yet."
+      }
+    ]
+  }
+}

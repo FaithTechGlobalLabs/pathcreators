@@ -25,6 +25,7 @@ var statusMarker = map[framework.Status]string{
 
 func newDoctorCmd() *cobra.Command {
 	var asJSON bool
+	send := &sendOptions{}
 	cmd := &cobra.Command{
 		Use:   "doctor",
 		Short: "Check that your computer is ready and everything works",
@@ -37,7 +38,9 @@ problems are fixed by running "creator setup" again.
 
 It checks your sign-in and the AI gateway with the PathCreators server,
 your team's AI quota, Claude Code and its settings, and this computer's
-keychain. Add --json to attach the report to a help request.`,
+keychain. Add --send to send the report to your event's organisers with
+a help request (--message says what went wrong), or --json to print it
+for other programs.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			rep := framework.RunAll(cmd.Context(), doctorChecks())
@@ -51,6 +54,11 @@ keychain. Add --json to attach the report to a help request.`,
 			} else {
 				printReport(out, rep)
 			}
+			if send.send {
+				if err := send.sendReport(cmd, rep); err != nil {
+					return err
+				}
+			}
 			if rep.Overall == framework.Fail {
 				return exitError{code: 1}
 			}
@@ -58,6 +66,7 @@ keychain. Add --json to attach the report to a help request.`,
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "print the results as JSON, for other programs to read")
+	addSendFlags(cmd, send)
 	return cmd
 }
 
