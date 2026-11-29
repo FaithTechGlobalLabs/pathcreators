@@ -2296,25 +2296,25 @@
       "chain_after_days": 10.5,
       "critical": false,
       "depends_on": [
-        "E07.S6",
-        "E10.S2"
+        "E07.S6"
       ],
       "zones": [],
-      "status": "todo",
+      "status": "running",
       "tasks": [
         {
           "id": "E14.S1.T1",
           "title": "Threat model and security review",
           "estimate_days": 1.5,
           "deps": [],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E14.S1.T2",
           "title": "Isolation test suite",
           "estimate_days": 1.5,
           "deps": [
-            "E14.S1.T1"
+            "E14.S1.T1",
+            "E10.S2.T2"
           ],
           "status": "todo"
         }

@@ -70,7 +70,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 
 ### Overall
 
-`██████████████████▒░` **91%** · 44/55 stories done · 143/163 tasks done, 10 in progress · 196.5/224.5 ideal days
+`██████████████████▒░` **91%** · 44/55 stories done · 143/163 tasks done, 11 in progress · 196.5/224.5 ideal days
 
 ### Milestones
 
@@ -92,7 +92,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | [S3](./sprints.md#s3--fair-share-event-windows-and-creator-environments-appear-automatically) | Fair share, event windows and Creator; environments appear automatically | `████████████████████` | 100% | 5/5 | 32 | ✅ Done |
 | [S4](./sprints.md#s4--teams-ship-their-app-provider-pool-boards-the-skill-guides-them) | Teams ship their app; provider pool; boards; the skill guides them · **M1** | `████████████████████` | 100% | 8/8 | 39 | ✅ Done |
 | [S5](./sprints.md#s5--event-path-design-gateway-team-page-console-close-and-budget) | Event path: design gateway, team page, console, close and budget · **M2** | `██████████████▒▒▒▒▒░` | 82% | 6/9 | 29.5 | 🔄 In progress |
-| [S6](./sprints.md#s6--safe-at-scale-skill-approved-runbook-ready) | Safe at scale, skill approved, runbook ready · **M3** | `█████████████▒▒░░░░░` | 71% | 7/12 | 29 | 🔄 In progress |
+| [S6](./sprints.md#s6--safe-at-scale-skill-approved-runbook-ready) | Safe at scale, skill approved, runbook ready · **M3** | `█████████████▒▒▒░░░░` | 73% | 7/12 | 29 | 🔄 In progress |
 | [S7](./sprints.md#s7--pilot-and-launch) | Pilot and launch · **M4** | `▒▒▒▒▒░░░░░░░░░░░░░░░` | 12% | 0/3 | 8.5 | 🔄 In progress |
 
 ### Epics
@@ -112,7 +112,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | [E11 — One place to start and get help](./epics/E11-one-place-to-start.md) | `█████████████████░░░` | 86% | 2/3 | 7 | 🔄 In progress |
 | [E12 — Run the event from one screen](./epics/E12-run-the-event.md) | `███████████████▒▒▒░░` | 82% | 3/4 | 11 | 🔄 In progress |
 | [E13 — Close the event cleanly, within budget](./epics/E13-close-cleanly-within-budget.md) | `████████████████████` | 100% | 3/3 | 8 | ✅ Done |
-| [E14 — Safe and reliable at event scale](./epics/E14-safe-at-event-scale.md) | `███████████▒░░░░░░░░` | 57% | 3/6 | 15 | 🔄 In progress |
+| [E14 — Safe and reliable at event scale](./epics/E14-safe-at-event-scale.md) | `███████████▒▒▒░░░░░░` | 62% | 3/6 | 15 | 🔄 In progress |
 | [E15 — Pilot and launch](./epics/E15-pilot-and-launch.md) | `▒▒▒▒▒░░░░░░░░░░░░░░░` | 12% | 0/3 | 8.5 | 🔄 In progress |
 
 ### Stories
@@ -166,7 +166,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 | [E12.S3 — Problems reach me before teams notice](./epics/E12-run-the-event.md) | S6 | `████████████████████` | 100% | 2/2 | ✅ Done |
 | [E12.S4 — Admins manage providers, models, prices and credentials](./epics/E12-run-the-event.md) | S6 | `████████████████████` | 100% | 1/1 | ✅ Done |
 | [E13.S2 — Team work is kept or retired per policy](./epics/E13-close-cleanly-within-budget.md) | S6 | `████████████████████` | 100% | 2/2 | ✅ Done |
-| [E14.S1 — Teams can't reach each other](./epics/E14-safe-at-event-scale.md) | S6 | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0/2 | ⏳ Not started |
+| [E14.S1 — Teams can't reach each other](./epics/E14-safe-at-event-scale.md) | S6 | `▒▒▒▒▒▒▒▒▒▒░░░░░░░░░░` | 25% | 0/2 | 🔄 In progress |
 | [E14.S2 — The gateway stays fast under event load](./epics/E14-safe-at-event-scale.md) | S6 | `▒▒▒▒▒▒▒░░░░░░░░░░░░░` | 17% | 0/2 | 🔄 In progress |
 | [E14.S3 — We see problems before teams do](./epics/E14-safe-at-event-scale.md) | S6 | `████████████████████` | 100% | 1/1 | ✅ Done |
 | [E14.S4 — Creator is trusted on every supported OS](./epics/E14-safe-at-event-scale.md) | S6 | `████████████████████` | 100% | 3/3 | ✅ Done |
@@ -188,6 +188,7 @@ _Last regenerated: 2026-11-29 · effort-weighted (ideal days) · █ done · ▒
 - **E10.S4.T2** Put-it-live flow in the skill (commit, push, follow deploy via the PathCreators MCP, explain failures; no `/ship` command) _(story E10.S4)_
 - **E10.S4.T3** Status line: last deploy + app URL _(story E10.S4)_
 - **E12.S2.T1** Per-team action bar with confirmations (reusing story APIs) _(story E12.S2)_
+- **E14.S1.T1** Threat model and security review _(story E14.S1)_
 - **E14.S2.T1** Gateway HA: replicas, PDB, readiness gates, graceful draining _(story E14.S2)_
 - **E15.S1.T1** Write the runbook _(story E15.S1)_
 - **E15.S1.T2** Staging rehearsal _(story E15.S1)_

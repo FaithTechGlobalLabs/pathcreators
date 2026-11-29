@@ -24,7 +24,7 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Sprint:** S6 · **Delivers:** NFR-01 … NFR-04 · **Estimate:** 3d
 
-**Depends on:** E07.S6, E10.S2 · **Zones:** —
+**Depends on:** E07.S6 · **Zones:** —
 
 **Acceptance criteria**
 
@@ -35,8 +35,8 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [ ] **E14.S1.T1** Threat model and security review · 1.5d · deps: —
-- [ ] **E14.S1.T2** Isolation test suite · 1.5d · deps: E14.S1.T1
+- [~] **E14.S1.T1** Threat model and security review · 1.5d · deps: —
+- [ ] **E14.S1.T2** Isolation test suite · 1.5d · deps: E14.S1.T1, E10.S2.T2
 
 ### E14.S2 — The gateway stays fast under event load
 
