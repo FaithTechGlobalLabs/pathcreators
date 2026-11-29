@@ -18,7 +18,7 @@ import base64
 import hashlib
 import itertools
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
@@ -34,6 +34,7 @@ from pathcreators.integrations.github.errors import (
     GitHubUnavailableError,
     RateLimitError,
     RepoNameTakenError,
+    RepoTransferRefusedError,
 )
 from pathcreators.integrations.github.usernames import is_valid_login
 
@@ -78,6 +79,12 @@ class InMemoryGitHubClient:
         self.org = org
         self._by_id: dict[int, GitHubUser] = {}
         self.repos: dict[str, MemoryRepo] = {}
+        self.transferred: dict[int, MemoryRepo] = {}
+        """Repositories moved out of the org, by id: the App can't see them any more."""
+        self.transfers_need_acceptance = False
+        """Set to make a transfer wait for ``accept_transfer`` (GitHub may ask the new owner)."""
+        self.pending_transfers: dict[int, str] = {}
+        """repository id -> the login it is being moved to."""
         self._ids = itertools.count(1)
         self.outage: Outage | None = None
         """Set to make every call fail as if GitHub were down or rate-limiting us."""
@@ -251,6 +258,57 @@ class InMemoryGitHubClient:
             expires_at=datetime.now(UTC) + timedelta(hours=1),
         )
 
+    # --- after the event (E13.S2) ------------------------------------------------------------
+
+    async def get_repo_by_id(self, repo_id: int) -> RepoRef | None:
+        self._check_outage()
+        return next((r.ref for r in self.repos.values() if r.ref.id == repo_id), None)
+
+    async def get_repo_at(self, owner: str, name: str) -> RepoRef | None:
+        self._check_outage()
+        if owner.lower() == self.org.lower():
+            return await self.get_repo(name)
+        return next(
+            (
+                t.ref
+                for t in self.transferred.values()
+                if t.ref.owner.lower() == owner.lower() and t.ref.name.lower() == name.lower()
+            ),
+            None,
+        )
+
+    async def set_archived(self, repo: str, archived: bool) -> RepoRef:
+        self._check_outage()
+        r = self._repo(repo)
+        r.ref = replace(r.ref, archived=archived, created=False)
+        return r.ref
+
+    async def transfer_repo(self, repo: str, new_owner: str) -> RepoRef:
+        self._check_outage()
+        r = self._repo(repo)
+        user = self._find(new_owner)
+        if user is None:
+            raise RepoTransferRefusedError("GitHub refused the transfer: no such account")
+        if any(
+            t.ref.owner.lower() == user.login.lower() and t.ref.name.lower() == repo.lower()
+            for t in self.transferred.values()
+        ):
+            raise RepoTransferRefusedError("GitHub refused the transfer: name already exists")
+        self.pending_transfers[r.ref.id] = user.login
+        original = r.ref
+        if not self.transfers_need_acceptance:
+            self.accept_transfer(r.ref.id)
+        return replace(original, created=False)
+
+    def accept_transfer(self, repo_id: int) -> None:
+        """The new owner accepts (a test control); the repository leaves the org."""
+        login = self.pending_transfers.pop(repo_id)
+        key, r = next((k, r) for k, r in self.repos.items() if r.ref.id == repo_id)
+        del self.repos[key]
+        url = f"https://github.local/{login}/{r.ref.name}"
+        r.ref = replace(r.ref, owner=login, html_url=url, clone_url=f"{url}.git")
+        self.transferred[repo_id] = r
+
 
 class UnconfiguredGitHubClient:
     """``GitHubClient`` for a server without the GitHub App: GitHub is never available."""
@@ -302,6 +360,18 @@ class UnconfiguredGitHubClient:
         raise _not_set_up()
 
     async def repo_token(self, repo: str, permissions: dict[str, str]) -> ScopedToken:
+        raise _not_set_up()
+
+    async def get_repo_by_id(self, repo_id: int) -> RepoRef | None:
+        raise _not_set_up()
+
+    async def get_repo_at(self, owner: str, name: str) -> RepoRef | None:
+        raise _not_set_up()
+
+    async def set_archived(self, repo: str, archived: bool) -> RepoRef:
+        raise _not_set_up()
+
+    async def transfer_repo(self, repo: str, new_owner: str) -> RepoRef:
         raise _not_set_up()
 
 

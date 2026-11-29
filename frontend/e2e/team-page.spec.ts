@@ -252,6 +252,7 @@ const ORDER: Record<Role, string[]> = {
     'Your team',
     'Invite people',
     'Intake and project',
+    'Hosting and after the event',
     'Repository',
     'Your app',
     'AI access',
@@ -275,6 +276,7 @@ const ORDER: Record<Role, string[]> = {
     'Approval',
     'Your team',
     'Intake and project',
+    'Hosting and after the event',
     'Get help',
   ],
   participant: [
@@ -285,6 +287,7 @@ const ORDER: Record<Role, string[]> = {
     'Approval',
     'Your team',
     'Intake and project',
+    'Hosting and after the event',
     'Repository',
     'Your app',
     'AI access',

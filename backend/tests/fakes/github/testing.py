@@ -90,6 +90,10 @@ class FakeGitHub:
             Fault(kind, path_prefix, method, remaining=count, retry_after=retry_after)
         )
 
+    def accept_transfer(self, repo_id: int) -> None:
+        """The new owner accepts a transfer that waits for them."""
+        self.state.accept_transfer(repo_id)
+
     def deliveries(self, event: str | None = None) -> list[Delivery]:
         """The webhook deliveries so far (newest last), for replaying into an app under test."""
         found = list(self.sender.deliveries) if self.sender else []

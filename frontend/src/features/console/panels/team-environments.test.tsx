@@ -150,6 +150,21 @@ describe('team environments panel', () => {
     expect(await screen.findByText('Being set up')).toBeVisible()
   })
 
+  it('shows when an early-approved team is scheduled to be set up (E13.S2)', async () => {
+    const scheduled = makeEnv({
+      state: 'approved',
+      state_label: 'Approved',
+      scheduled_for: '2030-03-07T18:00:00Z',
+      parts: [makePart({ state: 'pending', succeeded_at: null })],
+    })
+    renderPanel({
+      [`GET ${listUrl}`]: () => ({ body: makeList({ environments: [scheduled] }) }),
+    })
+    expect(await screen.findByText(/^Scheduled for /)).toHaveTextContent(
+      'nothing costs money before then',
+    )
+  })
+
   it('shows the API’s words when an action fails', async () => {
     const user = userEvent.setup()
     renderPanel({

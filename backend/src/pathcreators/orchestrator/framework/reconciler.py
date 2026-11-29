@@ -101,10 +101,13 @@ class PartResult:
 class ReconcileError(Exception):
     """A step failed in a way a person can understand (``message`` is shown on the console)."""
 
-    def __init__(self, message: str, *, retryable: bool = True) -> None:
+    def __init__(self, message: str, *, retryable: bool = True, reason: str | None = None) -> None:
         super().__init__(message)
         self.message = message
         self.retryable = retryable
+        self.reason = reason
+        """A short machine-readable cause (``repo_missing``), kept with a failed close step
+        for the report."""
 
 
 class Reconciler(Protocol):

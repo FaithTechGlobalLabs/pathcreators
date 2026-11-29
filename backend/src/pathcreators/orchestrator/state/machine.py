@@ -24,6 +24,15 @@ job (E13), never this.
     Approved/Provisioning/AwaitingRepo/CreatingRepo/Ready/Failed --> Removing
     Removing --> Approved: approved again mid-removal
 
+Extension (E13.S2): the event's close reaches every environment, wherever it stands. Nothing
+moves environments to ``Active`` yet, so most are ``Ready`` at the close, and some never got
+that far (a repository nobody asked for, a part that gave up). Every one of them goes to
+``Closed``, where provisioning stops for good and the close policy (D-10,
+``framework/close.py``) applies its steps; when every step is done the environment is
+``Archived``. A ``Removing`` environment finishes its removal instead.
+
+    Approved/Provisioning/AwaitingRepo/CreatingRepo/Ready/Active/Failed --> Closed
+
 The environment's state is the summary a person reads. Each *part* (namespace, database,
 later quotas and repo) has its own state underneath (``PartState``), so the console can show
 which part is stuck and retry or re-provision just that one (PROV-01, PROV-03).
@@ -51,13 +60,14 @@ class EnvState(StrEnum):
 
 
 _R = EnvState.REMOVING
+_C = EnvState.CLOSED
 TRANSITIONS: dict[EnvState, frozenset[EnvState]] = {
-    EnvState.APPROVED: frozenset({EnvState.PROVISIONING, _R}),
-    EnvState.PROVISIONING: frozenset({EnvState.AWAITING_REPO, EnvState.FAILED, _R}),
-    EnvState.AWAITING_REPO: frozenset({EnvState.CREATING_REPO, _R}),
-    EnvState.CREATING_REPO: frozenset({EnvState.READY, EnvState.FAILED, _R}),
-    EnvState.FAILED: frozenset({EnvState.PROVISIONING, _R}),
-    EnvState.READY: frozenset({EnvState.ACTIVE, _R}),
+    EnvState.APPROVED: frozenset({EnvState.PROVISIONING, _R, _C}),
+    EnvState.PROVISIONING: frozenset({EnvState.AWAITING_REPO, EnvState.FAILED, _R, _C}),
+    EnvState.AWAITING_REPO: frozenset({EnvState.CREATING_REPO, _R, _C}),
+    EnvState.CREATING_REPO: frozenset({EnvState.READY, EnvState.FAILED, _R, _C}),
+    EnvState.FAILED: frozenset({EnvState.PROVISIONING, _R, _C}),
+    EnvState.READY: frozenset({EnvState.ACTIVE, _R, _C}),
     EnvState.ACTIVE: frozenset({EnvState.CLOSED}),
     EnvState.CLOSED: frozenset({EnvState.ARCHIVED}),
     EnvState.ARCHIVED: frozenset(),
@@ -66,6 +76,12 @@ TRANSITIONS: dict[EnvState, frozenset[EnvState]] = {
 
 REMOVABLE_STATES: frozenset[EnvState] = frozenset(s for s, t in TRANSITIONS.items() if _R in t)
 """Pre-event states from which a withdrawn or rejected team's environment is removed."""
+
+CLOSABLE_STATES: frozenset[EnvState] = frozenset(s for s, t in TRANSITIONS.items() if _C in t)
+"""States from which the event's close moves an environment to ``Closed`` (E13.S2)."""
+
+CLOSED_STATES: frozenset[EnvState] = frozenset({EnvState.CLOSED, EnvState.ARCHIVED})
+"""After the close: never provisioned again; the close policy owns what is left."""
 
 PROVISIONED_STATES: frozenset[EnvState] = frozenset(
     {

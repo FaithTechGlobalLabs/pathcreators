@@ -285,6 +285,10 @@ async def request_creation(
             "team_not_approved", "Your team needs to be approved before it gets a repository."
         )
     if stage == "waiting_for_environment":
+        try:  # scheduled for the provisioning lead time (E13.S2): say when
+            await environments.check_not_scheduled(db, team_id)
+        except EnvironmentRequestError as exc:
+            raise TeamRepoError(exc.code, exc.message, exc.status) from None
         raise TeamRepoError(
             "not_ready",
             "Your team's hosting space and database are still being set up. The button works "

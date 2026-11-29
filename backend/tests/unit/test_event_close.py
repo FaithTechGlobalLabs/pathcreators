@@ -270,6 +270,7 @@ def _render(hours_before: int, policy: ClosePolicySettings | None = None, **pers
 def test_the_day_before_reminder_explains_how_to_keep_your_work() -> None:
     mail = _render(
         24,
+        ClosePolicySettings(close_policy_enabled=False),
         repo_url="https://github.com/faithtech/lamplight",
         board_url="https://miro.com/app/board/abc=/",
     )
@@ -283,7 +284,7 @@ def test_the_day_before_reminder_explains_how_to_keep_your_work() -> None:
     assert "choose Board, then Export" in text
     assert "https://miro.com/app/board/abc=/" in text
     assert "Your team page shows what happens next" in text
-    # Nothing E13.S2 hasn't built yet is promised while the close policy is off.
+    # Nothing the close policy would do is promised while it is turned off.
     for unbuilt in ("move it to their own GitHub", "14 days", "download", "delete", "remove"):
         assert unbuilt not in text, unbuilt
         assert mail.html is not None
@@ -318,3 +319,8 @@ def test_the_close_policy_block_appears_once_e13s2_switches_it_on() -> None:
     assert "within 7 days" in mail.html
     on = _render(24, ClosePolicySettings(close_policy_enabled=True))
     assert "It stays online for 14 days after the event" in on.text
+    # E13.S2's engine applies the policy, so it is on by default, with D-10's periods.
+    default = _render(24)
+    assert "move it to their own GitHub account within 30 days" in default.text
+    assert "It stays online for 14 days after the event" in default.text
+    assert "We delete the database 30 days after the event." in default.text

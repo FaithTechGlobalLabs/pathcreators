@@ -120,6 +120,9 @@ class Repo:
         default_factory=dict
     )  # name -> (value, created, updated); plain text, unlike secrets
     invitation_times: list[float] = field(default_factory=list)  # for the 50 / 24 h limit
+    archived: bool = False
+    """Read-only for everyone: pushes are refused (GitHub: "This repository was archived so
+    it is read-only")."""
 
     @property
     def full_name(self) -> str:
@@ -156,6 +159,10 @@ class Limits:
     template_copy_delay: float = 0.0
     # Installation token lifetime (GitHub: 1 hour). Tests shorten it to see renewal.
     installation_token_ttl: float = INSTALLATION_TOKEN_TTL.total_seconds()
+    # GitHub finishes a transfer asynchronously, and documents that the new owner accepts a
+    # transfer between personal accounts; whether an org-to-person transfer waits for them is
+    # undocumented (confirm at go-live). True: a transfer waits for ``accept_transfer``.
+    transfer_needs_acceptance: bool = False
 
 
 @dataclass
@@ -182,6 +189,7 @@ class FakeGitHubState:
         self.tokens: dict[str, Token] = {}
         self.repos: dict[str, Repo] = {}  # full name (lower case) -> repo
         self.invitations: dict[int, Invitation] = {}
+        self.pending_transfers: dict[int, str] = {}  # repository id -> new owner's login
         self.faults: list[Fault] = []
         self.request_log: dict[str, list[float]] = {}  # credential -> request times (primary limit)
 
@@ -317,6 +325,19 @@ class FakeGitHubState:
         if not org:
             raise FakeError(404, "Not Found")
         return org
+
+    def get_account(self, login: str) -> User:
+        """An org or a person: a repository's owner (a person's after a transfer)."""
+        account = self.orgs.get(login.lower()) or self.users.get(login.lower())
+        if not account:
+            raise FakeError(404, "Not Found")
+        return account
+
+    def repo_by_id(self, repo_id: int) -> Repo:
+        for repo in self.repos.values():
+            if repo.id == repo_id:
+                return repo
+        raise FakeError(404, "Not Found")
 
     def get_repo(self, owner: str, name: str) -> Repo:
         repo = self.repos.get(f"{owner}/{name}".lower())
@@ -486,8 +507,60 @@ class FakeGitHubState:
     def remove_collaborator(self, repo: Repo, login: str) -> bool:
         return repo.collaborators.pop(login.lower(), None) is not None
 
+    # --- transfers (POST /repos/{owner}/{repo}/transfer) ----------------------------------
+
+    def request_transfer(self, repo: Repo, new_owner: str) -> None:
+        """Start moving ``repo`` to ``new_owner`` (a person). 422 when that account already
+        has a repository with the name. Done at once, or on ``accept_transfer`` when the
+        limits say the new owner must accept."""
+        account = self.users.get(new_owner.lower())
+        if account is None or account.type != "User":
+            raise FakeError(
+                422,
+                "Validation Failed",
+                [{"resource": "Repository", "code": "invalid", "field": "new_owner"}],
+            )
+        if f"{account.login}/{repo.name}".lower() in self.repos:
+            raise FakeError(
+                422,
+                "Validation Failed",
+                [
+                    {
+                        "resource": "Repository",
+                        "code": "custom",
+                        "field": "name",
+                        # Structure as GitHub documents validation errors; text assumed.
+                        "message": f"{account.login} already has a repository named {repo.name}",
+                    }
+                ],
+            )
+        self.pending_transfers[repo.id] = account.login
+        if not self.limits.transfer_needs_acceptance:
+            self.accept_transfer(repo.id)
+
+    def accept_transfer(self, repo_id: int) -> Repo:
+        """The transfer completes: the repository belongs to the person now. As GitHub
+        documents, read-only collaborators don't come along (a personal repository can't have
+        them); open invitations are dropped; the new owner stops being a collaborator."""
+        login = self.pending_transfers.pop(repo_id)
+        repo = self.repo_by_id(repo_id)
+        old_full = repo.full_name
+        del self.repos[old_full.lower()]
+        repo.owner = self.get_user(login).login
+        repo.collaborators = {
+            who: perm
+            for who, perm in repo.collaborators.items()
+            if perm not in ("pull", "triage") and who != login.lower()
+        }
+        for inv_id in [i.id for i in self.invitations.values() if i.repo == old_full]:
+            del self.invitations[inv_id]
+        self.repos[repo.full_name.lower()] = repo
+        return repo
+
     def can_access(self, repo: Repo, login: str, *, write: bool) -> bool:
         key = login.lower()
+        if key == repo.owner.lower():
+            return True
         if key in self.org_owners.get(repo.owner.lower(), set()):
             return True
         perm = repo.collaborators.get(key)

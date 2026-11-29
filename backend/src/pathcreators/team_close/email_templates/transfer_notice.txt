@@ -1,0 +1,11 @@
+Hello,
+
+{{ leader_name }}, your team leader, asked to move {{ team_name }}'s repository from FaithTech's GitHub to their own GitHub account, {{ github_login }}.
+
+It moves {{ when }}. After that it belongs to that account, and only its owner decides who can use it.
+
+If that isn't right, cancel it on your team page before then. Anyone on the team can:
+
+{{ link }}
+
+PathCreators, from FaithTech

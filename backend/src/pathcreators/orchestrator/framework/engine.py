@@ -11,6 +11,9 @@ credentials. Requests (``service.py``) only write the desired state; the job,
   ``Ready``;
 * **not approved** (withdrawn, rejected): tear each part down in reverse order, then delete
   the row (``Removing``). An environment past ``Ready`` is left to the close policy (E13).
+* **the event is closed** (E13.S2): the environment goes to ``Closed`` and the close policy
+  takes over (``close.py``): never provisioned again; repository, app and database follow
+  D-10. A removal under way at the close finishes, even if the team is approved again.
 
 Rules for every part, both ways:
 
@@ -37,15 +40,25 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import structlog
-from sqlalchemy import or_, select, text
+from sqlalchemy import and_, exists, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from pathcreators.close_policy import ClosePolicySettings
 from pathcreators.db.session import Database
 from pathcreators.domain import audit
 from pathcreators.domain.events.models import Event
 from pathcreators.domain.teams.models import Team, TeamStatus
+from pathcreators.gateway.window.models import AccessClosure
 from pathcreators.observability.catalog import provisioning_metrics
 from pathcreators.orchestrator.framework import service
+from pathcreators.orchestrator.framework.close import (
+    DUE_STATES as CLOSE_DUE_STATES,
+)
+from pathcreators.orchestrator.framework.close import (
+    ClosePolicyRunner,
+    CloseStepRunner,
+    current_closure,
+)
 from pathcreators.orchestrator.framework.reconciler import (
     EnvironmentSpec,
     PartResult,
@@ -67,6 +80,8 @@ from pathcreators.orchestrator.framework.service import (
 )
 from pathcreators.orchestrator.framework.settings import OrchestratorSettings
 from pathcreators.orchestrator.state.machine import (
+    CLOSABLE_STATES,
+    CLOSED_STATES,
     PROVISIONED_STATES,
     REMOVABLE_STATES,
     EnvState,
@@ -76,9 +91,12 @@ from pathcreators.orchestrator.state.machine import (
 )
 from pathcreators.orchestrator.state.models import (
     ERROR_MAX_LENGTH,
+    TeamClose,
+    TeamCloseStep,
     TeamEnvironment,
     TeamEnvironmentPart,
 )
+from pathcreators.team_repos.models import TeamRepository
 
 log = structlog.get_logger(__name__)
 
@@ -108,6 +126,10 @@ def _short(message: str) -> str:
     return message if len(message) <= ERROR_MAX_LENGTH else message[: ERROR_MAX_LENGTH - 1] + "…"
 
 
+def _ids(rows: Sequence[uuid.UUID | None]) -> set[uuid.UUID]:
+    return {r for r in rows if r is not None}
+
+
 def teardown_step(part: str) -> str:
     return f"{part}_teardown"
 
@@ -121,6 +143,9 @@ class Orchestrator:
         settings: OrchestratorSettings,
         *,
         clock: Callable[[], datetime] = utcnow,
+        close_steps: Sequence[CloseStepRunner] = (),
+        close_policy: ClosePolicySettings | None = None,
+        provisioning_lead: timedelta | None = None,
     ) -> None:
         self.database = database
         self.runner = runner
@@ -134,6 +159,12 @@ class Orchestrator:
         )
         self.metrics = provisioning_metrics()
         self.metrics.declare_steps(*self.by_part, *(teardown_step(p) for p in self.by_part))
+        self.close_policy = close_policy or ClosePolicySettings()
+        self.provisioning_lead = (
+            provisioning_lead if provisioning_lead is not None else service.provisioning_lead()
+        )
+        """E13.S3's ``spend_provisioning_lead_hours``: approved teams wait for it."""
+        self.closer = ClosePolicyRunner(self, close_steps, self.close_policy)
 
     def install(self) -> None:
         """Register the jobs with the runner (once per process)."""
@@ -220,29 +251,44 @@ class Orchestrator:
         await self.sweep()
 
     async def sweep(self) -> list[uuid.UUID]:
-        """Queue every team with work due: a part due now, a removal (the team isn't
-        approved any more), or a maintenance request. By default also create environments
+        """Queue every team with work due: a part due now (for an approved environment, once
+        the provisioning lead time has come), a removal (the team isn't approved any more), a
+        maintenance request, or close-policy work. By default also create environments
         for approved teams that have none. Returns the teams queued."""
         now = self.clock()
+        closed_event = exists().where(
+            AccessClosure.event_id == Event.id,
+            AccessClosure.window_closes_at == Event.window_closes_at,
+        )
         async with self.database.session() as session:
             if self.settings.orchestrator_provision_approved_teams:
                 missing = (
                     await session.scalars(
                         select(Team.id)
+                        .join(Event, Event.id == Team.event_id)
                         .outerjoin(TeamEnvironment, TeamEnvironment.team_id == Team.id)
                         .where(Team.status == TeamStatus.APPROVED.value)
                         .where(TeamEnvironment.id.is_(None))
+                        .where(~closed_event)  # a closed event is never provisioned again
                     )
                 ).all()
                 for team_id in missing:
                     await self.ensure_environment(session, team_id)
                     await session.commit()
+            lead = self.provisioning_lead
             due = set(
                 (
                     await session.scalars(
                         select(TeamEnvironment.team_id)
                         .join(TeamEnvironmentPart)
+                        .join(Event, Event.id == TeamEnvironment.event_id)
                         .where(TeamEnvironmentPart.state.in_(DUE_STATES))
+                        .where(  # an approved team waits for the provisioning lead time
+                            or_(
+                                TeamEnvironment.state != EnvState.APPROVED.value,
+                                Event.window_opens_at <= now + lead,
+                            )
+                        )
                         .where(
                             or_(
                                 TeamEnvironmentPart.next_attempt_at.is_(None),
@@ -271,9 +317,95 @@ class Orchestrator:
                     )
                 ).all()
             )
+            due |= await self._close_due(session, now, closed_event)
+        await self.closer.clean_orphans()
         for team_id in sorted(due):
             await self.queue(team_id)
         return sorted(due)
+
+    async def _close_due(
+        self, session: AsyncSession, now: datetime, closed_event: Any
+    ) -> set[uuid.UUID]:
+        """Teams the close policy has work for (E13.S2): an environment of a closed event that
+        isn't closed yet (or a closed one whose close isn't recorded), a repository on GitHub
+        of a closed event's team without an environment or a close, a step due now, or a close
+        without steps while the policy is on (it was turned on later)."""
+        due: set[uuid.UUID] = set()
+        no_close = ~exists().where(TeamClose.team_id == Team.id)
+        due |= set(
+            (
+                await session.scalars(
+                    select(TeamEnvironment.team_id)
+                    .join(Team, Team.id == TeamEnvironment.team_id)
+                    .join(Event, Event.id == TeamEnvironment.event_id)
+                    .where(closed_event)
+                    .where(
+                        or_(
+                            TeamEnvironment.state.in_([s.value for s in CLOSABLE_STATES]),
+                            and_(
+                                TeamEnvironment.state.in_([s.value for s in CLOSED_STATES]),
+                                no_close,
+                            ),
+                        )
+                    )
+                )
+            ).all()
+        )
+        due |= set(
+            (
+                await session.scalars(
+                    select(Team.id)
+                    .join(Event, Event.id == Team.event_id)
+                    .join(TeamRepository, TeamRepository.team_id == Team.id)
+                    .outerjoin(TeamEnvironment, TeamEnvironment.team_id == Team.id)
+                    .where(closed_event)
+                    .where(TeamRepository.github_id.is_not(None))
+                    .where(TeamEnvironment.id.is_(None))
+                    .where(no_close)
+                )
+            ).all()
+        )
+        due |= _ids(
+            (
+                await session.scalars(
+                    select(TeamClose.team_id)
+                    .where(TeamClose.team_id.is_not(None))
+                    .join(TeamCloseStep, TeamCloseStep.close_id == TeamClose.id)
+                    .where(TeamCloseStep.state.in_(CLOSE_DUE_STATES))
+                    .where(TeamCloseStep.due_at <= now)
+                    .where(
+                        or_(
+                            TeamCloseStep.next_attempt_at.is_(None),
+                            TeamCloseStep.next_attempt_at <= now,
+                        )
+                    )
+                )
+            ).all()
+        )
+        if self.close_policy.close_policy_enabled:
+            due |= _ids(
+                (
+                    await session.scalars(
+                        select(TeamClose.team_id)
+                        .where(TeamClose.team_id.is_not(None))
+                        .where(~exists().where(TeamCloseStep.close_id == TeamClose.id))
+                    )
+                ).all()
+            )
+        # A reopened event (AI access extended after the cut-off): give back the repositories
+        # the close archived.
+        due |= _ids(
+            (
+                await session.scalars(
+                    select(TeamClose.team_id)
+                    .join(Event, Event.id == TeamClose.event_id)
+                    .where(TeamClose.repo_archived_by_close.is_(True))
+                    .where(TeamClose.transferred_at.is_(None))
+                    .where(~closed_event)
+                )
+            ).all()
+        )
+        return due
 
     @asynccontextmanager
     async def team_lock(self, team_id: uuid.UUID) -> AsyncIterator[bool]:
@@ -309,9 +441,10 @@ class Orchestrator:
         async with self.database.session() as session:
             env = await service.environment_of(session, team_id)
             if env is None:
+                await self._close_without_environment(session, team_id)
                 return
             team = await session.get(Team, team_id, populate_existing=True)
-            event = await session.get(Event, env.event_id)
+            event = await session.get(Event, env.event_id, populate_existing=True)
             assert team is not None  # noqa: S101  (FK, RESTRICT)
             assert event is not None  # noqa: S101
             spec = EnvironmentSpec(
@@ -327,6 +460,19 @@ class Orchestrator:
             )
             parts = await service.parts_of(session, env.id)
 
+            state = EnvState(env.state)
+            closure = await current_closure(session, event)
+            if state in CLOSED_STATES or (closure is not None and state in CLOSABLE_STATES):
+                await self.closer.run(
+                    session, team_id=team_id, event=event, env=env, spec=spec, parts=parts
+                )
+                return
+            if closure is not None and state is EnvState.REMOVING:
+                # A closed event gets nothing new: the removal finishes even if the team was
+                # approved again meanwhile.
+                await self._remove(session, env, parts, spec, team.status)
+                return
+
             if team.status != TeamStatus.APPROVED.value:
                 await self._remove(session, env, parts, spec, team.status)
                 return
@@ -341,6 +487,17 @@ class Orchestrator:
                     parts[reconciler.part] = new_part(env, reconciler.part)
                     session.add(parts[reconciler.part])
             await session.commit()
+
+            waiting_until = service.scheduled_for(env, event, self.provisioning_lead, self.clock())
+            if waiting_until is not None:
+                # Approved early: the request is recorded; provisioning starts at the lead time.
+                log.info(
+                    "orchestrator.provisioning_scheduled",
+                    team_id=str(team_id),
+                    at=waiting_until.isoformat(),
+                )
+                await self.queue(team_id, run_at=waiting_until)
+                return
 
             for reconciler in self.reconcilers:
                 found = parts.get(reconciler.part)
@@ -359,6 +516,27 @@ class Orchestrator:
 
             await self._settle(session, env, parts)
             await self._maintain(session, env, parts)
+
+    async def _close_without_environment(self, session: AsyncSession, team_id: uuid.UUID) -> None:
+        """A team with no environment (withdrawn before the close, or never provisioned) whose
+        repository is on GitHub: the close policy archives it (E13.S2)."""
+        close_exists = await session.scalar(
+            select(TeamClose.id).where(TeamClose.team_id == team_id)
+        )
+        if close_exists is None:
+            has_repo = await session.scalar(
+                select(TeamRepository.id).where(
+                    TeamRepository.team_id == team_id, TeamRepository.github_id.is_not(None)
+                )
+            )
+            if has_repo is None:
+                return
+        team = await session.get(Team, team_id)
+        if team is None:
+            return
+        event = await session.get(Event, team.event_id, populate_existing=True)
+        assert event is not None  # noqa: S101
+        await self.closer.run(session, team_id=team_id, event=event, env=None, spec=None, parts={})
 
     # --- one attempt at one part ----------------------------------------------------------
 

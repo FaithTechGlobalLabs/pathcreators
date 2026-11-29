@@ -256,6 +256,76 @@
         "title": "AnswersOut",
         "type": "object"
       },
+      "AppCloseOut": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "remove_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remove At"
+          },
+          "removed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removed At"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "none",
+              "live",
+              "removed",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "state",
+          "url",
+          "remove_at",
+          "removed_at",
+          "error"
+        ],
+        "title": "AppCloseOut",
+        "type": "object"
+      },
       "ApproveIn": {
         "properties": {
           "team_id": {
@@ -814,6 +884,337 @@
         "title": "CheckStatus",
         "type": "string"
       },
+      "CloseReportOut": {
+        "properties": {
+          "clean": {
+            "title": "Clean",
+            "type": "boolean"
+          },
+          "closed": {
+            "title": "Closed",
+            "type": "boolean"
+          },
+          "closes_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closes At"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "event_name": {
+            "title": "Event Name",
+            "type": "string"
+          },
+          "periods": {
+            "additionalProperties": true,
+            "title": "Periods",
+            "type": "object"
+          },
+          "policy_enabled": {
+            "title": "Policy Enabled",
+            "type": "boolean"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/CloseReportSummary"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/CloseReportRow"
+            },
+            "title": "Teams",
+            "type": "array"
+          }
+        },
+        "required": [
+          "event_id",
+          "event_name",
+          "closed",
+          "closes_at",
+          "policy_enabled",
+          "clean",
+          "summary",
+          "teams",
+          "periods"
+        ],
+        "title": "CloseReportOut",
+        "type": "object"
+      },
+      "CloseReportRow": {
+        "properties": {
+          "app": {
+            "enum": [
+              "open",
+              "none",
+              "live",
+              "removed",
+              "failed"
+            ],
+            "title": "App",
+            "type": "string"
+          },
+          "database": {
+            "enum": [
+              "open",
+              "none",
+              "copying",
+              "ready",
+              "deleted",
+              "failed"
+            ],
+            "title": "Database",
+            "type": "string"
+          },
+          "environment_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EnvState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "finished": {
+            "title": "Finished",
+            "type": "boolean"
+          },
+          "repository": {
+            "enum": [
+              "open",
+              "none",
+              "archiving",
+              "archived",
+              "transfer_requested",
+              "transferred",
+              "kept",
+              "missing",
+              "failed"
+            ],
+            "title": "Repository",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/CloseStepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          },
+          "transfer_notice_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transfer Notice Until"
+          },
+          "transferred_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transferred To"
+          }
+        },
+        "required": [
+          "team_id",
+          "team_name",
+          "environment_state",
+          "repository",
+          "transferred_to",
+          "transfer_notice_until",
+          "app",
+          "database",
+          "finished",
+          "errors",
+          "steps"
+        ],
+        "title": "CloseReportRow",
+        "type": "object"
+      },
+      "CloseReportSummary": {
+        "properties": {
+          "apps_removed": {
+            "title": "Apps Removed",
+            "type": "integer"
+          },
+          "databases_copied": {
+            "title": "Databases Copied",
+            "type": "integer"
+          },
+          "databases_deleted": {
+            "title": "Databases Deleted",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "finished": {
+            "title": "Finished",
+            "type": "integer"
+          },
+          "in_progress": {
+            "title": "In Progress",
+            "type": "integer"
+          },
+          "repositories_kept": {
+            "title": "Repositories Kept",
+            "type": "integer"
+          },
+          "repositories_transferred": {
+            "title": "Repositories Transferred",
+            "type": "integer"
+          },
+          "teams": {
+            "title": "Teams",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "teams",
+          "finished",
+          "in_progress",
+          "failed",
+          "repositories_transferred",
+          "repositories_kept",
+          "apps_removed",
+          "databases_copied",
+          "databases_deleted"
+        ],
+        "title": "CloseReportSummary",
+        "type": "object"
+      },
+      "CloseStepOut": {
+        "properties": {
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "due_at": {
+            "format": "date-time",
+            "title": "Due At",
+            "type": "string"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "next_attempt_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Attempt At"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "state": {
+            "$ref": "#/components/schemas/CloseStepState"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "title",
+          "state",
+          "due_at",
+          "finished_at",
+          "attempts",
+          "next_attempt_at",
+          "last_error",
+          "reason"
+        ],
+        "title": "CloseStepOut",
+        "type": "object"
+      },
+      "CloseStepState": {
+        "enum": [
+          "pending",
+          "in_progress",
+          "retrying",
+          "waiting",
+          "succeeded",
+          "skipped",
+          "failed"
+        ],
+        "title": "CloseStepState",
+        "type": "string"
+      },
       "CodeIn": {
         "properties": {
           "code": {
@@ -1246,6 +1647,95 @@
           }
         },
         "title": "CredentialRotateIn",
+        "type": "object"
+      },
+      "DatabaseCloseOut": {
+        "properties": {
+          "bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bytes"
+          },
+          "can_download": {
+            "title": "Can Download",
+            "type": "boolean"
+          },
+          "copied_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copied At"
+          },
+          "delete_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delete At"
+          },
+          "deleted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted At"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "none",
+              "copying",
+              "ready",
+              "deleted",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "copied_at",
+          "bytes",
+          "delete_at",
+          "deleted_at",
+          "can_download",
+          "error"
+        ],
+        "title": "DatabaseCloseOut",
         "type": "object"
       },
       "DatabaseHealth": {
@@ -1799,6 +2289,30 @@
           "creator_version"
         ],
         "title": "DoctorSummaryOut",
+        "type": "object"
+      },
+      "DownloadLinkOut": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expires_at",
+          "filename"
+        ],
+        "title": "DownloadLinkOut",
         "type": "object"
       },
       "EffectiveUpstreamOut": {
@@ -6232,6 +6746,150 @@
         "title": "ReminderPlanOut",
         "type": "object"
       },
+      "RepositoryCloseOut": {
+        "properties": {
+          "can_cancel_transfer": {
+            "title": "Can Cancel Transfer",
+            "type": "boolean"
+          },
+          "can_request_transfer": {
+            "title": "Can Request Transfer",
+            "type": "boolean"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          },
+          "last_transfer_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Transfer Problem"
+          },
+          "offer_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Until"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "none",
+              "archiving",
+              "archived",
+              "transfer_requested",
+              "transferred",
+              "kept",
+              "missing",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "transfer_blocker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transfer Blocker"
+          },
+          "transfer_notice_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transfer Notice Until"
+          },
+          "transfer_to_login": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transfer To Login"
+          },
+          "transferred_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transferred Url"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "state",
+          "full_name",
+          "url",
+          "transferred_url",
+          "transfer_to_login",
+          "offer_until",
+          "transfer_notice_until",
+          "can_cancel_transfer",
+          "can_request_transfer",
+          "transfer_blocker",
+          "last_transfer_problem",
+          "error"
+        ],
+        "title": "RepositoryCloseOut",
+        "type": "object"
+      },
       "RepositoryOut": {
         "properties": {
           "full_name": {
@@ -7529,6 +8187,100 @@
         "title": "TeamChoiceOut",
         "type": "object"
       },
+      "TeamCloseOut": {
+        "properties": {
+          "app": {
+            "$ref": "#/components/schemas/AppCloseOut"
+          },
+          "closed": {
+            "title": "Closed",
+            "type": "boolean"
+          },
+          "closes_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closes At"
+          },
+          "database": {
+            "$ref": "#/components/schemas/DatabaseCloseOut"
+          },
+          "environment_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EnvState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "policy_enabled": {
+            "title": "Policy Enabled",
+            "type": "boolean"
+          },
+          "repository": {
+            "$ref": "#/components/schemas/RepositoryCloseOut"
+          },
+          "scheduled_for": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled For"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/CloseStepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "environment_state",
+          "scheduled_for",
+          "closed",
+          "policy_enabled",
+          "closes_at",
+          "finished_at",
+          "repository",
+          "app",
+          "database",
+          "steps"
+        ],
+        "title": "TeamCloseOut",
+        "type": "object"
+      },
       "TeamDeploymentsOut": {
         "properties": {
           "app_url": {
@@ -7734,6 +8486,18 @@
               }
             ],
             "title": "Repo Url"
+          },
+          "scheduled_for": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled For"
           },
           "state": {
             "$ref": "#/components/schemas/EnvState"
@@ -13514,6 +14278,360 @@
         "summary": "Give your team a new board link and turn the old one off (team leader)",
         "tags": [
           "team-boards"
+        ]
+      }
+    },
+    "/api/team-close/downloads/{token}": {
+      "get": {
+        "operationId": "download_api_team_close_downloads__token__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download",
+        "tags": [
+          "team-close"
+        ]
+      }
+    },
+    "/api/team-close/events/{event_id}/report": {
+      "get": {
+        "operationId": "close_report_api_team_close_events__event_id__report_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloseReportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Close Report",
+        "tags": [
+          "team-close"
+        ]
+      }
+    },
+    "/api/team-close/events/{event_id}/report.csv": {
+      "get": {
+        "operationId": "close_report_csv_api_team_close_events__event_id__report_csv_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Close Report Csv",
+        "tags": [
+          "team-close"
+        ]
+      }
+    },
+    "/api/team-close/events/{event_id}/teams/{team_id}/steps/{step}/retry": {
+      "post": {
+        "operationId": "retry_step_api_team_close_events__event_id__teams__team_id__steps__step__retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "step",
+            "required": true,
+            "schema": {
+              "title": "Step",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloseReportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retry Step",
+        "tags": [
+          "team-close"
+        ]
+      }
+    },
+    "/api/team-close/teams/{team_id}": {
+      "get": {
+        "operationId": "get_team_close_api_team_close_teams__team_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamCloseOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Team Close",
+        "tags": [
+          "team-close"
+        ]
+      }
+    },
+    "/api/team-close/teams/{team_id}/database-download": {
+      "post": {
+        "operationId": "create_download_link_api_team_close_teams__team_id__database_download_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadLinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Download Link",
+        "tags": [
+          "team-close"
+        ]
+      }
+    },
+    "/api/team-close/teams/{team_id}/transfer": {
+      "post": {
+        "operationId": "request_transfer_api_team_close_teams__team_id__transfer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamCloseOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Transfer",
+        "tags": [
+          "team-close"
+        ]
+      }
+    },
+    "/api/team-close/teams/{team_id}/transfer/cancel": {
+      "post": {
+        "operationId": "cancel_transfer_api_team_close_teams__team_id__transfer_cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamCloseOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Transfer",
+        "tags": [
+          "team-close"
         ]
       }
     },

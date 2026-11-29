@@ -73,6 +73,23 @@ def world(tmp_path: Path) -> tuple[Shapes, FakeGitHubState, int]:
     return Shapes(state, ROOT), state, inst_id
 
 
+def test_archived_and_transferred_repository_shapes(
+    world: tuple[Shapes, FakeGitHubState, int],
+) -> None:
+    """E13.S2: an archived repository, and one transferred to a person (no organization)."""
+    sh, st, _ = world
+    repo = st.add_repo(ORG, "team-y", private=True)
+    repo.archived = True
+    archived = sh.full_repository(repo)
+    conforms(m.FullRepository, archived)
+    assert archived["archived"] is True
+    st.request_transfer(repo, "octo-builder")
+    moved = sh.full_repository(repo)
+    conforms(m.FullRepository, moved)
+    assert moved["owner"]["login"] == "octo-builder"
+    assert "organization" not in moved
+
+
 def test_rest_shapes(world: tuple[Shapes, FakeGitHubState, int]) -> None:
     sh, st, inst_id = world
     assert st.app
@@ -91,6 +108,7 @@ def test_rest_shapes(world: tuple[Shapes, FakeGitHubState, int]) -> None:
     )
     conforms(m.PublicUser, sh.public_user(user))
     conforms(m.FullRepository, sh.full_repository(repo))
+    conforms(m.MinimalRepository, sh.minimal_repository(repo))
     conforms(m.RepositoryInvitation, sh.invitation(inv))
     conforms(m.Collaborator, sh.collaborator(user, "push"))
     conforms(m.ActionsPublicKey, sh.actions_public_key(repo))

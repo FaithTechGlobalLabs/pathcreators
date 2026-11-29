@@ -17,7 +17,12 @@ https://github.com/github/rest-api-description. It never talks to the real GitHu
 
 Test controls (not GitHub): ``POST /_fake/users`` adds a person, ``POST
 /_fake/users/{login}/rename`` renames one (the id stays), ``POST /_fake/faults`` injects rate
-limits or server errors, ``POST /_fake/limits`` changes the limits.
+limits or server errors, ``POST /_fake/limits`` changes the limits, ``POST
+/_fake/transfers/{repo_id}/accept`` accepts a transfer that waits for the new owner.
+
+After the event (E13.S2): ``PATCH /repos/{owner}/{repo}`` archives (pushes are then refused),
+``POST /repos/{owner}/{repo}/transfer`` moves a repository to a person (collaborators with write
+access come along), ``GET /repositories/{id}`` finds it by id while the App can still see it.
 """
 
 from tests.fakes.github.state import FakeGitHubState, Limits

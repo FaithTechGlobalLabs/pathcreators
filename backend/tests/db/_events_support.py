@@ -10,8 +10,10 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
 
-def event_times(start_in: timedelta = timedelta(days=30)) -> dict[str, datetime]:
-    """A 6-hour build night ``start_in`` from now: AI access 6 pm to 11:30 pm."""
+def event_times(start_in: timedelta = timedelta(days=2)) -> dict[str, datetime]:
+    """A 6-hour build night ``start_in`` from now: AI access 6 pm to 11:30 pm. By default two
+    days ahead, inside the provisioning lead time (72 h, E13.S3), so an approved team is
+    provisioned at once, as it would be for an event this close."""
     starts = datetime.now(UTC).replace(microsecond=0) + start_in
     return {
         "starts_at": starts,

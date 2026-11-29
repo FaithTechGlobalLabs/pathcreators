@@ -11,28 +11,38 @@ worker's periodic sweep picks the change up.
   status (events can be retried out of order), and are idempotent.
 * ``retry``, ``reprovision``, ``request_maintenance``: console actions. They take the team's
   advisory lock without waiting (``busy`` if a job holds it), commit, and are audited.
+* **Scheduling** (E13.S3 decision): an environment is recorded at approval, but the worker
+  provisions it only from ``window_opens_at - spend_provisioning_lead_hours`` (E13.S3's
+  ``SpendSettings``, so the spend model's ceiling holds; ``scheduled_for``); approved later
+  than that, at once.
 * ``request_part``: the team asks for a team-requested part (the leader's **Create
   repository**, E07.S2). Same rules; it moves ``AwaitingRepo`` to ``CreatingRepo``.
+
+Once the team's event is closed (E13.S2: its cut-off is recorded), nothing here provisions
+again: ``ensure_environment`` creates nothing, and retry, re-provision and the team's request
+are refused with ``event_closed``. What is left belongs to the close policy (``close.py``).
 """
 
 from __future__ import annotations
 
 import asyncio
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
 import structlog
-from sqlalchemy import event, select, text
+from sqlalchemy import event, exists, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from pathcreators.domain import audit
 from pathcreators.domain.events.models import Event
 from pathcreators.domain.teams.models import Team, TeamStatus
+from pathcreators.gateway.window.models import AccessClosure
 from pathcreators.orchestrator.framework.reconciler import registered_parts, requested_parts
 from pathcreators.orchestrator.framework.settings import OrchestratorSettings
 from pathcreators.orchestrator.state.machine import (
+    CLOSED_STATES,
     REMOVABLE_STATES,
     EnvState,
     PartState,
@@ -91,6 +101,91 @@ def queue_after_commit(session: AsyncSession, team_id: uuid.UUID) -> None:
         task.add_done_callback(_background.discard)
 
     event.listen(session.sync_session, "after_commit", queue, once=True)
+
+
+def provisioning_lead() -> timedelta:
+    """How long before AI access opens a team is provisioned: E13.S3's
+    ``spend_provisioning_lead_hours``, the same lead the spend model counts hosting from."""
+    from pathcreators.settings import get_settings
+    from pathcreators.spend.settings import SpendSettings
+
+    return timedelta(hours=get_settings(SpendSettings).spend_provisioning_lead_hours)
+
+
+def provisioning_starts_at(event: Event, lead: timedelta) -> datetime:
+    """When a team of ``event`` may be provisioned: its AI window's opening minus the lead
+    time. A team approved later than that is provisioned at once."""
+    return event.window_opens_at - lead
+
+
+def scheduled_for(
+    env: TeamEnvironment, event: Event, lead: timedelta, now: datetime
+) -> datetime | None:
+    """The time an approved environment's provisioning is scheduled for, while it waits for
+    the lead time; None once it may start (or has started). Worked out from the event's window
+    each time, so a window change or a re-approval re-schedules it."""
+    if env.state != EnvState.APPROVED.value:
+        return None
+    starts = provisioning_starts_at(event, lead)
+    return starts if starts > now else None
+
+
+async def event_closed(session: AsyncSession, event_id: uuid.UUID) -> bool:
+    """The event's current window has closed and its cut-off is recorded (E13.S1): from now
+    on the event is closed for the orchestrator (E13.S2)."""
+    return bool(
+        await session.scalar(
+            select(
+                exists().where(
+                    AccessClosure.event_id == Event.id,
+                    AccessClosure.window_closes_at == Event.window_closes_at,
+                )
+            ).where(Event.id == event_id)
+        )
+    )
+
+
+EVENT_CLOSED_MESSAGE = (
+    "This team's event has closed, so its hosting isn't set up or changed any more. What "
+    "happens to its repository, app and database now follows the close policy."
+)
+
+
+def when_text(moment: datetime) -> str:
+    """``Tuesday 1 December 2026 at 18:00 UTC``: plain, for an API message."""
+    at = moment.astimezone(UTC)
+    return f"{at:%A} {at.day} {at:%B %Y} at {at:%H:%M} UTC"
+
+
+async def _refuse_scheduled(session: AsyncSession, env: TeamEnvironment) -> None:
+    """An approved environment waiting for the provisioning lead time: say when it is set up,
+    instead of "not ready" or "nothing to retry"."""
+    if env.state != EnvState.APPROVED.value:
+        return
+    event = await session.get(Event, env.event_id)
+    if event is None:
+        return
+    when = scheduled_for(env, event, provisioning_lead(), datetime.now(UTC))
+    if when is not None:
+        raise EnvironmentRequestError(
+            "scheduled",
+            f"This team's hosting space and database are scheduled for {when_text(when)}, a "
+            "few days before AI access opens, so nothing costs money before then. This becomes "
+            "possible once they are set up.",
+        )
+
+
+async def check_not_scheduled(session: AsyncSession, team_id: uuid.UUID) -> None:
+    """Raise ``scheduled`` (with the time) if the team's environment waits for the
+    provisioning lead time. For callers that would otherwise say "not ready"."""
+    env = await environment_of(session, team_id)
+    if env is not None:
+        await _refuse_scheduled(session, env)
+
+
+async def _refuse_closed(session: AsyncSession, env: TeamEnvironment) -> None:
+    if EnvState(env.state) in CLOSED_STATES or await event_closed(session, env.event_id):
+        raise EnvironmentRequestError("event_closed", EVENT_CLOSED_MESSAGE)
 
 
 def new_part(env: TeamEnvironment, part: str) -> TeamEnvironmentPart:
@@ -222,6 +317,9 @@ async def ensure_environment(
         return None
     env = await environment_of(session, team_id)
     if env is None:
+        if await event_closed(session, team.event_id):
+            log.info("orchestrator.event_closed", team_id=str(team_id))
+            return None
         try:
             async with session.begin_nested():
                 env = await create_environment(
@@ -268,7 +366,7 @@ async def request_removal(
     return env
 
 
-async def _lock_or_busy(session: AsyncSession, team_id: uuid.UUID) -> None:
+async def lock_or_busy(session: AsyncSession, team_id: uuid.UUID) -> None:
     got = (
         await session.execute(
             text("SELECT pg_try_advisory_xact_lock(:k)"), {"k": lock_key(team_id)}
@@ -300,6 +398,9 @@ async def request_provisioning(
     commits."""
     if await session.get(Team, team_id) is None:
         raise EnvironmentRequestError("not_found", "We can't find that team.", 404)
+    team = await session.get(Team, team_id)
+    if team is not None and await event_closed(session, team.event_id):
+        raise EnvironmentRequestError("event_closed", EVENT_CLOSED_MESSAGE)
     env = await ensure_environment(session, team_id, settings=settings, actor=actor)
     if env is None:
         await session.rollback()
@@ -317,7 +418,9 @@ async def retry(
     ``Failed`` environment goes back to ``Provisioning`` (§6.2). Works for a failed removal
     too: the teardown starts over."""
     env = await _require(session, team_id)
-    await _lock_or_busy(session, team_id)
+    await _refuse_closed(session, env)
+    await _refuse_scheduled(session, env)
+    await lock_or_busy(session, team_id)
     parts = await parts_of(session, env.id)
     chosen = [p for p in parts.values() if part is None or p.part == part]
     if part is not None and not chosen:
@@ -359,9 +462,11 @@ async def reprovision(
     if part not in registered_parts(include_requested=True):
         raise EnvironmentRequestError("unknown_part", f"There is no part called {part!r}.", 404)
     env = await _require(session, team_id)
+    await _refuse_closed(session, env)
+    await _refuse_scheduled(session, env)
     if env.state == EnvState.REMOVING.value:
         raise EnvironmentRequestError("removing", "This team's environment is being removed.")
-    await _lock_or_busy(session, team_id)
+    await lock_or_busy(session, team_id)
     parts = await parts_of(session, env.id)
     row = parts.get(part)
     if row is None and part in requested_parts():
@@ -411,7 +516,9 @@ async def request_part(
     if part not in requested_parts():
         raise EnvironmentRequestError("unknown_part", f"There is no part called {part!r}.", 404)
     env = await _require(session, team_id)
-    await _lock_or_busy(session, team_id)
+    await _refuse_closed(session, env)
+    await _refuse_scheduled(session, env)
+    await lock_or_busy(session, team_id)
     parts = await parts_of(session, env.id)
     row = parts.get(part)
     state = EnvState(env.state)
@@ -457,7 +564,8 @@ async def request_maintenance(
     if action not in MAINTENANCE_ACTIONS:
         raise EnvironmentRequestError("unknown_action", f"Unknown action {action!r}.", 422)
     env = await _require(session, team_id)
-    await _lock_or_busy(session, team_id)
+    await _refuse_scheduled(session, env)
+    await lock_or_busy(session, team_id)
     parts = await parts_of(session, env.id)
     database = parts.get("database")
     if database is None or database.state != PartState.SUCCEEDED.value:

@@ -1,0 +1,1 @@
+{{ team_name }}'s repository moves to {{ github_login }} {{ when_short }}

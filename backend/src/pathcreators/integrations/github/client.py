@@ -53,6 +53,7 @@ from githubkit.exception import (
 from githubkit.retry import RetryChainDecision, RetryServerError
 from githubkit.throttling import BaseThrottler
 from githubkit.typing import RetryOption
+from githubkit.versions.latest.models import FullRepository
 from nacl.public import PublicKey, SealedBox
 
 from pathcreators.integrations.github.errors import (
@@ -62,6 +63,7 @@ from pathcreators.integrations.github.errors import (
     PermissionMissingError,
     RateLimitError,
     RepoNameTakenError,
+    RepoTransferRefusedError,
 )
 from pathcreators.integrations.github.usernames import is_valid_login
 
@@ -95,6 +97,10 @@ class RepoRef:
     """``owner/name`` of the template it was generated from, if any."""
     created: bool = False
     """True when this call created it; False when it already existed (a retry)."""
+    archived: bool = False
+    """Archived: read-only for everyone (the close policy, E13.S2)."""
+    owner_id: int | None = None
+    """The owning account's stable id (an org, or a person after a transfer)."""
 
     @property
     def full_name(self) -> str:
@@ -208,6 +214,32 @@ class GitHubClient(Protocol):
     async def repo_token(self, repo: str, permissions: dict[str, str]) -> ScopedToken:
         """An installation token for this one repository with only ``permissions`` (for
         example ``{"packages": "read"}`` for the cluster to pull the team's image)."""
+        ...
+
+    # --- after the event (E13.S2, D-10) ----------------------------------------------------
+
+    async def get_repo_by_id(self, repo_id: int) -> RepoRef | None:
+        """The repository with this stable id, wherever it is now, or None when the App can't
+        see it any more: deleted, or transferred out of the org (the App is installed on the
+        org only)."""
+        ...
+
+    async def get_repo_at(self, owner: str, name: str) -> RepoRef | None:
+        """``owner/name`` anywhere on GitHub (a repository transferred to a person), or None
+        if it isn't there or the App can't see it (a private repository outside the org)."""
+        ...
+
+    async def set_archived(self, repo: str, archived: bool) -> RepoRef:
+        """Archive the org's repository (read-only for everyone, collaborators included) or
+        un-archive it. Archiving an archived repository changes nothing."""
+        ...
+
+    async def transfer_repo(self, repo: str, new_owner: str) -> RepoRef:
+        """Ask GitHub to move the org's repository to ``new_owner`` (a person's login), keeping
+        its name. GitHub finishes it asynchronously (and may ask the new owner to accept), so
+        check with ``get_repo_by_id``. ``RepoTransferRefusedError`` when GitHub refuses (the
+        account already has a repository with that name, for example). Needs the App's
+        Administration (write) permission."""
         ...
 
 
@@ -589,6 +621,47 @@ class GitHubAppClient:
         expires = datetime.fromisoformat(str(data.expires_at).replace("Z", "+00:00"))
         return ScopedToken(token=data.token, expires_at=expires)
 
+    # --- after the event (E13.S2, D-10) ----------------------------------------------------
+
+    async def get_repo_by_id(self, repo_id: int) -> RepoRef | None:
+        # ``GET /repositories/{id}`` follows renames and transfers; it isn't in GitHub's
+        # OpenAPI description, so githubkit has no method for it.
+        resp = await self._get(
+            lambda gh: gh.arequest(
+                "GET", f"/repositories/{int(repo_id)}", response_model=FullRepository
+            )
+        )
+        return None if resp is None else _repo(resp.parsed_data, created=False)
+
+    async def get_repo_at(self, owner: str, name: str) -> RepoRef | None:
+        if not is_valid_login(owner):
+            return None
+        resp = await self._get(lambda gh: gh.rest.repos.async_get(owner, name))
+        return None if resp is None else _repo(resp.parsed_data, created=False)
+
+    async def set_archived(self, repo: str, archived: bool) -> RepoRef:
+        resp = await self._must(
+            lambda gh: gh.rest.repos.async_update(self.org, repo, archived=archived)
+        )
+        return _repo(resp.parsed_data, created=False)
+
+    async def transfer_repo(self, repo: str, new_owner: str) -> RepoRef:
+        if not is_valid_login(new_owner):
+            raise GitHubError("that isn't a GitHub username")
+
+        def refused(exc: RequestFailed) -> GitHubError | None:
+            if exc.response.status_code == 422:
+                return RepoTransferRefusedError(
+                    "GitHub refused the transfer: " + _validation_text(exc)[:200]
+                )
+            return None
+
+        resp = await self._must(
+            lambda gh: gh.rest.repos.async_transfer(self.org, repo, new_owner=new_owner),
+            refused,
+        )
+        return _repo(resp.parsed_data, created=False)
+
 
 class _StillEmptyError(GitHubError):
     """Internal: the repository has no commits yet (409)."""
@@ -609,6 +682,8 @@ def _repo(r: Any, *, created: bool) -> RepoRef:
         html_url=r.html_url,
         template_full_name=template.full_name if template else None,
         created=created,
+        archived=getattr(r, "archived", False) is True,
+        owner_id=getattr(r.owner, "id", None),
     )
 
 

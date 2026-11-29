@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from pathcreators.domain.events.models import Event
 from pathcreators.domain.teams.models import Team
+from pathcreators.orchestrator.framework.service import provisioning_lead, scheduled_for
 from pathcreators.orchestrator.state.machine import STATE_LABELS, EnvState, PartState
 from pathcreators.orchestrator.state.models import (
     DatabaseSizeState,
@@ -81,6 +83,9 @@ class TeamEnvironmentOut(BaseModel):
     """The team's repository on GitHub, once created (E07.S2)."""
     last_error: str | None
     updated_at: datetime
+    scheduled_for: datetime | None = None
+    """Approved before the provisioning lead time: when provisioning starts (window opening
+    minus E13.S3's ``spend_provisioning_lead_hours``). None once it may start."""
     parts: list[PartOut]
     database_size: DatabaseSizeOut
 
@@ -107,6 +112,7 @@ def environment_out(
     *,
     default_limit_mb: int,
     order: list[str] | None = None,
+    scheduled_for: datetime | None = None,
 ) -> TeamEnvironmentOut:
     rank = {p: i for i, p in enumerate(order or [])}
     rows = sorted(parts, key=lambda p: (rank.get(p.part, len(rank)), p.part))
@@ -122,6 +128,7 @@ def environment_out(
         repo_url=env.repo_url,
         last_error=env.last_error,
         updated_at=env.updated_at,
+        scheduled_for=scheduled_for,
         parts=[
             PartOut(
                 part=p.part,
@@ -149,8 +156,17 @@ def environment_out(
 
 
 async def environments_of_event(
-    session: AsyncSession, event_id: uuid.UUID, *, default_limit_mb: int, order: list[str]
+    session: AsyncSession,
+    event_id: uuid.UUID,
+    *,
+    default_limit_mb: int,
+    order: list[str],
+    lead: timedelta | None = None,
+    now: datetime | None = None,
 ) -> tuple[list[TeamEnvironmentOut], list[WaitingTeamOut]]:
+    lead = lead if lead is not None else provisioning_lead()
+    now = now or datetime.now(UTC)
+    event = await session.get(Event, event_id)
     rows = (
         await session.execute(
             select(TeamEnvironment, Team.name)
@@ -169,7 +185,14 @@ async def environments_of_event(
         ).all():
             parts[p.environment_id].append(p)
     out = [
-        environment_out(env, name, parts[env.id], default_limit_mb=default_limit_mb, order=order)
+        environment_out(
+            env,
+            name,
+            parts[env.id],
+            default_limit_mb=default_limit_mb,
+            order=order,
+            scheduled_for=scheduled_for(env, event, lead, now) if event else None,
+        )
         for env, name in rows
     ]
     missing = (

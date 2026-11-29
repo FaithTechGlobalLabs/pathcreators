@@ -45,7 +45,8 @@ async def seed_team(
 
 @dataclass
 class Clock:
-    now: datetime = field(default_factory=lambda: datetime(2026, 12, 1, 18, 0, tzinfo=UTC))
+    now: datetime = field(default_factory=lambda: datetime.now(UTC).replace(microsecond=0))
+    """Starts at the real time: test events are placed relative to it."""
 
     def __call__(self) -> datetime:
         return self.now

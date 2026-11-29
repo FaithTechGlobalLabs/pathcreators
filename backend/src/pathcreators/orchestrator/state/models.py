@@ -14,7 +14,11 @@ The desired state lives here, in the platform database (implementation-plan prin
 the reconcilers move the cluster and the teams database server towards it, idempotently.
 Rows are deleted only once the cluster and the teams server no longer hold the team's
 objects (pre-event removal, ``engine.py``); the foreign keys to ``teams`` and ``events`` are
-``RESTRICT``, so neither can be deleted while an environment exists. Post-event close is E13.
+``RESTRICT``, so neither can be deleted while an environment exists.
+
+After the event (E13.S2): ``team_closes`` (one per team), ``team_close_steps`` (what the close
+policy does, each step retried on its own like a part) and ``team_close_downloads`` (expiring
+links to the database copy). The environment row stays, ``Archived``, with the history.
 """
 
 from __future__ import annotations
@@ -26,6 +30,7 @@ from typing import Any
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -34,11 +39,14 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
+    func,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-import pathcreators.domain.teams.models  # noqa: F401  (teams and events tables)
+import pathcreators.domain.teams.models
+import pathcreators.gateway.window.models  # noqa: F401  (access_closures)
 from pathcreators.db.base import Base, Timestamps, UUIDPrimaryKey
 from pathcreators.orchestrator.state.machine import EnvState, PartState
 
@@ -151,3 +159,159 @@ class TeamEnvironmentPart(UUIDPrimaryKey, Timestamps, Base):
     last_error: Mapped[str | None] = mapped_column(Text)
     details: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     """What the part produced, for the console: names and references, never secret values."""
+
+
+# --- after the event: the close policy (E13.S2, D-10, CLS-02) ---------------------------------
+
+
+class CloseStep(StrEnum):
+    """What the close policy does to a team's work (``framework/close.py``)."""
+
+    REPO_ARCHIVE = "repo_archive"
+    """At the close: the repository becomes read-only (archived) in the org."""
+    REPO_TRANSFER = "repo_transfer"
+    """Only when the leader asks, within the offer: the repository moves to their account."""
+    REPO_OFFER_END = "repo_offer_end"
+    """The transfer offer ends: a repository still in the org stays there, archived."""
+    DATABASE_DUMP = "database_dump"
+    """At the close (and again once the app is gone): a copy of the database to download."""
+    APP_REMOVE = "app_remove"
+    """After the keep period: the namespace (workloads, route, everything in it) goes."""
+    DATABASE_DROP = "database_drop"
+    """After the keep period: the database and its role go, and so does the copy."""
+
+
+class CloseStepState(StrEnum):
+    PENDING = "pending"
+    """Waiting for ``due_at``, or queued again."""
+    IN_PROGRESS = "in_progress"
+    RETRYING = "retrying"
+    """The last attempt failed; another one is scheduled (``next_attempt_at``)."""
+    WAITING = "waiting"
+    """Waiting on something outside (GitHub finishing a transfer, another step); looks again
+    at ``next_attempt_at``. Not a failure."""
+    SUCCEEDED = "succeeded"
+    SKIPPED = "skipped"
+    """Nothing to do (no repository, no database...), or the leader's transfer wasn't
+    accepted in time. ``details.reason`` says which."""
+    FAILED = "failed"
+    """Gave up after the automatic retries. Waits for a person (the close report)."""
+
+
+CLOSE_STEP_DONE = frozenset({CloseStepState.SUCCEEDED.value, CloseStepState.SKIPPED.value})
+
+
+class TeamClose(UUIDPrimaryKey, Timestamps, Base):
+    """One per team at an event's close: when the event ended (the policy's periods count from
+    there), what the repository, app and database were, and what became of them. The steps
+    are ``team_close_steps``. A team withdrawn before the close but with a repository on
+    GitHub gets one too, without an environment (only its repository is archived).
+
+    The row outlives its team, event and environment (``SET NULL``): it is the record of what
+    is still out there (a database copy, a repository) so it can be cleaned up afterwards."""
+
+    __tablename__ = "team_closes"
+    __table_args__ = (Index("ix_team_closes_event_id", "event_id"),)
+
+    team_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("teams.id", ondelete="SET NULL"), unique=True
+    )
+    event_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("events.id", ondelete="SET NULL"))
+    environment_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("team_environments.id", ondelete="SET NULL"), unique=True
+    )
+    closure_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("access_closures.id", ondelete="SET NULL")
+    )
+    """The cut-off (E13.S1) this close follows. A later close of a reopened event replaces
+    it, and the periods count from the new one."""
+    closes_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    """When the event ended (``events.ends_at``, or the AI window's close if later): the
+    periods (D-10) count from here, as the close reminders say ("after the event")."""
+
+    repo_github_id: Mapped[int | None] = mapped_column(BigInteger)
+    repo_full_name: Mapped[str | None] = mapped_column(String(160))
+    repo_html_url: Mapped[str | None] = mapped_column(String(300))
+    repo_archived_by_close: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false()
+    )
+    """The close archived the repository (it wasn't before): un-archived if the event is
+    reopened, archived again at the next close."""
+    app_url: Mapped[str | None] = mapped_column(String(300))
+    """The app's public address at the close, for the report once it is gone."""
+
+    transfer_to_github_id: Mapped[int | None] = mapped_column(BigInteger)
+    """The requesting leader's own verified GitHub account (its id: logins change)."""
+    transfer_to_login: Mapped[str | None] = mapped_column(String(39))
+    """That account's login as last seen."""
+    transfer_requested_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    transfer_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    transfer_notice_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    """Every member was told; until then any member or the event's managers may cancel, and
+    only then does the transfer run."""
+    transfer_cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    transfer_cancelled_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    transfer_asked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    """GitHub accepted our transfer request (202) for this target: written the moment it
+    answers, so a repository that then leaves the org is known to be the transfer."""
+    transferred_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    transferred_url: Mapped[str | None] = mapped_column(String(300))
+
+    dump_key: Mapped[str | None] = mapped_column(String(300))
+    """Where the encrypted database copy is in the dump store (never a URL: downloads go
+    through an authenticated, single-use, expiring link)."""
+    dump_bytes: Mapped[int | None] = mapped_column(BigInteger)
+    """The copy's size before encryption (what a download delivers)."""
+    dump_sha256: Mapped[str | None] = mapped_column(String(64))
+    dumped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    dump_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    """The stored copy opened and ``pg_restore --list`` read it. The database is never
+    dropped without this."""
+    dump_deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    """Every step done: the environment is ``Archived``."""
+
+
+class TeamCloseStep(UUIDPrimaryKey, Timestamps, Base):
+    """One close-policy step of one team: due when, tried how often, with what outcome."""
+
+    __tablename__ = "team_close_steps"
+    __table_args__ = (
+        UniqueConstraint("close_id", "step", name="uq_team_close_steps_close_step"),
+        CheckConstraint(_in("step", CloseStep), name="known_step"),
+        CheckConstraint(_in("state", CloseStepState), name="known_state"),
+        CheckConstraint("attempts >= 0", name="attempts_not_negative"),
+        Index("ix_team_close_steps_state_due", "state", "due_at"),
+    )
+
+    close_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("team_closes.id", ondelete="CASCADE"))
+    step: Mapped[str] = mapped_column(String(24))
+    state: Mapped[str] = mapped_column(String(16), default=CloseStepState.PENDING.value)
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(Text)
+    details: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    """What the step did, for the report: names and outcomes, never secret values."""
+
+
+class TeamCloseDownload(UUIDPrimaryKey, Base):
+    """An expiring download link for a team's database copy, made for one signed-in member.
+    Only the token's SHA-256 is kept; the link works for that person, while they are still a
+    member, until ``expires_at``."""
+
+    __tablename__ = "team_close_downloads"
+    __table_args__ = (Index("ix_team_close_downloads_expires_at", "expires_at"),)
+
+    close_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("team_closes.id", ondelete="CASCADE"))
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    token_sha256: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    downloaded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

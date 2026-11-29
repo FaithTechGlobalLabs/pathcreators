@@ -180,7 +180,7 @@ class Shapes:
         }
 
     def _repo_common(self, repo: Repo) -> dict[str, Any]:
-        owner = self.state.get_org(repo.owner)
+        owner = self.state.get_account(repo.owner)
         return {
             "id": repo.id,
             "node_id": node_id("Repository", repo.id),
@@ -207,7 +207,7 @@ class Shapes:
             "has_pages": False,
             "has_downloads": True,
             "has_discussions": False,
-            "archived": False,
+            "archived": repo.archived,
             "disabled": False,
             "visibility": "private" if repo.private else "public",
             "pushed_at": iso(repo.pushed_at),
@@ -240,12 +240,14 @@ class Shapes:
             "squash_merge_commit_message": "COMMIT_MESSAGES",
             "merge_commit_title": "MERGE_MESSAGE",
             "merge_commit_message": "PR_TITLE",
-            "organization": self.simple_user(self.state.get_org(repo.owner)),
             "subscribers_count": 0,
             "network_count": 0,
             "temp_clone_token": "",
             "custom_properties": {},
         }
+        org = self.state.orgs.get(repo.owner.lower())
+        if org is not None:
+            out["organization"] = self.simple_user(org)
         if repo.template_full_name:
             t_owner, t_name = repo.template_full_name.split("/", 1)
             out["template_repository"] = self._repo_common(self.state.get_repo(t_owner, t_name))

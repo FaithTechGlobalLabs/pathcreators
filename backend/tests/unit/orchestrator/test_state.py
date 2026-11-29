@@ -40,6 +40,13 @@ DIAGRAM = {
     ("ready", "removing"),
     ("failed", "removing"),
     ("removing", "approved"),
+    # The event's close reaches every environment that isn't being removed (E13.S2).
+    ("approved", "closed"),
+    ("provisioning", "closed"),
+    ("awaiting_repo", "closed"),
+    ("creating_repo", "closed"),
+    ("ready", "closed"),
+    ("failed", "closed"),
 }
 
 
@@ -62,6 +69,19 @@ def test_check_transition_allows_only_diagram_edges(current: EnvState, target: E
 
 def test_archived_is_terminal() -> None:
     assert TRANSITIONS[EnvState.ARCHIVED] == frozenset()
+
+
+def test_closed_never_goes_back_to_provisioning() -> None:
+    from pathcreators.orchestrator.state.machine import CLOSABLE_STATES
+
+    assert TRANSITIONS[EnvState.CLOSED] == frozenset({EnvState.ARCHIVED})
+    assert EnvState.REMOVING not in CLOSABLE_STATES
+    assert {EnvState.READY, EnvState.ACTIVE, EnvState.FAILED} <= CLOSABLE_STATES
+    # The provisioning summary never jumps to Closed by itself.
+    assert path_to(EnvState.APPROVED, EnvState.AWAITING_REPO) == [
+        EnvState.PROVISIONING,
+        EnvState.AWAITING_REPO,
+    ]
 
 
 @pytest.mark.parametrize(

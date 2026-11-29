@@ -17,6 +17,7 @@ run in this process (``orchestrator_lifespan``), which then picks requests up at
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Body, Depends, HTTPException, status
@@ -24,6 +25,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
 from pathcreators.domain import audit
+from pathcreators.domain.events.models import Event
 from pathcreators.domain.teams.models import Team
 from pathcreators.domain.users.roles import Role
 from pathcreators.integrations.teams_database import TeamsDatabaseSettings
@@ -89,8 +91,18 @@ async def _out(db: Db, team: Team) -> TeamEnvironmentOut:
             .execution_options(populate_existing=True)
         )
     ).all()
+    event = await db.get(Event, team.event_id)
     return environment_out(
-        env, team.name, list(parts), default_limit_mb=_default_limit(), order=registered_parts()
+        env,
+        team.name,
+        list(parts),
+        default_limit_mb=_default_limit(),
+        order=registered_parts(),
+        scheduled_for=service.scheduled_for(
+            env, event, service.provisioning_lead(), datetime.now(UTC)
+        )
+        if event is not None
+        else None,
     )
 
 
@@ -104,7 +116,10 @@ def _fail(exc: EnvironmentRequestError) -> HTTPException:
 )
 async def list_environments(event_id: uuid.UUID, db: Db) -> TeamEnvironmentsOut:
     envs, missing = await environments_of_event(
-        db, event_id, default_limit_mb=_default_limit(), order=registered_parts()
+        db,
+        event_id,
+        default_limit_mb=_default_limit(),
+        order=registered_parts(),
     )
     return TeamEnvironmentsOut(
         event_id=event_id,

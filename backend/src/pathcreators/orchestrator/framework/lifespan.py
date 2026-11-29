@@ -15,8 +15,10 @@ from contextlib import asynccontextmanager
 import structlog
 from fastapi import FastAPI
 
+from pathcreators.close_policy import ClosePolicySettings
 from pathcreators.db.session import Database
 from pathcreators.orchestrator.framework import service
+from pathcreators.orchestrator.framework.close import discover_close_steps
 from pathcreators.orchestrator.framework.engine import Orchestrator
 from pathcreators.orchestrator.framework.reconciler import discover_reconcilers
 from pathcreators.orchestrator.framework.runner import InProcessRunner, JobRunner
@@ -46,9 +48,17 @@ def check_api_placement(settings: OrchestratorSettings, core: Settings) -> None:
 async def start_orchestrator(
     database: Database, runner: JobRunner, settings: OrchestratorSettings
 ) -> AsyncIterator[Orchestrator]:
-    """Build the orchestrator with every registered reconciler, register its jobs on
-    ``runner`` and make it this process's local orchestrator. The caller starts the runner."""
-    orchestrator = Orchestrator(database, runner, discover_reconcilers(), settings)
+    """Build the orchestrator with every registered reconciler and close step, register its
+    jobs on ``runner`` and make it this process's local orchestrator. The caller starts the
+    runner."""
+    orchestrator = Orchestrator(
+        database,
+        runner,
+        discover_reconcilers(),
+        settings,
+        close_steps=discover_close_steps(),
+        close_policy=get_settings(ClosePolicySettings),
+    )
     orchestrator.install()
     service.set_local_orchestrator(orchestrator)
     log.info("orchestrator.started", parts=orchestrator.parts)

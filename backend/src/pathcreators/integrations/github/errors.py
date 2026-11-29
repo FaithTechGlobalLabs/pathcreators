@@ -41,3 +41,8 @@ class CollaboratorLimitError(GitHubError):
 
 class RepoNameTakenError(GitHubError):
     """A repository with this name exists in the org and wasn't made from our template."""
+
+
+class RepoTransferRefusedError(GitHubError):
+    """GitHub refused to transfer a repository (422): the new owner already has a repository
+    with that name, or can't receive it. Asking again won't help until that changes."""

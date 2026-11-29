@@ -331,13 +331,14 @@ def test_hosting_and_the_database_live_from_set_up_until_they_are_removed() -> N
 
 def test_retention_follows_the_close_policy(monkeypatch: pytest.MonkeyPatch) -> None:
     """The periods are read from ``ClosePolicySettings`` (D-10), so they can't drift."""
-    monkeypatch.setenv("PATHCREATORS_CLOSE_POLICY_APP_KEEP_DAYS", "7")
-    monkeypatch.setenv("PATHCREATORS_CLOSE_POLICY_DATABASE_KEEP_DAYS", "0")
+    # The database is never kept shorter than the app (ClosePolicySettings checks it, E13.S2).
+    monkeypatch.setenv("PATHCREATORS_CLOSE_POLICY_APP_KEEP_DAYS", "0")
+    monkeypatch.setenv("PATHCREATORS_CLOSE_POLICY_DATABASE_KEEP_DAYS", "7")
     get_settings.cache_clear()
     try:
         life = lifetime(_Event(OPENS, OPENS + timedelta(hours=5)))
-        assert life.hosting_hours == 72 + 5 + 7 * 24
-        assert life.database_hours == 72 + 5
+        assert life.hosting_hours == 72 + 5
+        assert life.database_hours == 72 + 5 + 7 * 24
     finally:
         monkeypatch.delenv("PATHCREATORS_CLOSE_POLICY_APP_KEEP_DAYS")
         monkeypatch.delenv("PATHCREATORS_CLOSE_POLICY_DATABASE_KEEP_DAYS")

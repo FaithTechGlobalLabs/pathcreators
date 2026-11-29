@@ -522,7 +522,13 @@ def test_demo_close_an_event_prompts_fail_and_the_reminders_are_in_mailpit(
         f"{demo.api}/teams/{demo.team_id}",
     ):
         assert words in body, (words, body)
-    assert "move it to their own GitHub" not in body  # the close policy (E13.S2) is off
+    # The close policy (E13.S2) is on: the reminder says what happens after the event.
+    for words in (
+        "move it to their own GitHub account within 30 days",
+        "It stays online for 14 days after the event",
+        "We delete the database 30 days after the event.",
+    ):
+        assert words in body, (words, body)
     out(f"Mailpit has 2 reminders each for Lina and Maya: {subjects}\n")
 
     # 3. The manager closes AI access early: refused at once. The worker's close job runs, but

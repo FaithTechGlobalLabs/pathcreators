@@ -239,8 +239,11 @@ async def remind(
     auth: AuthHarness,
     transport: InMemoryTransport,
     now: datetime,
+    event: str,
     **settings: Any,
 ) -> int:
+    """The reminder run, for this test's own ``event`` only (other tests' events, left in the
+    shared database, may fall in the same window)."""
     report = await send_due_reminders(
         await _db(auth),
         email=EmailService(transport),
@@ -248,6 +251,7 @@ async def remind(
         settings=IntakeReminderSettings(**settings),
         public_base_url="https://pathcreators.example",
         now=now,
+        event_id=uuid.UUID(event),
     )
     return report.sent
 
@@ -268,8 +272,8 @@ async def test_reminders_go_out_at_t7_and_t2_once_each_calling_out_the_username(
     starts = await event_start(auth, ids["event"])
     mail = InMemoryTransport()
 
-    assert await remind(auth, mail, starts - timedelta(days=8)) == 0, "too early"
-    assert await remind(auth, mail, starts - timedelta(days=6, hours=23)) == 2
+    assert await remind(auth, mail, starts - timedelta(days=8), ids["event"]) == 0, "too early"
+    assert await remind(auth, mail, starts - timedelta(days=6, hours=23), ids["event"]) == 2
     assert sorted(m.to for m in mail.outbox) == [DANIEL, MAYA]
     daniel = mail.messages_to(DANIEL)[0]
     assert daniel.subject == "Add your GitHub username before Build Night Beirut"
@@ -282,23 +286,29 @@ async def test_reminders_go_out_at_t7_and_t2_once_each_calling_out_the_username(
     assert "GitHub" not in maya.text
 
     # Idempotent: the hourly run sends nothing new until T-2.
-    assert await remind(auth, mail, starts - timedelta(days=6)) == 0
-    assert await remind(auth, mail, starts - timedelta(days=3)) == 0
+    assert await remind(auth, mail, starts - timedelta(days=6), ids["event"]) == 0
+    assert await remind(auth, mail, starts - timedelta(days=3), ids["event"]) == 0
     # Daniel adds his username before T-2: only Maya is still reminded.
     await answer(await people(DANIEL), ids["lamplight"], github_username="daniel-dev")
-    assert await remind(auth, mail, starts - timedelta(days=1, hours=23)) == 1
+    assert await remind(auth, mail, starts - timedelta(days=1, hours=23), ids["event"]) == 1
     assert [m.to for m in mail.outbox[2:]] == [MAYA]
-    assert await remind(auth, mail, starts - timedelta(hours=1)) == 0
-    assert await remind(auth, mail, starts + timedelta(hours=1)) == 0, "the event has started"
+    assert await remind(auth, mail, starts - timedelta(hours=1), ids["event"]) == 0
+    assert await remind(auth, mail, starts + timedelta(hours=1), ids["event"]) == 0, (
+        "the event has started"
+    )
 
     async with (await _db(auth)).session() as db:
-        rows = (await db.scalars(select(IntakeReminder))).all()
+        mine = uuid.UUID(ids["event"])
+        rows = (
+            await db.scalars(select(IntakeReminder).where(IntakeReminder.event_id == mine))
+        ).all()
         audits = (
             await db.execute(
                 text(
                     "SELECT actor_name, details FROM audit_events "
-                    "WHERE action = 'intake.reminder_sent' ORDER BY seq"
-                )
+                    "WHERE action = 'intake.reminder_sent' AND event_id = :e ORDER BY seq"
+                ),
+                {"e": mine},
             )
         ).all()
     assert sorted((r.days_before, r.status) for r in rows) == [
@@ -318,11 +328,17 @@ async def test_a_missed_reminder_is_sent_late_but_never_two_at_once(
     starts = await event_start(auth, ids["event"])
     mail = InMemoryTransport()
     # The worker was down from T-8 to T-1: only the 2-day reminder goes.
-    assert await remind(auth, mail, starts - timedelta(days=1)) == 2
-    assert await remind(auth, mail, starts - timedelta(hours=20)) == 0
+    assert await remind(auth, mail, starts - timedelta(days=1), ids["event"]) == 2
+    assert await remind(auth, mail, starts - timedelta(hours=20), ids["event"]) == 0
     # Configurable: a T-10 reminder on top.
     assert (
-        await remind(auth, mail, starts - timedelta(hours=19), intake_reminder_days_before=[10, 2])
+        await remind(
+            auth,
+            mail,
+            starts - timedelta(hours=19),
+            ids["event"],
+            intake_reminder_days_before=[10, 2],
+        )
         == 0
     )
     other = await coming_again(auth, people)
@@ -331,12 +347,16 @@ async def test_a_missed_reminder_is_sent_late_but_never_two_at_once(
             auth,
             mail,
             (await event_start(auth, other)) - timedelta(days=9),
+            other,
             intake_reminder_days_before=[10, 2],
         )
         == 2
     )
     assert (
-        await remind(auth, mail, starts - timedelta(hours=1), intake_reminders_enabled=False) == 0
+        await remind(
+            auth, mail, starts - timedelta(hours=1), ids["event"], intake_reminders_enabled=False
+        )
+        == 0
     )
 
 
@@ -358,10 +378,10 @@ async def test_a_failed_email_is_retried_and_the_others_are_not_resent(
     starts = await event_start(auth, ids["event"])
     flaky = FlakyTransport({DANIEL})
     with pytest.raises(ReminderDeliveryError):
-        await remind(auth, flaky, starts - timedelta(days=6))
+        await remind(auth, flaky, starts - timedelta(days=6), ids["event"])
     assert [m.to for m in flaky.outbox] == [MAYA]
     flaky.fail_for.clear()
-    assert await remind(auth, flaky, starts - timedelta(days=6)) == 1
+    assert await remind(auth, flaky, starts - timedelta(days=6), ids["event"]) == 1
     assert [m.to for m in flaky.outbox] == [MAYA, DANIEL]
 
 
@@ -464,11 +484,15 @@ async def test_any_error_while_sending_releases_the_claim(
     ids = await coming(auth, people, timedelta(days=20))
     starts = await event_start(auth, ids["event"])
     with pytest.raises(ValueError, match="template bug"):
-        await remind(auth, BrokenTransport(), starts - timedelta(days=6))
+        await remind(auth, BrokenTransport(), starts - timedelta(days=6), ids["event"])
     async with (await _db(auth)).session() as db:
-        assert (await db.scalars(select(IntakeReminder))).all() == []
+        assert (
+            await db.scalars(
+                select(IntakeReminder).where(IntakeReminder.event_id == uuid.UUID(ids["event"]))
+            )
+        ).all() == []
     mail = InMemoryTransport()
-    assert await remind(auth, mail, starts - timedelta(days=6)) == 2
+    assert await remind(auth, mail, starts - timedelta(days=6), ids["event"]) == 2
 
 
 async def test_claims_stuck_in_sending_are_surfaced_not_resent(

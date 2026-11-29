@@ -264,6 +264,9 @@ async def test_old_events_deliveries_and_invites_go(database: Database) -> None:
     assert "new-guid" in guids
     assert "old-guid" not in guids
     assert await _exec(database, "SELECT email FROM team_invites") == [("live@example.org",)]
+    # The synthetic events have no real payload: never leave them for a later test's
+    # dispatcher (outbox_events isn't cleared between tests, and their subscribers would fail).
+    await _exec(database, "DELETE FROM outbox_events WHERE id = ANY(:ids)", ids=list(ids.values()))
 
 
 async def test_big_backlogs_go_in_batches(

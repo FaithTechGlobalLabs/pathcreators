@@ -1429,6 +1429,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/team-close/downloads/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download */
+        get: operations["download_api_team_close_downloads__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/team-close/events/{event_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Close Report */
+        get: operations["close_report_api_team_close_events__event_id__report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/team-close/events/{event_id}/report.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Close Report Csv */
+        get: operations["close_report_csv_api_team_close_events__event_id__report_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/team-close/events/{event_id}/teams/{team_id}/steps/{step}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry Step */
+        post: operations["retry_step_api_team_close_events__event_id__teams__team_id__steps__step__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/team-close/teams/{team_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Team Close */
+        get: operations["get_team_close_api_team_close_teams__team_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/team-close/teams/{team_id}/database-download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Download Link */
+        post: operations["create_download_link_api_team_close_teams__team_id__database_download_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/team-close/teams/{team_id}/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request Transfer */
+        post: operations["request_transfer_api_team_close_teams__team_id__transfer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/team-close/teams/{team_id}/transfer/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Transfer */
+        post: operations["cancel_transfer_api_team_close_teams__team_id__transfer_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/team-environments/events/{event_id}": {
         parameters: {
             query?: never;
@@ -1972,6 +2108,22 @@ export interface components {
             /** Updated At */
             updated_at: string | null;
         };
+        /** AppCloseOut */
+        AppCloseOut: {
+            /** Error */
+            error: string | null;
+            /** Remove At */
+            remove_at: string | null;
+            /** Removed At */
+            removed_at: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "none" | "live" | "removed" | "failed";
+            /** Url */
+            url: string | null;
+        };
         /** ApproveIn */
         ApproveIn: {
             /**
@@ -2205,6 +2357,116 @@ export interface components {
          * @enum {string}
          */
         CheckStatus: "ok" | "over" | "no_capacity" | "unknown";
+        /** CloseReportOut */
+        CloseReportOut: {
+            /** Clean */
+            clean: boolean;
+            /** Closed */
+            closed: boolean;
+            /** Closes At */
+            closes_at: string | null;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Event Name */
+            event_name: string;
+            /** Periods */
+            periods: {
+                [key: string]: unknown;
+            };
+            /** Policy Enabled */
+            policy_enabled: boolean;
+            summary: components["schemas"]["CloseReportSummary"];
+            /** Teams */
+            teams: components["schemas"]["CloseReportRow"][];
+        };
+        /** CloseReportRow */
+        CloseReportRow: {
+            /**
+             * App
+             * @enum {string}
+             */
+            app: "open" | "none" | "live" | "removed" | "failed";
+            /**
+             * Database
+             * @enum {string}
+             */
+            database: "open" | "none" | "copying" | "ready" | "deleted" | "failed";
+            environment_state: components["schemas"]["EnvState"] | null;
+            /** Errors */
+            errors: string[];
+            /** Finished */
+            finished: boolean;
+            /**
+             * Repository
+             * @enum {string}
+             */
+            repository: "open" | "none" | "archiving" | "archived" | "transfer_requested" | "transferred" | "kept" | "missing" | "failed";
+            /** Steps */
+            steps: components["schemas"]["CloseStepOut"][];
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /** Transfer Notice Until */
+            transfer_notice_until: string | null;
+            /** Transferred To */
+            transferred_to: string | null;
+        };
+        /** CloseReportSummary */
+        CloseReportSummary: {
+            /** Apps Removed */
+            apps_removed: number;
+            /** Databases Copied */
+            databases_copied: number;
+            /** Databases Deleted */
+            databases_deleted: number;
+            /** Failed */
+            failed: number;
+            /** Finished */
+            finished: number;
+            /** In Progress */
+            in_progress: number;
+            /** Repositories Kept */
+            repositories_kept: number;
+            /** Repositories Transferred */
+            repositories_transferred: number;
+            /** Teams */
+            teams: number;
+        };
+        /** CloseStepOut */
+        CloseStepOut: {
+            /** Attempts */
+            attempts: number;
+            /**
+             * Due At
+             * Format: date-time
+             */
+            due_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /** Last Error */
+            last_error: string | null;
+            /** Next Attempt At */
+            next_attempt_at: string | null;
+            /** Reason */
+            reason: string | null;
+            state: components["schemas"]["CloseStepState"];
+            /** Step */
+            step: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * CloseStepState
+         * @enum {string}
+         */
+        CloseStepState: "pending" | "in_progress" | "retrying" | "waiting" | "succeeded" | "skipped" | "failed";
         /** CodeIn */
         CodeIn: {
             /** Code */
@@ -2403,6 +2665,26 @@ export interface components {
              * @default
              */
             value: string;
+        };
+        /** DatabaseCloseOut */
+        DatabaseCloseOut: {
+            /** Bytes */
+            bytes: number | null;
+            /** Can Download */
+            can_download: boolean;
+            /** Copied At */
+            copied_at: string | null;
+            /** Delete At */
+            delete_at: string | null;
+            /** Deleted At */
+            deleted_at: string | null;
+            /** Error */
+            error: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "none" | "copying" | "ready" | "deleted" | "failed";
         };
         /** DatabaseHealth */
         DatabaseHealth: {
@@ -2616,6 +2898,18 @@ export interface components {
             overall: "ok" | "warn" | "fail";
             /** Warnings */
             warnings: number;
+        };
+        /** DownloadLinkOut */
+        DownloadLinkOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Filename */
+            filename: string;
+            /** Url */
+            url: string;
         };
         /** EffectiveUpstreamOut */
         EffectiveUpstreamOut: {
@@ -4518,6 +4812,36 @@ export interface components {
              */
             next_at: string | null;
         };
+        /** RepositoryCloseOut */
+        RepositoryCloseOut: {
+            /** Can Cancel Transfer */
+            can_cancel_transfer: boolean;
+            /** Can Request Transfer */
+            can_request_transfer: boolean;
+            /** Error */
+            error: string | null;
+            /** Full Name */
+            full_name: string | null;
+            /** Last Transfer Problem */
+            last_transfer_problem: string | null;
+            /** Offer Until */
+            offer_until: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "none" | "archiving" | "archived" | "transfer_requested" | "transferred" | "kept" | "missing" | "failed";
+            /** Transfer Blocker */
+            transfer_blocker: string | null;
+            /** Transfer Notice Until */
+            transfer_notice_until: string | null;
+            /** Transfer To Login */
+            transfer_to_login: string | null;
+            /** Transferred Url */
+            transferred_url: string | null;
+            /** Url */
+            url: string | null;
+        };
         /** RepositoryOut */
         RepositoryOut: {
             /** Full Name */
@@ -5116,6 +5440,30 @@ export interface components {
              */
             window_opens_at: string;
         };
+        /** TeamCloseOut */
+        TeamCloseOut: {
+            app: components["schemas"]["AppCloseOut"];
+            /** Closed */
+            closed: boolean;
+            /** Closes At */
+            closes_at: string | null;
+            database: components["schemas"]["DatabaseCloseOut"];
+            environment_state: components["schemas"]["EnvState"] | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Policy Enabled */
+            policy_enabled: boolean;
+            repository: components["schemas"]["RepositoryCloseOut"];
+            /** Scheduled For */
+            scheduled_for: string | null;
+            /** Steps */
+            steps: components["schemas"]["CloseStepOut"][];
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+        };
         /** TeamDeploymentsOut */
         TeamDeploymentsOut: {
             /** App Url */
@@ -5197,6 +5545,8 @@ export interface components {
             parts: components["schemas"]["PartOut"][];
             /** Repo Url */
             repo_url?: string | null;
+            /** Scheduled For */
+            scheduled_for?: string | null;
             state: components["schemas"]["EnvState"];
             /** State Label */
             state_label: string;
@@ -9044,6 +9394,256 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    download_api_team_close_downloads__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    close_report_api_team_close_events__event_id__report_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloseReportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    close_report_csv_api_team_close_events__event_id__report_csv_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_step_api_team_close_events__event_id__teams__team_id__steps__step__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+                team_id: string;
+                step: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloseReportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_team_close_api_team_close_teams__team_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamCloseOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_download_link_api_team_close_teams__team_id__database_download_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_transfer_api_team_close_teams__team_id__transfer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamCloseOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_transfer_api_team_close_teams__team_id__transfer_cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamCloseOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

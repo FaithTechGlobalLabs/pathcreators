@@ -91,9 +91,11 @@ async def make_event(
     *,
     max_teams: int = 10,
     max_team_size: int = 6,
-    starts_in: timedelta = timedelta(days=30),
+    starts_in: timedelta = timedelta(days=2),
     name: str = "Build Night Beirut",
 ) -> str:
+    """An event ``starts_in`` from now (by default inside the provisioning lead time, so an
+    approved team is provisioned at once)."""
     starts = datetime.now(UTC).replace(microsecond=0) + starts_in
     event_id = uuid.uuid4()
     async with (await _db(auth)).session() as db:

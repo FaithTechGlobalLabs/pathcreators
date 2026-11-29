@@ -338,6 +338,12 @@ function TeamItem({
           </Button>
         )}
       </div>
+      {env.scheduled_for && (
+        <p className="text-sm">
+          Scheduled for {formatTime(env.scheduled_for, timeZone)}: we set the team up a few days
+          before AI access opens, so nothing costs money before then.
+        </p>
+      )}
       {env.last_error && env.state === 'failed' && (
         <p className="text-sm break-words">
           <span className="font-medium">Last error:</span> {env.last_error}

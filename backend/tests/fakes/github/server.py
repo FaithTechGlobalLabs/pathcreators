@@ -303,6 +303,51 @@ def create_app(state: FakeGitHubState, store: GitStore, root_url: str) -> FastAP
             raise FakeError(404, "Not Found")
         return shapes.full_repository(r)
 
+    @app.patch("/api/v3/repos/{owner}/{repo}")
+    async def update_repo(owner: str, repo: str, request: Request) -> Any:
+        """PATCH /repos/{owner}/{repo}: only ``archived`` matters here (archive or un-archive,
+        the close policy). Anything else on an archived repository is refused, as on GitHub."""
+        need_installation(principal(request), owner, "administration", "write")
+        r = state.get_repo(owner, repo)
+        raw = await request.body()
+        body = await request.json() if raw else {}
+        if r.archived and body.get("archived") is not False:
+            raise FakeError(403, "Repository was archived so is read-only.")
+        if "archived" in body:
+            r.archived = bool(body["archived"])
+        return shapes.full_repository(r)
+
+    @app.post("/api/v3/repos/{owner}/{repo}/transfer", status_code=202)
+    async def transfer_repo(owner: str, repo: str, request: Request) -> Any:
+        """POST /repos/{owner}/{repo}/transfer: 202 with the repository as it was (GitHub: "the
+        response will contain the original owner, and the transfer will continue
+        asynchronously")."""
+        need_installation(principal(request), owner, "administration", "write")
+        r = state.get_repo(owner, repo)
+        body = await request.json()
+        new_owner = str(body.get("new_owner") or "")
+        if not new_owner:
+            raise FakeError(
+                422,
+                "Validation Failed",
+                [{"resource": "Repository", "code": "missing_field", "field": "new_owner"}],
+            )
+        before = shapes.minimal_repository(r)
+        state.request_transfer(r, new_owner)
+        return JSONResponse(before, status_code=202)
+
+    @app.get("/api/v3/repositories/{repo_id:int}")
+    async def get_repo_by_id(repo_id: int, request: Request) -> Any:
+        """GET /repositories/{id}: follows renames and transfers. An installation sees only its
+        org's repositories, so a repository transferred to a person answers 404 to the App."""
+        p = principal(request)
+        r = state.repo_by_id(repo_id)
+        if p.kind == "installation":
+            need_installation(p, r.owner, "metadata", "read")
+        elif not (p.user and state.can_access(r, p.user.login, write=False)) and r.private:
+            raise FakeError(404, "Not Found")
+        return shapes.full_repository(r)
+
     @app.post("/api/v3/repos/{template_owner}/{template_repo}/generate", status_code=201)
     async def generate(template_owner: str, template_repo: str, request: Request) -> Any:
         body = await request.json()
@@ -592,6 +637,13 @@ def create_app(state: FakeGitHubState, store: GitStore, root_url: str) -> FastAP
             who = p.user.login
         elif not r.private and not write:
             allowed = True
+        if allowed and write and r.archived:
+            return Response(
+                f"remote: This repository was archived so it is read-only.\n"
+                f"fatal: unable to access '{r.full_name}.git': The requested URL returned "
+                "error: 403\n",
+                status_code=403,
+            )
         if not allowed:
             if p.kind == "anonymous":
                 return Response(
@@ -686,6 +738,14 @@ def create_app(state: FakeGitHubState, store: GitStore, root_url: str) -> FastAP
         from datetime import timedelta
 
         state.invitations[invitation_id].created_at = now() - timedelta(days=8)
+        return Response(status_code=204)
+
+    @app.post("/_fake/transfers/{repo_id}/accept", status_code=204)
+    async def fake_accept_transfer(repo_id: int) -> Response:
+        """The new owner accepts a transfer that waits for them (``transfer_needs_acceptance``)."""
+        if repo_id not in state.pending_transfers:
+            raise FakeError(404, "Not Found")
+        state.accept_transfer(repo_id)
         return Response(status_code=204)
 
     @app.get("/_fake/repos/{owner}/{repo}/actions")

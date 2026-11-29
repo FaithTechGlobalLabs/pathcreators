@@ -2,7 +2,8 @@
 
 * ``client``    the ``GitHubClient`` protocol, ``GitHubUser``, ``RepoRef``, and ``GitHubAppClient``
                 (githubkit: App JWT, cached installation token, rate-limit handling,
-                repositories, Actions secrets and variables, collaborators)
+                repositories, Actions secrets and variables, collaborators; archiving and
+                transferring a repository after the event, E13.S2)
 * ``webhooks``  the webhook signature check and the ``member``/``organization`` events
 * ``memory``    ``InMemoryGitHubClient`` (fake mode) and ``UnconfiguredGitHubClient``
 * ``runtime``   picking the client from settings; the FastAPI dependency ``GitHubDep``
@@ -43,6 +44,7 @@ from pathcreators.integrations.github.errors import (
     PermissionMissingError,
     RateLimitError,
     RepoNameTakenError,
+    RepoTransferRefusedError,
 )
 from pathcreators.integrations.github.memory import (
     InMemoryGitHubClient,
@@ -77,6 +79,7 @@ __all__ = [
     "RepoInvitation",
     "RepoNameTakenError",
     "RepoRef",
+    "RepoTransferRefusedError",
     "ScopedToken",
     "UnconfiguredGitHubClient",
     "build_github_client",
