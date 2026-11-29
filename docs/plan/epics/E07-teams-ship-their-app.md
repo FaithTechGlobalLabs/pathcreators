@@ -136,8 +136,8 @@ Plan change 2026-11-29: the reconcilers start once teams exist. Only the end-to-
 
 **Tasks**
 
-- [~] **E07.S5.T1** Template: local Postgres compose, migration convention, pipeline migration step, DB secret wiring · 1.5d · deps: —
-- [ ] **E07.S5.T2** DB size monitoring + console flag · 0.5d · deps: —
+- [x] **E07.S5.T1** Template: local Postgres compose, migration convention, pipeline migration step, DB secret wiring · 1.5d · deps: —
+- [x] **E07.S5.T2** DB size monitoring + console flag · 0.5d · deps: —
 
 ### E07.S6 — Repo access follows team membership
 
