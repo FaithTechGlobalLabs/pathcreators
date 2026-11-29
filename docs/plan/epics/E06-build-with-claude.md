@@ -190,9 +190,9 @@ Plan change 2026-11-29: the gateway core starts in parallel. T2 waits on E06.S1.
 
 **Tasks**
 
-- [~] **E06.S7.T1** Upstream + RoutingPolicy model and admin API (write-only credentials) · 1.5d · deps: —
-- [ ] **E06.S7.T2** Router: tiers, load spreading, health checks, retry-with-failover · 2.5d · deps: E06.S7.T1
-- [ ] **E06.S7.T3** Cloud-provider Claude adapter (Bedrock / Vertex) · 1.5d · deps: E06.S7.T2
-- [ ] **E06.S7.T4** Translation adapter for other providers (Anthropic Messages ⇄ provider API, streaming, tool use) + capability tagging · 3d · deps: E06.S7.T2
-- [ ] **E06.S7.T5** Per-upstream metering and price tables · 1d · deps: E06.S7.T2
-- [ ] **E06.S7.T6** Fault-injection and capability test suite (scripted Claude Code task per provider) · 1.5d · deps: E06.S7.T3, E06.S7.T4
+- [x] **E06.S7.T1** Upstream + RoutingPolicy model and admin API (write-only credentials) · 1.5d · deps: —
+- [x] **E06.S7.T2** Router: tiers, load spreading, health checks, retry-with-failover · 2.5d · deps: E06.S7.T1
+- [x] **E06.S7.T3** Cloud-provider Claude adapter (Bedrock / Vertex) · 1.5d · deps: E06.S7.T2
+- [x] **E06.S7.T4** Translation adapter for other providers (Anthropic Messages ⇄ provider API, streaming, tool use) + capability tagging · 3d · deps: E06.S7.T2
+- [x] **E06.S7.T5** Per-upstream metering and price tables · 1d · deps: E06.S7.T2
+- [x] **E06.S7.T6** Fault-injection and capability test suite (scripted Claude Code task per provider) · 1.5d · deps: E06.S7.T3, E06.S7.T4

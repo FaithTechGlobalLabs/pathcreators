@@ -1467,14 +1467,14 @@
         "gateway-metering",
         "be-pricing"
       ],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E06.S7.T1",
           "title": "Upstream + RoutingPolicy model and admin API (write-only credentials)",
           "estimate_days": 1.5,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         },
         {
           "id": "E06.S7.T2",
@@ -1483,7 +1483,7 @@
           "deps": [
             "E06.S7.T1"
           ],
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "E06.S7.T3",
@@ -1492,7 +1492,7 @@
           "deps": [
             "E06.S7.T2"
           ],
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "E06.S7.T4",
@@ -1501,7 +1501,7 @@
           "deps": [
             "E06.S7.T2"
           ],
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "E06.S7.T5",
@@ -1510,7 +1510,7 @@
           "deps": [
             "E06.S7.T2"
           ],
-          "status": "todo"
+          "status": "done"
         },
         {
           "id": "E06.S7.T6",
@@ -1520,7 +1520,7 @@
             "E06.S7.T3",
             "E06.S7.T4"
           ],
-          "status": "todo"
+          "status": "done"
         }
       ]
     },
