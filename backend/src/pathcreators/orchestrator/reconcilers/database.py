@@ -67,6 +67,13 @@ if TYPE_CHECKING:
 log = structlog.get_logger(__name__)
 
 SIZE_JOB = "teams_database.size_check"
+NEAR_SIZE_JOB = "teams_database.size_check_near"
+NEAR_STATES = (
+    DatabaseSizeState.NEAR_LIMIT.value,
+    DatabaseSizeState.READ_ONLY.value,
+    DatabaseSizeState.STOPPED.value,
+)
+"""Checked every ``teams_database_size_check_near_interval_seconds`` too (R-04)."""
 
 
 def database_failure(action: str, exc: BaseException) -> ReconcileError:
@@ -105,6 +112,11 @@ class DatabaseReconciler:
             PeriodicJob(
                 SIZE_JOB, self.settings.teams_database_size_check_interval_seconds, self.check_sizes
             ),
+            PeriodicJob(
+                NEAR_SIZE_JOB,
+                self.settings.teams_database_size_check_near_interval_seconds,
+                self.check_near_sizes,
+            ),
         )
 
     @property
@@ -129,6 +141,7 @@ class DatabaseReconciler:
                     connection_limit=self.settings.teams_database_connection_limit,
                     statement_timeout=self.settings.teams_database_statement_timeout,
                     idle_in_transaction_timeout=self.settings.teams_database_idle_in_transaction_timeout,
+                    temp_file_limit=self.settings.teams_database_temp_file_limit,
                 ),
             )
         return self._admin
@@ -227,24 +240,32 @@ class DatabaseReconciler:
             limit_mb=self.limit_mb(env),
             previous=previous,
             cleanup_open=cleanup_open,
+            previous_bytes=env.database_size_bytes,
         )
         env.database_size_state = DatabaseSizeState(state.value).value
         env.database_size_bytes = size
         env.database_size_checked_at = now
 
-    async def check_sizes(self, orchestrator: Orchestrator) -> None:
-        """The periodic size job: every provisioned database, each under its team's lock
-        (a team whose job is running is checked next time)."""
+    async def check_near_sizes(self, orchestrator: Orchestrator) -> None:
+        """The size job for databases at 80 % or more, read-only or stopped: one long write
+        must not outrun the limit between two full sweeps (R-04)."""
+        await self.check_sizes(orchestrator, near_only=True)
+
+    async def check_sizes(self, orchestrator: Orchestrator, *, near_only: bool = False) -> None:
+        """The periodic size job: every provisioned database (or, ``near_only``, those near
+        or over their limit), each under its team's lock (a team whose job is running is
+        checked next time)."""
         now = orchestrator.clock()
         async with orchestrator.database.session() as session:
-            team_ids = (
-                await session.scalars(
-                    select(TeamEnvironment.team_id)
-                    .join(TeamEnvironmentPart)
-                    .where(TeamEnvironmentPart.part == self.part)
-                    .where(TeamEnvironmentPart.state == PartState.SUCCEEDED.value)
-                )
-            ).all()
+            query = (
+                select(TeamEnvironment.team_id)
+                .join(TeamEnvironmentPart)
+                .where(TeamEnvironmentPart.part == self.part)
+                .where(TeamEnvironmentPart.state == PartState.SUCCEEDED.value)
+            )
+            if near_only:
+                query = query.where(TeamEnvironment.database_size_state.in_(NEAR_STATES))
+            team_ids = (await session.scalars(query)).all()
         for team_id in team_ids:
             async with orchestrator.team_lock(team_id) as got:
                 if not got:

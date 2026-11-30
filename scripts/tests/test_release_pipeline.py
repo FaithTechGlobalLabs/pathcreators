@@ -287,6 +287,22 @@ def test_build_refuses_a_short_key_and_plain_http_for_a_real_release(tmp_path: P
     assert "https://" in result.stderr
 
 
+def test_a_real_release_refuses_a_dev_version(tmp_path: Path) -> None:
+    """Creator treats "-dev" versions as development builds (config.DevBuild). The go builder
+    falls back to 0.0.0-dev when git describe fails; a real release must stop there."""
+    env = {
+        "CREATOR_SIGNING_PUBLIC_KEY": public_b64(keypair(tmp_path)),
+        "CREATOR_RELEASE_SNAPSHOT": "0",
+        "CREATOR_RELEASE_BUILDER": "go",
+        "CREATOR_DEFAULT_SERVER": "https://pathcreators.example.org",
+        "GIT_DIR": str(tmp_path / "no-repository"),  # git describe fails
+    }
+    result = run("build", str(tmp_path / "s"), env=env, check=False)
+    assert result.returncode != 0
+    assert "can't be version 0.0.0-dev" in result.stderr
+    assert not (tmp_path / "s").exists()  # stopped before building anything
+
+
 def test_seal_signs_a_version_line_and_refuses_a_key_that_was_not_built_in(tmp_path: Path) -> None:
     key = keypair(tmp_path)
     stage = fake_stage(tmp_path, key)

@@ -206,7 +206,21 @@ func TestMissingKeyOrPlatformIsRefused(t *testing.T) {
 
 func TestPlainHTTPIsOnlyAllowedForThisComputer(t *testing.T) {
 	f := newShFixture(t)
-	expectRefused(t, f.install("sh", "PATHCREATORS_URL=http://pathcreators.example.org"), "insecure connection")
+	good, _ := keys(t)
+	f.setScript(func() string { return render(t, "install.sh", "http://pathcreators.example.org", version, good) })
+	expectRefused(t, f.install("sh"), "insecure connection")
+}
+
+// R-03: the installer saves the server that made it; PATHCREATORS_URL can't redirect it.
+func TestPathcreatorsURLIsIgnored(t *testing.T) {
+	f := newShFixture(t)
+	r := f.install("sh", "PATHCREATORS_URL=https://evil.example")
+	if r.code != 0 || r.log != "config server "+f.server.URL+"\n" {
+		t.Fatalf("exit %d, creator calls %q\n%s%s", r.code, r.log, r.stdout, r.stderr)
+	}
+	if strings.Contains(r.stdout+r.stderr, "evil.example") {
+		t.Fatal("the installer used PATHCREATORS_URL")
+	}
 }
 
 func TestWithoutOpenSSLItStops(t *testing.T) {

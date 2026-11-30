@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import secrets
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from dataclasses import dataclass
@@ -20,11 +21,18 @@ from redis.asyncio import Redis
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from pathcreators.domain import audit
+from pathcreators.gateway.access import revocations
 from pathcreators.gateway.access.directory import DbBuilderDirectory, DbTeamDirectory
 from pathcreators.gateway.access.invalidation import AccessCacheListener, Invalidation, publish
+from pathcreators.gateway.access.pipeline import standard_pipeline
 from pathcreators.gateway.access.subscribers import drop_gateway_caches
 from pathcreators.gateway.window.source import DbEventWindows
 from pathcreators.outbox import DomainEvent
+from pathcreators.security.device.lookup import BuilderTokenVerifier
+from pathcreators.security.device.models import BuilderToken, RevokedReason
+from pathcreators.security.device.service import revoke_token
+from pathcreators.security.device.tokens import new_builder_token, token_digest
 from pathcreators.settings import get_settings
 
 
@@ -273,3 +281,87 @@ async def test_publishing_without_redis_is_a_no_op_and_never_raises(
     async with owner() as db:
         await drop_gateway_caches(db, _domain("event.updated", event_id=uuid.uuid4()))
     get_settings.cache_clear()
+
+
+async def test_a_revoked_token_stops_on_every_replica_at_once(
+    redis_url: str,
+    owner: async_sessionmaker[AsyncSession],
+    app_sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    """``creator logout``, an organiser's sign-out, the revoke CLI and replaced tokens note the
+    token on their session and announce it after the commit: every replica's token cache
+    drops it within moments, not after its 45 s lifetime."""
+    async with owner() as db:
+        event_id, team_id, user_id = await _seed(db)
+    pepper = secrets.token_bytes(32)
+    tokens = [new_builder_token() for _ in range(2)]
+    async with owner() as db:
+        rows = [
+            BuilderToken(
+                token_hash=token_digest(pepper, token),
+                user_id=user_id,
+                team_id=team_id,
+                event_id=event_id,
+                client_name="Creator test",
+                expires_at=datetime.now(UTC) + timedelta(hours=6),
+            )
+            for token in tokens
+        ]
+        db.add_all(rows)
+        await db.commit()
+        ids = [row.id for row in rows]
+
+    made: list[tuple[BuilderTokenVerifier, AccessCacheListener, Redis]] = []
+    for _ in range(2):
+        client = Redis.from_url(redis_url, socket_timeout=1, socket_connect_timeout=1)
+        verifier = BuilderTokenVerifier(app_sessions, pepper, ttl_seconds=60)
+        pipeline = standard_pipeline(
+            tokens=verifier,
+            builders=DbBuilderDirectory(app_sessions, ttl_seconds=60),
+            teams=DbTeamDirectory(app_sessions, ttl_seconds=60),
+            windows=DbEventWindows(app_sessions, ttl_seconds=60),
+        )
+        listener = AccessCacheListener.for_pipeline(client, pipeline)
+        await listener.start(ready_timeout=5)
+        assert listener.subscribed.is_set()
+        made.append((verifier, listener, client))
+    try:
+        for verifier, _, _ in made:
+            for token in tokens:
+                assert await verifier.verify(token) is not None  # cached for a minute
+
+        # Without the announcement the caches would keep accepting it.
+        async with app_sessions() as db:
+            row = await db.get(BuilderToken, ids[0])
+            assert row is not None
+            await revoke_token(
+                db, row, reason=RevokedReason.SIGNED_OUT, now=datetime.now(UTC),
+                actor=audit.Actor.user(user_id),
+            )  # fmt: skip
+            assert revocations.pending(db) == {ids[0]}
+            await db.commit()
+            for verifier, _, _ in made:
+                assert await verifier.verify(tokens[0]) is not None
+            publisher = Redis.from_url(redis_url, socket_timeout=1, socket_connect_timeout=1)
+            try:
+                assert await revocations.announce(db, redis=publisher) == 1
+            finally:
+                await publisher.aclose()
+
+        async def everywhere_refused() -> bool:
+            return all([await v.verify(tokens[0]) is None for v, _, _ in made])
+
+        assert await _until(everywhere_refused) < 2
+        for verifier, _, _ in made:
+            assert await verifier.verify(tokens[1]) is not None  # only that token
+    finally:
+        for _, listener, client in made:
+            await listener.stop()
+            await client.aclose()
+
+
+def test_token_invalidations_round_trip() -> None:
+    token_id = uuid.uuid4()
+    change = Invalidation.decode(Invalidation("token", token_id=token_id).encode())
+    assert change == Invalidation("token", token_id=token_id)
+    assert Invalidation.decode('{"scope": "token"}').scope == "all"  # no id: drop everything

@@ -8,7 +8,8 @@ semantics for one process (tests, a local gateway without Redis).
 Per team (keys hash-tagged ``{team}`` so they live on one Redis Cluster slot):
 
 * ``pc:gw:quota:{team}``: ``used`` (micro-dollars), ``tokens``, ``requests``, ``settled``
-  (requests that cost something), the bucket (``bt`` tokens, ``bts`` last refill) and ``init``;
+  (requests that cost something), the bucket (``bt`` tokens, ``bts`` last refill), the
+  ``count_tokens`` bucket (``ct``, ``cts``) and ``init``;
 * ``...:leases`` (sorted set, lease id → expiry) and ``...:resv`` (hash, lease id → reserved
   micro-dollars): the requests in flight.
 
@@ -18,6 +19,11 @@ requests: a team that is out is refused without spending a bucket token), then t
 admitted request takes a lease and reserves the larger of the team's average cost per request
 and a **conservative** estimate: the request's size at the most expensive price in the table
 (the model isn't known before the body is read), within the reservation settings.
+
+``count_tokens`` (``consume=False``) costs nothing and takes no lease, but it still reaches the
+shared upstream pool, so it has **its own token bucket** per team, with the team's rate and
+burst (F-02, threat model): a builder looping it is refused with ``rate``, and neither it nor
+model calls eat into the other's bucket.
 
 **Top up** (once the proxy knows the model): the reservation is **set** to the larger of the
 team's average and that model's estimate (``service.reservation_estimate``). It usually
@@ -178,6 +184,8 @@ class _Team:
     settled: int = 0
     bucket: float | None = None
     bucket_at: float = 0.0
+    count_bucket: float | None = None
+    count_bucket_at: float = 0.0
     leases: dict[str, tuple[float, int]] = field(default_factory=dict)
     """lease → (expires at, reserved)."""
 
@@ -222,13 +230,22 @@ class MemoryQuotaStore:
             return out(Verdict.TOKENS)
         if team.requests >= limits.request_limit:
             return out(Verdict.REQUESTS)
+        rate = limits.rate_per_minute / 60.0
         if not consume:
+            # count_tokens: its own bucket, so it can't flood the shared upstreams (F-02).
+            count = float(limits.burst) if team.count_bucket is None else team.count_bucket
+            since = now if team.count_bucket is None else team.count_bucket_at
+            count = min(float(limits.burst), count + max(0.0, now - since) * rate)
+            team.count_bucket_at = now
+            if count < 1:
+                team.count_bucket = count
+                return out(Verdict.RATE, max(1, math.ceil((1 - count) / rate)))
+            team.count_bucket = count - 1
             return out(Verdict.OK)
         if team.used + reserved >= limits.budget_micros:
             return out(Verdict.BUDGET_RESERVED, 2)
         if len(team.leases) >= limits.max_concurrent:
             return out(Verdict.CONCURRENCY, 2)
-        rate = limits.rate_per_minute / 60.0
         bucket = float(limits.burst) if team.bucket is None else team.bucket
         last = now if team.bucket is None else team.bucket_at
         bucket = min(float(limits.burst), bucket + max(0.0, now - last) * rate)
@@ -341,7 +358,7 @@ for _, id in ipairs(redis.call('ZRANGEBYSCORE', L, '-inf', now)) do
 end
 local reserved = 0
 for _, v in ipairs(redis.call('HVALS', R)) do reserved = reserved + tonumber(v) end
-local h = redis.call('HMGET', H, 'used', 'tokens', 'requests', 'settled', 'bt', 'bts')
+local h = redis.call('HMGET', H, 'used', 'tokens', 'requests', 'settled', 'bt', 'bts', 'ct', 'cts')
 local used, tokens = tonumber(h[1]) or 0, tonumber(h[2]) or 0
 local requests, settled = tonumber(h[3]) or 0, tonumber(h[4]) or 0
 local inflight = redis.call('ZCARD', L)
@@ -354,7 +371,19 @@ end
 if used >= budget then return out('budget') end
 if tokens >= token_limit then return out('tokens') end
 if requests >= request_limit then return out('requests') end
-if not consume then return out('ok') end
+if not consume then
+  -- count_tokens: its own bucket, so it can't flood the shared upstreams (F-02).
+  local ct, cts = tonumber(h[7]), tonumber(h[8])
+  if ct == nil or cts == nil then ct, cts = burst, now end
+  ct = math.min(burst, ct + math.max(0, now - cts) * rate)
+  redis.call('EXPIRE', H, key_ttl)
+  if ct < 1 then
+    redis.call('HSET', H, 'ct', tostring(ct), 'cts', tostring(now))
+    return out('rate', math.max(1, math.ceil((1 - ct) / rate)))
+  end
+  redis.call('HSET', H, 'ct', tostring(ct - 1), 'cts', tostring(now))
+  return out('ok')
+end
 if used + reserved >= budget then return out('budget_reserved', 2) end
 if inflight >= max_conc then return out('concurrency', 2) end
 

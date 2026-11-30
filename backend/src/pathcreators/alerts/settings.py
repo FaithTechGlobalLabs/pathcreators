@@ -70,6 +70,11 @@ class AlertSettings(ModuleSettings):
     alerts_error_window_seconds: int = Field(default=300, ge=60, le=3600)
     alerts_error_min_requests: int = Field(default=20, ge=1, le=100_000)
     alerts_error_percent: int = Field(default=10, ge=1, le=100)
+    alerts_database_percent: int = Field(default=90, ge=1, le=100)
+    """A team's database at this share of its size limit raises ``database_near_limit``."""
+    alerts_teams_disk_percent: int = Field(default=80, ge=1, le=100)
+    """The team databases together at this share of ``teams_database_server_disk_mb`` raise
+    ``teams_disk_high`` (off while that is unset)."""
     alerts_token_networks: int = Field(default=4, ge=2, le=100)
     alerts_token_network_window_minutes: int = Field(default=10, ge=1, le=24 * 60)
     alerts_token_burst_requests: int = Field(default=900, ge=2, le=100_000)

@@ -136,6 +136,16 @@ load_public_key() {
   PUBLIC_KEY_B64=$key
 }
 
+# A real release (snapshot 0) must not carry a development version: Creator treats "dev" and
+# "…-dev" as a development build (config.DevBuild), which lifts its trusted-server checks.
+refuse_dev_version() {
+  local version=$1 snapshot=$2
+  [ "$snapshot" = 0 ] || return 0
+  case $version in
+    dev | *-dev) die "a real release can't be version $version: Creator treats -dev versions as development builds. Tag the commit (vX.Y.Z) and build from a checkout with its tags" ;;
+  esac
+}
+
 cmd_build() {
   local stage=$1 builder=${CREATOR_RELEASE_BUILDER:-goreleaser} snapshot=${CREATOR_RELEASE_SNAPSHOT:-1} version key
   need_stage "$stage"
@@ -164,6 +174,7 @@ cmd_build() {
     go)
       rm -rf dist && mkdir -p dist
       version="$(git describe --tags --always --dirty 2>/dev/null || echo 0.0.0-dev)"
+      refuse_dev_version "$version" "$snapshot"
       local pkg=github.com/faithtech/pathcreators/cli/internal target os arch ext
       for target in $targets; do
         os=${target%/*} arch=${target#*/} ext=""
@@ -177,6 +188,7 @@ cmd_build() {
     *) die "unknown CREATOR_RELEASE_BUILDER: $builder" ;;
   esac
   [ -n "$version" ] || die "could not read the version GoReleaser built"
+  refuse_dev_version "$version" "$snapshot"
 
   rm -rf "$stage"
   mkdir -p "$stage/creator"

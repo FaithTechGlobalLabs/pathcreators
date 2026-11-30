@@ -33,8 +33,12 @@ def test_backend_pods_mount_both_secrets_as_files_in_run_secrets(env: str) -> No
         volume = next(v for v in pod["volumes"] if v["name"] == "secrets")
         sources = [s["secret"]["name"] for s in volume["projected"]["sources"] if "secret" in s]
         is_worker = pod["containers"][0]["args"] == ["worker"]
-        # The worker alone also gets the teams-database credentials (E05.S3).
-        assert sources == ["pathcreators-infra", "pathcreators-app"] + (
+        is_migrate = pod["containers"][0]["args"] == ["migrate"]
+        # The worker alone also gets the teams-database credentials (E05.S3). The migration
+        # Job gets no app secret; the others get their required and optional app keys
+        # (F-01, test_chart_secrets.py).
+        app = [] if is_migrate else ["pathcreators-app", "pathcreators-app"]
+        assert sources == ["pathcreators-infra", *app] + (
             ["pathcreators-worker"] if is_worker else []
         )
         # Each key keeps its name, so /run/secrets/<name> matches .secrets/<name> locally.
@@ -42,8 +46,7 @@ def test_backend_pods_mount_both_secrets_as_files_in_run_secrets(env: str) -> No
         # gateway and worker get the app role's database_url and redis_url (E04.S2).
         secrets = [s["secret"] for s in volume["projected"]["sources"] if "secret" in s]
         by_name = {s["name"]: s for s in secrets}
-        assert "items" not in by_name["pathcreators-app"]
-        if pod["containers"][0]["args"] == ["migrate"]:
+        if is_migrate:
             assert "items" not in by_name["pathcreators-infra"]
         else:
             items = by_name["pathcreators-infra"]["items"]

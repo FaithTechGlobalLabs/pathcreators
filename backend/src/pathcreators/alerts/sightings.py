@@ -4,7 +4,8 @@
 builder, team, event and token ids, but no client address at all, so "one token used from
 many places" could not be seen.
 
-**What is recorded now**, per AI gateway request that carries a builder-shaped token:
+**What is recorded now**, per AI or design gateway request (``ROUTES``) that carries a
+builder-shaped token:
 
 * the token, as the same keyed hash the token table already stores (``token_digest``),
   resolved to the token's id when written. A hash that matches no token is dropped and
@@ -62,7 +63,9 @@ from pathcreators.security.device.tokens import looks_like_builder_token, token_
 log = structlog.get_logger(__name__)
 
 SessionFactory = Callable[[], AbstractAsyncContextManager[AsyncSession]]
-ROUTES = frozenset({"/v1/messages", "/v1/messages/count_tokens"})
+ROUTES = frozenset({"/v1/messages", "/v1/messages/count_tokens", "/design/mcp", "/design/mcp/"})
+"""The AI routes and the design gateway's MCP endpoint (F-15): a shared token is as visible on
+inspiration searches as on model calls."""
 HKDF_LABEL = b"pathcreators alerts-network v1"
 IPV4_NETWORK_BITS = 24
 IPV6_NETWORK_BITS = 64
@@ -170,6 +173,9 @@ class SightingRecorder:
         self._per_token: dict[bytes, set[str]] = {}
         self._unknown: OrderedDict[bytes, float] = OrderedDict()
         self._task: asyncio.Task[None] | None = None
+        self._stopped = False
+        """Set by ``stop()``: a request still finishing during shutdown (an MCP stream's
+        last call) must not start a new timer that outlives the app's database."""
         self._lock = asyncio.Lock()
         self.dropped = 0
         self.written = 0
@@ -214,6 +220,8 @@ class SightingRecorder:
         return len(self._pending)
 
     def _ensure_running(self) -> None:
+        if self._stopped:
+            return
         if self._task is None or self._task.done():
             with contextlib.suppress(RuntimeError):  # no running loop: flush() is called by hand
                 self._task = asyncio.get_running_loop().create_task(self._run())
@@ -243,8 +251,17 @@ class SightingRecorder:
             self.written += written
             return written
 
+    def abandon(self) -> None:
+        """Stop the timer without writing (the app ended without a clean shutdown, so its
+        database may already be gone): it must not outlive the app."""
+        self._stopped = True
+        task, self._task = self._task, None
+        if task is not None and not task.done():
+            task.cancel()
+
     async def stop(self) -> None:
         """Stop the timer and write what is left (gateway shutdown)."""
+        self._stopped = True
         task, self._task = self._task, None
         if task is not None and not task.done():
             task.cancel()
@@ -311,7 +328,11 @@ class TokenSightingMiddleware:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "lifespan":
-            await self.app(scope, self._flush_on_shutdown(receive), send)
+            try:
+                await self.app(scope, self._flush_on_shutdown(receive), send)
+            finally:
+                # A lifespan cancelled instead of shut down never sends lifespan.shutdown.
+                self.recorder.abandon()
             return
         if scope["type"] == "http" and scope.get("path") in ROUTES:
             client = scope.get("client")

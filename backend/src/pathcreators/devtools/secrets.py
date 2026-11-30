@@ -64,6 +64,9 @@ class SecretSpec(BaseModel):
     """Deployed environments where the secret is used when present but may be absent (e.g. a
     previous key kept only during a rotation). ``check`` and ``k8s_secrets --strict`` don't
     fail on it there."""
+    pods: list[Literal["api", "gateway", "worker", "migrate"]] = Field(default_factory=list)
+    """The platform pods whose code reads it. The chart mounts the key into these only
+    (F-01); a test checks ``infra/helm/pathcreators/values.yaml`` against it."""
 
     def required_in(self, environment: str) -> bool:
         if environment not in self.environments or environment in self.optional_in:

@@ -370,7 +370,13 @@ class Pool:
                 await response.close()
                 outcome, reason = classify_status(status)
                 attempts.append(Attempt(spec.name, outcome, reason, status))
-                await self.mark_failure(spec.name, f"http {status}", at_least=retry_after or 0)
+                if status == 429 and _is_count_tokens(request):
+                    # count_tokens has its own upstream rate limit, so its 429 says nothing
+                    # about the key's capacity for model calls. Tripping the shared circuit
+                    # would let one builder looping it push every team onto "busy" (F-02).
+                    log.info("gateway.count_tokens_rate_limited", upstream=spec.name)
+                else:
+                    await self.mark_failure(spec.name, f"http {status}", at_least=retry_after or 0)
                 if retry_after:
                     waits.append(retry_after)
                 continue
@@ -397,6 +403,10 @@ class Pool:
             not_found.attempts = attempts
             return not_found
         raise NoUpstreamAvailableError(attempts, retry_after=min(waits) if waits else None)
+
+
+def _is_count_tokens(request: UpstreamRequest) -> bool:
+    return request.path.rstrip("/").endswith("/count_tokens")
 
 
 async def _read_limited(response: UpstreamResponse) -> bytes:

@@ -39,17 +39,24 @@ app.kubernetes.io/component: {{ index . 1 }}
 {{- end -}}
 {{- end }}
 
-{{/* The secrets volume. include "pathcreators.secretsVolume" (list $ true) for the
-migration Job, which gets every key; long-running pods (false) get only a source's
-`podKeys` when it lists them, so the schema owner's database_migrations_url never reaches
-api, gateway or worker. An optional third element adds sources for that pod only (the
-worker's teams-database credentials): (list $ false $extraSources). A fourth element, true,
-adds the pod's ServiceAccount token, CA and namespace at kubernetes.io/serviceaccount/ (the
+{{/* The secrets volume: include "pathcreators.secretsVolume" (list $ <component>), with
+<component> api, gateway, worker or migrate. A source whose `podKeys` is a list gives
+long-running pods only those keys and the migration Job every key, so the schema owner's
+database_migrations_url never reaches api, gateway or worker. A source whose `podKeys` is a
+map gives each component only its own `required` keys (the pod won't start without them)
+and `optional` keys (mounted when present), and nothing to a component it doesn't name
+(F-01). An optional third element adds sources for that pod only (the worker's
+teams-database credentials): (list $ "worker" $extraSources). A fourth element, true, adds
+the pod's ServiceAccount token, CA and namespace at kubernetes.io/serviceaccount/ (the
 worker): the usual token mount would land inside this read-only volume (/var/run is /run)
 and fail, so the token is projected here instead, at the path client libraries read. */}}
 {{- define "pathcreators.secretsVolume" -}}
 {{- $root := index . 0 -}}
-{{- $allKeys := index . 1 -}}
+{{- $component := index . 1 -}}
+{{- if not (has $component (list "api" "gateway" "worker" "migrate")) -}}
+{{- fail (printf "pathcreators.secretsVolume: unknown component %v" $component) -}}
+{{- end -}}
+{{- $allKeys := eq $component "migrate" -}}
 {{- $extra := list -}}
 {{- $token := false -}}
 {{- if gt (len .) 2 }}{{ $extra = index . 2 | default list }}{{ end -}}
@@ -59,6 +66,34 @@ and fail, so the token is projected here instead, at the path client libraries r
     defaultMode: 0440
     sources:
       {{- range $root.Values.secrets.sources }}
+      {{- if kindIs "map" .podKeys }}
+      {{- $keys := index .podKeys $component | default dict }}
+      {{- $required := $keys.required | default list }}
+      {{- $optional := $keys.optional | default list }}
+      {{- range $required }}
+      {{- if has . $optional }}
+      {{- fail (printf "secrets.sources: %s is both required and optional for %s" . $component) }}
+      {{- end }}
+      {{- end }}
+      {{- if $required }}
+      - secret:
+          name: {{ .name }}
+          optional: {{ .optional | default false }}
+          items:
+            {{- range $required }}
+            - { key: {{ . }}, path: {{ . }} }
+            {{- end }}
+      {{- end }}
+      {{- if $optional }}
+      - secret:
+          name: {{ .name }}
+          optional: true
+          items:
+            {{- range $optional }}
+            - { key: {{ . }}, path: {{ . }} }
+            {{- end }}
+      {{- end }}
+      {{- else }}
       - secret:
           name: {{ .name }}
           optional: {{ .optional | default false }}
@@ -68,6 +103,7 @@ and fail, so the token is projected here instead, at the path client libraries r
             - { key: {{ . }}, path: {{ . }} }
             {{- end }}
           {{- end }}
+      {{- end }}
       {{- end }}
       {{- range $extra }}
       - secret:

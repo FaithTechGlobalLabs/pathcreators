@@ -439,8 +439,12 @@ func TestGatewayMustBelongToTheServer(t *testing.T) {
 		server, gateway, want string
 	}{
 		{"https://pathcreators.faithtech.com", "https://gateway.pathcreators.faithtech.com", "https://gateway.pathcreators.faithtech.com"},
-		{"https://pathcreators.faithtech.com", "https://ai.faithtech.com/", "https://ai.faithtech.com"},
 		{"https://faithtech.com", "https://gateway.faithtech.com", "https://gateway.faithtech.com"},
+		// R-01: exactly gateway.<server host>, no other name in the zone.
+		{"https://pathcreators.faithtech.com", "https://ai.faithtech.com/", ""},
+		{"https://pathcreators.faithtech.com", "https://gateway.faithtech.com", ""},
+		{"https://pathcreators.faithtech.com", "https://relay.ev1.apps.pathcreators.faithtech.com", ""},
+		{"https://pathcreators.faithtech.com", "https://x.gateway.pathcreators.faithtech.com", ""},
 		{"http://127.0.0.1:58173", "http://127.0.0.1:59210", "http://127.0.0.1:59210"},
 		{"https://pathcreators.faithtech.com", "https://gateway.evil.example", ""},
 		{"https://faithtech.com", "https://evil.com", ""},                          // parent would be "com"
@@ -502,6 +506,14 @@ func TestGatewayFromTheServerAndTheLocalOverride(t *testing.T) {
 	if got, err := findGateway(ctx, m); err != nil || got.url != "https://gw.dev.example.org" || !got.override {
 		t.Fatalf("override = %+v, %v", got, err)
 	}
+	// R-03: a release build checks a saved override again before using it.
+	savedDev, savedDefault := config.DevBuild, config.DefaultServer
+	config.DevBuild = func() bool { return false }
+	config.DefaultServer = "https://pathcreators.faithtech.com"
+	if _, err := findGateway(ctx, m); err == nil || !strings.Contains(err.Error(), "creator config gateway --clear") {
+		t.Fatalf("a saved relay was used by a release build: %v", err)
+	}
+	config.DevBuild, config.DefaultServer = savedDev, savedDefault
 	if _, err := SetGatewayOverride(m.creatorDir, ""); err != nil {
 		t.Fatal(err)
 	}

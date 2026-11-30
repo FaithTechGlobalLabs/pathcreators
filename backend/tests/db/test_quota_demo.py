@@ -64,6 +64,7 @@ EXPECTED_BUDGET_MICROS = ai_budget_micros(
         SimpleNamespace(
             window_opens_at=_WINDOW,
             window_closes_at=_WINDOW + timedelta(hours=5),
+            ends_at=_WINDOW + timedelta(hours=6),  # the event ends an hour after AI access
             quota_design_requests=200,
             spend_cap_usd=50,
         ),
@@ -71,7 +72,8 @@ EXPECTED_BUDGET_MICROS = ai_budget_micros(
     ),
 )
 """E13.S3: the spend cap (50 USD) minus a team's fixed costs from set-up to teardown, for the
-demo's 5-hour window (the team is approved after set-up starts, so only the window matters)."""
+demo's 5-hour window in an event that ends an hour later (the team is approved after set-up
+starts, so only the window and the end matter)."""
 EXPECTED_BUDGET_TEXT = (
     f"${round(EXPECTED_BUDGET_MICROS / 1e6, 4):.2f}"  # as `creator status` shows it
 )

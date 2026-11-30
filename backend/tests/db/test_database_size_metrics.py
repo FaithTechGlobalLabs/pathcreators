@@ -21,7 +21,11 @@ from pathcreators.integrations.teams_database import TeamsDatabaseAdmin, TeamsDa
 from pathcreators.orchestrator.framework import service
 from pathcreators.orchestrator.framework.engine import Orchestrator
 from pathcreators.orchestrator.framework.settings import OrchestratorSettings
-from pathcreators.orchestrator.reconcilers.database import DatabaseReconciler
+from pathcreators.orchestrator.reconcilers.database import (
+    NEAR_SIZE_JOB,
+    SIZE_JOB,
+    DatabaseReconciler,
+)
 from pathcreators.orchestrator.state.models import TeamEnvironment, TeamEnvironmentPart
 from tests.db._auth_support import truncate
 from tests.db._orchestrator_support import Clock, RecordingRunner, Scripted, seed_team
@@ -129,6 +133,25 @@ async def test_the_size_job_reports_each_database_against_its_limit(
         assert 0.4 < (ratio(event, team_ids["Lumen"]) or 0) < 0.8
         assert 0.8 <= (ratio(event, team_ids["Orbit"]) or 0) < 1
         assert (ratio(event, team_ids["Nova"]) or 0) >= 1
+
+        # R-04: databases near or over their limit are also checked on a much shorter timer.
+        jobs = {job.name: job.every for job in reconciler.periodic}
+        assert jobs == {SIZE_JOB: 60.0, NEAR_SIZE_JOB: 15.0}
+        checked = {name: rows[teams[name]].database_size_checked_at for name in teams}
+        orch.clock.advance(15)  # type: ignore[attr-defined]
+        await reconciler.check_near_sizes(orch)
+        async with database.session() as s:
+            again = {
+                env.team_id: env.database_size_checked_at
+                for env in (
+                    await s.scalars(
+                        select(TeamEnvironment).execution_options(populate_existing=True)
+                    )
+                ).all()
+            }
+        assert again[teams["Lumen"]] == checked["Lumen"]  # half full: the full sweep only
+        assert again[teams["Orbit"]] != checked["Orbit"]
+        assert again[teams["Nova"]] != checked["Nova"]
 
         # A team whose database is gone loses its series on the next sweep; the rest stay.
         async with database.session() as s:

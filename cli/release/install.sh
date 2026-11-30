@@ -25,8 +25,9 @@ PC_VERSION='@@CREATOR_VERSION@@'
 # Everything is inside main, so a half-downloaded script runs nothing.
 main() {
   set -eu
-  server=${PATHCREATORS_URL:-$PC_DEFAULT_URL}
-  server=${server%/}
+  # Always the server that made this installer: PATHCREATORS_URL is ignored, so a copied
+  # command line can't point Creator at another server (R-03). Creator refuses one anyway.
+  server=${PC_DEFAULT_URL%/}
   install_dir=${CREATOR_INSTALL_DIR:-${HOME:?HOME is not set}/.local/bin}
   base="$server/api/creator/download"
 

@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from pathcreators.alerts.models import AlertKind
+from pathcreators.alerts.models import AI_OUTAGE_SUBJECT, AlertKind
 
 LIMIT_WORDS = {
     "budget": "its AI budget",
@@ -93,6 +93,28 @@ def describe(kind: str, subject: str, details: dict[str, Any], names: AlertNames
                 f"The {subject} connection is at {details.get('percent', 80)}% of its {limit}.",
                 "Builders may soon see slow or refused requests. Add capacity or ask teams to "
                 "slow down.",
+            )
+        case AlertKind.DATABASE_NEAR_LIMIT:
+            return AlertText(
+                f"{team}'s database is at {details.get('percent', 90)}% of its size limit",
+                f"It uses {details.get('used_mb', 0)} MB of {details.get('limit_mb', 0)} MB. At "
+                "100% it turns read-only, and the team's app can't save anything.",
+                "Ask the team to delete what it doesn't need, or raise its database limit.",
+            )
+        case AlertKind.TEAMS_DISK_HIGH:
+            return AlertText(
+                "The teams' database server is running out of disk",
+                f"Team databases use {details.get('used_mb', 0)} MB of the server's "
+                f"{details.get('disk_mb', 0)} MB ({details.get('percent', 80)}%). When it is "
+                "full, every team's database stops.",
+                "Add disk to the teams database server, or ask the biggest teams to clean up.",
+            )
+        case AlertKind.UPSTREAM_UNHEALTHY if subject == AI_OUTAGE_SUBJECT:
+            return AlertText(
+                "AI is down for every team",
+                f"All {details.get('upstreams', 0)} AI provider connections are failing, so "
+                "builders' Claude Code requests fail or come back busy.",
+                "Tell builders the platform team is on it. You don't need to change anything.",
             )
         case AlertKind.UPSTREAM_UNHEALTHY:
             return AlertText(

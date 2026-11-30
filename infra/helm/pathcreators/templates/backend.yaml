@@ -116,7 +116,7 @@ spec:
             {{- toYaml . | nindent 12 }}
             {{- end }}
       volumes:
-        {{- include "pathcreators.secretsVolume" (list $ false (ternary $c.secretSources (list) (eq $name "worker")) (and (eq $name "worker") $c.serviceAccount.automountToken)) | nindent 8 }}
+        {{- include "pathcreators.secretsVolume" (list $ $name (ternary $c.secretSources (list) (eq $name "worker")) (and (eq $name "worker") $c.serviceAccount.automountToken)) | nindent 8 }}
         {{- with $c.extraVolumes }}
         {{- toYaml . | nindent 8 }}
         {{- end }}

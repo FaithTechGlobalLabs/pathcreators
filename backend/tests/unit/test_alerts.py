@@ -15,16 +15,20 @@ from fastapi import FastAPI
 from pathcreators.alerts.delivery import Composed, slack_escape
 from pathcreators.alerts.evaluate import RedisHealthReader
 from pathcreators.alerts.messages import AlertNames, describe
-from pathcreators.alerts.models import AlertKind, SuppressedReason
+from pathcreators.alerts.models import AI_OUTAGE_SUBJECT, AlertKind, SuppressedReason
 from pathcreators.alerts.rules import (
+    PLATFORM_KINDS,
     URGENCY,
     EventTraffic,
     TokenFacts,
     UpstreamFacts,
     count_networks,
     gateway_condition,
+    is_total_outage,
+    outage_condition,
     suppression,
     team_conditions,
+    teams_disk_condition,
     token_conditions,
     upstream_conditions,
 )
@@ -49,15 +53,18 @@ from pathcreators.alerts.webhook_net import (
 from pathcreators.console_overview.attention import Attention
 from pathcreators.console_overview.schemas import (
     OverviewAIUsageOut,
+    OverviewDatabaseOut,
     OverviewPartOut,
     OverviewProvisioningOut,
     TeamOverviewOut,
 )
 from pathcreators.orchestrator.state.machine import EnvState, PartState
+from pathcreators.orchestrator.state.models import DatabaseSizeState
 from pathcreators.security.device.tokens import new_builder_token, token_digest
 from pathcreators.settings import Environment, get_settings
 
 SETTINGS = AlertSettings()
+NAMES = AlertNames("Build Night", "Lamplight")
 NOW = datetime(2026, 11, 29, 12, 0, tzinfo=UTC)
 PEPPER = b"p" * 32
 
@@ -78,8 +85,10 @@ def team(
     ai: OverviewAIUsageOut | None = None,
     design: OverviewAIUsageOut | None = None,
     parts: list[OverviewPartOut] | None = None,
+    database: OverviewDatabaseOut | None = None,
 ) -> TeamOverviewOut:
     fields: dict[str, Any] = {
+        "database": database,
         "team_id": uuid.uuid4(),
         "team_name": "Lamplight",
         "attention": attention or [],
@@ -124,6 +133,29 @@ def test_quota_80_is_the_overviews_budget_high_and_100_is_reached() -> None:
     assert team_conditions(team([], usage("ok", 79))) == []
 
 
+def test_a_database_at_90_percent_of_its_limit_alerts_before_it_turns_read_only() -> None:
+    """R-04: the managers hear at 90 %, before the lock at 100 %."""
+    state = DatabaseSizeState.NEAR_LIMIT
+    under = team(database=OverviewDatabaseOut(state=state, bytes=89 * 1024 * 1024, limit_mb=100))
+    assert team_conditions(under, SETTINGS) == []
+    over = team(database=OverviewDatabaseOut(state=state, bytes=91 * 1024 * 1024, limit_mb=100))
+    [c] = team_conditions(over, SETTINGS)
+    assert (c.kind, c.subject) == (AlertKind.DATABASE_NEAR_LIMIT, f"{over.team_id}:database")
+    assert c.details == {"percent": 91, "used_mb": 91, "limit_mb": 100}
+    assert "91% of its size limit" in describe(c.kind, c.subject, c.details, NAMES).headline
+
+
+def test_the_teams_server_disk_alert_is_a_platform_alert_and_off_until_configured() -> None:
+    gb = 1024 * 1024 * 1024
+    assert teams_disk_condition(900 * gb, None, SETTINGS) is None
+    assert teams_disk_condition(79 * gb, 100 * 1024, SETTINGS) is None
+    c = teams_disk_condition(81 * gb, 100 * 1024, SETTINGS)
+    assert c is not None
+    assert (c.kind, c.subject, c.team_id) == (AlertKind.TEAMS_DISK_HIGH, "teams-db", None)
+    assert c.details["percent"] == 81
+    assert AlertKind.TEAMS_DISK_HIGH in PLATFORM_KINDS
+
+
 def test_design_usage_alerts_on_its_own_subject() -> None:
     t = team(design=usage("near_limit", 90, "requests"))
     [c] = team_conditions(t)
@@ -155,6 +187,27 @@ def test_upstream_unhealthy_after_failures_in_a_row() -> None:
     assert upstream_conditions(UpstreamFacts("a-1", {}, failures=2), SETTINGS) == []
     [c] = upstream_conditions(UpstreamFacts("a-1", {}, failures=3, last_error="http 529"), SETTINGS)
     assert (c.kind, c.details["failures"]) == (AlertKind.UPSTREAM_UNHEALTHY, 3)
+
+
+def test_the_total_outage_alert_needs_every_upstream_down() -> None:
+    """Batch-1 review: one upstream failing while another serves is not an outage for the
+    events (its own upstream_unhealthy goes to the platform team); all of them is."""
+    down, up = UpstreamFacts("a-1", {}, failures=3), UpstreamFacts("a-2", {}, failures=0)
+    assert outage_condition([down, up], SETTINGS) is None
+    assert outage_condition([], SETTINGS) is None  # nothing configured: not an outage
+    c = outage_condition([down, UpstreamFacts("a-2", {}, failures=7)], SETTINGS)
+    assert c is not None
+    assert (c.kind, c.subject, c.team_id, c.details) == (
+        AlertKind.UPSTREAM_UNHEALTHY,
+        AI_OUTAGE_SUBJECT,
+        None,
+        {"upstreams": 2},
+    )
+    assert is_total_outage(c.kind.value, c.subject)
+    assert not is_total_outage(AlertKind.UPSTREAM_UNHEALTHY.value, "a-1")
+    text = describe(c.kind, c.subject, c.details, NAMES)
+    assert text.headline == "AI is down for every team"
+    assert "All 2 AI provider connections" in text.detail
 
 
 def test_gateway_errors_need_volume_and_a_share() -> None:
@@ -334,7 +387,7 @@ async def test_the_middleware_records_ai_routes_only_and_passes_requests_through
     async def ignore(message: Any) -> None:
         return None
 
-    for path in ("/v1/messages", "/healthz"):
+    for path in ("/v1/messages", "/healthz", "/design/mcp", "/design/status"):
         scope = {
             "type": "http",
             "path": path,
@@ -342,7 +395,31 @@ async def test_the_middleware_records_ai_routes_only_and_passes_requests_through
             "client": ("203.0.113.5", 4000),
         }
         await middleware(scope, nothing, ignore)
-    assert seen == ["203.0.113.5", "app", "app"]
+    # F-15: the design gateway's MCP endpoint is watched too.
+    assert seen == ["203.0.113.5", "app", "app", "203.0.113.5", "app", "app"]
+
+
+async def test_a_lifespan_ended_without_shutdown_leaves_no_timer_behind() -> None:
+    """A cancelled lifespan never sends lifespan.shutdown; the recorder's timer must not
+    outlive the app (it would write through a database that is gone)."""
+    recorder = SightingRecorder(PEPPER, lambda: None, flush_seconds=60)
+    recorder.note(new_builder_token(), "203.0.113.1")
+    assert recorder._task is not None
+
+    async def app(scope: Any, receive: Any, send: Any) -> None:
+        raise asyncio.CancelledError
+
+    async def receive() -> Any:
+        return {"type": "lifespan.startup"}
+
+    async def send(message: Any) -> None:
+        return None
+
+    with pytest.raises(asyncio.CancelledError):
+        await TokenSightingMiddleware(app, recorder)({"type": "lifespan"}, receive, send)
+    assert recorder._task is None
+    recorder.note(new_builder_token(), "203.0.113.2")
+    assert recorder._task is None  # requests still finishing don't restart it
 
 
 async def test_the_middleware_flushes_on_shutdown() -> None:

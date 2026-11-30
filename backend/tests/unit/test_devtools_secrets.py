@@ -59,7 +59,7 @@ def test_magic_link_secret_is_generated_locally(manifest: tool.Manifest, tmp_pat
 
 def test_repo_manifest_holds_no_values() -> None:
     raw = yaml.safe_load(MANIFEST_PATH.read_text())
-    allowed = {"name", "purpose", "environments", "owner", "local", "optional_in"}
+    allowed = {"name", "purpose", "environments", "owner", "local", "optional_in", "pods"}
     for entry in raw["secrets"]:
         assert set(entry) <= allowed, entry["name"]
 

@@ -33,7 +33,16 @@ class TeamsDatabaseSettings(ModuleSettings):
 
     teams_database_size_limit_mb: int = 1024
     """Default per-team size limit (DATA-03); a team's own limit overrides it."""
-    teams_database_size_check_interval_seconds: float = 300.0
+    teams_database_temp_file_limit: str = "1GB"
+    """Temporary files one team session may use (``temp_file_limit`` on the role). A
+    non-superuser admin needs ``GRANT SET ON PARAMETER temp_file_limit`` for it; otherwise set
+    it for the whole server (go-live)."""
+    teams_database_server_disk_mb: int | None = Field(default=None, ge=1)
+    """The teams server's disk, for the "teams database disk" alert (off when unset)."""
+    teams_database_size_check_interval_seconds: float = 60.0
+    """How often every team database is measured (R-04: 300 s let a team outrun the limit)."""
+    teams_database_size_check_near_interval_seconds: float = 15.0
+    """How often databases at 80 % or more (or read-only, or stopped) are measured."""
     teams_database_cleanup_minutes: int = 30
     teams_database_compact_timeout: str = "10min"
     """``VACUUM FULL`` is stopped after this (it runs in the worker, never in a request)."""

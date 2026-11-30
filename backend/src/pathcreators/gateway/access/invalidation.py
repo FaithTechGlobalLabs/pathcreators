@@ -11,7 +11,12 @@ on every replica. So:
    channel ``pc:gw:access:invalidate``.
 3. Each gateway replica runs an ``AccessCacheListener``: it is subscribed to that channel and
    drops the matching cache entries (an event's window; a team's status and its builders; one
-   builder) the moment a message arrives.
+   builder; one builder token) the moment a message arrives.
+
+Single-token revocations (``creator logout``, an organiser signing a builder out, the revoke
+CLI, a token replaced at the per-builder limit) aren't outbox events: the code that revokes
+notes the token ids on its session and announces them once committed (``revocations.py``),
+as ``token`` invalidations.
 
 Pub/sub delivers only to connected subscribers, so the listener drops **every** cached answer
 whenever it (re)subscribes: a message missed while disconnected can't leave a stale answer.
@@ -23,6 +28,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import inspect
 import json
 import uuid
 from collections.abc import Callable, Iterable
@@ -38,18 +44,20 @@ log = structlog.get_logger(__name__)
 
 CHANNEL = "pc:gw:access:invalidate"
 
-Scope = Literal["all", "event", "team", "builder"]
+Scope = Literal["all", "event", "team", "builder", "token"]
 
 
 @dataclass(frozen=True)
 class Invalidation:
     """What changed. ``event``: an event's window; ``team``: a team's status, suspension or
-    membership (and so its builders); ``builder``: one builder on one team; ``all``: anything."""
+    membership (and so its builders); ``builder``: one builder on one team; ``token``: one
+    builder token was revoked; ``all``: anything."""
 
     scope: Scope
     event_id: uuid.UUID | None = None
     team_id: uuid.UUID | None = None
     user_id: uuid.UUID | None = None
+    token_id: uuid.UUID | None = None
 
     def encode(self) -> str:
         return json.dumps(
@@ -58,6 +66,7 @@ class Invalidation:
                 "event_id": _str(self.event_id),
                 "team_id": _str(self.team_id),
                 "user_id": _str(self.user_id),
+                "token_id": _str(self.token_id),
             }
         )
 
@@ -67,17 +76,23 @@ class Invalidation:
         try:
             data = json.loads(raw)
             scope = data["scope"]
-            if scope not in ("all", "event", "team", "builder"):
+            if scope not in ("all", "event", "team", "builder", "token"):
                 raise ValueError(scope)
             found = cls(
                 scope=scope,
                 event_id=_uuid(data.get("event_id")),
                 team_id=_uuid(data.get("team_id")),
                 user_id=_uuid(data.get("user_id")),
+                token_id=_uuid(data.get("token_id")),
             )
         except (ValueError, TypeError, KeyError):
             return EVERYTHING
-        needs = {"event": found.event_id, "team": found.team_id, "builder": found.team_id}
+        needs = {
+            "event": found.event_id,
+            "team": found.team_id,
+            "builder": found.team_id,
+            "token": found.token_id,
+        }
         if scope != "all" and needs[scope] is None:
             return EVERYTHING
         if scope == "builder" and found.user_id is None:
@@ -115,6 +130,28 @@ class _ForgetAll:
             self._forget()
 
 
+class _ForgetsTokens:
+    """Adds the ``token`` scope to a token cache whose ``forget`` takes ``token_id`` (E06.S1's
+    verifier): a revoked token is dropped at once; everything else goes to the cache."""
+
+    def __init__(self, target: Any, inner: ForgetsAccess) -> None:
+        self._target = target
+        self._inner = inner
+
+    def forget_access(self, change: Invalidation) -> None:
+        if change.scope == "token":
+            self._target.forget(token_id=change.token_id)
+        else:
+            self._inner.forget_access(change)
+
+
+def _takes_token_id(forget: Callable[..., Any]) -> bool:
+    try:
+        return "token_id" in inspect.signature(forget).parameters
+    except (TypeError, ValueError):
+        return False
+
+
 def caches_of(pipeline: Any) -> list[ForgetsAccess]:
     """The caches behind an ``AccessPipeline``'s steps (token verifier, closed tokens,
     directories, window source), each able to ``forget_access``, each once."""
@@ -126,10 +163,17 @@ def caches_of(pipeline: Any) -> list[ForgetsAccess]:
             if target is None or id(target) in seen:
                 continue
             seen.add(id(target))
+            cache: ForgetsAccess | None = None
+            forget = getattr(target, "forget", None)
             if isinstance(target, ForgetsAccess):
-                found.append(target)
-            elif callable(getattr(target, "forget", None)):
-                found.append(_ForgetAll(target.forget))
+                cache = target
+            elif callable(forget):
+                cache = _ForgetAll(forget)
+            if cache is None:
+                continue
+            if callable(forget) and _takes_token_id(forget):
+                cache = _ForgetsTokens(target, cache)
+            found.append(cache)
     return found
 
 

@@ -200,17 +200,21 @@ def _hours(delta: timedelta) -> float:
 
 def lifetime(event: EventLike, *, provisioned_at: datetime | None = None) -> Lifetime:
     """From set-up to teardown. Set-up is ``spend_provisioning_lead_hours`` before AI access
-    opens, or ``provisioned_at`` (the team's approval) if that was earlier."""
+    opens, or ``provisioned_at`` (the team's approval) if that was earlier. Teardown is the
+    keep period after the event ended: its ``ends_at``, or the AI window's close if that is
+    later, the same start E13.S2's close timers count from
+    (``orchestrator.framework.close.period_start``)."""
     lead = get_settings(SpendSettings).spend_provisioning_lead_hours
     keep = get_settings(ClosePolicySettings)
     start = event.window_opens_at - timedelta(hours=lead)
     if provisioned_at is not None and provisioned_at < start:
         start = provisioned_at
-    close = event.window_closes_at
+    ends_at: datetime | None = getattr(event, "ends_at", None)
+    close = max(event.window_closes_at, ends_at or event.window_closes_at)
     return Lifetime(
         hosting_hours=_hours(close + timedelta(days=keep.close_policy_app_keep_days) - start),
         database_hours=_hours(close + timedelta(days=keep.close_policy_database_keep_days) - start),
-        ai_window_hours=_hours(close - event.window_opens_at),
+        ai_window_hours=_hours(event.window_closes_at - event.window_opens_at),
     )
 
 

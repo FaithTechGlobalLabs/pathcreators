@@ -58,6 +58,12 @@ LIMIT_MESSAGES = {
     "of a configuration problem. AI still works. Tell an organiser.",
 }
 
+QUERY_TOO_SHORT = (
+    "PathCreators: that design search is empty or too short. Describe what to look for in a "
+    "few words, like 'checkout' or 'donation receipt'. It didn't count against your team's "
+    "quota."
+)
+
 UPSTREAM_MESSAGES = {
     "not_configured": "PathCreators: design inspiration isn't set up for this event yet (the "
     "gateway has no Mobbin account). Tell an organiser.",

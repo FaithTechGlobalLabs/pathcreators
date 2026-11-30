@@ -51,7 +51,9 @@
           "upstream_unhealthy",
           "gateway_errors",
           "token_many_networks",
-          "token_burst"
+          "token_burst",
+          "database_near_limit",
+          "teams_disk_high"
         ],
         "title": "AlertKind",
         "type": "string"

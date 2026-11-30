@@ -26,6 +26,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/faithtech/pathcreators/cli/internal/version"
 )
 
 // DefaultServer is the PathCreators address built into this binary. Release
@@ -118,21 +120,128 @@ func isLoopback(host string) bool {
 	return host == "127.0.0.1" || host == "localhost" || host == "::1"
 }
 
+// IsLocal reports whether address (a server or gateway address) is on this computer.
+func IsLocal(address string) bool {
+	u, err := url.Parse(strings.TrimSpace(address))
+	return err == nil && isLoopback(strings.ToLower(u.Hostname()))
+}
+
+// IsDefaultServer reports whether server is the address built into this binary.
+func IsDefaultServer(server string) bool {
+	want, err := NormaliseServer(DefaultServer)
+	if err != nil {
+		return false
+	}
+	got, err := NormaliseServer(server)
+	return err == nil && strings.EqualFold(got, want)
+}
+
+// AllowedServers lists more PathCreators addresses a release build accepts besides
+// DefaultServer, comma-separated (a staging build sets it with -ldflags
+// "-X .../internal/config.AllowedServers=https://staging…"). Empty in production builds.
+var AllowedServers = ""
+
+// DevBuild says whether this binary is a development build (version "dev" or "…-dev"):
+// only a development build may use a server or gateway that isn't built in. Tests replace it.
+var DevBuild = func() bool {
+	v := version.Version
+	return v == "dev" || strings.HasSuffix(v, "-dev")
+}
+
+// builtInServers is DefaultServer plus AllowedServers, normalised.
+func builtInServers() []string {
+	var out []string
+	for _, raw := range append([]string{DefaultServer}, strings.Split(AllowedServers, ",")...) {
+		if strings.TrimSpace(raw) == "" {
+			continue
+		}
+		if s, err := NormaliseServer(raw); err == nil {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// CheckServer refuses, in a release build, a PathCreators address that is neither built in
+// nor on this computer (R-03, F-05): whichever server Creator uses becomes Claude Code's AI
+// gateway and picks the repository setup opens, so a message saying "run creator config
+// server https://…" (or setting PATHCREATORS_URL) must not be able to switch it. A
+// development build accepts any address NormaliseServer accepts.
+func CheckServer(raw string) (string, error) {
+	server, err := NormaliseServer(raw)
+	if err != nil {
+		return "", err
+	}
+	if DevBuild() || IsLocal(server) {
+		return server, nil
+	}
+	for _, known := range builtInServers() {
+		if strings.EqualFold(server, known) {
+			return server, nil
+		}
+	}
+	return "", fmt.Errorf("%s isn't the PathCreators address this Creator was built for (%s), so Creator won't use it. If someone asked you to use it, don't: ask an organiser", server, DefaultServer)
+}
+
+// GatewayHostFor is the only AI gateway host a server hands out: gateway.<server host>.
+func GatewayHostFor(server string) string {
+	u, err := url.Parse(server)
+	if err != nil {
+		return ""
+	}
+	return "gateway." + strings.ToLower(u.Hostname())
+}
+
+// CheckGateway refuses, in a release build, an AI gateway address that isn't exactly a
+// built-in server's gateway (https://gateway.<server host>) (R-01, F-04). No suffix matching:
+// team apps live under <team>.<event>.apps.<server host>, and other hosts under the parent
+// domain aren't PathCreators'. A development build also accepts this computer and, with a
+// warning from the caller, anything else.
+func CheckGateway(raw string) (string, error) {
+	gateway, err := NormaliseServer(raw)
+	if err != nil {
+		return "", err
+	}
+	if DevBuild() {
+		return gateway, nil
+	}
+	g, _ := url.Parse(gateway)
+	host := strings.ToLower(g.Hostname())
+	for _, server := range builtInServers() {
+		s, _ := url.Parse(server)
+		if strings.HasSuffix(host, ".apps."+strings.ToLower(s.Hostname())) {
+			return "", fmt.Errorf("%s is a team's app, not the PathCreators AI gateway, so Creator won't send your sign-in there. If someone asked you to use it, don't: ask an organiser", gateway)
+		}
+	}
+	for _, server := range builtInServers() {
+		if IsLocal(server) {
+			continue
+		}
+		if g.Scheme == "https" && host == GatewayHostFor(server) {
+			return gateway, nil
+		}
+	}
+	return "", fmt.Errorf("%s isn't the PathCreators AI gateway (%s), so Creator won't send your sign-in there. If someone asked you to use it, don't: ask an organiser", gateway, "https://"+GatewayHostFor(DefaultServer))
+}
+
 // Server picks the server address (see the package comment). flag is the
 // --server value ("" if not given).
+//
+// Every source (the flag, PATHCREATORS_URL, config.json) goes through CheckServer, so a
+// release build only ever talks to a built-in server or one on this computer.
 func Server(flag, dir string) (string, error) {
 	if flag != "" {
-		return NormaliseServer(flag)
+		return CheckServer(flag)
 	}
 	if env := os.Getenv(EnvServer); env != "" {
-		return NormaliseServer(env)
+		return CheckServer(env)
 	}
 	s, err := Load(dir)
 	if err != nil {
 		return "", err
 	}
 	if s.Server != "" {
-		return NormaliseServer(s.Server)
+		return CheckServer(s.Server)
 	}
 	return NormaliseServer(DefaultServer)
 }

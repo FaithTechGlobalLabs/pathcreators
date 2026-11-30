@@ -159,13 +159,41 @@ async def reservations_hold_back_the_last_of_the_budget(make: StoreFactory) -> N
 async def count_tokens_checks_without_counting(make: StoreFactory) -> None:
     store = make(Clock())
     team = await fresh(store)
-    for _ in range(LIMITS.burst + 3):
+    for _ in range(LIMITS.burst):
         a = await store.admit(team, LIMITS, consume=False)
         assert a.ok
         assert a.lease is None
     assert (await store.usage(team)) == Usage(0, 0, 0, 0, 0)
     spent = await fresh(store, Usage(used_micros=LIMITS.budget_micros))
     assert (await store.admit(spent, LIMITS, consume=False)).verdict is Verdict.BUDGET
+
+
+async def count_tokens_has_its_own_bucket_per_team(make: StoreFactory) -> None:
+    """F-02: count_tokens reaches the shared upstream pool, so a loop of it is rate limited
+    per team, in a bucket of its own: it neither spends nor is spent by model calls."""
+    clock = Clock()
+    store = make(clock)
+    team, other = await fresh(store), await fresh(store)
+    for _ in range(LIMITS.burst):
+        assert (await store.admit(team, LIMITS, consume=False)).ok
+    limited = await store.admit(team, LIMITS, consume=False)
+    assert limited.verdict is Verdict.RATE
+    assert limited.retry_after == 1
+    assert limited.lease is None
+    # Model calls still have their whole burst, and another team is untouched.
+    for _ in range(LIMITS.burst):
+        a = await store.admit(team, LIMITS)
+        assert a.ok
+        await store.settle(team, a.lease, cost_micros=1, tokens=1)
+    assert (await store.admit(other, LIMITS, consume=False)).ok
+    # Model calls used up don't block count_tokens once its own bucket refills.
+    assert (await store.admit(team, LIMITS)).verdict is Verdict.RATE
+    clock.now += 1.0
+    assert (await store.admit(team, LIMITS, consume=False)).ok
+    assert (await store.admit(team, LIMITS, consume=False)).verdict is Verdict.RATE
+    live = await store.usage(team)
+    assert live is not None
+    assert live.used_requests == LIMITS.burst
 
 
 async def settling_without_a_lease_still_counts_the_cost(make: StoreFactory) -> None:
@@ -241,6 +269,7 @@ SCENARIOS: list[Callable[[StoreFactory], Awaitable[None]]] = [
     token_and_request_limits_apply,
     reservations_hold_back_the_last_of_the_budget,
     count_tokens_checks_without_counting,
+    count_tokens_has_its_own_bucket_per_team,
     settling_without_a_lease_still_counts_the_cost,
     top_up_sets_the_reservation_to_the_model_estimate,
     top_up_never_goes_below_the_team_average,

@@ -72,9 +72,9 @@ class Upstreams:
         return sum(self.calls.values())
 
 
-def request(stream: bool = False) -> UpstreamRequest:
+def request(stream: bool = False, path: str = "/v1/messages") -> UpstreamRequest:
     raw = json.dumps(msg_body("hi", stream=stream)).encode()
-    return UpstreamRequest("/v1/messages", raw, json.loads(raw), {})
+    return UpstreamRequest(path, raw, json.loads(raw), {})
 
 
 def ok(request: httpx.Request) -> httpx.Response:
@@ -148,6 +148,29 @@ async def test_429_retry_after_is_honoured_and_passed_on() -> None:
     assert caught.value.retry_after == 120
     state = (await up.health.states(["up-0"]))["up-0"]
     assert state.open_until == up.now[0] + 120  # longer than the 30 s cooldown
+
+
+async def test_a_count_tokens_429_never_trips_the_shared_circuit() -> None:
+    """F-02: count_tokens has its own upstream rate limit. Its 429s must not open the key's
+    circuit, which would put every team's model calls on "capacity busy"."""
+    rate_limited = failing(429, **{"retry-after": "30"})
+    up = Upstreams(1, lambda r: rate_limited(r) if r.url.path.endswith("/count_tokens") else ok(r))
+    pool = up.pool()
+    for _ in range(5):
+        with pytest.raises(NoUpstreamAvailableError) as caught:
+            await pool.dispatch(request(path="/v1/messages/count_tokens"))
+        assert caught.value.retry_after == 30
+    state = (await up.health.states(["up-0"]))["up-0"]
+    assert state.failures == 0
+    assert not state.is_open(up.now[0])
+    result = await pool.dispatch(request())  # model calls still reach the key
+    assert result.response.status == 200
+    assert up.total == 6
+    # A model call's 429 still trips it.
+    up2 = Upstreams(1, rate_limited)
+    with pytest.raises(NoUpstreamAvailableError):
+        await up2.pool().dispatch(request())
+    assert (await up2.health.states(["up-0"]))["up-0"].is_open(up2.now[0])
 
 
 @pytest.mark.parametrize(

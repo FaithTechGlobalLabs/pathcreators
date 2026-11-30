@@ -70,15 +70,24 @@ class AlertKind(StrEnum):
     UPSTREAM_NEAR_LIMIT = "upstream_near_limit"
     """An upstream used 80 % of its per-minute limits. Subject: upstream name."""
     UPSTREAM_UNHEALTHY = "upstream_unhealthy"
-    """An upstream failed several times in a row (circuit breaker). Subject: upstream name."""
+    """An upstream failed several times in a row (circuit breaker). Subject: upstream name, or
+    ``AI_OUTAGE_SUBJECT`` when every upstream has (a total AI outage)."""
     GATEWAY_ERRORS = "gateway_errors"
     """Many of an event's AI requests failed in a short window. Subject: ``gateway``."""
     TOKEN_MANY_NETWORKS = "token_many_networks"  # noqa: S105 - an alert kind
     """One builder token used from several networks in a short window. Subject: token id."""
     TOKEN_BURST = "token_burst"  # noqa: S105 - an alert kind
     """One builder token sent a burst of requests. Subject: token id."""
+    DATABASE_NEAR_LIMIT = "database_near_limit"
+    """A team's database passed 90 % of its size limit (R-04). Subject: ``<team>:database``."""
+    TEAMS_DISK_HIGH = "teams_disk_high"
+    """The shared teams database server's disk is filling up (R-04). Subject: ``teams-db``."""
 
 
+AI_OUTAGE_SUBJECT = "*"
+"""The subject of the total-outage alert: ``upstream_unhealthy`` for every upstream at once
+(``rules.outage_condition``). No upstream can be called ``*`` (``domain/upstreams/spec.py``
+names are lower-case ids)."""
 TOKEN_KINDS = frozenset({AlertKind.TOKEN_MANY_NETWORKS, AlertKind.TOKEN_BURST})
 _KINDS_SQL = ", ".join(f"'{k.value}'" for k in AlertKind)
 

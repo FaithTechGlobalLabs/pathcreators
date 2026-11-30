@@ -17,7 +17,7 @@ func init() { register(newLoginCmd) }
 
 func newLoginCmd() *cobra.Command {
 	var server string
-	var noBrowser bool
+	var noBrowser, yes bool
 	cmd := &cobra.Command{
 		Use:   "login",
 		Short: "Connect this computer to your PathCreators team",
@@ -28,15 +28,62 @@ where you are signed in to PathCreators, check that the code matches, and
 approve. You never type a password here.
 
 Only builders on an approved team can connect. Your sign-in is saved in your
-computer's keychain and lasts until your event's build window closes.`,
+computer's keychain and lasts until your event's build window closes.
+
+--server connects to another PathCreators address. Creator shows it and asks
+first (or needs --yes when there is no terminal to ask on), because that server
+receives every Claude Code request from this computer.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if server != "" {
+				if err := confirmServer(cmd.InOrStdin(), cmd.OutOrStdout(), cmd.ErrOrStderr(), server, yes); err != nil {
+					return err
+				}
+			}
 			return runLogin(cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr(), server, noBrowser)
 		},
 	}
 	cmd.Flags().StringVar(&server, "server", "", "the PathCreators address, if not the usual one (it is remembered)")
 	cmd.Flags().BoolVar(&noBrowser, "no-browser", false, "don't open a browser; just show the address")
+	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "use the --server address without asking")
 	return cmd
+}
+
+// confirmServer refuses, in a release build, a --server address that isn't built in or
+// local (config.CheckServer). In a development build it shows any other address and asks
+// before using it (F-05, threat model): the new server becomes the AI gateway, sees every
+// prompt and picks the repository setup clones, so a phishing message must not be able to
+// switch it silently. An address on this computer (local development) isn't asked about.
+// Without a terminal it refuses unless --yes was given.
+func confirmServer(in io.Reader, out, errOut io.Writer, raw string, yes bool) error {
+	// A release build refuses any server that isn't built in or local, --yes or not (R-03);
+	// only a development build gets this far with another one, and is asked.
+	server, err := config.CheckServer(raw)
+	if err != nil {
+		return err
+	}
+	if config.IsDefaultServer(server) || config.IsLocal(server) {
+		return nil
+	}
+	fmt.Fprintf(errOut, "Creator will connect to %s, not the usual PathCreators address (%s).\n", plain(server), config.DefaultServer)
+	fmt.Fprintln(errOut, "That server will receive every Claude Code request from this computer and choose")
+	fmt.Fprintln(errOut, "the code setup downloads. Only continue if an organiser gave you this address.")
+	if yes {
+		return nil
+	}
+	if f, ok := in.(*os.File); ok && !isTerminal(f) {
+		fmt.Fprintf(errOut, "There is no terminal to ask on, so nothing changed. If you trust it, run \"creator login --server %s --yes\".\n", plain(server))
+		return exitError{code: 1}
+	}
+	agreed, err := ask(in, out, "Use "+plain(server)+"?", "login")
+	if err != nil {
+		return err
+	}
+	if !agreed {
+		fmt.Fprintln(errOut, "Nothing changed.")
+		return exitError{code: 1}
+	}
+	return nil
 }
 
 // runLogin is "creator login" (setup's sign-in step runs it too). A failure has already been

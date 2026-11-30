@@ -31,7 +31,9 @@ imagePullSecrets: []
 
 secrets:
   mountPath: /run/secrets
-  # Projected into one directory. A missing required Secret keeps the pods from starting.
+  # Projected into one directory. A missing required Secret (or required key) keeps the pods
+  # from starting. `podKeys` is either one list for every long-running pod, or a map per pod
+  # (api, gateway, worker, migrate) of `required` and `optional` keys.
   sources:
     - name: pathcreators-infra
       optional: false
@@ -40,6 +42,38 @@ secrets:
       podKeys: [database_url, redis_url]
     - name: pathcreators-app
       optional: false
+      # Each pod gets only the keys its code reads (F-01, threat model): one bug that reads a
+      # file in the internet-facing gateway must not leak the GitHub App key or the session
+      # and sign-in secrets. The role of every key is recorded as `pods:` in
+      # config/secrets.manifest.yaml, and scripts/tests/test_chart_secrets.py fails if these
+      # lists drift from it. `required` keys must be in the Secret or the pod won't start
+      # (the ones `just init-secrets` generates, so every environment has them); `optional`
+      # keys are mounted when present. The migration Job gets none: alembic reads only
+      # pathcreators-infra.
+      podKeys:
+        api:
+          required: [builder_token_pepper, credentials_master_key, magic_link_secret, session_secret]
+          optional:
+            - credentials_master_key_previous
+            - github_app_id
+            - github_app_private_key
+            - github_webhook_secret
+            - miro_access_token
+            - mobbin_api_key
+            - sentry_dsn
+            - smtp_password
+        gateway:
+          required: [builder_token_pepper, credentials_master_key]
+          optional: [credentials_master_key_previous, mobbin_api_key, sentry_dsn]
+        worker:
+          required: [credentials_master_key]
+          optional:
+            - credentials_master_key_previous
+            - github_app_id
+            - github_app_private_key
+            - miro_access_token
+            - sentry_dsn
+            - smtp_password
 
 # DNS zone of this environment. The web app is served on the apex, services on subdomains.
 domain: pathcreators.faithtech.com
@@ -237,11 +271,11 @@ gateway:
   terminationGracePeriodSeconds: 240
   # How long each replica keeps a builder token's access answers (token, builder, team,
   # window: PATHCREATORS_BUILDER_TOKEN_CACHE_SECONDS, app default 10 s). Manager actions
-  # (close early, extend, suspend, team changes) reach every replica at once through the Redis
-  # invalidation channel (E06.S4). Only this bound applies to a missed message and to the
-  # token revocations that publish nothing yet: `creator logout`, an organiser signing a
-  # builder out, `python -m pathcreators.security.device revoke`, and tokens replaced at the
-  # per-builder limit. The requirement is "within 1 minute" (EVT-03, GW-08). At 10 s the
+  # (close early, extend, suspend, team changes) and token revocations (`creator logout`, an
+  # organiser signing a builder out, `python -m pathcreators.security.device revoke`, tokens
+  # replaced at the per-builder limit) reach every replica at once through the Redis
+  # invalidation channel (E06.S4, gateway/access/revocations.py). Only this bound applies to
+  # a missed message. The requirement is "within 1 minute" (EVT-03, GW-08). At 10 s the
   # per-replica caches missed on almost every request at event scale, putting the database on
   # the hot path: p95 added latency 109-117 ms and the Postgres stand-in OOM-killed with 8
   # replicas; longer caches brought it down (E14.S2, docs/engineering/gateway-load-test.md).

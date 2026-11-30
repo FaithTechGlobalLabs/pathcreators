@@ -45,7 +45,7 @@ func newConfigCmd() *cobra.Command {
 				fmt.Fprintln(cmd.OutOrStdout(), server)
 				return nil
 			}
-			server, err := config.NormaliseServer(args[0])
+			server, err := config.CheckServer(args[0]) // R-03: built-in or local only
 			if err != nil {
 				return err
 			}
@@ -69,7 +69,8 @@ func newConfigCmd() *cobra.Command {
 
 Normally the PathCreators server says where its gateway is, and setup checks
 that it belongs to the server. An override skips that check: use it only for
-local development, with an address you trust. --clear removes it.`,
+local development, with an address you trust. A released Creator accepts only
+its own PathCreators gateway (https://gateway.<server>). --clear removes it.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dir, err := config.Dir()
@@ -96,12 +97,17 @@ local development, with an address you trust. --clear removes it.`,
 				}
 				return nil
 			}
+			if _, err := config.CheckGateway(args[0]); err != nil {
+				return err
+			}
 			saved, err := steps.SetGatewayOverride(dir, args[0])
 			if err != nil {
 				return err
 			}
 			fmt.Fprintf(out, "Setup will use %s for the AI gateway.\n", saved)
-			fmt.Fprintln(out, "Warning: this address isn't checked against the PathCreators server. Use it only for local development.")
+			if config.DevBuild() {
+				fmt.Fprintln(out, "Warning: this address isn't checked against the PathCreators server. Use it only for local development.")
+			}
 			return nil
 		},
 	}

@@ -345,6 +345,24 @@ def test_retention_follows_the_close_policy(monkeypatch: pytest.MonkeyPatch) -> 
         get_settings.cache_clear()
 
 
+@dataclass
+class _EventWithEnd(_Event):
+    ends_at: datetime | None = None
+
+
+def test_hosting_is_kept_from_the_event_end_like_the_close_timers() -> None:
+    """E13.S2 counts the keep periods from ``ends_at`` (or the AI window's close if later), so
+    hosting is costed until then, not from the window's close."""
+    closes = OPENS + timedelta(hours=5)
+    later_end = lifetime(_EventWithEnd(OPENS, closes, ends_at=closes + timedelta(hours=10)))
+    assert later_end.hosting_hours == 72 + 5 + 10 + 14 * 24
+    assert later_end.database_hours == 72 + 5 + 10 + 30 * 24
+    assert later_end.ai_window_hours == 5
+    # An extension past the planned end: the window's close is the later one.
+    extended = lifetime(_EventWithEnd(OPENS, closes, ends_at=closes - timedelta(hours=2)))
+    assert extended == lifetime(_Event(OPENS, closes))
+
+
 def test_a_team_approved_earlier_is_counted_from_its_approval() -> None:
     event = _Event(OPENS, OPENS + timedelta(hours=5))
     early = lifetime(event, provisioned_at=OPENS - timedelta(days=10))

@@ -102,6 +102,22 @@ async def test_bad_arguments_are_refused_before_anything_is_spent() -> None:
         assert h.usage.counts == {}
 
 
+async def test_blank_or_one_letter_queries_are_refused_before_the_quota() -> None:
+    """The schema's minLength counts spaces: "  a " and "   " pass it. They are stripped and
+    refused before a search is taken from the team's quota."""
+    async with design_gateway(quota=1) as h:
+        for query in ("   ", " a ", "\t\nb  "):
+            result = await h.call("search_screens", {"query": query})
+            assert result.isError, query
+            assert "too short" in result.content[0].text  # type: ignore[union-attr]
+        assert h.mobbin.state.searches() == []
+        assert h.usage.counts == {}
+        # The team's one search is still there, and spaces around a real query don't matter.
+        ok = await h.call("search_screens", {"query": "  checkout   page "})
+        assert not ok.isError
+        assert [s["body"]["query"] for s in h.mobbin.state.searches()] == ["checkout page"]
+
+
 async def test_the_design_quota_runs_out_with_a_clear_message() -> None:
     """The demo's second half: exhaust the design quota and see a clear message."""
     async with design_gateway(quota=2) as h:

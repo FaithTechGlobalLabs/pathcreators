@@ -8,6 +8,7 @@ The story demo (Mailpit, a fake chat webhook and the real gateway) is
 
 from __future__ import annotations
 
+import contextlib
 import uuid
 from collections.abc import AsyncIterator, Sequence
 from contextlib import AsyncExitStack
@@ -17,6 +18,7 @@ from typing import Any
 import pytest
 from sqlalchemy import select, text
 
+from pathcreators.alerts.channel import credential_name
 from pathcreators.alerts.delivery import AlertDeliveryError, send_chat, send_email
 from pathcreators.alerts.evaluate import (
     AlertEvaluationError,
@@ -24,7 +26,12 @@ from pathcreators.alerts.evaluate import (
     RedisHealthReader,
     evaluate,
 )
-from pathcreators.alerts.models import AlertDelivery, AlertState, TokenNetworkSighting
+from pathcreators.alerts.models import (
+    AI_OUTAGE_SUBJECT,
+    AlertDelivery,
+    AlertState,
+    TokenNetworkSighting,
+)
 from pathcreators.alerts.personal_data import export_sightings, sighting_retention
 from pathcreators.alerts.settings import AlertSettings
 from pathcreators.alerts.sightings import SightingRecorder
@@ -86,7 +93,8 @@ async def states(auth: AuthHarness, event_id: uuid.UUID | None) -> dict[str, Ale
     scope = AlertState.event_id == event_id if event_id else AlertState.event_id.is_(None)
     async with database(auth).session() as db:
         rows = (await db.scalars(select(AlertState).where(scope))).all()
-    return {r.kind: r for r in rows}
+    # The total-outage alert shares its kind with each upstream's: give it its own key.
+    return {r.kind if r.subject != AI_OUTAGE_SUBJECT else "ai_outage": r for r in rows}
 
 
 async def audit_actions(auth: AuthHarness, event_id: uuid.UUID) -> list[tuple[str, Any]]:
@@ -103,16 +111,27 @@ async def audit_actions(auth: AuthHarness, event_id: uuid.UUID) -> list[tuple[st
 
 FIRED_SQL = {
     True: "SELECT payload FROM outbox_events WHERE type = 'alert.fired' AND event_id = :e"
-    " ORDER BY seq",
+    " AND seq > :after ORDER BY seq",
     False: "SELECT payload FROM outbox_events WHERE type = 'alert.fired' AND event_id IS NULL"
-    " ORDER BY seq",
+    " AND seq > :after ORDER BY seq",
 }
 
 
-async def fired_events(auth: AuthHarness, event_id: uuid.UUID | None) -> list[dict[str, Any]]:
+async def fired_events(
+    auth: AuthHarness, event_id: uuid.UUID | None, *, after: int = 0
+) -> list[dict[str, Any]]:
+    """``alert.fired`` events for ``event_id`` (None: platform alerts, which every test shares,
+    so pass ``after=await last_seq(auth)`` to see only this test's)."""
     async with database(auth).session() as db:
-        rows = await db.execute(text(FIRED_SQL[event_id is not None]), {"e": event_id})
+        rows = await db.execute(
+            text(FIRED_SQL[event_id is not None]), {"e": event_id, "after": after}
+        )
         return [r.payload for r in rows]
+
+
+async def last_seq(auth: AuthHarness) -> int:
+    async with database(auth).session() as db:
+        return int(await db.scalar(text("SELECT coalesce(max(seq), 0) FROM outbox_events")) or 0)
 
 
 def ids(payload: dict[str, Any]) -> tuple[uuid.UUID, uuid.UUID]:
@@ -297,23 +316,32 @@ class StubHealth:
         return {n: (self._failures.get(n, 0), "http 529") for n in names}
 
 
-async def _one_upstream(auth: AuthHarness, limits: str = '{"requests_per_minute": 50}') -> None:
+async def _one_upstream(
+    auth: AuthHarness, limits: str = '{"requests_per_minute": 50}', *, also: Sequence[str] = ()
+) -> None:
+    """Upstream ``anthropic-1`` with ``limits``, plus one with no limits per name in ``also``."""
     async with database(auth).session() as db:
         await db.execute(text("DELETE FROM upstreams"))
-        await db.execute(
-            text(
-                "INSERT INTO upstreams (name, type, base_url, limits) VALUES"
-                " ('anthropic-1', 'anthropic_api', 'https://api.anthropic.test', CAST(:l AS jsonb))"
-            ),
-            {"l": limits},
-        )
+        for name, lim in [("anthropic-1", limits), *((n, "{}") for n in also)]:
+            await db.execute(
+                text(
+                    "INSERT INTO upstreams (name, type, base_url, limits) VALUES"
+                    " (:n, 'anthropic_api', 'https://api.anthropic.test', CAST(:l AS jsonb))"
+                ),
+                {"n": name, "l": lim},
+            )
         await db.commit()
 
 
 async def test_upstream_alerts_are_platform_alerts_and_gateway_errors_are_per_event(
     auth: AuthHarness, team: LiveTeam, people: People
 ) -> None:
-    await _one_upstream(auth)
+    await _one_upstream(auth, also=["anthropic-2"])  # the second still serves: no outage
+    # Platform alerts are shared by every test: forget other tests' and count only this one's.
+    async with database(auth).session() as db:
+        await db.execute(text("DELETE FROM alert_states WHERE event_id IS NULL"))
+        await db.commit()
+    before = await last_seq(auth)
     # A second live event: the upstream alert must still be one alert, not one per event.
     async with database(auth).session() as db:
         await db.execute(
@@ -334,7 +362,7 @@ async def test_upstream_alerts_are_platform_alerts_and_gateway_errors_are_per_ev
     report = await run(auth, health=StubHealth({"anthropic-1": 4}))
     assert report.kinds_fired(None) == {"upstream_near_limit", "upstream_unhealthy"}
     assert report.kinds_fired(team.event_id) == {"gateway_errors"}
-    assert len(await fired_events(auth, None)) == 2
+    assert len(await fired_events(auth, None, after=before)) == 2
     platform = await states(auth, None)
     assert platform["upstream_near_limit"].details["percent"] == 84  # 42 of 50 a minute
     assert (await states(auth, team.event_id))["gateway_errors"].details == {
@@ -358,12 +386,125 @@ async def test_upstream_alerts_are_platform_alerts_and_gateway_errors_are_per_ev
         await grant_role(db, ada.id, Role.ADMIN)
         await db.commit()
     mail = InMemoryTransport()
-    for payload in await fired_events(auth, None):
+    for payload in await fired_events(auth, None, after=before):
         async with database(auth).session() as db:
             await send_email(db, *ids(payload), email=EmailService(mail), public_base_url=BASE)
             await db.commit()
-    assert sorted(m.to for m in mail.outbox) == ["ada.admin@example.org"] * 2
-    assert "look after the PathCreators platform" in mail.outbox[0].text
+    # Other tests' admins may get them too; this test's admin gets each once.
+    to_ada = [m for m in mail.outbox if m.to == "ada.admin@example.org"]
+    assert len(to_ada) == 2
+    assert "look after the PathCreators platform" in to_ada[0].text
+    # One provider down while another serves is the platform team's: Sam, who manages an
+    # event with AI access open, hears nothing.
+    assert SAM not in [m.to for m in mail.outbox]
+
+
+async def test_a_total_outage_raises_the_events_failing_requests_alert(
+    auth: AuthHarness, team: LiveTeam
+) -> None:
+    """E15.S1 rehearsal: with every upstream down, builders get "capacity busy" (a 429), which
+    counts as a failure only then, so the event's failing-requests alert fires."""
+    await _one_upstream(auth, "{}")
+    await _usage_rows(auth, team, 25, status=429, outcome="capacity_busy", with_token=False)
+    healthy = await run(auth, health=StubHealth({"anthropic-1": 0}))
+    assert "gateway_errors" not in healthy.kinds_fired(team.event_id)  # back-pressure only
+    unknown = await run(auth, health=StubHealth(None))
+    assert "gateway_errors" not in unknown.kinds_fired(team.event_id)
+    down = await run(auth, health=StubHealth({"anthropic-1": 4}))
+    assert "gateway_errors" in down.kinds_fired(team.event_id)
+    assert (await states(auth, team.event_id))["gateway_errors"].details["errors"] == 25
+
+
+async def test_only_a_total_ai_outage_reaches_open_events_managers_and_chat(
+    auth: AuthHarness, team: LiveTeam, webhook: WebhookReceiver
+) -> None:
+    """One provider down while another still serves stays with the platform team. With none
+    left (a total AI outage), one alert also goes to the managers and the chat channel of
+    every event whose AI access is open, not only to admins."""
+    await ok(
+        team.manager, "PUT", f"/api/alerts/events/{team.event_id}/webhook", {"url": webhook.url}
+    )
+    await _one_upstream(auth, also=["anthropic-2"])
+    async with database(auth).session() as db:
+        await db.execute(text("DELETE FROM alert_states WHERE event_id IS NULL"))
+        await db.commit()
+    mail = InMemoryTransport()
+    store = CredentialStore(get_settings(CredentialSettings).keyring())
+
+    async def deliver(payloads: list[dict[str, Any]]) -> None:
+        for _ in range(2):  # a redelivery reaches nobody twice
+            for payload in payloads:
+                async with database(auth).session() as db:
+                    await send_email(
+                        db, *ids(payload), email=EmailService(mail), public_base_url=BASE
+                    )
+                    # Other tests' open events may have webhooks that no longer answer.
+                    with contextlib.suppress(AlertDeliveryError):
+                        await send_chat(
+                            db, *ids(payload), store=store, sender=LOCAL, public_base_url=BASE
+                        )
+                    await db.commit()
+
+    # One of two down, and the other near its limit: platform alerts only.
+    before = await last_seq(auth)
+    await _usage_rows(auth, team, 45, with_token=False)  # 90 % of 50 a minute: near the limit
+    await run(auth, health=StubHealth({"anthropic-1": 4}))
+    fired = await fired_events(auth, None, after=before)
+    assert {(p["kind"], p["subject"]) for p in fired} == {
+        ("upstream_unhealthy", "anthropic-1"),
+        ("upstream_near_limit", "anthropic-1"),
+    }
+    await deliver(fired)
+    assert SAM not in [m.to for m in mail.outbox]
+    assert webhook.bodies == []
+
+    # Both down: the outage alert fires, once, and reaches Sam and the event's channel.
+    before = await last_seq(auth)
+    await run(auth, health=StubHealth({"anthropic-1": 5, "anthropic-2": 3}))
+    fired = await fired_events(auth, None, after=before)
+    assert {(p["kind"], p["subject"]) for p in fired} == {
+        ("upstream_unhealthy", "anthropic-2"),
+        ("upstream_unhealthy", AI_OUTAGE_SUBJECT),
+    }
+    await deliver(fired)
+    to_sam = [m for m in mail.outbox if m.to == SAM]
+    assert len(to_sam) == 1
+    assert "AI access is open for" in to_sam[0].text
+    assert "AI is down for every team" in to_sam[0].text
+    [chat] = webhook.bodies
+    assert "AI is down for every team" in chat["text"]
+    assert "the PathCreators platform" not in chat["text"]  # names the event instead
+
+    # One back: the outage clears (a later outage is a new alert).
+    await run(auth, health=StubHealth({"anthropic-1": 5, "anthropic-2": 0}))
+    assert (await states(auth, None))["ai_outage"].firing is False
+
+
+async def test_a_full_teams_server_disk_raises_a_platform_alert(
+    auth: AuthHarness, team: LiveTeam, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R-04: the team databases together near the teams server's disk."""
+    async with database(auth).session() as db:
+        await db.execute(text("DELETE FROM alert_states WHERE event_id IS NULL"))
+        await db.execute(
+            text("UPDATE team_environments SET database_size_bytes = :b WHERE team_id = :t"),
+            {"b": 900 * 1024 * 1024, "t": team.team_id},
+        )
+        await db.commit()
+    before = await last_seq(auth)
+    report = await run(auth)  # disk size not configured: off
+    assert "teams_disk_high" not in report.kinds_fired(None)
+    monkeypatch.setenv("PATHCREATORS_TEAMS_DATABASE_SERVER_DISK_MB", "1000")
+    get_settings.cache_clear()
+    try:
+        report = await run(auth)
+    finally:
+        monkeypatch.delenv("PATHCREATORS_TEAMS_DATABASE_SERVER_DISK_MB")
+        get_settings.cache_clear()
+    assert "teams_disk_high" in report.kinds_fired(None)
+    kinds = [p["kind"] for p in await fired_events(auth, None, after=before)]
+    assert kinds.count("teams_disk_high") == 1
+    assert (await states(auth, None))["teams_disk_high"].details["disk_mb"] == 1000
 
 
 async def test_health_unknown_when_redis_is_down_never_clears_and_real_redis_works(
@@ -537,7 +678,7 @@ async def test_the_webhook_is_write_only_and_only_managers_set_it(
     async with database(auth).session() as db:
         credential = (
             await db.scalars(
-                select(OrgCredential).where(OrgCredential.name.like("alert-webhook-%"))
+                select(OrgCredential).where(OrgCredential.name == credential_name(team.event_id))
             )
         ).one()
         assert webhook.url.encode() not in credential.ciphertext
@@ -552,7 +693,9 @@ async def test_the_webhook_is_write_only_and_only_managers_set_it(
     async with database(auth).session() as db:
         versions = (
             await db.scalars(
-                select(OrgCredential.version).where(OrgCredential.name.like("alert-webhook-%"))
+                select(OrgCredential.version).where(
+                    OrgCredential.name == credential_name(team.event_id)
+                )
             )
         ).all()
     assert versions == [2]

@@ -40,6 +40,7 @@ from pathcreators.domain import audit
 from pathcreators.domain.events.models import Event
 from pathcreators.domain.teams.models import Membership, Team, TeamStatus
 from pathcreators.domain.users.models import User
+from pathcreators.gateway.access import revocations
 from pathcreators.security.auth.dependencies import Auth, CurrentUser, Db, problem
 from pathcreators.security.auth.ratelimit import RateLimitUnavailableError
 from pathcreators.security.auth.settings import AuthSettings
@@ -321,6 +322,7 @@ async def device_token(request: Request, auth: Auth, db: Db) -> Response:
         event=_event_out(event),
     )
     await db.commit()
+    await revocations.announce(db)  # tokens replaced at the per-builder limit
     return JSONResponse(body.model_dump(mode="json"), headers=NO_STORE)
 
 
@@ -404,6 +406,7 @@ async def logout(request: Request, db: Db) -> Response:
         actor=audit.Actor.user(row.user_id),
     )
     await db.commit()
+    await revocations.announce(db)  # every gateway replica drops it now, not in 45 s
     return Response(status_code=204, headers=NO_STORE)
 
 

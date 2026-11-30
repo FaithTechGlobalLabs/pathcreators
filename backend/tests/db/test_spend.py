@@ -96,12 +96,16 @@ def weekend(starts_in: timedelta = timedelta(days=2), **overrides: Any) -> dict[
     return body
 
 
-def expected_fixed(window_hours: float, design_requests: int = 200) -> Decimal:
-    """A team's fixed costs at the default prices, set-up to teardown, for a window this long."""
+def expected_fixed(
+    window_hours: float, design_requests: int = 200, ends_after_window_hours: float = 0
+) -> Decimal:
+    """A team's fixed costs at the default prices, set-up to teardown, for a window this long
+    in an event that ends ``ends_after_window_hours`` after it."""
     opens = datetime(2030, 1, 1, tzinfo=UTC)
     event = SimpleNamespace(
         window_opens_at=opens,
         window_closes_at=opens + timedelta(hours=window_hours),
+        ends_at=opens + timedelta(hours=window_hours + ends_after_window_hours),
         quota_design_requests=design_requests,
         spend_cap_usd=50,
     )
@@ -189,7 +193,7 @@ async def test_demo_over_cap_event_is_refused_then_the_spend_breakdown_shows(
 
     # 1. A weekend event with a 1-dollar cap: a team's hosting, database and builds from set-up
     #    to teardown cost more than that, so it is refused, with what to do.
-    fixed = expected_fixed(46)
+    fixed = expected_fixed(46, ends_after_window_hours=2)
     assert Decimal(5) < fixed < Decimal(20)
     name = f"Weekend Build {tag()}"
     refused = await send(admin, "POST", "/api/events", weekend(name=name, spend_cap_usd=1))
@@ -214,8 +218,10 @@ async def test_demo_over_cap_event_is_refused_then_the_spend_breakdown_shows(
     assert spend["estimate"] is True
     assert spend["prices_frozen"] is False
     assert spend["window_hours"] == 46
-    assert spend["hosting_hours"] == 72 + 46 + 14 * 24  # set-up lead, window, app kept 14 days
-    assert spend["database_hours"] == 72 + 46 + 30 * 24  # database kept 30 days
+    # Set-up lead, until the event ends (48 h: the close timers count from ends_at, 2 h after
+    # the window), then the app kept 14 days and the database 30.
+    assert spend["hosting_hours"] == 72 + 48 + 14 * 24
+    assert spend["database_hours"] == 72 + 48 + 30 * 24
     assert spend["fixed_per_team"]["total_usd"] == round(float(fixed), 4)
     assert spend["fixed_per_team"]["ci_usd"] == 1.68  # (2 days x 90 + 30 set-up) x $0.008
     assert spend["fixed_per_team"]["design_usd"] == 0
@@ -266,6 +272,7 @@ def _times(event: dict[str, Any]) -> dict[str, Any]:
     return {
         "window_opens_at": datetime.fromisoformat(event["window_opens_at"]),
         "window_closes_at": datetime.fromisoformat(event["window_closes_at"]),
+        "ends_at": datetime.fromisoformat(event["ends_at"]),
         "quota_design_requests": event["default_quotas"]["design_requests"],
         "spend_cap_usd": event["spend_cap_usd"],
     }

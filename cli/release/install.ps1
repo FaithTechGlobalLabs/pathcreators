@@ -93,9 +93,9 @@
         return $true
     }
 
-    $Server = $PcDefaultUrl
-    if ($env:PATHCREATORS_URL) { $Server = $env:PATHCREATORS_URL }
-    $Server = $Server.TrimEnd('/')
+    # Always the server that made this installer: PATHCREATORS_URL is ignored, so a copied
+    # command line can't point Creator at another server (R-03). Creator refuses one anyway.
+    $Server = $PcDefaultUrl.TrimEnd('/')
     if ($PcVersion.StartsWith('@@') -or $PcKeyModulus.StartsWith('@@') -or $PcKeyExponent.StartsWith('@@')) {
         Stop-PcInstall 'this installer has no signing key. Download it again from your team page.'
     }

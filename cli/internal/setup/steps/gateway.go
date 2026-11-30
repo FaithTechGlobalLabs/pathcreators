@@ -7,12 +7,13 @@ package steps
 // token on every request:
 //
 //   - https, except plain http on this computer when the server is also on this computer;
-//   - the host is gateway.<server host>, or another name in the server's own zone (a
-//     subdomain of the server host's parent domain, when that parent has two labels or
-//     more: gateway.faithtech.com for pathcreators.faithtech.com, never a bare ".com").
+//   - the host is exactly gateway.<server host>, the only gateway the server hands out. No
+//     other name in the zone: team apps live under <team>.<event>.apps.<server host> (R-01).
 //
 // For local development an explicit override is allowed ("creator config gateway <url>",
-// saved in gateway.json next to config.json); setup then warns that it is not checked.
+// saved in gateway.json next to config.json). A release build accepts only its built-in
+// gateway there, and checks a saved override again every time it is used (R-03), so a
+// gateway.json written some other way can't send the token elsewhere.
 
 import (
 	"context"
@@ -89,6 +90,9 @@ func findGateway(ctx context.Context, m *machine) (gatewayTarget, error) {
 		return gatewayTarget{}, err
 	}
 	if override != "" {
+		if _, err := config.CheckGateway(override); err != nil {
+			return gatewayTarget{}, fmt.Errorf("%w. Remove it with: creator config gateway --clear", err)
+		}
 		return gatewayTarget{url: override, override: true}, nil
 	}
 	server, err := config.Server("", m.creatorDir)
@@ -158,24 +162,10 @@ func checkGateway(server, raw string) (string, error) {
 	if isLoopback(gatewayHost) != isLoopback(serverHost) {
 		return refuse("it isn't on the same computer as the server")
 	}
-	if !isLoopback(gatewayHost) && !inZone(gatewayHost, serverHost) {
-		return refuse(fmt.Sprintf("it isn't gateway.%s or another address in the server's own domain", serverHost))
+	if !isLoopback(gatewayHost) && gatewayHost != "gateway."+serverHost {
+		return refuse(fmt.Sprintf("it isn't gateway.%s", serverHost))
 	}
 	return strings.TrimRight(g.Scheme+"://"+g.Host+g.Path, "/"), nil
-}
-
-func inZone(gatewayHost, serverHost string) bool {
-	if net.ParseIP(serverHost) != nil || net.ParseIP(gatewayHost) != nil {
-		return false // no zones for bare IP addresses
-	}
-	if gatewayHost == "gateway."+serverHost || strings.HasSuffix(gatewayHost, "."+serverHost) {
-		return true
-	}
-	_, parent, ok := strings.Cut(serverHost, ".")
-	if !ok || !strings.Contains(parent, ".") {
-		return false // the parent would be a top-level domain such as "com"
-	}
-	return strings.HasSuffix(gatewayHost, "."+parent)
 }
 
 func isLoopback(host string) bool {

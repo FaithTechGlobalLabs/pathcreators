@@ -172,13 +172,29 @@ async def test_rate_limited_requests_say_when_to_retry(monkeypatch: pytest.Monke
 async def test_count_tokens_is_checked_but_never_counted() -> None:
     store = MemoryQuotaStore()
     async with gateway(quotas=quotas(rate_per_minute=1, burst=1), quota_store=store) as h:
-        for _ in range(3):
-            r = await h.post("/v1/messages/count_tokens", msg_body("hi", stream=False))
-            assert r.status_code == 200
+        r = await h.post("/v1/messages/count_tokens", msg_body("hi", stream=False))
+        assert r.status_code == 200
         live = await store.usage(only_team(h.stub))
         assert live is not None
         assert (live.used_requests, live.in_flight) == (0, 0)
         # ... and the one bucket token is still there for a real request.
+        assert (
+            await h.post("/v1/messages", msg_body("MOCK:WRITE path=/w/a content=x"))
+        ).status_code == 200
+
+
+async def test_count_tokens_is_rate_limited_per_team() -> None:
+    """F-02 (threat model; E14.S1's xfail): count_tokens reaches the shared upstream pool, so
+    a team looping it is refused by a bucket of its own, not passed through unlimited."""
+    store = MemoryQuotaStore()
+    async with gateway(quotas=quotas(rate_per_minute=1, burst=1), quota_store=store) as h:
+        statuses = [
+            (await h.post("/v1/messages/count_tokens", msg_body("hi", stream=False))).status_code
+            for _ in range(10)
+        ]
+        assert statuses[0] == 200
+        assert set(statuses[1:]) == {429}
+        # Its own bucket: the team's one model call is still there.
         assert (
             await h.post("/v1/messages", msg_body("MOCK:WRITE path=/w/a content=x"))
         ).status_code == 200

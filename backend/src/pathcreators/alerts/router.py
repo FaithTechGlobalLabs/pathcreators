@@ -42,6 +42,7 @@ from pathcreators.alerts.webhook_net import WebhookError
 from pathcreators.domain import audit
 from pathcreators.domain.events.models import Event
 from pathcreators.domain.users.roles import Role
+from pathcreators.gateway.access import revocations
 from pathcreators.security.auth.dependencies import Db, problem, require_event_role
 from pathcreators.security.auth.roles import Principal
 from pathcreators.security.auth.settings import AuthSettings
@@ -203,4 +204,5 @@ async def revoke(
         db, token, reason=RevokedReason.ADMIN, now=utcnow(), actor=audit.Actor.user(user.user_id)
     )
     await db.commit()
+    await revocations.announce(db)  # every gateway replica drops it now, not in 45 s
     return RevokeOut(signed_out=True, changed=changed)

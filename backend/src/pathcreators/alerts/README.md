@@ -14,6 +14,7 @@ tokens). The feature lives in this folder; the console panel is
 | `quota_100` | that usage is `reached` (AI paused) | a team and service |
 | `upstream_near_limit` | an upstream's last minute of traffic is at 80 % of its `limits.requests_per_minute` / `tokens_per_minute` | the platform (one alert, not one per event) |
 | `upstream_unhealthy` | the gateway's circuit breaker counts 3+ failures in a row (Redis) | the platform |
+| `upstream_unhealthy`, subject `*` | every enabled upstream at once: a total AI outage | the platform, plus the managers and chat channel of every event with AI access open |
 | `gateway_errors` | 20+ requests in 5 minutes and 10 %+ of them failed (5xx, upstream error, cut stream) | the event |
 | `token_many_networks` | one builder token seen from 4+ networks in 10 minutes (IPv4 /24s, IPv6 /64s; an IPv4 and an IPv6 network seen in the same minute count as one dual-stack computer) | a sign-in |
 | `token_burst` | one builder token sent 900+ requests (any outcome) in 5 minutes | a sign-in |

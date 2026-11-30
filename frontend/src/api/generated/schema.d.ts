@@ -2166,7 +2166,7 @@ export interface components {
          * @description What went wrong. The subject says what about.
          * @enum {string}
          */
-        AlertKind: "provisioning_failed" | "repo_failed" | "quota_80" | "quota_100" | "upstream_near_limit" | "upstream_unhealthy" | "gateway_errors" | "token_many_networks" | "token_burst";
+        AlertKind: "provisioning_failed" | "repo_failed" | "quota_80" | "quota_100" | "upstream_near_limit" | "upstream_unhealthy" | "gateway_errors" | "token_many_networks" | "token_burst" | "database_near_limit" | "teams_disk_high";
         /** AlertOut */
         AlertOut: {
             /**

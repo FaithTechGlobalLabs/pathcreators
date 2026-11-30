@@ -248,17 +248,6 @@ async def test_a_token_from_another_team_or_no_team_is_refused(
         assert gw.upstream.requests == []
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "E14.S1 finding F-02 (medium; fix on chore/security-batch-1): count_tokens is "
-        "admitted with consume=False, which "
-        "returns before the team's rate and concurrency checks (gateway/quota/service.py:245, "
-        "gateway/quota/store.py:357), yet it is sent to the shared upstream pool, whose 429s "
-        "trip a key for every team (gateway/providers/pool.py:367). One builder can drain the "
-        "org's rate limit. Fix: give count_tokens its own team bucket."
-    ),
-)
 async def test_count_tokens_is_rate_limited_per_team(
     world: World, app_database_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:

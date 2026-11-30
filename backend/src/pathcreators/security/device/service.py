@@ -27,6 +27,7 @@ from pathcreators.domain import audit
 from pathcreators.domain.events.models import Event
 from pathcreators.domain.teams.models import Membership, Team, TeamStatus
 from pathcreators.domain.users.models import User
+from pathcreators.gateway.access import revocations
 from pathcreators.security.device.models import (
     DEVICE_NAME_MAX_LENGTH,
     AuthorizationStatus,
@@ -442,6 +443,7 @@ async def issue_token(
             .where(BuilderToken.id.in_(retired))
             .values(revoked_at=now, revoked_reason=RevokedReason.REPLACED.value)
         )
+        revocations.note(db, retired)
     await audit.record(
         db,
         actor=audit.Actor.user(user_id),
@@ -492,6 +494,7 @@ async def revoke_tokens(
         )
     )
     rows = result.all()
+    revocations.note(db, (r.id for r in rows))
     if rows:
         await audit.record(
             db,
@@ -516,6 +519,7 @@ async def revoke_token(
         return
     row.revoked_at = now
     row.revoked_reason = reason.value
+    revocations.note(db, [row.id])
     await audit.record(
         db,
         actor=actor,

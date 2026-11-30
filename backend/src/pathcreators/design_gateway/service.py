@@ -39,6 +39,7 @@ from pathcreators.design_gateway.limits import (
 )
 from pathcreators.design_gateway.messages import (
     LIMIT_MESSAGES,
+    QUERY_TOO_SHORT,
     UPSTREAM_MESSAGES,
     wait_words,
 )
@@ -157,6 +158,10 @@ def db_seed(session: SessionFactory) -> UsedSeed:
 
 async def zero_seed(team_id: uuid.UUID) -> int:
     return 0
+
+
+MIN_QUERY_CHARS = 2
+"""Characters a search needs once surrounding and repeated spaces are dropped."""
 
 
 def _status_class(code: str) -> str:
@@ -330,6 +335,11 @@ class DesignGateway:
         self, grant: AccessGrant, kind: Kind, query: str, *, platform: Platform, limit: int
     ) -> SearchAnswer:
         tool = f"search_{kind}s"
+        # Before the quota: the MCP tools' schema says 2 characters, but "  a " or only spaces
+        # pass it, and would spend a search on nothing (the web path checks the same, E10.S3).
+        query = " ".join(query.split())[: self.settings.design_query_max_chars]
+        if len(query) < MIN_QUERY_CHARS:
+            raise DesignRefusal("query_too_short", QUERY_TOO_SHORT)
         quota = await self._limit(grant)
         admission = await self._admit(grant, quota)
         if admission is not None:
@@ -338,7 +348,6 @@ class DesignGateway:
                 self._meter(grant, tool, "refused")
                 raise self._refusal(admission, quota)
         count = max(1, min(limit, self.settings.design_max_results))
-        query = " ".join(query.split())[: self.settings.design_query_max_chars]
         # From here the search holds a place in the team's quota, so it is metered whatever
         # happens, also when the request is cancelled mid-flight (the ``finally``; ``add`` is
         # a dict update, no await): the database never loses a count the live counter has. A

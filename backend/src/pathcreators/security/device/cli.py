@@ -19,6 +19,7 @@ from pathcreators.db.session import Database
 from pathcreators.db.settings import DatabaseSettings
 from pathcreators.domain import audit
 from pathcreators.domain.users.service import find_user_by_email
+from pathcreators.gateway.access import revocations
 from pathcreators.security.device.models import RevokedReason
 from pathcreators.security.device.service import revoke_tokens
 
@@ -46,6 +47,7 @@ async def _revoke(team_id: uuid.UUID, email: str | None) -> int:
                 actor=audit.Actor.system("cli"),
             )
             await db.commit()
+            await revocations.announce(db)  # every gateway replica drops them now
     finally:
         await database.dispose()
     sys.stdout.write(f"Revoked {count} builder token(s).\n")

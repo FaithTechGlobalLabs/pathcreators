@@ -55,6 +55,7 @@ from pathcreators.alerts.models import AlertKind, AlertSend, AlertState
 from pathcreators.alerts.models import TokenNetworkSighting as Sighting
 from pathcreators.alerts.rules import (
     ERROR_OUTCOMES,
+    OUTAGE_OUTCOMES,
     PLATFORM_KINDS,
     RANK,
     Condition,
@@ -63,8 +64,11 @@ from pathcreators.alerts.rules import (
     UpstreamFacts,
     count_networks,
     gateway_condition,
+    no_upstream_healthy,
+    outage_condition,
     suppression,
     team_conditions,
+    teams_disk_condition,
     token_conditions,
     upstream_conditions,
 )
@@ -77,6 +81,7 @@ from pathcreators.domain.intake.devices import DeviceMatrix, device_matrix
 from pathcreators.domain.upstreams.models import Upstream
 from pathcreators.gateway.metering.models import AIUsageRecord as Usage
 from pathcreators.integrations.teams_database import TeamsDatabaseSettings
+from pathcreators.orchestrator.state.models import TeamEnvironment
 from pathcreators.security.device.models import BuilderToken
 from pathcreators.settings import get_settings
 
@@ -235,16 +240,30 @@ async def _upstreams(
     return facts, known is not None
 
 
+async def _teams_db_bytes(db: AsyncSession) -> int:
+    """Every team database together, as the size job last measured them."""
+    total = await db.scalar(select(func.coalesce(func.sum(TeamEnvironment.database_size_bytes), 0)))
+    return int(total or 0)
+
+
 def _is_int(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
 async def _traffic(
-    db: AsyncSession, live: set[uuid.UUID], now: datetime, settings: AlertSettings
+    db: AsyncSession,
+    live: set[uuid.UUID],
+    now: datetime,
+    settings: AlertSettings,
+    *,
+    outage: bool = False,
 ) -> dict[uuid.UUID, EventTraffic]:
+    """Requests and failed requests per live event. With ``outage`` (no upstream healthy),
+    "capacity busy" counts as failed too."""
     if not live:
         return {}
-    failed = or_(Usage.status >= 500, Usage.outcome.in_(sorted(ERROR_OUTCOMES)))
+    outcomes = ERROR_OUTCOMES | OUTAGE_OUTCOMES if outage else ERROR_OUTCOMES
+    failed = or_(Usage.status >= 500, Usage.outcome.in_(sorted(outcomes)))
     rows = (
         await db.execute(
             select(Usage.event_id, func.count(), func.count().filter(failed))
@@ -550,19 +569,26 @@ async def evaluate(
     async with database.session() as db:
         events, live = await _events(db, now, settings)
         upstreams, health_known = await _upstreams(db, live, now, health)
-        traffic = await _traffic(db, live, now, settings)
+        teams_db_bytes = await _teams_db_bytes(db)
+        outage = health_known and no_upstream_healthy(upstreams, settings)
+        traffic = await _traffic(db, live, now, settings, outage=outage)
         tokens = await _tokens(db, live, now, settings)
     failed: list[str] = []
 
     platform: set[AlertKind] = set(PLATFORM_KINDS)
     if not health_known:
         platform.discard(AlertKind.UPSTREAM_UNHEALTHY)
+    total_outage = outage_condition(upstreams, settings) if health_known else None
+    disk = teams_disk_condition(
+        teams_db_bytes, get_settings(TeamsDatabaseSettings).teams_database_server_disk_mb, settings
+    )
     try:
         async with database.session() as db:
             await apply(
                 db,
                 None,
-                [c for u in upstreams for c in upstream_conditions(u, settings)],
+                [c for u in upstreams for c in upstream_conditions(u, settings)]
+                + [c for c in (disk, total_outage) if c is not None],
                 evaluated=platform,
                 now=now,
                 settings=settings,
@@ -627,7 +653,7 @@ async def _evaluate_event(
                 db, event, matrix, now=now, default_db_limit_mb=db_limit
             )
             for team in overview.teams:
-                conditions += team_conditions(team)
+                conditions += team_conditions(team, settings)
         if event.id in live:
             gateway = gateway_condition(traffic.get(event.id, EventTraffic()), settings)
             if gateway is not None:

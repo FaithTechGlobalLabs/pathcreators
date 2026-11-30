@@ -4,7 +4,11 @@ if it has one (E12.S3.T1, OPS-04 "alerts go to the event's managers").
 **Who.** An event's alert goes to ``help.service.managers_to_tell``: the managers of the event,
 or, if it has none of its own, the managers of every event (the people the help inbox emails).
 A platform alert (an upstream, no event) goes once to ``platform_managers``: admins and the
-managers of every event. Platform alerts have no chat webhook (webhooks are per event).
+managers of every event. A total AI outage (``rules.outage_condition``: no upstream is
+healthy) also goes to the managers and the chat webhook of every event whose AI access is open
+now (``open_events``): builders there feel it at once, and a manager of one event isn't on the
+platform list. One upstream failing while others serve stays with the platform's managers.
+Other platform alerts have no chat webhook (webhooks are per event).
 
 **Once per recipient.** Each recipient that got a send is recorded in ``alert_deliveries``
 the moment the email leaves, in its own transaction. If some emails fail, the subscriber
@@ -36,6 +40,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from pathcreators.alerts.channel import channel_of, webhook_url
 from pathcreators.alerts.messages import AlertNames, AlertText, describe
 from pathcreators.alerts.models import TOKEN_KINDS, AlertDelivery, AlertKind, AlertState
+from pathcreators.alerts.rules import is_total_outage
 from pathcreators.alerts.webhook_net import WebhookError
 from pathcreators.domain import audit
 from pathcreators.domain.events.models import Event
@@ -53,6 +58,7 @@ ACTOR = audit.Actor.system("alerts")
 CHAT_PREFIX = "PathCreators alert"
 PLATFORM_NAME = "the PathCreators platform"
 CHAT_RECIPIENT = "webhook"
+EVENT_BECAUSE = "You get this because AI access is open for {event}, which you manage."
 
 __all__ = ["AlertDeliveryError", "WebhookError", "send_chat", "send_email", "slack_escape"]
 
@@ -88,6 +94,10 @@ class Composed:
             return "You get this because you look after the PathCreators platform."
         return f"You get this because you manage {self.event.name}."
 
+    @property
+    def is_outage(self) -> bool:
+        return self.event is None and is_total_outage(self.state.kind, self.state.subject)
+
     def chat_payload(self) -> dict[str, Any]:
         e = slack_escape
         lines = [
@@ -119,6 +129,29 @@ async def platform_managers(db: AsyncSession) -> list[User]:
         .distinct()
     )
     return list(rows)
+
+
+async def open_events(db: AsyncSession, now: datetime | None = None) -> list[Event]:
+    """Events whose AI access is open now."""
+    now = now or datetime.now(UTC)
+    rows = await db.scalars(
+        select(Event)
+        .where(Event.window_opens_at <= now, Event.window_closes_at > now)
+        .order_by(Event.window_opens_at, Event.id)
+    )
+    return list(rows)
+
+
+async def _recipients(db: AsyncSession, composed: Composed) -> list[tuple[User, str]]:
+    """Who gets this alert by email, each with the line saying why."""
+    if composed.event is not None:
+        return [(u, composed.because) for u in await managers_to_tell(db, composed.event.id)]
+    found = {u.id: (u, composed.because) for u in await platform_managers(db)}
+    if composed.is_outage:
+        for event in await open_events(db):
+            for user in await managers_to_tell(db, event.id):
+                found.setdefault(user.id, (user, EVENT_BECAUSE.format(event=event.name)))
+    return list(found.values())
 
 
 async def names_for(db: AsyncSession, state: AlertState, event: Event | None) -> AlertNames:
@@ -217,16 +250,13 @@ async def send_email(
     composed = await compose(db, alert_id, public_base_url)
     if composed is None:
         return 0
-    if composed.event is None:
-        managers = await platform_managers(db)
-    else:
-        managers = await managers_to_tell(db, composed.event.id)
+    managers = await _recipients(db, composed)
     if not managers:
         log.warning("alerts.no_managers", event_id=str(composed.state.event_id))
         return 0
     already = await _reached(db, send_id, "email")
     sent = failed = 0
-    for manager in sorted(managers, key=lambda u: str(u.id)):
+    for manager, because in sorted(managers, key=lambda m: str(m[0].id)):
         if str(manager.id) in already:
             continue
         try:
@@ -238,7 +268,7 @@ async def send_email(
                 detail=composed.text.detail,
                 next_step=composed.text.next_step,
                 link=composed.link,
-                because=composed.because,
+                because=because,
             )
         except EmailDeliveryError:
             log.warning("alerts.email_failed", kind=composed.state.kind)
@@ -264,8 +294,12 @@ async def send_chat(
     attempt: int = 1,
 ) -> bool:
     """Post to the event's chat webhook. Returns False if there is none (or it already got this
-    send); raises ``AlertDeliveryError`` if the post failed."""
+    send); raises ``AlertDeliveryError`` if the post failed. A total AI outage is posted to
+    every event with open AI access that has a webhook."""
     composed = await compose(db, alert_id, public_base_url)
+    if composed is not None and composed.is_outage:
+        return await _send_outage_chat(db, composed, send_id, store=store, sender=sender,
+                                       attempt=attempt)  # fmt: skip
     if composed is None or composed.event is None:
         return False
     channel = await channel_of(db, composed.event.id)
@@ -286,6 +320,50 @@ async def send_chat(
     await db.execute(_receipt(send_id, "chat", CHAT_RECIPIENT))
     await _delivered(db, composed, "chat", 1, attempt)
     return True
+
+
+async def _send_outage_chat(
+    db: AsyncSession,
+    composed: Composed,
+    send_id: uuid.UUID,
+    *,
+    store: CredentialStore | None,
+    sender: WebhookSender,
+    attempt: int,
+) -> bool:
+    """Post a platform outage alert to each open event's webhook, once per event (the receipt
+    is ``webhook:<event id>``); a failed post is retried without re-posting the others."""
+    already = await _reached(db, send_id, "chat")
+    posted = failed = 0
+    for event in await open_events(db):
+        recipient = f"{CHAT_RECIPIENT}:{event.id.hex}"
+        if recipient in already:
+            continue
+        channel = await channel_of(db, event.id)
+        if channel is None or channel.webhook_credential_id is None:
+            continue
+        if store is None:
+            raise AlertDeliveryError("the credential store is unavailable (no master key)")
+        url = await webhook_url(db, store, event.id)
+        if url is None:  # pragma: no cover - checked just above
+            continue
+        payload = composed.chat_payload()
+        payload["text"] = payload["text"].replace(
+            slack_escape(PLATFORM_NAME), slack_escape(event.name), 1
+        )
+        try:
+            await sender.post(url.get_secret_value(), payload)
+        except WebhookError as error:
+            log.warning("alerts.chat_failed", kind=composed.state.kind, error=str(error))
+            failed += 1
+            continue
+        await _record_now(db, send_id, "chat", recipient)
+        posted += 1
+    if posted:
+        await _delivered(db, composed, "chat", posted, attempt)
+    if failed:
+        raise AlertDeliveryError(f"{failed} chat webhook(s) failed; they are retried")
+    return posted > 0
 
 
 async def send_test_chat(

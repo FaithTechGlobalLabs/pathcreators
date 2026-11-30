@@ -222,7 +222,8 @@ class Caller:
     token: str | None
     now: datetime
     route: str = "/v1/messages"
-    """``/v1/messages/count_tokens`` is checked but never counted against a quota."""
+    """``/v1/messages/count_tokens`` is checked, and rate limited in a bucket of its own (F-02),
+    but never counted against a quota."""
     content_length: int | None = None
     """The declared body size, for the quota step's admission reservation."""
 

@@ -1,7 +1,8 @@
 {{- if .Values.migrations.enabled }}
 # `alembic upgrade head` before the new pods start. Runs as a Helm hook on every install and
-# upgrade, with the same image tag and secrets as the release. If it fails, the deploy fails
-# and (with --atomic) the previous release stays live.
+# upgrade, with the same image tag as the release and the pathcreators-infra keys only
+# (alembic reads nothing from pathcreators-app, F-01). If it fails, the deploy fails and
+# (with --atomic) the previous release stays live.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -39,5 +40,5 @@ spec:
           volumeMounts:
             {{- include "pathcreators.secretsMount" . | nindent 12 }}
       volumes:
-        {{- include "pathcreators.secretsVolume" (list . true) | nindent 8 }}
+        {{- include "pathcreators.secretsVolume" (list . "migrate") | nindent 8 }}
 {{- end }}
