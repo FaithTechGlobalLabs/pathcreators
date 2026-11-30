@@ -220,6 +220,11 @@ ci-infra:
 ci-isolation:
     ./scripts/isolation/run.sh
 
+# Numbers for the public "Built with AI" page: code lines, collected tests, plan vs git history
+# (writes frontend/src/features/build-story/build-stats.json; rules in scripts/build_stats.py)
+build-stats:
+    python3 scripts/build_stats.py
+
 # Tests for the deploy, secrets and CI tooling in scripts/ (pytest + ruff)
 test-scripts:
     cd backend && uv run --frozen ruff check ../scripts

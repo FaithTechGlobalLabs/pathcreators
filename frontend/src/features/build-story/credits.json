@@ -1,0 +1,31 @@
+[
+  {
+    "who": "@Kristaps and the FaithTech hackathon team",
+    "role": "Brainstorm and product brief",
+    "contribution": "The original brainstorm and the product brief (the FaithTech Toolbox PRD, 28 Nov 2026) that defined the problem, the audience and the toolbox idea.",
+    "hours": null,
+    "link": null
+  },
+  {
+    "who": "FaithTech",
+    "role": "The framework it builds on",
+    "contribution": "The Pathfinder platform, its brand and design language, and the mission of redemptive technology, building for God's kingdom, that shapes the guided skill.",
+    "hours": null,
+    "link": null
+  },
+  {
+    "who": "",
+    "role": "Product owner",
+    "contribution": "Orchestrated the AI build and made the product decisions.",
+    "hours": null,
+    "link": null
+  },
+  {
+    "who": "AI agents (Claude)",
+    "role": "Code, review and tests",
+    "contribution": "Built, reviewed and tested the code under human direction.",
+    "hours": null,
+    "link": null,
+    "hours_from_stats": true
+  }
+]

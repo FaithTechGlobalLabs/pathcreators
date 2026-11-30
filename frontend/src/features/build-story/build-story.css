@@ -1,0 +1,30 @@
+/*
+ * The page's one moment of motion: the bars grow from the left once, on load. Nothing loops.
+ * With reduced motion they are simply there (the shell's global rule also cuts durations).
+ */
+@keyframes build-story-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.build-story-bar {
+  transform-origin: left center;
+  animation: build-story-grow 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .build-story-bar {
+    animation: none;
+  }
+}
+
+/* Pathfinder's technical grid: 2px dots every 48px, behind the hero. */
+.build-story-grid {
+  background-image: radial-gradient(hsl(var(--grid-dot)) 1px, transparent 1px);
+  background-size: var(--grid-dot-size) var(--grid-dot-size);
+  background-position: calc(var(--grid-dot-size) / 2) calc(var(--grid-dot-size) / 2);
+}

@@ -79,6 +79,14 @@ export function SignInPage() {
         <EmailStep next={next} onSent={setSentTo} />
       )}
       {session.data?.dev_login && <DevLogin onDone={finish} />}
+      <footer className="border-t pt-4 text-sm text-muted-foreground">
+        <Link
+          to="/built-with-ai"
+          className={cn('rounded-sm underline underline-offset-4 hover:text-foreground', focusRing)}
+        >
+          How PathCreators was built
+        </Link>
+      </footer>
     </section>
   )
 }

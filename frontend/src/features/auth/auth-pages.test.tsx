@@ -169,6 +169,20 @@ describe('sign-in page', () => {
     expect(callTo(api, '/api/auth/dev-login').body).toEqual({ email: 'dev@example.org' })
   })
 
+  it('links quietly to how PathCreators was built', async () => {
+    stubApi(signedOut)
+    const { container, router } = renderAt('/sign-in')
+    const link = await screen.findByRole('link', { name: 'How PathCreators was built' })
+    expect(link).toHaveAttribute('href', '/built-with-ai')
+    expect(await axePage(container)).toHaveNoViolations()
+    // From the keyboard: once focused, Enter follows it.
+    const user = userEvent.setup()
+    link.focus()
+    expect(link).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(router.state.location.pathname).toBe('/built-with-ai')
+  })
+
   it('tells signed-in people they are already signed in', async () => {
     stubApi(signedIn())
     renderAt('/sign-in')
