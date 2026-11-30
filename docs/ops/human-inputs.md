@@ -1,6 +1,6 @@
 # Human inputs needed (H1–H9) and vendor email drafts
 
-**Owner:** executor/orchestrator agent · **Last updated:** 2026-11-28 (owner decisions applied) · **Status:** H8 answered (the orchestrator reviews). The Anthropic, Mobbin and Pathfinder items are optional. The rest waits on a human.
+**Owner:** executor/orchestrator agent · **Last updated:** 2026-11-30 (H3 and H4 partly answered by real staging) · **Status:** H8 answered (the orchestrator reviews). The Anthropic, Mobbin and Pathfinder items are optional. The rest waits on a human.
 
 This page is the single ask to a human. Nothing here has been sent: agents never contact vendors or external parties. A human answers sections 1 and 2, sends the drafts in section 3 from a FaithTech address, and records replies as described in section 4.
 
@@ -18,8 +18,8 @@ Answer inline (edit this file or reply to the orchestrator). Secret values go **
 | --- | --- | --- | --- | --- |
 | **H1** | Where the PathCreators repo lives (e.g. a FaithTech GitHub org repo) and push access for the agents (a deploy key, a bot account or a fine-grained token in `.secrets/`) | Merge queue, CI (E01.S2) | Work stays local on the build machine. The orchestrator is the merge queue. No pushes. | |
 | **H2** | A **sandbox GitHub org** for spikes and staging, and permission to create a GitHub App in it | E02.S3, E07.S2 | Those stories wait | |
-| **H3** | DigitalOcean account/team, a separate staging project, and an API token in `.secrets/digitalocean_token`. Confirm the staging spend ceiling you're comfortable with (estimate comes from E01.S2/E02.S3). | E01.S2, E02.S3 | Infra stories wait. The local stack still works. | |
-| **H4** | DNS control for `pathcreators.faithtech.com` (D-13 default), or a staging domain we may use | E01.S2 (TLS) | Staging can't get a public URL and TLS | |
+| **H3** | DigitalOcean account/team, a separate staging project, and an API token in `.secrets/digitalocean_token`. Confirm the staging spend ceiling you're comfortable with (estimate comes from E01.S2/E02.S3). | E01.S2, E02.S3 | Infra stories wait. The local stack still works. | **Partly, 2026-11-30:** a DigitalOcean account dedicated to PathCreators staging runs real staging ([go-live G-44](./go-live.md)). Production still needs its own DigitalOcean team (G-2). |
+| **H4** | DNS control for `pathcreators.faithtech.com` (D-13 default), or a staging domain we may use | E01.S2 (TLS) | Staging can't get a public URL and TLS | **Partly, 2026-11-30:** staging uses `staging.pathcreators.estephanbe.com`, delegated by the owner (G-44). The production domain is still open (G-3). |
 | **H5** | Anthropic Console org access for FaithTech, a **PathCreators workspace with a spend limit**, and one API key in `.secrets/anthropic_api_key`. Optionally, credentials for one cloud-Claude or other LLM server provider for the provider-pool run. | E02.S1.T3 real-provider run, then E06 | The spike runs against mock upstreams only. Real streaming/tool-use/failover is unproven. (Terms are settled by the owner: ADR-010.) | |
 | **H6** | Who sends the Miro email (§3.4) and decides on code signing (§3.5). The Anthropic, Mobbin and Pathfinder emails are optional. | E02.S4.T2, E02.S4.T3 | Drafts below wait to be sent. Miro gates E08; certificates take weeks if they're wanted at all (§3.5, decision 0). | |
 | **H7** | A FaithTech contact for brand assets (official logo files, usage rights, lockup approval) and for approving the FaithTech skill content | E03.S1.T2, E09.S2 | We build on the brand discovered from the public site. Approval waits. | |
@@ -28,10 +28,10 @@ Answer inline (edit this file or reply to the orchestrator). Secret values go **
 
 ### Looking at a merged story (optional)
 
-Stories now merge without a human gate. To look at what landed, while there is no remote:
+Stories now merge without a human gate. The build is complete; start with [`FINAL.md`](./FINAL.md). To look at what landed, while there is no GitHub remote:
 
 ```sh
-cd /home/bisharah/ITC/faithtech/pathfinder-hackathon-management
+cd /Users/macbosh/ITC/faithtech/pathfinder-hackathon-management   # on this Mac since 2026-11-30
 git log --oneline --grep '^feat('      # one squash commit per story
 git show <commit>                      # the change
 ```

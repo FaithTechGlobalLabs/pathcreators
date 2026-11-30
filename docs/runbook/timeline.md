@@ -67,7 +67,7 @@ Ask a FaithTech admin to confirm, and look yourself where you can:
 | **Most teams**, **Most people per team** | Your room's limits | You can change them later |
 | **AI tokens per team**, **AI requests per team**, **Design searches per team** | For the whole event, shared by the team | `0` turns that service off |
 | **Spend cap per team (US dollars)** | The most one team may cost | See below |
-| **Approve teams automatically** | Leave off to approve each team yourself | You can reject a team either way |
+| **Approve teams automatically** | **Leave off** and approve each team yourself | Required ([event day rules](#rules-for-the-whole-event)). You can reject a team either way |
 | **Miro boards** | **A board for each team (recommended)** | One shared board is an admin-only fallback |
 
 Press **Create event**. Then read the event page:
@@ -267,6 +267,26 @@ How to chase GitHub invitations:
 ---
 
 ## Event day
+
+### Rules for the whole event
+
+These come from the pre-pilot security review's
+[pilot runbook gate](../security/pre-pilot-review.md#pilot-runbook-gate). The review's
+decisions only hold if you keep them.
+
+- **Keep auto-approve off.** **Approve teams automatically** stays off from creating the event
+  to the close. Only approved teams count toward **Most teams**, and you approve each one. If
+  someone turns it on, it is in the audit log; turn it off again.
+- **Taking someone off a team during the event** has no console button yet. Use the
+  `remove-member` command in
+  [support playbook: Someone joins or leaves late](support-playbook.md#someone-joins-or-leaves-late).
+  **A team leader can't be removed once the event has started**: reject or withdraw the team
+  instead. To stop someone without removing them, use **Suspend AI**.
+- **No database migration `084cb9b140ee` during an event.** Tell the platform team not to
+  deploy it between AI access opening and closing: its backfill locks the usage records while
+  it copies them, and every builder's Claude waits. Deploy it before AI access opens or after
+  the close. A server already past it has nothing left to run: `/api/health` shows
+  `schema_revision`, and staging already reports `084cb9b140ee`.
 
 ### Before doors
 

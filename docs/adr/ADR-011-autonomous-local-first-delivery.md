@@ -27,7 +27,7 @@ The owner wants the whole solution built anyway, without waiting.
 
    | Missing input | Local stand-in |
    | --- | --- |
-   | Repo remote (H1) | A local bare repo at `/home/bisharah/ITC/faithtech/pc-remote.git` |
+   | Repo remote (H1) | A local bare repo, first on bosh, then (from 2026-11-30, when the build moved to the owner's Mac) at `/Users/macbosh/ITC/faithtech/pc-remote.git` |
    | Staging (H3, H4) | k3d (`pc-dev` cluster) with local DNS (`*.localtest.me` or nip.io-style names resolving to 127.0.0.1) and self-signed or local-CA TLS |
    | GitHub org and GitHub App (H2) | A fake GitHub API server, plus a local git server for repos |
    | Anthropic and other LLM upstreams (H5) | Mock Anthropic and OpenAI-compatible upstreams, as in the E02.S1 spike |

@@ -62,7 +62,9 @@ Claude Code shows these as errors starting with "PathCreators:".
 | *your team's AI access is paused by the event team* | Team suspended | **Events** → **Teams** → **Restore AI** |
 | *your team is not approved for this event yet* / *wasn't approved* | Team not approved | [Approve](timeline.md#approving-teams) or explain the rejection |
 | *you are no longer a builder on this team* | Their **I'll build with Claude Code** tick is off, or they left | They tick it on the team page (**Your team**); then `creator login` |
-| *this device is not signed in* / *your builder token is not valid or has expired* | Signed out, or signed in on a 6th laptop (the oldest is signed out) | `creator login` |
+| *this device is not signed in* / *your builder token is not valid or has expired* | Signed out with `creator logout`, or the sign-in expired | `creator login` |
+| *an organiser signed this computer out* | You (or another manager) pressed **Sign out this computer** | `creator login` if they should still build; otherwise explain |
+| *you signed in on another computer, so this one was signed out* | They signed in on a 6th laptop (the oldest is signed out) | `creator login` on the laptop they want to use |
 | *team quota reached …* | Team used its AI budget, tokens, requests or reached the spend cap | [AI budget used up](#ai-budget-used-up) |
 | *your team is sending AI requests too fast* / *has … AI requests running at once* | Team-wide rate limit | Wait a few seconds; normal when several builders run big tasks |
 | *your team's AI budget is still being set up* | The team was approved moments ago | Wait a minute; if it lasts, platform team |
@@ -172,12 +174,11 @@ budget*, *of spend cap*, *of tokens* or *of requests*. The builder sees *"team q
 1. Tell the team: their code is safe; they can keep coding by hand, plan, or use the team page
    and Miro.
 2. Look at what ran out, in **AI usage**:
-   - ***of tokens*** or ***of requests***: the team used its token or request allowance, not
-     its money. Ask the platform team to raise that one team's allowance (give them the team
-     name and the new number). They run
-     `python -m pathcreators.gateway.quota set <team id> --tokens <n>` (or `--requests <n>`).
-     The default **AI tokens per team** and **AI requests per team** are locked once AI access
-     has opened, so this is the only way during the event.
+   - ***of tokens*** or ***of requests***: in the console, the team's **Manage** →
+     **Change AI quota**, set the new number, give a reason (**Save quota**). It's audited and
+     works within seconds. The team's money still can't go past what the spend cap allows; the
+     dialog says so. The default **AI tokens per team** and **AI requests per team** are locked
+     once AI access has opened, so this is the way to change one team during the event.
    - ***of budget*** or ***of spend cap***: the team used its money. A team on the event's
      defaults **already has the most the spend cap allows** (the cap minus that team's fixed
      costs), and the platform team can't give it more than that. The only way to give it more
@@ -187,9 +188,8 @@ budget*, *of spend cap*, *of tokens* or *of requests*. The builder sees *"team q
      the number of teams.
 3. Tell the team what you decided, in the help request note or in person.
 
-> **Before the first real event:** a per-team quota screen in the console is a separate story
-> (E12.S2, not merged when this was written). Until then, per-team changes go through the
-> platform team.
+*In the simulated pilot (30 November 2026) the event manager changed a team's request limit
+this way, from the console ([retro](../pilot/retro.md), P-2).*
 
 ## Database full
 
@@ -228,7 +228,9 @@ sign-in is used from **4 or more networks within 10 minutes**, or sends 900 or m
    more at once is not.
 2. **Pause AI** stops that person's Claude within a minute (restore it later from the event
    page). **Sign out this computer** stops that one sign-in within seconds; they can
-   `creator login` again, and a copy someone else had stops working.
+   `creator login` again, and a copy someone else had stops working. Their Claude Code says
+   *"an organiser signed this computer out. Run `creator login` to sign in again"* straight
+   away, so they know what happened.
 
 ## Miro board
 
@@ -245,4 +247,19 @@ Their work stays.
   the team page. Their repository
   access and Claude sign-ins are removed within a minute. A person you suspended stays
   suspended even on another team of the same event.
+- **Taking someone off a team yourself, during the event** (for example, they joined the wrong
+  team). The console has no button for this yet. Ask the platform team, or run it yourself on
+  a machine with the platform's `database_url` secret, as an event manager of that event:
+
+  ```
+  just backend::sync
+  cd backend && uv run python -m pathcreators.domain.teams remove-member \
+      --team <team-id> --user <their email> --as <your email> --reason "<why, a sentence>"
+  ```
+
+  It prints *"Removed … their tokens are revoked"* and is audited under your name. Their
+  builder sign-ins stop before it returns; their repository access and the team's deploy
+  credential follow within seconds. Their Claude Code says *"you are no longer a builder on
+  this team"*. **A team leader can't be removed once the event has started**: reject or
+  withdraw the team instead. To stop someone without removing them, use **Suspend AI**.
 - **A team drops out:** the leader presses **Withdraw team**. Everyone is emailed and leaves.

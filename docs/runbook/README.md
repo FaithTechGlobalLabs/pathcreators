@@ -5,7 +5,9 @@ weeks before until a month after. It assumes you have no engineer beside you. Ea
 what to open, which button to press and what you should see.
 
 It was rehearsed end to end on the local staging stand-in on 29 November 2026. See
-[rehearsal-2026-11-29.md](rehearsal-2026-11-29.md) for what happened at each step.
+[rehearsal-2026-11-29.md](rehearsal-2026-11-29.md) for what happened at each step. The
+simulated pilot on 30 November 2026 followed it for five injected incidents; its two runbook
+gaps (P-2, P-3 in [the pilot retro](../pilot/retro.md#4-fix-list)) are fixed on these pages.
 
 ## The pages
 
@@ -99,20 +101,27 @@ browser) and get their code with `creator setup`. `creator doctor` checks everyt
 report attached.
 
 **Console actions available to managers today.** Approve or reject teams; pause and restore
-AI for a team or a person; close AI access now or keep it open longer; retry or re-provision a
-team's setup; open a database cleanup window; resend a GitHub invitation; assign and resolve
-help requests; sign out a misused computer; cancel a repository move; retry a failed close
-step; export the close report.
+AI for a team or a person; change one team's AI quota (**Manage** → **Change AI quota**);
+close AI access now or keep it open longer; retry or re-provision a team's setup; open a
+database cleanup window; resend a GitHub invitation; assign and resolve help requests; sign
+out a misused computer; cancel a repository move; retry a failed close step; export the close
+report.
 
 **Close AI access now is final.** An hour after AI access closes (at its time or because you
 pressed it) every builder is signed out, repositories go read-only and the close-out timers
 start. Reopening means every builder runs `creator login` again. To stop one person or team,
 use **Suspend AI**.
 
-**Not in the console yet.** Raising one team's token or request allowance needs the platform
-team. A team's money can only be raised by raising the spend cap for the whole event (see
+**Not in the console yet.** Taking someone off a team during the event is a command, not a
+button (see [support playbook: Someone joins or leaves late](support-playbook.md#someone-joins-or-leaves-late)).
+A team's money can only be raised by raising the spend cap for the whole event (see
 [support playbook: AI budget used up](support-playbook.md#ai-budget-used-up)). Intake reminders
 go out by themselves 7 and 2 days before the event; there is no way to send an extra one.
+
+**Rules for the whole event.** Keep **Approve teams automatically** off, take people off a team
+only with the command above (never a team leader once the event has started), and let no one
+deploy database migration `084cb9b140ee` while AI access is open. Why:
+[timeline: Rules for the whole event](timeline.md#rules-for-the-whole-event).
 
 ## Before the first real event
 
@@ -129,5 +138,7 @@ platform team to confirm each one is done. The go-live row is the reference for 
 | The Miro app is installed | Each team gets its board. | G-21 |
 | Team databases can be set up | Without this, every team's setup fails at **Database** (it happened in the rehearsal). | G-11, G-11b |
 | Alerts can be posted to a chat channel | **Chat alerts** accepts only a public `https://` address in production. | G-30 |
-| A per-team quota screen exists (story E12.S2) | Until then, per-team token or request changes go through the platform team. | — |
+| Alerts reach on-call (email or Slack receiver) | A long AI provider outage pages the platform team, not only you. Not seen in the pilot (P-7). | G-10 |
+| Creator is built and signed for this server | Builders' installers and `creator login` point at the right PathCreators address. | G-26, G-29, G-31 |
+| The screen-reader (VoiceOver) pass is done | Participants who use VoiceOver can sign in and fill the intake. | G-42 |
 | The privacy notice gives the keep periods | Participants must be told apps are kept 14 days and databases and repositories 30 days (or whatever FaithTech decides). | G-32 |

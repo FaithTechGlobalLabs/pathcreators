@@ -61,7 +61,7 @@ module default `10.244.0.0/16` as reserved: the first apply failed on it at the 
 The owner controls `estephanbe.com` at Cloudflare and has delegated
 `staging.pathcreators.estephanbe.com` to DigitalOcean DNS: three NS records in Cloudflare, DNS-only,
 pointing to `ns1.digitalocean.com`, `ns2.digitalocean.com` and `ns3.digitalocean.com`. Nothing
-else is done at Cloudflare, and no Cloudflare credential exists in this project or the cluster.
+else is done at Cloudflare, and no Cloudflare credential is used by the platform, the cluster or any script in this repo. The owner's Cloudflare token stays in the owner's local `.secrets/` and was used once, by hand, to add the three NS records.
 10-infra creates the zone in the PathCreators DigitalOcean account (`dns_zone` in `pilot.tfvars`), and
 20-cluster writes its records:
 

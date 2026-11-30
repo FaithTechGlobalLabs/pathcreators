@@ -1,6 +1,6 @@
 # ADR-014: Team workflows report deploys with a GitHub Actions OIDC token
 
-- **Status:** Proposed
+- **Status:** Accepted (orchestrator, 2026-11-30: implemented and merged with E07.S4, exercised in the E15.S2 pilot)
 - **Date:** 2026-11-29
 - **Deciders:** E07.S4 agent (ADR-011 autonomy); for review by the orchestrator
 - **Story / task:** E07.S4.T1, E07.S4.T3
