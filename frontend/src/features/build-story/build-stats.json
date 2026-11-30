@@ -1,17 +1,17 @@
 {
-  "generated_at": "2026-11-30T11:01:30Z",
-  "commit": "be84d95",
+  "generated_at": "2026-11-30T13:41:30Z",
+  "commit": "5150acf",
   "code": {
     "languages": [
       {
         "name": "Python",
-        "product": 57723,
-        "test": 59541
+        "product": 59665,
+        "test": 61155
       },
       {
         "name": "TypeScript",
-        "product": 22205,
-        "test": 17094
+        "product": 23825,
+        "test": 18299
       },
       {
         "name": "Go",
@@ -39,6 +39,11 @@
         "test": 332
       },
       {
+        "name": "CSS",
+        "product": 352,
+        "test": 0
+      },
+      {
         "name": "HTML",
         "product": 277,
         "test": 0
@@ -59,19 +64,14 @@
         "test": 2
       },
       {
-        "name": "CSS",
-        "product": 68,
-        "test": 0
-      },
-      {
         "name": "SQL",
         "product": 13,
         "test": 0
       }
     ],
-    "product_lines": 102312,
-    "test_lines": 89294,
-    "total_lines": 191606
+    "product_lines": 106158,
+    "test_lines": 92113,
+    "total_lines": 198271
   },
   "tests": {
     "suites": [
@@ -79,19 +79,19 @@
         "id": "backend",
         "name": "Backend",
         "tool": "pytest",
-        "count": 2454
+        "count": 2559
       },
       {
         "id": "frontend",
         "name": "Web app",
         "tool": "Vitest",
-        "count": 700
+        "count": 745
       },
       {
         "id": "browser",
         "name": "Browser, desktop and phone",
         "tool": "Playwright",
-        "count": 358
+        "count": 394
       },
       {
         "id": "cli",
@@ -100,8 +100,8 @@
         "count": 267
       }
     ],
-    "total": 3779,
-    "test_files": 455
+    "total": 3965,
+    "test_files": 465
   },
   "effort": {
     "estimate_days": 224.5,
@@ -109,13 +109,13 @@
     "planned_weeks": 16.1,
     "planned_calendar_days": 112,
     "first_commit_at": "2026-11-28T15:38:38Z",
-    "last_commit_at": "2026-11-30T11:00:33Z",
-    "elapsed_hours": 43.4,
-    "elapsed_days": 1.8,
-    "calendar_speedup": 60
+    "last_commit_at": "2026-11-30T13:40:36Z",
+    "elapsed_hours": 46.0,
+    "elapsed_days": 1.9,
+    "calendar_speedup": 55
   },
   "delivery": {
-    "commits": 197,
+    "commits": 204,
     "stories_delivered": 55,
     "stories_total": 55,
     "epics_delivered": 15,
