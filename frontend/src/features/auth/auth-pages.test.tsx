@@ -173,14 +173,14 @@ describe('sign-in page', () => {
     stubApi(signedOut)
     const { container, router } = renderAt('/sign-in')
     const link = await screen.findByRole('link', { name: 'How PathCreators was built' })
-    expect(link).toHaveAttribute('href', '/built-with-ai')
+    expect(link).toHaveAttribute('href', '/how-this-was-built')
     expect(await axePage(container)).toHaveNoViolations()
     // From the keyboard: once focused, Enter follows it.
     const user = userEvent.setup()
     link.focus()
     expect(link).toHaveFocus()
     await user.keyboard('{Enter}')
-    expect(router.state.location.pathname).toBe('/built-with-ai')
+    expect(router.state.location.pathname).toBe('/how-this-was-built')
   })
 
   it('tells signed-in people they are already signed in', async () => {

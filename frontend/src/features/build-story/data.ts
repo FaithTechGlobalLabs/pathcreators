@@ -4,7 +4,7 @@ import rawCredits from './credits.json'
 import rawStats from './build-stats.json'
 
 /**
- * The numbers behind the "Built with AI" page. `build-stats.json` is written by
+ * The numbers behind the "How this was built" page. `build-stats.json` is written by
  * `just build-stats` (scripts/build_stats.py, where the counting rules are); `credits.json` is
  * edited by hand and never generated. Both are bundled at build time: no API calls.
  */
@@ -99,6 +99,11 @@ const oneDecimal = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 })
 
 export function formatCount(value: number): string {
   return integer.format(value)
+}
+
+/** The calendar speed-up, as on the page: "≈60×". */
+export function formatSpeedup(value: number): string {
+  return `≈${integer.format(value)}×`
 }
 
 export function formatDecimal(value: number): string {

@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
+import { createMemoryRouter, Outlet, RouterProvider } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
 import { axe } from '../../test/axe'
@@ -277,9 +278,23 @@ describe('build-stats.json', () => {
 })
 
 describe('route', () => {
-  it('is public at /built-with-ai', () => {
-    expect(routes).toHaveLength(1)
-    expect(routes[0]?.path).toBe('built-with-ai')
-    expect(routes[0]?.handle).toBeUndefined()
+  it('is public at /how-this-was-built', () => {
+    const page = routes.find((route) => route.path === 'how-this-was-built')
+    expect(page).toBeDefined()
+    expect(page?.handle).toBeUndefined()
+  })
+
+  it('sends the old /built-with-ai address there, keeping the section and replacing history', async () => {
+    const router = createMemoryRouter([{ path: '/', element: <Outlet />, children: routes }], {
+      initialEntries: ['/sign-in', '/built-with-ai?from=old#credits'],
+      initialIndex: 1,
+    })
+    render(<RouterProvider router={router} />)
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Planned for')
+    expect(router.state.location.pathname).toBe('/how-this-was-built')
+    expect(router.state.location.hash).toBe('#credits')
+    expect(router.state.location.search).toBe('?from=old')
+    // Replaced, not pushed: Back goes to where the person came from, not to the old address.
+    expect(router.state.historyAction).toBe('REPLACE')
   })
 })

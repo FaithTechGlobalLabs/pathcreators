@@ -1,24 +1,408 @@
 /*
- * The page's one moment of motion: the bars grow from the left once, on load. Nothing loops.
- * With reduced motion they are simply there (the shell's global rule also cuts durations).
+ * Motion for "How this was built" (see scenes.ts for the model).
+ *
+ * On load the hero rises in (a short stagger, CSS transitions). After that, motion follows the
+ * scroll: each section is a scene, and its parts play their @keyframes over a slice
+ * (`--from` to `--to`) of the scene's progress, forwards and backwards. Two drivers play the
+ * same keyframes:
+ * - `data-motion="timeline"`: CSS scroll-driven animations;
+ * - `data-motion="js"`: the page's script writes the scene's progress to `--p`, and a paused
+ *   animation is set to that point with a negative delay.
+ * Nothing moves, nothing pins and nothing starts hidden unless the script set one of those
+ * (it never does with reduced motion). Only transform, opacity and one clip-path move.
  */
-@keyframes build-story-grow {
+
+@property --from {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --to {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+
+.build-story {
+  --bs-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  /* The theme's lightest and darkest tokens, for the shine and the stack's shadow. */
+  --bs-light: var(--foreground);
+  --bs-dark: var(--background);
+
+  /* There is no route transition in the app: the page fades in on its own. */
+  animation: build-story-enter 240ms ease-out both;
+}
+
+.light .build-story {
+  --bs-light: var(--background);
+  --bs-dark: var(--foreground);
+}
+
+@keyframes build-story-enter {
   from {
-    transform: scaleX(0);
+    opacity: 0;
+  }
+}
+
+/* ---- On load: the hero's stagger ------------------------------------------------------- */
+
+.bs-item {
+  transition:
+    opacity 450ms var(--bs-ease),
+    transform 600ms var(--bs-ease);
+  transition-delay: var(--bs-delay, 0ms);
+}
+
+[data-reveal='hidden'] .bs-item {
+  opacity: 0;
+  transform: translate3d(0, 0.875rem, 0);
+}
+
+/* One sweep of light across the ≈60× tile, once its number has landed. */
+.bs-shine {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.bs-shine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 35%,
+    hsl(var(--bs-light) / 0.55) 50%,
+    transparent 65%
+  );
+  transform: translate3d(-100%, 0, 0);
+}
+
+[data-reveal='shown'] .bs-shine::after {
+  animation: bs-shine 850ms var(--bs-ease) 900ms both;
+}
+
+@keyframes bs-shine {
+  to {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+/* Counting numbers: the hidden final value holds the width, the digits sit on top of it. */
+.bs-count {
+  display: inline-grid;
+}
+
+.bs-count-width,
+.bs-count-digits {
+  grid-area: 1 / 1;
+}
+
+.bs-count-width {
+  visibility: hidden;
+}
+
+.bs-count-digits {
+  justify-self: end;
+}
+
+/* ---- Scroll scenes: the two drivers ------------------------------------------------------ */
+
+.build-story[data-motion='timeline'] [data-scene]:not([data-scene='page']) {
+  view-timeline: --scene block;
+}
+
+.build-story[data-motion='timeline'] .bs-scrub {
+  animation-fill-mode: both;
+  animation-timeline: --scene;
+}
+
+.build-story[data-motion='timeline']
+  :is([data-scene='cover'] .bs-scrub, .bs-scrub[data-scene='cover']) {
+  animation-range: cover calc(var(--from) * 100%) cover calc(var(--to) * 100%);
+}
+
+.build-story[data-motion='timeline'] [data-scene='contain'] .bs-scrub {
+  animation-range: contain calc(var(--from) * 100%) contain calc(var(--to) * 100%);
+}
+
+/* The hero plays over the first 90% of a screen of scrolling (PAGE_RANGE in scenes.ts). */
+.build-story[data-motion='timeline'] [data-scene='page'] .bs-scrub {
+  animation-timeline: scroll(root block);
+  animation-range: calc(var(--from) * 90vh) calc(var(--to) * 90vh);
+}
+
+.build-story[data-motion='js'] .bs-scrub {
+  animation-duration: 1s;
+  animation-fill-mode: both;
+  animation-play-state: paused;
+  animation-delay: calc(clamp(0, (var(--p, 0) - var(--from)) / (var(--to) - var(--from)), 1) * -1s);
+}
+
+/* Only scenes near the screen get their own layers. */
+.build-story:is([data-motion='timeline'], [data-motion='js'])
+  :is([data-active] .bs-scrub, .bs-scrub[data-active]) {
+  will-change: transform, opacity;
+}
+
+/* Focus inside a scene shows it finished at once: nothing focusable is ever mid-animation. */
+.build-story [data-scene]:focus-within :is(.bs-scrub),
+.build-story .bs-scrub[data-scene]:focus-within {
+  animation-name: none;
+}
+
+/* ---- Scroll scenes: what moves ---------------------------------------------------------- */
+
+/* Hero, scrolling away: the headline shrinks and fades, its line lifts and fades, the tiles
+   rise past them at different speeds, the dot grid drifts. */
+.build-story:is([data-motion='timeline'], [data-motion='js']) .bs-a-headline {
+  animation-name: bs-headline;
+  animation-timing-function: linear;
+}
+
+.build-story:is([data-motion='timeline'], [data-motion='js']) .bs-a-lede {
+  animation-name: bs-lede;
+  animation-timing-function: linear;
+}
+
+.build-story:is([data-motion='timeline'], [data-motion='js']) .bs-a-tile {
+  animation-name: bs-tile;
+  animation-timing-function: linear;
+}
+
+.build-story:is([data-motion='timeline'], [data-motion='js']) .bs-a-drift {
+  animation-name: bs-drift;
+  animation-timing-function: linear;
+}
+
+@keyframes bs-headline {
+  to {
+    opacity: 0;
+    transform: translate3d(0, -4vh, 0) scale(0.86);
+  }
+}
+
+@keyframes bs-lede {
+  to {
+    opacity: 0;
+    transform: translate3d(0, -8vh, 0);
+  }
+}
+
+@keyframes bs-tile {
+  to {
+    transform: translate3d(0, calc(var(--depth, 1) * -18vh), 0);
+  }
+}
+
+@keyframes bs-drift {
+  to {
+    transform: translate3d(0, -16vh, 0);
+  }
+}
+
+/* Credits: the yellow panel opens as a circle; the cards fan in from the sides. */
+.build-story:is([data-motion='timeline'], [data-motion='js']) .bs-a-wipe {
+  animation-name: bs-wipe;
+  animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+}
+
+.build-story:is([data-motion='timeline'], [data-motion='js']) .bs-a-fan {
+  animation-name: bs-fan;
+  animation-timing-function: var(--bs-ease);
+}
+
+@keyframes bs-wipe {
+  from {
+    clip-path: circle(0% at 50% 12%);
   }
   to {
-    transform: scaleX(1);
+    /* 100% of the reference radius always reaches the farthest corner from this centre. */
+    clip-path: circle(100% at 50% 12%);
   }
+}
+
+@keyframes bs-fan {
+  from {
+    transform: translate3d(calc(var(--fan-x, 0) * 1px), calc(var(--fan-y, 0) * 1px), 0)
+      rotate(calc(var(--fan-r, 0) * 1deg));
+  }
+}
+
+/* The plan against the clock: bars draw, the real-time sliver appears, ≈60× lands. */
+.build-story:is([data-motion='timeline'], [data-motion='js']) .bs-a-grow {
+  animation-name: bs-grow;
+  animation-timing-function: var(--bs-ease);
+}
+
+.build-story:is([data-motion='timeline'], [data-motion='js']) .bs-a-pop {
+  animation-name: bs-pop;
+  animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.build-story:is([data-motion='timeline'], [data-motion='js']) .bs-a-zoom {
+  animation-name: bs-zoom;
+  animation-timing-function: linear;
 }
 
 .build-story-bar {
   transform-origin: left center;
-  animation: build-story-grow 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
+@keyframes bs-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes bs-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.2, 0.2);
+  }
+}
+
+/* Grows past its size, then settles back. */
+@keyframes bs-zoom {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.12);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Section intros rise in; language names slide in from the left. */
+.build-story:is([data-motion='timeline'], [data-motion='js']) .bs-a-rise {
+  animation-name: bs-rise;
+  animation-timing-function: var(--bs-ease);
+}
+
+.build-story:is([data-motion='timeline'], [data-motion='js']) .bs-a-slide {
+  animation-name: bs-slide;
+  animation-timing-function: var(--bs-ease);
+}
+
+@keyframes bs-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 3rem, 0);
+  }
+}
+
+@keyframes bs-slide {
+  from {
+    opacity: 0;
+    transform: translate3d(-1.5rem, 0, 0);
+  }
+}
+
+/* ---- Pinning ---------------------------------------------------------------------------- */
+
+/* A pinned scene: its stage holds still while the scene scrolls over the spacer after it
+   (one screen: the stage plus the spacer is the scene's whole height). A stage taller than
+   the screen pins with its bottom edge in view (--stage-h, measured by scenes.ts). */
+.bs-pin-spacer {
+  display: none;
+}
+
+.build-story:is([data-motion='timeline'], [data-motion='js']) .bs-stage {
+  position: sticky;
+  top: min(0px, calc(100svh - var(--stage-h, 100svh)));
+  display: flex;
+  min-height: 100svh;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.build-story:is([data-motion='timeline'], [data-motion='js']) .bs-pin-spacer {
+  display: block;
+  height: 100svh;
+}
+
+/* How it's tested: the suites stick and stack, each leaving its number and name in view.
+   Every card is held back from the end of the list by the cards still to come, so the
+   finished stack keeps its steps instead of collapsing into one card. */
+.build-story:is([data-motion='timeline'], [data-motion='js']) .bs-stack {
+  --step: 5.75rem;
+
+  display: flex;
+  max-width: 42rem;
+  flex-direction: column;
+  gap: 0;
+  border: 0;
+  background: none;
+}
+
+.build-story:is([data-motion='timeline'], [data-motion='js']) .bs-stack-card {
+  position: sticky;
+  top: calc(8svh + var(--i, 0) * var(--step));
+  min-height: 12rem;
+  margin-bottom: calc(10svh + (var(--n, 1) - 1 - var(--i, 0)) * var(--step));
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius, 0.5rem);
+  box-shadow: 0 -1.25rem 2.5rem -2rem hsl(var(--bs-dark) / 0.45);
+}
+
+/* On wide screens the section's intro holds still beside the stack. */
+@media (min-width: 1024px) {
+  .build-story:is([data-motion='timeline'], [data-motion='js']) .bs-tests {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 42rem);
+    column-gap: 4rem;
+    align-items: start;
+  }
+
+  .build-story:is([data-motion='timeline'], [data-motion='js']) .bs-tests > * {
+    margin-top: 0;
+  }
+
+  .build-story:is([data-motion='timeline'], [data-motion='js']) .bs-tests > :first-child {
+    position: sticky;
+    top: 8svh;
+  }
+}
+
+/* ---- Reduced motion and print: everything still, in its final state -------------------- */
+
 @media (prefers-reduced-motion: reduce) {
-  .build-story-bar {
+  .build-story,
+  .bs-shine::after {
     animation: none;
+  }
+
+  .bs-item {
+    transition: none;
+  }
+
+  [data-reveal='hidden'] .bs-item {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media print {
+  .build-story .bs-scrub {
+    animation: none !important;
+  }
+
+  .build-story .bs-stage,
+  .build-story .bs-stack-card {
+    position: static !important;
+  }
+
+  .build-story .bs-pin-spacer {
+    display: none !important;
   }
 }
 

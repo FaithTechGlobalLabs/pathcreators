@@ -72,19 +72,21 @@ export async function gotoReady(page: Page, path: string, theme: Theme) {
 /**
  * Run axe once the page is still: a dialog fading in (or a colour easing to its hover shade)
  * is part-transparent for a moment, and axe would judge that frame's colours, which nobody
- * reads. Endless animations (a spinner) don't count.
+ * reads. Endless animations (a spinner) don't count, and nor do scroll-driven ones, which
+ * stand wherever the scroll left them.
  */
 export async function scan(page: Page) {
   await page
     .waitForFunction(
       () =>
-        document
-          .getAnimations()
-          .every(
-            (animation) =>
-              animation.playState !== 'running' ||
-              animation.effect?.getTiming().iterations === Infinity,
-          ),
+        document.getAnimations().every(
+          (animation) =>
+            animation.playState !== 'running' ||
+            animation.effect?.getTiming().iterations === Infinity ||
+            // Scroll-driven (a ScrollTimeline or ViewTimeline): it follows the scroll
+            // position, not the clock, so it reads "running" for as long as the page is open.
+            !(animation.timeline instanceof DocumentTimeline),
+        ),
       undefined,
       { timeout: 5000 },
     )

@@ -51,7 +51,7 @@ test.describe('app shell', () => {
       // The wordmark is the second Tab stop, after the skip link.
       await page.keyboard.press('Tab')
       await page.keyboard.press('Tab')
-      const wordmark = page.getByRole('link', { name: 'PathCreators' })
+      const wordmark = page.getByRole('link', { name: 'PathCreators', exact: true })
       await expect(wordmark).toBeFocused()
       expect(await wordmark.evaluate((el) => getComputedStyle(el).boxShadow)).toContain(ring)
 
@@ -72,7 +72,7 @@ test.describe('app shell', () => {
       'href',
       'https://pathfinder.faithtech.com',
     )
-    await expect(page.getByRole('link', { name: 'PathCreators' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'PathCreators', exact: true })).toBeVisible()
   })
 
   test('the layout fits the screen without sideways scrolling', async ({ page }) => {
