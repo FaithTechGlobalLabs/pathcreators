@@ -2417,7 +2417,7 @@
             "E14.S6.T1",
             "E15.S1.T2"
           ],
-          "status": "todo"
+          "status": "doing"
         },
         {
           "id": "E15.S2.T3",
@@ -2426,7 +2426,7 @@
           "deps": [
             "E15.S2.T2"
           ],
-          "status": "todo"
+          "status": "doing"
         }
       ]
     },

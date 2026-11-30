@@ -57,8 +57,8 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 **Tasks**
 
 - [x] **E15.S2.T1** Pilot plan: recruit a team, schedule, measures, observers · 0.5d · deps: —
-- [ ] **E15.S2.T2** Run the pilot · 2d · deps: E15.S2.T1, E11.S3.T1, E14.S6.T1, E15.S1.T2
-- [ ] **E15.S2.T3** Retro, fix list, ship fixes · 3d · deps: E15.S2.T2
+- [~] **E15.S2.T2** Run the pilot · 2d · deps: E15.S2.T1, E11.S3.T1, E14.S6.T1, E15.S1.T2
+- [~] **E15.S2.T3** Retro, fix list, ship fixes · 3d · deps: E15.S2.T2
 
 ### E15.S3 — We launch
 
