@@ -189,7 +189,7 @@ _Nothing in progress._
 
 Work done on top of the 55 planned stories: hardening that came out of the reviews, the move to real infrastructure, and the public build story. Kept here by hand (outside the generated progress block), updated as each item merges.
 
-`█████████████████░░░` **7 of 8 done** · 1 in progress
+`████████████████████` **8 of 8 done**
 
 | # | Work | Why | Status | Where |
 | --- | --- | --- | --- | --- |
@@ -200,7 +200,7 @@ Work done on top of the 55 planned stories: hardening that came out of the revie
 | X-5 | Final `main` deployed to staging; 19/19 smoke checks; owner seeded as admin | Keep staging equal to `main` | ✅ Done | image `f50cd0dda7fc` |
 | X-6 | Public build-story page: code, tests and plan-vs-calendar numbers counted from the repo, and credits for the FaithTech hackathon team and framework | Open-source launch: show how it was built | ✅ Done | `9ffd3a1`, `f50cd0d` |
 | X-7 | Build-story page v2: renamed to `/how-this-was-built`, scroll-linked (Apple-style) motion, link from the home page | Owner request | ✅ Done | `47be91d` |
-| X-8 | Invite links and email + password accounts: organisers hand testers a single-use link that opens "Set up your account"; password sign-in next to the magic link; admin reset links | Testers must get in without an email provider | 🔄 In progress | branch `feat/invite-links-passwords` |
+| X-8 | Invite links and email + password accounts: organisers hand testers a single-use link that opens "Set up your account"; password sign-in next to the magic link; admin reset links | Testers must get in without an email provider | ✅ Done | `c4dd19a` |
 
 ## Milestones
 
