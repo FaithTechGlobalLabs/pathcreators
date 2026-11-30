@@ -1,17 +1,17 @@
 {
-  "generated_at": "2026-11-30T10:26:54Z",
-  "commit": "157428b",
+  "generated_at": "2026-11-30T11:01:30Z",
+  "commit": "be84d95",
   "code": {
     "languages": [
       {
         "name": "Python",
-        "product": 57724,
+        "product": 57723,
         "test": 59541
       },
       {
         "name": "TypeScript",
         "product": 22205,
-        "test": 17083
+        "test": 17094
       },
       {
         "name": "Go",
@@ -25,7 +25,7 @@
       },
       {
         "name": "YAML",
-        "product": 4184,
+        "product": 4194,
         "test": 511
       },
       {
@@ -69,9 +69,9 @@
         "test": 0
       }
     ],
-    "product_lines": 102303,
-    "test_lines": 89283,
-    "total_lines": 191586
+    "product_lines": 102312,
+    "test_lines": 89294,
+    "total_lines": 191606
   },
   "tests": {
     "suites": [
@@ -91,7 +91,7 @@
         "id": "browser",
         "name": "Browser, desktop and phone",
         "tool": "Playwright",
-        "count": 356
+        "count": 358
       },
       {
         "id": "cli",
@@ -100,7 +100,7 @@
         "count": 267
       }
     ],
-    "total": 3777,
+    "total": 3779,
     "test_files": 455
   },
   "effort": {
@@ -109,16 +109,16 @@
     "planned_weeks": 16.1,
     "planned_calendar_days": 112,
     "first_commit_at": "2026-11-28T15:38:38Z",
-    "last_commit_at": "2026-11-30T10:15:38Z",
-    "elapsed_hours": 42.6,
+    "last_commit_at": "2026-11-30T11:00:33Z",
+    "elapsed_hours": 43.4,
     "elapsed_days": 1.8,
     "calendar_speedup": 60
   },
   "delivery": {
-    "commits": 194,
-    "stories_delivered": 54,
+    "commits": 197,
+    "stories_delivered": 55,
     "stories_total": 55,
-    "epics_delivered": 14,
+    "epics_delivered": 15,
     "epics_total": 15,
     "languages_used": 13,
     "security_findings_fixed": 25

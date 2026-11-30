@@ -1,6 +1,6 @@
 BUILD COMPLETE
 
-**Date:** 2026-11-30 · **Progress:** 100% ([`../plan/index.md`](../plan/index.md), effort-weighted: 54 of 55 stories and 223.5 of 224.5 ideal days before the orchestrator ticks E15.S3; 55 of 55 after) · **Production:** not live (needs the owner's accounts; see below)
+**Date:** 2026-11-30 · **Progress:** 100% ([`../plan/index.md`](../plan/index.md), effort-weighted: 55 of 55 stories, 163 of 163 tasks, 224.5 of 224.5 ideal days) · **Production:** not live (needs the owner's accounts; see below)
 
 # PathCreators delivery status (final)
 
