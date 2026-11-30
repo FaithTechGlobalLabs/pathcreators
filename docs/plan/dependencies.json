@@ -2443,14 +2443,14 @@
         "E15.S2"
       ],
       "zones": [],
-      "status": "running",
+      "status": "done",
       "tasks": [
         {
           "id": "E15.S3.T1",
           "title": "Launch readiness checklist and go-live",
           "estimate_days": 1.0,
           "deps": [],
-          "status": "doing"
+          "status": "done"
         }
       ]
     }

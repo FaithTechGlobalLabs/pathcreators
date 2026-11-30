@@ -77,4 +77,4 @@ Task status: `[ ]` to do · `[~]` in progress · `[x]` done. Then run `python3 d
 
 **Tasks**
 
-- [~] **E15.S3.T1** Launch readiness checklist and go-live · 1d · deps: —
+- [x] **E15.S3.T1** Launch readiness checklist and go-live · 1d · deps: —
