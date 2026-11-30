@@ -1,0 +1,17 @@
+# Local state for the staging roots, until a Spaces bucket exists
+# (docs/engineering/staging-on-digitalocean.md, "State").
+#
+# Copy into each root as backend_override.tf (git-ignored). Terraform's override files
+# replace the s3 backend block in versions.tf. The state lives OUTSIDE every checkout, so the
+# worktree and the main checkout find the same file:
+#
+#   export PC_TFSTATE_DIR=<private folder outside any repo>   # e.g. $HOME/…/pc-tfstate (mkdir -m 700)
+#   cp ../local-backend.tf.example backend_override.tf
+#   terraform init -backend-config="path=$PC_TFSTATE_DIR/staging/<root>/terraform.tfstate"
+#
+# The state holds the database and cache passwords, and losing it orphans paid resources:
+# chmod 600 it, back it up after every apply, and move it to Spaces as soon as the bucket
+# exists (terraform init -migrate-state).
+terraform {
+  backend "local" {}
+}

@@ -3,7 +3,7 @@
 #   mode: team     one team's namespace and everything in it (needs team.*), plus its web
 #                  address (an HTTPRoute) when route.host is set
 #   mode: event    once per event: the wildcard certificate *.<event>.apps.<zone> and the
-#                  ListenerSet that serves it on the shared Gateway (needs event.*)
+#                  per-event Gateway that serves it, merged onto the shared Envoy (needs event.*)
 #   mode: cluster  once per cluster: the admission policies for team namespaces and for the
 #                  orchestrator, and the least-privilege RBAC (team-deploy, team-admin,
 #                  orchestrator ClusterRoles, the listeners Role) that the others rely on
@@ -55,13 +55,14 @@ event:
   id: ""        # the event's UUID: only namespaces labelled with it may attach routes
   slug: ""      # the event's slug (unique, one DNS label)
 
-# The shared Gateway (ADR-012) and the per-event listeners next to it. The Gateway accepts
-# ListenerSets from its own namespace only (platform-gateway chart: allowedListeners). In
-# mode=cluster these are also the listeners policy's parameters: what the orchestrator may
-# write there.
+# The shared Gateway's namespace (ADR-012) and the per-event Gateways next to it: one Gateway
+# per event, of the shared GatewayClass, which Envoy Gateway merges onto the one Envoy fleet and
+# load balancer (platform-gateway chart: mergeGateways). Only Gateway API v1 objects, so it works
+# on DOKS's managed v1.2.1 CRDs. In mode=cluster these are also the listeners policy's
+# parameters: what the orchestrator may write there.
 listeners:
   namespace: pathcreators-gateway
-  gateway: pathcreators
+  gatewayClass: pathcreators
   prefix: apps-
   appsDomain: apps.pathcreators.localtest.me  # apps.<zone>
   issuers: [letsencrypt]                      # ClusterIssuers per-event certificates may use

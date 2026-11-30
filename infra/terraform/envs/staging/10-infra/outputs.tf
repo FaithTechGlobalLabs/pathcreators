@@ -31,13 +31,13 @@ output "project_id" {
 }
 
 output "registry_endpoint" {
-  description = "Container registry endpoint, e.g. registry.digitalocean.com/pathcreators."
-  value       = module.registry.endpoint
+  description = "Container registry endpoint, e.g. registry.digitalocean.com/pathcreators. null when registry_enabled = false."
+  value       = one(module.registry[*].endpoint)
 }
 
 output "registry_name" {
-  description = "Container registry name."
-  value       = module.registry.name
+  description = "Container registry name. null when registry_enabled = false."
+  value       = one(module.registry[*].name)
 }
 
 output "platform_db" {
@@ -72,6 +72,7 @@ output "cache" {
   description = "Valkey cache connection (Redis protocol over TLS)."
   sensitive   = true
   value = {
+    host         = module.databases.cache.host # public; team egress denies it (staging-do-values.sh)
     private_host = module.databases.cache.private_host
     port         = module.databases.cache.port
     password     = module.databases.cache.password
@@ -80,13 +81,13 @@ output "cache" {
 }
 
 output "dns_zone" {
-  description = "DNS zone hosted on DigitalOcean."
-  value       = module.dns.zone
+  description = "DNS zone hosted on DigitalOcean. null when dns_zone = null (20-cluster then uses sslip.io or public_domain)."
+  value       = one(module.dns[*].zone)
 }
 
 output "dns_nameservers" {
-  description = "Name servers the parent zone must delegate to."
-  value       = module.dns.nameservers
+  description = "Name servers the parent zone must delegate to (empty without a zone)."
+  value       = length(module.dns) > 0 ? module.dns[0].nameservers : []
 }
 
 output "vpc_ip_range" {

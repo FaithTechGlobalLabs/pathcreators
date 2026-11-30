@@ -45,14 +45,15 @@ Cluster-wide, once per cluster (``render_cluster_policies``, ``render_cluster_rb
   the team's HTTPRoute, E07.S4), and the scope policy keeps that binding from being created
   anywhere else;
 * one Role in the shared Gateway's namespace (``…orchestrator-listeners``, E07.S4): get,
-  create and patch each event's ListenerSet and wildcard Certificate (ADR-005 "URL and
+  create and patch each event's Gateway and wildcard Certificate (ADR-005 "URL and
   TLS"). The scope policy allows exactly those two kinds there and nothing else outside team
   namespaces;
 * ValidatingAdmissionPolicy ``…orchestrator-listeners``, with its parameters in a ConfigMap of
   the same name in the Gateway's namespace: those writes must be per-event listeners by name
-  (the listener prefix, so never the platform's own certificates), for exactly
-  ``*.<event slug>.<apps domain>``, stored in ``<name>-tls``, on the shared Gateway, admitting
-  only that event's team namespaces, from an allowed ClusterIssuer.
+  (the listener prefix, so never the shared Gateway or the platform's own certificates), for
+  exactly ``*.<event slug>.<apps domain>``, stored in ``<name>-tls``, of the shared
+  GatewayClass with one HTTPS listener and nothing else, admitting only that event's team
+  namespaces, from an allowed ClusterIssuer.
 """
 
 from __future__ import annotations
@@ -162,13 +163,15 @@ class TeamNamespaceSettings(ModuleSettings):
     once with the chart (``mode=cluster``) and the orchestrator checks they are there."""
 
     team_namespace_listener_namespace: str = "pathcreators-gateway"
-    """The shared Gateway's namespace, where the orchestrator keeps each event's ListenerSet and
+    """The shared Gateway's namespace, where the orchestrator keeps each event's Gateway and
     wildcard Certificate (E07.S4, ADR-005). Its only writes outside team namespaces."""
-    team_namespace_gateway_name: str = "pathcreators"
-    """The shared Gateway (ADR-012) every per-event ListenerSet attaches to."""
+    team_namespace_gateway_class: str = "pathcreators"
+    """GatewayClass of the shared Gateway and of every per-event Gateway. Its EnvoyProxy merges
+    them onto one Envoy fleet and load balancer (mergeGateways, platform-gateway chart)."""
     team_namespace_listener_prefix: str = "apps-"
-    """Each event's ListenerSet and Certificate are ``<this><event id hex>``; the listeners
-    policy refuses any other name, so the platform's own certificates are out of reach."""
+    """Each event's Gateway and Certificate are ``<this><event id hex>``; the listeners
+    policy refuses any other name, so the shared Gateway and the platform's own certificates
+    are out of reach."""
     team_namespace_apps_domain: str = "apps.pathcreators.localtest.me"
     """``apps.<zone>``: per-event hostnames must be exactly ``*.<event slug>.<this>``. Same
     value as ``team_repo_apps_domain``."""
@@ -451,15 +454,21 @@ class PolicyNames:
     scope: str
     listeners: str
     """The per-event listeners policy, and its parameters ConfigMap (same name)."""
+    gateway_class: str
+    """Gateways of the shared class exist only in the shared Gateway's namespace."""
 
     def __iter__(self) -> Iterator[str]:
-        return iter((self.pods, self.services, self.scope, self.listeners))
+        return iter((self.pods, self.services, self.scope, self.listeners, self.gateway_class))
 
 
 def policy_names(s: TeamNamespaceSettings) -> PolicyNames:
     p = s.team_namespace_policy_prefix
     return PolicyNames(
-        f"{p}pods", f"{p}services", f"{p}orchestrator-scope", f"{p}orchestrator-listeners"
+        f"{p}pods",
+        f"{p}services",
+        f"{p}orchestrator-scope",
+        f"{p}orchestrator-listeners",
+        f"{p}gateway-class",
     )
 
 
@@ -538,12 +547,12 @@ def _vap(name: str, spec: dict[str, Any]) -> list[Manifest]:
 
 
 def _event_listeners(s: TeamNamespaceSettings) -> str:
-    """CEL: a write to the per-event listeners (ListenerSet and its Certificate, E07.S4) in the
+    """CEL: a write to the per-event listeners (Gateway and its Certificate, E07.S4) in the
     shared Gateway's namespace: the only place outside team namespaces the orchestrator writes."""
     return (
         f"(request.namespace == '{s.team_namespace_listener_namespace}' && "
         "((request.resource.group == 'gateway.networking.k8s.io' && "
-        "request.resource.resource == 'listenersets') || "
+        "request.resource.resource == 'gateways') || "
         "(request.resource.group == 'cert-manager.io' && "
         "request.resource.resource == 'certificates')))"
     )
@@ -717,7 +726,48 @@ def render_cluster_policies(s: TeamNamespaceSettings) -> list[Manifest]:
             },
         ),
         *_listeners_policy(s, names.listeners),
+        *_gateway_class_policy(s, names.gateway_class),
     ]
+
+
+def gateway_class_check(s: TeamNamespaceSettings) -> str:
+    """CEL: a Gateway of the shared class is created only in the shared Gateway's namespace.
+    Every such Gateway is merged onto the shared Envoy fleet and load balancer, so one anywhere
+    else would put any namespace's listener on the platform's edge."""
+    return (
+        f"object.spec.gatewayClassName != '{s.team_namespace_gateway_class}' || "
+        f"request.namespace == '{s.team_namespace_listener_namespace}'"
+    )
+
+
+def _gateway_class_policy(s: TeamNamespaceSettings, name: str) -> list[Manifest]:
+    """Cluster-wide, for every user (not only the orchestrator)."""
+    return _vap(
+        name,
+        {
+            "matchConstraints": {
+                "resourceRules": [
+                    {
+                        "apiGroups": ["gateway.networking.k8s.io"],
+                        "apiVersions": ["*"],
+                        "operations": ["CREATE", "UPDATE"],
+                        "resources": ["gateways"],
+                    }
+                ]
+            },
+            "validations": [
+                {
+                    "expression": gateway_class_check(s),
+                    "message": (
+                        f"Gateways of class {s.team_namespace_gateway_class} exist only in "
+                        f"{s.team_namespace_listener_namespace}: every one of them is served by "
+                        "the shared Envoy fleet and load balancer."
+                    ),
+                    "reason": "Forbidden",
+                }
+            ],
+        },
+    )
 
 
 EVENT_LABEL = "pathcreators.io/event"
@@ -751,23 +801,30 @@ LISTENER_CHECKS: list[tuple[str, str]] = [
         "<name>-tls and comes from an allowed ClusterIssuer.",
     ),
     (
-        "request.operation == 'DELETE' || request.resource.resource != 'listenersets' || ("
-        "object.spec.parentRef.name == params.data.gateway && "
-        "(!has(object.spec.parentRef.kind) || object.spec.parentRef.kind == 'Gateway') && "
-        "(!has(object.spec.parentRef.group) || "
-        "object.spec.parentRef.group == 'gateway.networking.k8s.io') && "
-        "(!has(object.spec.parentRef.namespace) || "
-        "object.spec.parentRef.namespace == request.namespace))",
-        "A per-event listener attaches only to the shared Gateway.",
+        "request.operation == 'DELETE' || request.resource.resource != 'gateways' || ("
+        "object.spec.gatewayClassName == params.data.gatewayClass && "
+        "!has(object.spec.addresses) && !has(object.spec.infrastructure) && "
+        "!has(object.spec.allowedListeners) && !has(object.spec.backendTLS) && "
+        "size(object.spec.listeners) == 1 && "
+        "has(object.metadata.labels) && 'pathcreators.io/edge' in object.metadata.labels && "
+        "object.metadata.labels['pathcreators.io/edge'] == 'shared')",
+        "A per-event Gateway uses the shared GatewayClass, has one listener and no addresses, "
+        "infrastructure, listener sets or backend TLS, and carries pathcreators.io/edge=shared.",
     ),
     (
-        "request.operation == 'DELETE' || request.resource.resource != 'listenersets' || "
+        "request.operation == 'DELETE' || request.resource.resource != 'gateways' || "
         "object.spec.listeners.all(l, "
+        "l.name == 'https' && l.port == 443 && "
         "has(l.hostname) && l.hostname == variables.host && l.protocol == 'HTTPS' && "
-        "has(l.tls) && has(l.tls.certificateRefs) && l.tls.certificateRefs.all(c, "
+        "has(l.tls) && (!has(l.tls.mode) || l.tls.mode == 'Terminate') && "
+        "!has(l.tls.options) && "
+        "has(l.tls.certificateRefs) && l.tls.certificateRefs.all(c, "
         "c.name == variables.secret && (!has(c.namespace) || c.namespace == request.namespace) "
         "&& (!has(c.kind) || c.kind == 'Secret')) && "
-        "has(l.allowedRoutes) && has(l.allowedRoutes.namespaces) && "
+        "has(l.allowedRoutes) && has(l.allowedRoutes.kinds) && size(l.allowedRoutes.kinds) == 1 && "
+        "l.allowedRoutes.kinds.all(k, k.kind == 'HTTPRoute' && "
+        "(!has(k.group) || k.group == 'gateway.networking.k8s.io')) && "
+        "has(l.allowedRoutes.namespaces) && "
         "has(l.allowedRoutes.namespaces.from) && l.allowedRoutes.namespaces.from == 'Selector' "
         "&& has(l.allowedRoutes.namespaces.selector) && "
         "has(l.allowedRoutes.namespaces.selector.matchLabels) && "
@@ -777,8 +834,9 @@ LISTENER_CHECKS: list[tuple[str, str]] = [
         "'pathcreators.io/event' in l.allowedRoutes.namespaces.selector.matchLabels && "
         "l.allowedRoutes.namespaces.selector.matchLabels['pathcreators.io/event'] == "
         "variables.event)",
-        "A per-event listener serves only *.<event slug>.<apps domain> over HTTPS with its own "
-        "certificate, to team namespaces of that event.",
+        "A per-event Gateway serves only *.<event slug>.<apps domain> over HTTPS on 443 with "
+        "its own certificate and no TLS options, to HTTPRoutes of that event's team "
+        "namespaces only.",
     ),
 ]
 
@@ -792,7 +850,7 @@ def listener_params(s: TeamNamespaceSettings) -> Manifest:
         "metadata": _meta(policy_names(s).listeners, s.team_namespace_listener_namespace),
         "data": {
             "appsDomain": s.team_namespace_apps_domain,
-            "gateway": s.team_namespace_gateway_name,
+            "gatewayClass": s.team_namespace_gateway_class,
             "issuers": ",".join(s.team_namespace_listener_issuers),
             "listenerPrefix": s.team_namespace_listener_prefix,
         },
@@ -801,8 +859,9 @@ def listener_params(s: TeamNamespaceSettings) -> Manifest:
 
 def _listeners_policy(s: TeamNamespaceSettings, name: str) -> list[Manifest]:
     """What the orchestrator may write in the Gateway's namespace (E07.S4): only per-event
-    ListenerSets and Certificates, by name, for ``*.<event slug>.<apps domain>``, on the shared
-    Gateway, admitting only that event's team namespaces, from an allowed issuer."""
+    Gateways and Certificates, by name, for ``*.<event slug>.<apps domain>``, of the shared
+    GatewayClass with one HTTPS listener, admitting only that event's team namespaces, from an
+    allowed issuer."""
     label = "has(variables.obj.metadata.labels) && '{k}' in variables.obj.metadata.labels"
     value = "variables.obj.metadata.labels['{k}']"
     policy, binding = _vap(
@@ -818,7 +877,7 @@ def _listeners_policy(s: TeamNamespaceSettings, name: str) -> list[Manifest]:
                         "apiGroups": ["gateway.networking.k8s.io"],
                         "apiVersions": ["*"],
                         "operations": ["CREATE", "UPDATE", "DELETE"],
-                        "resources": ["listenersets"],
+                        "resources": ["gateways"],
                     },
                     {
                         "apiGroups": ["cert-manager.io"],
@@ -916,7 +975,7 @@ TEAM_ADMIN_RULES: list[dict[str, Any]] = [
 LISTENER_RULES: list[dict[str, Any]] = [
     {
         "apiGroups": ["gateway.networking.k8s.io"],
-        "resources": ["listenersets"],
+        "resources": ["gateways"],
         "verbs": ["get", "create", "patch"],
     },
     {

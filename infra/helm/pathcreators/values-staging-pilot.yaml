@@ -1,0 +1,55 @@
+# Overlay on values-staging.yaml for DigitalOcean staging before the email provider and real AI
+# upstreams exist (docs/engineering/staging-on-digitalocean.md):
+#
+#   scripts/helm-deploy.sh --env staging --extra-values infra/helm/pathcreators/values-staging-pilot.yaml \
+#     --extra-values .run/pc-staging-values.yaml --domain <20-cluster output domain> \
+#     --tag … --backend-digest … --web-digest …
+#
+# Delete this overlay from the deploy command once the email provider (G-5) and real upstreams
+# (G-23) are live.
+
+image:
+  # 10-infra pilot.tfvars registry_name.
+  registry: registry.digitalocean.com/pathcreators-staging
+# Read-only pull secret that 20-cluster writes into pathcreators-system (and the mock's
+# namespace) only. DOKS registry integration is off: it would copy a pull secret into every
+# namespace, team namespaces included.
+imagePullSecrets:
+  - name: pathcreators-registry
+
+# Sign-in mail goes to the in-cluster Mailpit (no password, no TLS), as on local staging.
+# Read it with: kubectl -n pathcreators-system port-forward svc/pathcreators-mailpit 8025:8025
+email:
+  smtp:
+    host: pathcreators-mailpit
+    port: 1025
+    username: ""
+    starttls: false
+
+# The AI gateway's only upstream is the in-cluster mock Anthropic API
+# (infra/staging-do/mock-upstream.yaml, namespace pc-staging-mock), behind its own private CA.
+gateway:
+  extraEnv:
+    PATHCREATORS_GATEWAY_ANTHROPIC_API_HOSTS: "api.anthropic.com,pc-staging-mock.pc-staging-mock.svc"
+    PATHCREATORS_GATEWAY_UPSTREAM_TRUST_ENV: "true"
+    # Only the mock's CA: the gateway calls no other TLS host on this staging. Remove with the
+    # overlay before registering a real upstream.
+    SSL_CERT_FILE: /run/pc-staging-mock-ca/ca.crt
+  extraVolumes:
+    - name: pc-staging-mock-ca
+      configMap: { name: pc-staging-mock-ca }
+  extraVolumeMounts:
+    - { name: pc-staging-mock-ca, mountPath: /run/pc-staging-mock-ca, readOnly: true }
+
+networkPolicy:
+  egress:
+    extraRules:
+      - to:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: pc-staging-mock
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: pc-staging-mock
+        ports:
+          - { protocol: TCP, port: 8443 }

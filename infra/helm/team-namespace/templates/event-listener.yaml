@@ -4,9 +4,11 @@
 {{- $name := printf "%s%s" .Values.listeners.prefix (replace "-" "" $id) }}
 {{- $host := printf "*.%s.%s" $slug .Values.listeners.appsDomain }}
 # One event's TLS entry point (ADR-005 "URL and TLS"): a wildcard certificate for
-# *.<event>.apps.<zone> and a ListenerSet serving it on the shared Gateway, so the
-# Terraform-owned Gateway is never edited per event. Only namespaces labelled as team routes
-# of this event may attach. Must match render_event_listener() in pathcreators/deployments/routes.py.
+# *.<event>.apps.<zone> and a Gateway of the shared GatewayClass serving it. Envoy Gateway merges
+# it onto the shared Envoy fleet and load balancer (mergeGateways), so the Terraform-owned
+# Gateway is never edited per event and no load balancer is added. Only namespaces labelled as
+# team routes of this event may attach. Must match render_event_listener() in
+# pathcreators/deployments/routes.py.
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
@@ -24,7 +26,7 @@ spec:
   issuerRef: { group: cert-manager.io, kind: ClusterIssuer, name: {{ .Values.listeners.issuer }} }
 ---
 apiVersion: gateway.networking.k8s.io/v1
-kind: ListenerSet
+kind: Gateway
 metadata:
   name: {{ $name }}
   namespace: {{ .Values.listeners.namespace }}
@@ -32,8 +34,10 @@ metadata:
     {{- include "team.labels" . | nindent 4 }}
     pathcreators.io/event: {{ $id | quote }}
     pathcreators.io/event-slug: {{ $slug | quote }}
+    # Selected by the platform's ClientTrafficPolicy (PROXY protocol, TLS 1.2+).
+    pathcreators.io/edge: shared
 spec:
-  parentRef: { group: gateway.networking.k8s.io, kind: Gateway, name: {{ .Values.listeners.gateway }} }
+  gatewayClassName: {{ .Values.listeners.gatewayClass }}
   listeners:
     - name: https
       protocol: HTTPS

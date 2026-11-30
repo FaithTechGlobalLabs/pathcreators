@@ -16,7 +16,7 @@ afterwards, even on failure:
   labelled ``pathcreators.io/test-run=pc-e07s5``; the stand-in's databases die with it;
 * the team admission policies and the orchestrator's RBAC under test names (``pc-e07s5-…``);
   the policies select only this run's namespaces and match only its ServiceAccount;
-* in the shared Gateway's namespace, the event's ``pc-e07s5-apps-…`` ListenerSet, Certificate
+* in the shared Gateway's namespace, the event's ``pc-e07s5-apps-…`` Gateway, Certificate
   and certificate Secret, the ``pc-e07s5-orchestrator-listeners`` Role and RoleBinding and the
   listeners policy's ConfigMap ``pc-e07s5-team-orchestrator-listeners``;
 * images ``pc-e07s5/…`` in the local Docker image store (and in the k3d registry, if it allows
@@ -169,7 +169,7 @@ def cleanup(*, wait: bool = False) -> None:
         check=False,
         timeout=200,
     )
-    for kind in ("listenerset", "certificate", "secret"):
+    for kind in ("gateway", "certificate", "secret"):
         names = kubectl("-n", GATEWAY_NS, "get", kind, "-o", "name", check=False).stdout.split()
         for name in names:
             if name.split("/", 1)[1].startswith(LISTENER_PREFIX):
@@ -181,7 +181,13 @@ def cleanup(*, wait: bool = False) -> None:
     ):
         kubectl("-n", GATEWAY_NS, "delete", kind, name, "--ignore-not-found", check=False)
     for kind in ("validatingadmissionpolicybinding", "validatingadmissionpolicy"):
-        for name in ("pods", "services", "orchestrator-scope", "orchestrator-listeners"):
+        for name in (
+            "pods",
+            "services",
+            "orchestrator-scope",
+            "orchestrator-listeners",
+            "gateway-class",
+        ):
             kubectl("delete", kind, f"{PREFIX}team-{name}", "--ignore-not-found", check=False)
     kubectl(
         "delete", "clusterrolebinding", f"{PREFIX}orchestrator", "--ignore-not-found", check=False
@@ -237,10 +243,10 @@ def _teams_postgres() -> str:
 @pytest.fixture(scope="session")
 def cluster(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Cluster]:
     guard()
-    if gateway_value("{.spec.allowedListeners.namespaces.from}") != "Same":
+    if gateway_value("{.metadata.labels.pathcreators\\.io/edge}") != "shared":
         pytest.fail(
-            "The shared Gateway doesn't accept ListenerSets from its own namespace yet. Apply "
-            "the platform-gateway chart: scripts/local-staging.sh apply"
+            "The shared Gateway predates per-event Gateways (no pathcreators.io/edge label). "
+            "Apply the platform-gateway chart: scripts/local-staging.sh apply"
         )
     apps = gateway_value('{.spec.listeners[?(@.name=="https-apps")].hostname}')
     assert apps.startswith("*."), apps
@@ -280,7 +286,7 @@ def cluster(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Cluster]:
             team_namespace_orchestrator_service_account=ORCHESTRATOR_SA,
             team_namespace_orchestrator_namespace=SYSTEM_NS,
             team_namespace_listener_namespace=GATEWAY_NS,
-            team_namespace_gateway_name=GATEWAY,
+            team_namespace_gateway_class=GATEWAY,
             team_namespace_listener_prefix=LISTENER_PREFIX,
             team_namespace_apps_domain=apps[2:],
             team_namespace_listener_issuers=[ISSUER],

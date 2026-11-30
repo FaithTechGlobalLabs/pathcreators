@@ -1,11 +1,17 @@
 """The team's web address in Kubernetes objects (HOST-02, ADR-005 "URL and TLS", ADR-012).
 
 * **Per event**, in the shared Gateway's namespace (``render_event_listener``): a cert-manager
-  ``Certificate`` for ``*.<event>.apps.<zone>`` and a ``ListenerSet`` that serves it on the
-  shared Gateway. A wildcard covers one DNS label, so the Gateway's ``*.apps.<zone>``
-  certificate can't serve ``lumen.bn1.apps.<zone>``. The listener admits routes only from
-  namespaces labelled ``pathcreators.io/team-routes=allowed`` *and* with this event's id, so one
-  event's teams can't attach to another event's hostnames.
+  ``Certificate`` for ``*.<event>.apps.<zone>`` and a ``Gateway`` of the shared GatewayClass
+  with one HTTPS listener for it. Envoy Gateway merges every Gateway of the class onto the one
+  Envoy fleet and load balancer (``mergeGateways`` in the platform-gateway chart's EnvoyProxy),
+  so an event adds no load balancer. A per-event Gateway, not a ListenerSet: DOKS keeps its
+  managed Gateway API CRDs at v1.2.1, which has no ListenerSet or ``allowedListeners``, so only
+  Gateway API v1 objects are used. A wildcard covers one DNS label, so the shared Gateway's
+  ``*.apps.<zone>`` certificate can't serve ``lumen.bn1.apps.<zone>``. The listener admits
+  routes only from namespaces labelled ``pathcreators.io/team-routes=allowed`` *and* with this
+  event's id, so one event's teams can't attach to another event's hostnames. The Gateway
+  carries ``pathcreators.io/edge=shared``, which the platform's ClientTrafficPolicy selects
+  (PROXY protocol, TLS 1.2+), exactly like the shared Gateway.
 * **Per team**, in its namespace (``render_team_route``): HTTPRoute ``web`` for
   ``<team>.<event>.apps.<zone>`` to Service ``web:80``. The platform owns it; the deploy
   identity can't create or change routes, so a team can never claim another address.
@@ -26,10 +32,13 @@ SERVICE_NAME = "web"
 SERVICE_PORT = 80
 SECTION = "https"
 GATEWAY_GROUP = "gateway.networking.k8s.io"
+EDGE_LABEL = "pathcreators.io/edge"
+"""On every Gateway of the shared Envoy fleet: the platform's ClientTrafficPolicy selects it."""
+EDGE_VALUE = "shared"
 
 
 def listener_name(prefix: str, event_id: uuid.UUID) -> str:
-    """The event's ListenerSet and Certificate: the id keeps two events apart even when their
+    """The event's Gateway and Certificate: the id keeps two events apart even when their
     names give the same slug."""
     return f"{prefix}{event_id.hex}"
 
@@ -63,7 +72,7 @@ def _meta(name: str, namespace: str, **labels: str) -> dict[str, Any]:
 def render_event_listener(
     *,
     namespace: str,
-    gateway: str,
+    gateway_class: str,
     issuer: str,
     prefix: str,
     event_id: uuid.UUID,
@@ -75,6 +84,7 @@ def render_event_listener(
     hostname = event_hostname(event_slug, apps_domain)
     event = {"pathcreators.io/event": str(event_id)}
     labels = {**event, "pathcreators.io/event-slug": event_slug}
+    gateway_labels = {**labels, EDGE_LABEL: EDGE_VALUE}
     secret = f"{name}-tls"
     return [
         {
@@ -90,10 +100,10 @@ def render_event_listener(
         },
         {
             "apiVersion": f"{GATEWAY_GROUP}/v1",
-            "kind": "ListenerSet",
-            "metadata": _meta(name, namespace, **labels),
+            "kind": "Gateway",
+            "metadata": _meta(name, namespace, **gateway_labels),
             "spec": {
-                "parentRef": {"group": GATEWAY_GROUP, "kind": "Gateway", "name": gateway},
+                "gatewayClassName": gateway_class,
                 "listeners": [
                     {
                         "name": SECTION,
@@ -134,7 +144,7 @@ def render_team_route(
             "parentRefs": [
                 {
                     "group": GATEWAY_GROUP,
-                    "kind": "ListenerSet",
+                    "kind": "Gateway",
                     "namespace": listener_namespace,
                     "name": listener,
                     "sectionName": SECTION,

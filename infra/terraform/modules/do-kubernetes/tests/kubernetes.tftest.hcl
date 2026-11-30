@@ -237,3 +237,16 @@ run "rejects_bad_control_plane_cidr" {
 
   expect_failures = [var.control_plane_allowed_cidrs]
 }
+
+run "registry_integration_can_be_turned_off_with_a_registry" {
+  command = plan
+
+  variables {
+    registry_integration = false
+  }
+
+  assert {
+    condition     = digitalocean_kubernetes_cluster.this.registry_integration == false
+    error_message = "registry_integration = false must win over a registry name (no pull secret in team namespaces)."
+  }
+}

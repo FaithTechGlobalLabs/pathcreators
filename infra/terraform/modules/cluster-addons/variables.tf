@@ -6,16 +6,34 @@ variable "environment" {
 variable "issuer_mode" {
   description = <<-EOT
     How cert-manager issues certificates:
-    "local-ca"    a self-signed root CA and a CA ClusterIssuer (k3d stand-in, no DNS needed);
-    "letsencrypt" ACME DNS-01 through the DigitalOcean DNS API (staging and production).
+    "local-ca"           a self-signed root CA and a CA ClusterIssuer (k3d stand-in, no DNS needed);
+    "letsencrypt"        ACME DNS-01 through the DigitalOcean DNS API (staging and production);
+    "letsencrypt-http01" ACME HTTP-01 through the Gateway's port-80 listener, for a DigitalOcean
+                         environment without a DO DNS zone (<lb-ip>.sslip.io, or a domain whose
+                         records live elsewhere). HTTP-01 cannot issue wildcards, so the platform
+                         certificate lists certificate_hostnames and the *.apps certificate (team
+                         apps) comes from the local CA, which this mode also installs.
   EOT
   type        = string
   default     = "local-ca"
 
   validation {
-    condition     = contains(["local-ca", "letsencrypt"], var.issuer_mode)
-    error_message = "issuer_mode must be \"local-ca\" or \"letsencrypt\"."
+    condition     = contains(["local-ca", "letsencrypt", "letsencrypt-http01"], var.issuer_mode)
+    error_message = "issuer_mode must be \"local-ca\", \"letsencrypt\" or \"letsencrypt-http01\"."
   }
+}
+
+variable "certificate_hostnames" {
+  description = "Names on the platform certificate. Empty = <domain> and *.<domain> (a wildcard: DNS-01 or the local CA). Required in letsencrypt-http01 mode, e.g. [<domain>, gateway.<domain>]."
+  type        = list(string)
+  default     = []
+}
+
+variable "gateway_certificate_issuer" {
+  description = "ClusterIssuer of the platform certificate. null = the mode's issuer (cluster_issuer output). Set to the local CA while a letsencrypt-http01 environment has no hostname yet."
+  type        = string
+  default     = null
+  nullable    = true
 }
 
 variable "acme_email" {

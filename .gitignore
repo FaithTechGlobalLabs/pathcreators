@@ -33,6 +33,14 @@ cli/dist/
 *.tfstate.*
 *.tfvars
 !*.tfvars.example
+# Non-secret inputs of the first DigitalOcean staging (no domain, no registry). Never put a
+# token or password in them: secrets come from TF_VAR_* / DIGITALOCEAN_TOKEN.
+!infra/terraform/envs/staging/*/pilot.tfvars
+# Local Terraform state, plans and backend overrides (staging before the Spaces bucket
+# exists; docs/engineering/staging-on-digitalocean.md). State holds passwords.
+infra/terraform/envs/*/*/.state/
+infra/terraform/envs/*/*/.plans/
+infra/terraform/envs/*/*/backend_override.tf
 kubeconfig*
 
 # --- OS / editors -------------------------------------------------------

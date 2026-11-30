@@ -16,7 +16,10 @@ resource "digitalocean_kubernetes_cluster" "this" {
   auto_upgrade  = var.auto_upgrade
   surge_upgrade = var.surge_upgrade
 
-  registry_integration = var.registry_name != null
+  # DOKS integration copies a DOCR pull secret into EVERY namespace, team namespaces too,
+  # where a team pod could mount it. Environments that run team code turn it off and create
+  # a read-only pull secret in the platform namespaces only (do-platform-cluster).
+  registry_integration = coalesce(var.registry_integration, var.registry_name != null)
 
   # Fixed pod and service ranges, so the chart's trusted-proxy CIDR and NetworkPolicies
   # can name them (VPC-native clusters; must not overlap the VPC).
@@ -41,7 +44,7 @@ resource "digitalocean_kubernetes_cluster" "this" {
   }
 
   node_pool {
-    name       = "system"
+    name       = var.system_pool_name
     size       = var.system_pool.size
     node_count = var.system_pool.node_count
     auto_scale = false
@@ -68,7 +71,7 @@ resource "digitalocean_kubernetes_cluster" "this" {
 
 resource "digitalocean_kubernetes_node_pool" "teams" {
   cluster_id = digitalocean_kubernetes_cluster.this.id
-  name       = "teams"
+  name       = var.teams_pool_name
   size       = var.teams_pool.size
   auto_scale = true
   min_nodes  = var.teams_pool.min_nodes

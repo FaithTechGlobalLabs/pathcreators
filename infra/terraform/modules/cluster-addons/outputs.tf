@@ -4,6 +4,12 @@ output "cluster_issuer" {
   depends_on  = [helm_release.cluster_issuers]
 }
 
+output "apps_cluster_issuer" {
+  description = "ClusterIssuer for team-app certificates (*.apps.<domain> and the per-event listeners): the local CA in letsencrypt-http01 mode, else cluster_issuer."
+  value       = local.apps_cluster_issuer
+  depends_on  = [helm_release.cluster_issuers]
+}
+
 output "gateway" {
   description = "The shared Gateway apps attach HTTPRoutes to (parentRefs), and its listeners."
   value = {
@@ -40,4 +46,9 @@ output "monitoring" {
 output "monitoring_namespace_label" {
   description = "Label for platform namespaces that may add monitoring objects (put it on pathcreators-system; never on a team namespace)."
   value       = local.monitoring_namespace_label
+}
+
+output "gateway_service_annotations" {
+  description = "Annotations on the Envoy LoadBalancer Service (DigitalOcean load balancer name, hostname, PROXY protocol)."
+  value       = local.service_annotations
 }

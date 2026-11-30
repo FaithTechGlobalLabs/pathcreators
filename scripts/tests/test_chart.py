@@ -115,7 +115,7 @@ def test_the_ai_gateway_route_limits_each_client_address() -> None:
 
 
 @pytest.mark.parametrize(
-    ("env", "cidr"), [("local-staging", "10.42.0.0/16"), ("staging", "10.244.0.0/16")]
+    ("env", "cidr"), [("local-staging", "10.42.0.0/16"), ("staging", "10.140.0.0/16")]
 )
 def test_uvicorn_trusts_forwarded_headers_only_from_the_pod_network(env: str, cidr: str) -> None:
     for deployment in by_kind(render_chart(env, *TAG), "Deployment").values():

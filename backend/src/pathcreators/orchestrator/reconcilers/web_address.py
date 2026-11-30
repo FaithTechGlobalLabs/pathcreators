@@ -10,25 +10,26 @@ certificate, before anything is deployed:
    and it is the repository's ``PC_APP_HOST``.
 2. **The event's TLS entry point**, shared by its teams (idempotent, so whichever team comes
    first makes it): a wildcard ``Certificate`` for ``*.<event slug>.apps.<zone>`` and a
-   ``ListenerSet`` on the shared Gateway, in the Gateway's namespace
-   (``deployments.routes.render_event_listener``). The listeners admission policy admits
-   exactly this shape and nothing else there.
+   ``Gateway`` of the shared GatewayClass, in the shared Gateway's namespace
+   (``deployments.routes.render_event_listener``). Envoy Gateway merges it onto the shared
+   Envoy fleet and load balancer. The listeners admission policy admits exactly this shape and
+   nothing else there.
 3. **The team's route**: HTTPRoute ``web`` in the team namespace, for its hostname, to Service
    ``web:80``. The namespace already carries ``pathcreators.io/team-routes=allowed`` and its
    event label, which the listener requires.
-4. **Wait for the Gateway** to accept and program the listener (which needs the certificate)
-   and to accept the route. Only then is the URL recorded (``team_environments.app_url``) and
-   the part succeeded. Still pending after ``deployments_listener_wait_seconds``: the attempt
-   fails and is retried. Refused (the Gateway doesn't take ListenerSets, a hostname conflict,
-   the route not allowed): the part fails with the reason, without retrying, because a person
-   has to fix it.
+4. **Wait for the event's Gateway** to accept and program its listener (which needs the
+   certificate) and to accept the route. Only then is the URL recorded
+   (``team_environments.app_url``) and the part succeeded. Still pending after
+   ``deployments_listener_wait_seconds``: the attempt fails and is retried. Refused (an unknown
+   GatewayClass, a hostname conflict, the route not allowed): the part fails with the reason,
+   without retrying, because a person has to fix it.
 
 ``teardown`` deletes the route and gives the hostname back. The event's listener stays: other
 teams use it, and the event's close (E13) removes it.
 
 Runs as the orchestrator's least-privilege ServiceAccount: HTTPRoutes through its
-``team-admin`` binding in team namespaces; ListenerSets and Certificates through the
-``orchestrator-listeners`` Role (get, create, patch) in the Gateway's namespace.
+``team-admin`` binding in team namespaces; the per-event Gateways and Certificates through the
+``orchestrator-listeners`` Role (get, create, patch) in the shared Gateway's namespace.
 """
 
 from __future__ import annotations
@@ -101,12 +102,12 @@ def _current(conditions: list[dict[str, Any]], generation: Any) -> dict[str, dic
     }
 
 
-def listener_verdict(listener_set: dict[str, Any] | None) -> Verdict:
-    """The Gateway controller's view of the event's ListenerSet and its ``https`` listener."""
-    if not listener_set:
+def listener_verdict(gateway: dict[str, Any] | None) -> Verdict:
+    """The Gateway controller's view of the event's Gateway and its ``https`` listener."""
+    if not gateway:
         return Verdict("pending", "the listener isn't there yet")
-    generation = (listener_set.get("metadata") or {}).get("generation")
-    status = listener_set.get("status") or {}
+    generation = (gateway.get("metadata") or {}).get("generation")
+    status = gateway.get("status") or {}
     top = _current(status.get("conditions") or [], generation)
     accepted = top.get("Accepted")
     if accepted is not None and accepted.get("status") == "False":
@@ -289,7 +290,7 @@ class WebAddressReconciler:
 
         for obj in render_event_listener(
             namespace=gateway_ns,
-            gateway=ns.team_namespace_gateway_name,
+            gateway_class=ns.team_namespace_gateway_class,
             issuer=self.settings.deployments_cluster_issuer,
             prefix=ns.team_namespace_listener_prefix,
             event_id=spec.event_id,
@@ -330,7 +331,7 @@ class WebAddressReconciler:
         deadline = self._clock() + self.settings.deployments_listener_wait_seconds
         while True:
             try:
-                found = await self.api.get(ObjectRef(API, "ListenerSet", listener, gateway_ns))
+                found = await self.api.get(ObjectRef(API, "Gateway", listener, gateway_ns))
                 verdict = listener_verdict(found)
                 if verdict.state == "ready":
                     route = await self.api.get(ObjectRef(API, "HTTPRoute", ROUTE_NAME, team_ns))
@@ -342,19 +343,20 @@ class WebAddressReconciler:
             await self._sleep(self._poll)
 
     def _refusal(self, reason: str, gateway_ns: str) -> str:
-        gateway = f"{gateway_ns}/{self.namespace_settings.team_namespace_gateway_name}"
-        if reason.startswith("NotAllowed"):
-            return (
-                f"The shared Gateway doesn't accept the event's listener ({reason}). It must "
-                f"accept ListenerSets from its own namespace (spec.allowedListeners on Gateway "
-                f"{gateway}, set by the platform-gateway chart); then retry this part."
-            )
+        if reason.startswith("route "):
+            return f"The Gateway refused the team's address ({reason}). Retry once it's fixed."
         if reason.startswith("Conflicted"):
             return (
-                f"Another listener on Gateway {gateway} already serves this event's hostnames "
-                f"({reason}). An operator needs to remove the duplicate; then retry this part."
+                f"Another Gateway listener in {gateway_ns} already serves this event's "
+                f"hostnames ({reason}). An operator needs to remove the duplicate; then retry "
+                "this part."
             )
-        return f"The Gateway refused the team's address ({reason}). Retry once it's fixed."
+        gateway_class = self.namespace_settings.team_namespace_gateway_class
+        return (
+            f"The event's Gateway in {gateway_ns} wasn't accepted ({reason}). Its GatewayClass "
+            f"{gateway_class} must exist and merge Gateways onto the shared Envoy fleet "
+            "(mergeGateways, platform-gateway chart); then retry this part."
+        )
 
     async def teardown(self, ctx: ReconcileContext) -> None:
         ref = ObjectRef(API, "HTTPRoute", ROUTE_NAME, ctx.spec.namespace)

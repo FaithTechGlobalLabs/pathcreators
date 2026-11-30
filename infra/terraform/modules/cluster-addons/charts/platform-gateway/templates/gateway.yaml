@@ -1,13 +1,15 @@
 {{- $domain := required "domain is required" .Values.domain -}}
 # How Envoy runs: replicas on the system pool, behind one LoadBalancer Service with a fixed
 # name. externalTrafficPolicy Local keeps the client (or LB) address, which the
-# NetworkPolicy below checks.
+# NetworkPolicy below checks. mergeGateways: every Gateway of this class (the shared one and
+# each event's, E07.S4) runs on this one Envoy fleet and load balancer.
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: EnvoyProxy
 metadata:
   name: {{ .Values.gatewayName }}
   namespace: {{ .Release.Namespace }}
 spec:
+  mergeGateways: true
   provider:
     type: Kubernetes
     kubernetes:
@@ -43,24 +45,26 @@ spec:
     name: {{ .Values.gatewayName }}
     namespace: {{ .Release.Namespace }}
 ---
-# One Gateway for the whole cluster. Platform listeners accept routes only from
-# pathcreators-system; the apps listener only from namespaces labelled
-# pathcreators.io/team-routes=allowed (team namespaces, E07), so a team can never claim a
-# platform hostname.
+# The shared Gateway. Platform listeners accept routes only from pathcreators-system; the apps
+# listener only from namespaces labelled pathcreators.io/team-routes=allowed (team namespaces,
+# E07), so a team can never claim a platform hostname.
 #
-# Each event's HTTPS listener for *.<event>.apps.<zone> is a ListenerSet the orchestrator adds
-# (ADR-005 "URL and TLS", E07.S4), so this Gateway is never edited per event. Only ListenerSets
-# in this Gateway's own namespace may attach; teams can't create objects here, and an admission
-# policy limits what the orchestrator may write here (infra/helm/team-namespace, mode=cluster).
+# Each event's HTTPS listener for *.<event>.apps.<zone> is a Gateway of this class that the
+# orchestrator adds next to this one (ADR-005 "URL and TLS", E07.S4), merged onto the same
+# Envoy fleet, so this Gateway is never edited per event. Not a ListenerSet: DOKS keeps its
+# managed Gateway API CRDs at v1.2.1 (no ListenerSet, no allowedListeners). Teams can't create
+# objects here, and an admission policy limits what the orchestrator may write here
+# (infra/helm/team-namespace, mode=cluster).
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
   name: {{ .Values.gatewayName }}
   namespace: {{ .Release.Namespace }}
+  labels:
+    # Selected by the ClientTrafficPolicy (policies.yaml), like every event's Gateway.
+    pathcreators.io/edge: shared
 spec:
   gatewayClassName: {{ .Values.gatewayName }}
-  allowedListeners:
-    namespaces: { from: Same }
   listeners:
     - name: http
       protocol: HTTP

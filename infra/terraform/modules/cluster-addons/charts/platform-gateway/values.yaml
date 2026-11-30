@@ -2,6 +2,10 @@
 environment: local-staging
 domain: staging.pathcreators.localtest.me
 clusterIssuer: pathcreators-local-ca
+# Issuer of the *.apps certificate; "" = clusterIssuer.
+appsClusterIssuer: ""
+# Names on the platform certificate; empty = <domain> and *.<domain>.
+certificateNames: []
 gatewayName: pathcreators
 proxyNamespace: envoy-gateway-system
 serviceName: pathcreators-gateway

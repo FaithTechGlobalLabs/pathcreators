@@ -5,8 +5,15 @@
 locals {
   # Platform DB and cache: only system-pool droplets (tag), so team workloads, which run
   # on the tainted teams pool, cannot open a connection even with leaked credentials.
+  #
+  # On a VPC-native cluster pods reach the VPC with their own pod IPs, not the node's, so a
+  # tag rule matches only host-network pods. platform_trust_cluster adds the cluster rule
+  # (pods included, team pods too): team pods are then kept away from the platform DB and
+  # cache by the team namespaces' egress NetworkPolicy (no private ranges but the teams DB)
+  # and by never holding their credentials.
   platform_sources = concat(
     [{ type = "tag", value = var.platform_trusted_tag }],
+    var.platform_trust_cluster ? [{ type = "k8s", value = var.kubernetes_cluster_id }] : [],
     var.additional_trusted_sources,
   )
   # Teams DB: the whole cluster (team apps on the teams pool, the orchestrator on system).
@@ -43,6 +50,12 @@ resource "digitalocean_database_db" "platform" {
 resource "digitalocean_database_user" "platform" {
   cluster_id = digitalocean_database_cluster.platform.id
   name       = var.platform_user_name
+
+  # The API returns an empty settings block for a Postgres user, which the provider would
+  # otherwise "remove" on every plan (a no-op update).
+  lifecycle {
+    ignore_changes = [settings]
+  }
 }
 
 resource "digitalocean_database_firewall" "platform" {

@@ -1,5 +1,5 @@
 # Set by the cluster-addons Terraform module.
-mode: local-ca # local-ca | letsencrypt
+mode: local-ca # local-ca | letsencrypt | letsencrypt-http01
 localCA:
   name: pathcreators-local-ca
   secretName: pathcreators-local-ca
@@ -10,3 +10,8 @@ letsencrypt:
   email: ""
   tokenSecretName: digitalocean-dns
   tokenSecretKey: access-token
+  # letsencrypt-http01: the Gateway listener the solver's HTTPRoute attaches to.
+  gatewayRef:
+    name: pathcreators
+    namespace: pathcreators-gateway
+    sectionName: http

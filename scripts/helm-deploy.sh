@@ -4,7 +4,11 @@
 #
 #   scripts/helm-deploy.sh --env local-staging|staging|production --tag <image tag> \
 #       [--backend-digest sha256:… --web-digest sha256:…] \
-#       [--registry <registry>] [--domain <zone>] [--timeout 10m]
+#       [--registry <registry>] [--domain <zone>] [--timeout 10m] \
+#       [--extra-values <file>]…
+#
+# --extra-values layers more values files on top of values-<env>.yaml, in order (e.g. the
+# first DigitalOcean staging's values-staging-pilot.yaml).
 #
 # With digests (scripts/image-digests.sh) the pods pull image@digest: exactly the image
 # that was tested, whatever the tag points at later.
@@ -20,6 +24,7 @@ chart="$repo_root/infra/helm/pathcreators"
 namespace=pathcreators-system
 release=pathcreators
 env="" tag="" registry="" domain="" timeout=10m backend_digest="" web_digest=""
+extra_values=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --env) env=$2; shift 2 ;;
@@ -29,12 +34,15 @@ while [ $# -gt 0 ]; do
     --timeout) timeout=$2; shift 2 ;;
     --backend-digest) backend_digest=$2; shift 2 ;;
     --web-digest) web_digest=$2; shift 2 ;;
+    --extra-values)
+      [ -f "$2" ] || { echo "helm-deploy: no values file $2" >&2; exit 2; }
+      extra_values+=(--values "$2"); shift 2 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
 case "$env" in
   local-staging|staging|production) ;;
-  *) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
 [ -n "$tag" ] || { echo "--tag is required" >&2; exit 2; }
 
@@ -61,6 +69,7 @@ started=$(date +%s)
 helm upgrade --install "$release" "$chart" \
   --namespace "$namespace" \
   --values "$chart/values-$env.yaml" \
+  ${extra_values[@]+"${extra_values[@]}"} \
   "${overrides[@]}" \
   --atomic --wait --wait-for-jobs --timeout "$timeout" \
   --history-max 10

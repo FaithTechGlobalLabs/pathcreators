@@ -13,7 +13,7 @@
 # "Setup failed: Database" case the rehearsal used for the support playbook.
 #
 # On pc-e01s2 the rehearsal makes team namespaces pc-e15s1-team-* (labelled
-# pathcreators.io/test-run=pc-e15s1) and, in pathcreators-gateway, the event's ListenerSet,
+# pathcreators.io/test-run=pc-e15s1) and, in pathcreators-gateway, the event's Gateway,
 # Certificate (labelled pathcreators.io/event=<event id>) and TLS secret apps-<event hex>-tls.
 # `down` deletes all of them, always with the pc-e01s2 kubeconfig and context. Team databases
 # live in this stack's own Postgres (prefix pce15s1_t_) and go with its volume.
@@ -123,7 +123,7 @@ cleanup_cluster() {
   fi
   if [ -n "$event_id" ]; then
     hex=${event_id//-/}
-    kube -n pathcreators-gateway delete listenersets.gateway.networking.k8s.io,certificates.cert-manager.io \
+    kube -n pathcreators-gateway delete gateways.gateway.networking.k8s.io,certificates.cert-manager.io \
       -l "pathcreators.io/event=$event_id" --ignore-not-found
     kube -n pathcreators-gateway delete secret "apps-$hex-tls" --ignore-not-found
   else

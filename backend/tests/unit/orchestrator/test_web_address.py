@@ -58,7 +58,7 @@ class Gateway(FakeKubernetesApi):
         if found is None:
             return None
         found["metadata"]["generation"] = 1
-        if ref.kind == "ListenerSet" and self.listener_status is not None:
+        if ref.kind == "Gateway" and self.listener_status is not None:
             found["status"] = self.listener_status
         if ref.kind == "HTTPRoute" and self.route_accepted is not None:
             found["status"] = {
@@ -166,7 +166,7 @@ async def test_the_team_gets_its_address_once_the_gateway_serves_it() -> None:
     assert cert["spec"]["dnsNames"] == [f"*.bn1.{APPS}"]  # the event's slug, not its name
     assert cert["spec"]["issuerRef"]["name"] == "pathcreators-local-ca"
     assert (
-        api.find("ListenerSet", LISTENER, GW)["metadata"]["labels"]["pathcreators.io/event-slug"]
+        api.find("Gateway", LISTENER, GW)["metadata"]["labels"]["pathcreators.io/event-slug"]
         == "bn1"
     )
     route = api.find("HTTPRoute", "web", NS)
@@ -226,7 +226,7 @@ async def test_not_served_yet_records_nothing_and_retries(status: dict[str, Any]
 @pytest.mark.parametrize(
     ("status", "words"),
     [
-        ({"conditions": [cond("Accepted", "False", "NotAllowed")]}, "allowedListeners"),
+        ({"conditions": [cond("Accepted", "False", "InvalidParameters")]}, "mergeGateways"),
         (
             {
                 "conditions": [cond("Accepted", "True")],
@@ -265,7 +265,7 @@ async def test_teardown_removes_the_route_and_gives_the_name_back() -> None:
     await r.reconcile(ctx())
     await r.teardown(ctx())
     assert api.find("HTTPRoute", "web", NS) is None
-    assert api.find("ListenerSet", LISTENER, GW) is not None  # other teams use it
+    assert api.find("Gateway", LISTENER, GW) is not None  # other teams use it
     assert ENV not in book.hosts
     assert book.urls[ENV] is None
     await r.teardown(ctx())  # already gone is fine
@@ -292,7 +292,7 @@ async def test_cluster_errors_are_reported_in_words() -> None:
     assert "refused to create the team's route" in err.value.message
     assert err.value.retryable is False
     api.heal()
-    api.fail("apply", kind="ListenerSet", status=503)
+    api.fail("apply", kind="Gateway", status=503)
     with pytest.raises(ReconcileError) as err:
         await reconciler(api, book).reconcile(ctx())
     assert err.value.retryable is True

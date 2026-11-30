@@ -53,10 +53,30 @@ def test_platform_listeners_admit_only_platform_routes_and_apps_only_team_routes
     assert listeners["http"]["allowedRoutes"]["namespaces"]["from"] == "Same"
 
 
-def test_per_event_listener_sets_attach_only_from_the_gateways_namespace() -> None:
-    gateway = by_kind(render(), "Gateway")["pathcreators"]
-    # E07.S4 / ADR-005: each event's ListenerSet lives next to the Gateway, nowhere else.
-    assert gateway["spec"]["allowedListeners"] == {"namespaces": {"from": "Same"}}
+def test_event_gateways_merge_onto_the_shared_envoy_fleet() -> None:
+    docs = render()
+    # E07.S4 / ADR-005: each event's Gateway (same class) runs on this one Envoy fleet and load
+    # balancer. Gateway API v1 only: DOKS's managed CRDs (v1.2.1) have no ListenerSet and no
+    # allowedListeners, which the schema would silently prune.
+    proxy = by_kind(docs, "EnvoyProxy")["pathcreators"]
+    assert proxy["spec"]["mergeGateways"] is True
+    gateway = by_kind(docs, "Gateway")["pathcreators"]
+    assert "allowedListeners" not in gateway["spec"]
+    assert gateway["metadata"]["labels"]["pathcreators.io/edge"] == "shared"
+
+
+def test_client_traffic_policy_covers_every_edge_gateway() -> None:
+    # Merged Gateways share the port-443 Envoy listener, so the PROXY protocol and TLS settings
+    # must reach every event's Gateway too: selected by label, not by name.
+    policy = by_kind(render(), "ClientTrafficPolicy")["pathcreators"]
+    assert "targetRefs" not in policy["spec"]
+    assert policy["spec"]["targetSelectors"] == [
+        {
+            "group": "gateway.networking.k8s.io",
+            "kind": "Gateway",
+            "matchLabels": {"pathcreators.io/edge": "shared"},
+        }
+    ]
 
 
 def test_certificates_cover_the_zone_and_team_apps() -> None:

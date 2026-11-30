@@ -27,10 +27,10 @@ The spike built all of it on a k3d cluster, `pc-e02s3`, created by the platform'
 
 For the team URL and its certificate:
 
-1. **Per-event wildcard certificate in a ListenerSet owned by the orchestrator** (Gateway API `ListenerSet`, which Envoy Gateway v1.9 supports). Chosen.
+1. **Per-event wildcard certificate in a ListenerSet owned by the orchestrator** (Gateway API `ListenerSet`, which Envoy Gateway v1.9 supports). Chosen first; replaced on 2026-11-30 by option 4 with merging (see "Amendment").
 2. Add per-event certificates or listeners to the shared Gateway. Rejected: that Gateway belongs to a Terraform-managed Helm release, so every event would fight the next `terraform apply`.
 3. Flat hostnames `<team>-<event>.apps.<zone>` under the existing `*.apps.<zone>` certificate. Workable and simpler, but it changes the plan's URL scheme. This is the fallback if ListenerSet support regresses.
-4. One Gateway per event. Rejected: each Gateway gets its own Envoy fleet and load balancer unless merging is turned on platform-wide.
+4. One Gateway per event. Rejected at first: each Gateway gets its own Envoy fleet and load balancer unless merging is turned on platform-wide. **Chosen on 2026-11-30, with merging turned on** (see "Amendment").
 
 For who owns the route: the team, through its deploy identity, or **the platform**. The platform owns it (see below).
 
@@ -205,3 +205,16 @@ From `evidence/05-verify.txt`, 71 passed and 0 failed. Highlights:
   - `cost/estimate.py`, `evidence/`.
 - Gateway API ListenerSet (GEP-1713); Envoy Gateway v1.9; Kubernetes ValidatingAdmissionPolicy and Pod Security Admission; PostgreSQL `CONNECTION LIMIT` and `default_transaction_read_only`
 - ADR-004 (repo, Actions secrets, limits), ADR-012 (shared Gateway)
+
+## Amendment (2026-11-30): one Gateway per event, merged
+
+The first real DigitalOcean staging showed that ListenerSets can't work on DOKS. DOKS installs the Gateway API CRDs itself, at v1.2.1, labelled `doks.digitalocean.com/managed=true`. The v1.2.1 Gateway schema has no `spec.allowedListeners`, so the field is pruned, and Envoy Gateway refuses every event's ListenerSet (`NotAllowed`). Upgrading the CRDs by hand worked for about five minutes, until DOKS put v1.2.1 back; every ListenerSet, including the ones already accepted, was then refused again.
+
+So option 4 replaces option 1, with merging turned on:
+
+- The platform-gateway chart's EnvoyProxy sets `mergeGateways: true`. Every Gateway of the `pathcreators` GatewayClass runs on the one Envoy fleet behind the one load balancer.
+- Per event, the orchestrator creates a `Gateway` `apps-<event id>` in `pathcreators-gateway` (instead of the ListenerSet), next to the same wildcard `Certificate`. It has one HTTPS listener for `*.<event>.apps.<zone>`, admitting routes only from that event's team namespaces. Team routes attach to it.
+- The ClientTrafficPolicy selects Gateways by the label `pathcreators.io/edge=shared` (the shared Gateway and every event's), so the PROXY protocol and TLS 1.2+ apply to the shared port-443 listener.
+- The listeners admission policy now admits only Gateways of that class, named after their event, with exactly one HTTPS listener on 443 for the event's wildcard, its own certificate, no addresses or infrastructure, and the edge label. The orchestrator's Role covers `gateways` instead of `listenersets`.
+- Only Gateway API v1 objects are used, which DOKS's managed v1.2.1 CRDs serve. Local staging (k3d) runs the same mode.
+

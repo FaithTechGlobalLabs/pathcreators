@@ -8,7 +8,7 @@ infra/terraform/
 │   ├── do-network/           DO project + VPC
 │   ├── do-kubernetes/        DOKS: "system" pool (fixed, tagged) + "teams" pool (autoscaling, tainted), control plane firewall
 │   ├── do-registry/          DOCR (one per account; production reuses staging's)
-│   ├── do-databases/         Managed Postgres ×2 (platform, teams) + Managed Valkey; platform DB + cache trust only the system pool
+│   ├── do-databases/         Managed Postgres ×2 (platform, teams) + Managed Valkey; platform DB + cache trust the system-pool tag (+ the cluster, opt-in)
 │   ├── do-dns/               the environment's DNS zone
 │   ├── cluster-addons/       Envoy Gateway + the shared Gateway (ADR-012), cert-manager + ClusterIssuer, metrics-server,
 │   │                         monitoring: kube-prometheus-stack + blackbox exporter (observability.md)   (DO and k3d)
@@ -48,7 +48,7 @@ Staging and production use **separate buckets** (`pathcreators-tfstate`, `pathcr
   - node pool labels, taints, the system-pool tag and autoscale bounds;
   - the control plane firewall;
   - two distinct Postgres clusters;
-  - platform DB and cache firewalls that trust only the system pool;
+  - platform DB and cache firewalls that trust the system-pool tag, and the whole cluster only when opted in;
   - the registry being optional and the output shapes;
   - the `pathcreators-infra` URLs;
   - DNS records that use the load balancer's IP from the DigitalOcean API;
@@ -59,6 +59,10 @@ Staging and production use **separate buckets** (`pathcreators-tfstate`, `pathcr
 Agents never run `plan` or `apply` against DigitalOcean (ADR-011).
 
 ## Go live: build staging on DigitalOcean
+
+Before the Spaces bucket and FaithTech's delegation exist, staging runs on the owner-delegated zone
+`staging.pathcreators.estephanbe.com` with local state: [staging-on-digitalocean.md](./staging-on-digitalocean.md). The steps below are
+the target setup.
 
 Needs: a DigitalOcean account with billing, owned by FaithTech. Someone with access to FaithTech's `faithtech.com` DNS must add one delegation.
 
@@ -95,6 +99,8 @@ Needs: a DigitalOcean account with billing, owned by FaithTech. Someone with acc
 
    ```sh
    export TF_VAR_dns01_digitalocean_token=$(cat .secrets/digitalocean_dns_token)
+   # production only: lets 20-cluster refuse the full-access token for DNS-01 (compared by hash)
+   export TF_VAR_digitalocean_token_sha256=$(printf %s "$DIGITALOCEAN_TOKEN" | shasum -a 256 | cut -d' ' -f1)
    cd ../20-cluster
    terraform init -backend-config=../backend.hcl -backend-config="key=staging/20-cluster/terraform.tfstate"
    terraform apply -var acme_email=<ops mailbox> \
@@ -129,7 +135,7 @@ Check the DigitalOcean pricing page before applying.
 | Into the cluster | DO load balancer → Envoy only. A NetworkPolicy admits only the VPC range to the Envoy pods, which also blocks the node ports DOKS opens to the internet |
 | Into the app | NetworkPolicy: only the Envoy pods reach web, api and gateway |
 | Out of the app | NetworkPolicy: DNS, its own namespace, the managed databases in the VPC, the internet on 443/465/587 |
-| Platform DB and cache | DB firewall trusts only droplets tagged `<cluster>-system` (system pool); team workloads run on the teams pool and cannot connect |
+| Platform DB and cache | DB firewall trusts droplets tagged `<cluster>-system` (system pool). On a VPC-native cluster pods reach the VPC with pod IPs, which that rule never matches, so staging also trusts the cluster (`platform_db_trust_cluster`); team pods are then kept out by the team egress NetworkPolicy and by never holding the credentials ([staging-on-digitalocean.md](./staging-on-digitalocean.md)) |
 | Teams DB | DB firewall trusts the cluster |
 
 Team namespaces (E07) must also pin team pods to the teams pool and deny egress to the VPC except the teams DB. That is the team-namespace chart's job.

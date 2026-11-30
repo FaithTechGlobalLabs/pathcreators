@@ -19,6 +19,8 @@ networkPolicy:
   egress:
     # VPC range of 10-infra (output vpc_ip_range); the managed databases live there.
     databaseCIDRs: [10.110.0.0/20]
+# Pod network of 10-infra (cluster_subnet; DigitalOcean reserves the chart default 10.244.0.0/16).
+trustedProxyCIDRs: [10.140.0.0/16]
 api:
   replicas: 1
 web:

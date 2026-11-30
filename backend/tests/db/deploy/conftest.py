@@ -10,7 +10,7 @@ Everything it creates is scoped to the run and removed afterwards, even on failu
 * namespaces ``pc-e07s4-…`` only, labelled ``pathcreators.io/test-run=pc-e07s4``;
 * the team admission policies and the orchestrator's RBAC under test names (``pc-e07s4-…``,
   the policies select only this run's namespaces and match only its ServiceAccount);
-* in the shared Gateway's namespace, the event's ``pc-e07s4-apps-…`` ListenerSet,
+* in the shared Gateway's namespace, the event's ``pc-e07s4-apps-…`` Gateway,
   Certificate and certificate Secret, the ``pc-e07s4-orchestrator-listeners`` Role and
   RoleBinding, and the listeners policy's parameters (ConfigMap
   ``pc-e07s4-team-orchestrator-listeners``);
@@ -23,9 +23,9 @@ short-lived token, the workflow with nothing but the namespace's deploy kubeconf
 kubeconfig is only used to set up, to check and to clean up. The scripts refuse a kubeconfig
 whose server isn't the shared cluster's API port (59020).
 
-The shared Gateway must already accept ListenerSets from its own namespace (the
-platform-gateway chart sets ``spec.allowedListeners``: ``scripts/local-staging.sh apply``). The
-suite checks that and never changes the Gateway.
+The shared Gateway must already be the per-event-Gateway version of the platform-gateway chart
+(EnvoyProxy ``mergeGateways``, label ``pathcreators.io/edge=shared``:
+``scripts/local-staging.sh apply``). The suite checks that and never changes the Gateway.
 """
 
 from __future__ import annotations
@@ -108,7 +108,7 @@ def namespace_settings(apps_domain: str) -> TeamNamespaceSettings:
         team_namespace_orchestrator_service_account=ORCHESTRATOR_SA,
         team_namespace_orchestrator_namespace=SYSTEM_NS,
         team_namespace_listener_namespace=GATEWAY_NS,
-        team_namespace_gateway_name=GATEWAY,
+        team_namespace_gateway_class=GATEWAY,
         team_namespace_listener_prefix=LISTENER_PREFIX,
         team_namespace_apps_domain=apps_domain,
         team_namespace_listener_issuers=["pathcreators-local-ca"],
@@ -161,7 +161,7 @@ def cleanup(*, wait: bool = False) -> None:
         "--timeout=180s",
         check=False,
     )
-    for kind in ("listenerset", "certificate", "secret"):
+    for kind in ("gateway", "certificate", "secret"):
         names = kubectl("-n", GATEWAY_NS, "get", kind, "-o", "name", check=False).stdout.split()
         for name in names:
             if name.split("/", 1)[1].startswith(LISTENER_PREFIX):
@@ -173,7 +173,13 @@ def cleanup(*, wait: bool = False) -> None:
     ):
         kubectl("-n", GATEWAY_NS, "delete", kind, name, "--ignore-not-found", check=False)
     for kind in ("validatingadmissionpolicybinding", "validatingadmissionpolicy"):
-        for name in ("pods", "services", "orchestrator-scope", "orchestrator-listeners"):
+        for name in (
+            "pods",
+            "services",
+            "orchestrator-scope",
+            "orchestrator-listeners",
+            "gateway-class",
+        ):
             kubectl("delete", kind, f"{PREFIX}team-{name}", "--ignore-not-found", check=False)
     kubectl(
         "delete", "clusterrolebinding", f"{PREFIX}orchestrator", "--ignore-not-found", check=False
@@ -206,10 +212,10 @@ def gateway_value(path: str) -> str:
 @pytest.fixture(scope="session")
 def cluster(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Cluster]:
     guard()
-    if gateway_value("{.spec.allowedListeners.namespaces.from}") != "Same":
+    if gateway_value("{.metadata.labels.pathcreators\\.io/edge}") != "shared":
         pytest.fail(
-            "The shared Gateway doesn't accept ListenerSets from its own namespace yet. Apply "
-            "the platform-gateway chart: scripts/local-staging.sh apply"
+            "The shared Gateway predates per-event Gateways (no pathcreators.io/edge label). "
+            "Apply the platform-gateway chart: scripts/local-staging.sh apply"
         )
     apps = gateway_value('{.spec.listeners[?(@.name=="https-apps")].hostname}')
     assert apps.startswith("*."), apps

@@ -1,0 +1,101 @@
+# The in-cluster mock Anthropic Messages API for the first DigitalOcean staging (no real AI
+# keys yet, G-23): infra/loadtest/mock_upstream.py on the backend image, behind TLS from its
+# own CA, in its own namespace. Applied by docs/engineering/staging-on-digitalocean.md:
+#
+#   BACKEND_IMAGE=registry.digitalocean.com/pathcreators-staging/pathcreators-backend@sha256:… \
+#     envsubst '$BACKEND_IMAGE' < infra/staging-do/mock-upstream.yaml | kubectl apply -f -
+#
+# The namespace and its read-only pull secret (pathcreators-registry) come from 20-cluster
+# (registry_pull_namespaces). The ConfigMap with the code and the TLS Secret are created by
+# the runbook. Only the AI gateway pods may connect (NetworkPolicy below).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pc-staging-mock
+  namespace: pc-staging-mock
+  labels: { app.kubernetes.io/name: pc-staging-mock, app.kubernetes.io/part-of: pathcreators }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: pc-staging-mock }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: pc-staging-mock, app.kubernetes.io/part-of: pathcreators }
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets: [{ name: pathcreators-registry }]
+      nodeSelector: { pathcreators.io/pool: system }
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: mock
+          image: ${BACKEND_IMAGE}
+          args:
+            - uvicorn
+            - --app-dir=/mock
+            - mock_upstream:app
+            - --host=0.0.0.0
+            - --port=8443
+            - --workers=1
+            - --ssl-keyfile=/tls/tls.key
+            - --ssl-certfile=/tls/tls.crt
+            - --timeout-keep-alive=120
+          env:
+            - { name: MOCK_NAME, value: pc-staging-mock }
+            - { name: MOCK_API_KEY_FILE, value: /tls/api_key }
+            - { name: MOCK_FAULT_FILE, value: /tmp/mock-fault }
+          ports:
+            - { name: https, containerPort: 8443 }
+          readinessProbe:
+            httpGet: { path: /healthz, port: https, scheme: HTTPS }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 50m, memory: 96Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: code, mountPath: /mock, readOnly: true }
+            - { name: tls, mountPath: /tls, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: code
+          configMap: { name: pc-staging-mock-code }
+        - name: tls
+          secret: { secretName: pc-staging-mock-tls }
+        - name: tmp
+          emptyDir: { sizeLimit: 16Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pc-staging-mock
+  namespace: pc-staging-mock
+  labels: { app.kubernetes.io/name: pc-staging-mock, app.kubernetes.io/part-of: pathcreators }
+spec:
+  selector: { app.kubernetes.io/name: pc-staging-mock }
+  ports:
+    - { name: https, port: 8443, targetPort: https }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pc-staging-mock
+  namespace: pc-staging-mock
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: pathcreators-system }
+          podSelector:
+            matchLabels: { app.kubernetes.io/component: gateway }
+      ports:
+        - { protocol: TCP, port: 8443 }
+  egress: []

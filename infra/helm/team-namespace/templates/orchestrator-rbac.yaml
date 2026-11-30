@@ -88,7 +88,7 @@ rules:
     resources: [validatingadmissionpolicies, validatingadmissionpolicybindings]
     verbs: [get]
 ---
-# Each event's ListenerSet and wildcard Certificate in the shared Gateway's namespace (E07.S4,
+# Each event's Gateway and wildcard Certificate in the shared Gateway's namespace (E07.S4,
 # ADR-005): server-side apply and read back, never list, update or delete. The scope policy
 # allows only these two kinds there, and the listeners policy only per-event ones.
 apiVersion: rbac.authorization.k8s.io/v1
@@ -100,7 +100,7 @@ metadata:
     {{- include "team.labels" . | nindent 4 }}
 rules:
   - apiGroups: [gateway.networking.k8s.io]
-    resources: [listenersets]
+    resources: [gateways]
     verbs: [get, create, patch]
   - apiGroups: [cert-manager.io]
     resources: [certificates]

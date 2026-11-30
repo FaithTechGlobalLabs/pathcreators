@@ -169,7 +169,7 @@ run "output_shapes" {
   }
 
   assert {
-    condition     = toset(keys(output.cache)) == toset(["cluster_id", "private_host", "port", "password", "uri_private"])
+    condition     = toset(keys(output.cache)) == toset(["cluster_id", "host", "private_host", "port", "password", "uri_private"])
     error_message = "cache output has the wrong keys."
   }
 }
@@ -205,4 +205,23 @@ run "rejects_bad_trusted_source_type" {
   }
 
   expect_failures = [var.additional_trusted_sources]
+}
+
+# VPC-native clusters: pods reach the VPC with pod IPs, so the platform DB and cache also
+# trust the cluster (staging, docs/engineering/staging-on-digitalocean.md).
+run "platform_can_trust_the_cluster" {
+  command = plan
+
+  variables {
+    platform_trust_cluster = true
+  }
+
+  assert {
+    condition = alltrue([
+      for fw in [digitalocean_database_firewall.platform, digitalocean_database_firewall.cache] :
+      length([for r in fw.rule : r if r.type == "k8s" && r.value == var.kubernetes_cluster_id]) == 1 &&
+      length([for r in fw.rule : r if r.type == "tag" && r.value == var.platform_trusted_tag]) == 1
+    ])
+    error_message = "platform_trust_cluster adds the cluster rule and keeps the system-pool tag"
+  }
 }

@@ -75,6 +75,13 @@ variable "registry_name" {
   default     = null
 }
 
+variable "registry_integration" {
+  description = "DOKS registry integration (a DOCR pull secret in every namespace, team namespaces included). null = on when registry_name is set. Set false where untrusted team code runs, and create a read-only pull secret in the platform namespaces instead."
+  type        = bool
+  default     = null
+  nullable    = true
+}
+
 variable "system_pool" {
   description = "Default (system) node pool: fixed size, runs the PathCreators platform and cluster add-ons."
   type = object({
@@ -86,6 +93,18 @@ variable "system_pool" {
     condition     = var.system_pool.node_count >= 1
     error_message = "system_pool.node_count must be at least 1."
   }
+}
+
+variable "system_pool_name" {
+  description = "Name of the system node pool. DOKS names the pool's droplets after it, so on a shared account give it the environment's prefix (e.g. \"pc-staging-system\")."
+  type        = string
+  default     = "system"
+}
+
+variable "teams_pool_name" {
+  description = "Name of the teams node pool (its droplets are named after it)."
+  type        = string
+  default     = "teams"
 }
 
 variable "teams_pool" {
@@ -126,7 +145,7 @@ variable "control_plane_allowed_cidrs" {
 }
 
 variable "cluster_subnet" {
-  description = "Pod network (VPC-native). The chart trusts X-Forwarded-For only from this range, and only gateway pods may connect (NetworkPolicy)."
+  description = "Pod network (VPC-native). The chart trusts X-Forwarded-For only from this range, and only gateway pods may connect (NetworkPolicy). DigitalOcean now refuses 10.244.0.0/16 as reserved: environments set their own (staging: 10.140.0.0/16)."
   type        = string
   default     = "10.244.0.0/16"
 }

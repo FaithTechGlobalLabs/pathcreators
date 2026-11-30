@@ -3,6 +3,7 @@
 {{- $services := printf "%sservices" .Values.policies.prefix }}
 {{- $scope := printf "%sorchestrator-scope" .Values.policies.prefix }}
 {{- $listeners := printf "%sorchestrator-listeners" .Values.policies.prefix }}
+{{- $gatewayClass := printf "%sgateway-class" .Values.policies.prefix }}
 {{- $sel := .Values.policies.namespaceSelector }}
 # Team workloads run on the tainted teams node pool, never next to the platform, and get no
 # Kubernetes API token (neither automounted nor through a projected volume).
@@ -92,7 +93,7 @@ spec:
   validationActions: [Deny]
 ---
 # The orchestrator's ServiceAccount writes only in team namespaces, plus each event's
-# ListenerSet and Certificate in the shared Gateway's namespace. It may create a namespace
+# Gateway and Certificate in the shared Gateway's namespace. It may create a namespace
 # only with the team labels, never relabel another namespace into one, and may create
 # RoleBindings (its only namespaced write outside its team-admin binding) nowhere else. A team
 # namespace keeps Pod Security restricted, and a RoleBinding binds team-deploy only to that
@@ -115,9 +116,9 @@ spec:
     - name: orchestrator
       expression: {{ printf "request.userInfo.username == 'system:serviceaccount:%s:%s'" .Values.orchestrator.namespace .Values.orchestrator.serviceAccount | quote }}
   validations:
-    {{- /* The only writes outside team namespaces: each event's ListenerSet and Certificate in
+    {{- /* The only writes outside team namespaces: each event's Gateway and Certificate in
            the shared Gateway's namespace (E07.S4). Must match _event_listeners() in code. */}}
-    {{- $eventListeners := printf "(request.namespace == '%s' && ((request.resource.group == 'gateway.networking.k8s.io' && request.resource.resource == 'listenersets') || (request.resource.group == 'cert-manager.io' && request.resource.resource == 'certificates')))" .Values.listeners.namespace }}
+    {{- $eventListeners := printf "(request.namespace == '%s' && ((request.resource.group == 'gateway.networking.k8s.io' && request.resource.resource == 'gateways') || (request.resource.group == 'cert-manager.io' && request.resource.resource == 'certificates')))" .Values.listeners.namespace }}
     - expression: {{ printf "request.resource.resource == 'namespaces' ? ((request.operation == 'CREATE' || %s) && (request.operation == 'DELETE' || %s)) : (namespaceObject != null && (%s || %s))" (include "team.labelsMatch" (dict "var" "oldObject" "labels" $sel)) (include "team.labelsMatch" (dict "var" "object" "labels" $sel)) (include "team.labelsMatch" (dict "var" "namespaceObject" "labels" $sel)) $eventListeners | quote }}
       message: "The orchestrator may only change team namespaces."
       reason: Forbidden
@@ -145,9 +146,10 @@ spec:
   validationActions: [Deny]
 ---
 # What the orchestrator may write in the shared Gateway's namespace (E07.S4): only per-event
-# ListenerSets and Certificates, by name (never the platform's own certificates), for exactly
-# *.<event slug>.<apps domain>, stored in <name>-tls, on the shared Gateway, admitting only that
-# event's team namespaces, from an allowed ClusterIssuer. Parameters: the ConfigMap below.
+# Gateways and Certificates, by name (never the shared Gateway or the platform's own
+# certificates), for exactly *.<event slug>.<apps domain>, stored in <name>-tls, of the shared
+# GatewayClass with one HTTPS listener and nothing else, admitting only that event's team
+# namespaces, from an allowed ClusterIssuer. Parameters: the ConfigMap below.
 # Must match _listeners_policy() in pathcreators/integrations/kubernetes/team_namespace.py.
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
@@ -166,7 +168,7 @@ spec:
       - apiGroups: [gateway.networking.k8s.io]
         apiVersions: ["*"]
         operations: [CREATE, UPDATE, DELETE]
-        resources: [listenersets]
+        resources: [gateways]
       - apiGroups: [cert-manager.io]
         apiVersions: ["*"]
         operations: [CREATE, UPDATE, DELETE]
@@ -195,11 +197,11 @@ spec:
     - expression: "request.operation == 'DELETE' || request.resource.resource != 'certificates' || (has(object.spec.dnsNames) && object.spec.dnsNames == [variables.host] && has(object.spec.secretName) && object.spec.secretName == variables.secret && !has(object.spec.commonName) && !has(object.spec.ipAddresses) && !has(object.spec.uris) && !has(object.spec.emailAddresses) && object.spec.issuerRef.kind == 'ClusterIssuer' && (!has(object.spec.issuerRef.group) || object.spec.issuerRef.group == 'cert-manager.io') && object.spec.issuerRef.name in params.data.issuers.split(','))"
       message: "A per-event certificate covers only *.<event slug>.<apps domain>, is stored in <name>-tls and comes from an allowed ClusterIssuer."
       reason: Forbidden
-    - expression: "request.operation == 'DELETE' || request.resource.resource != 'listenersets' || (object.spec.parentRef.name == params.data.gateway && (!has(object.spec.parentRef.kind) || object.spec.parentRef.kind == 'Gateway') && (!has(object.spec.parentRef.group) || object.spec.parentRef.group == 'gateway.networking.k8s.io') && (!has(object.spec.parentRef.namespace) || object.spec.parentRef.namespace == request.namespace))"
-      message: "A per-event listener attaches only to the shared Gateway."
+    - expression: "request.operation == 'DELETE' || request.resource.resource != 'gateways' || (object.spec.gatewayClassName == params.data.gatewayClass && !has(object.spec.addresses) && !has(object.spec.infrastructure) && !has(object.spec.allowedListeners) && !has(object.spec.backendTLS) && size(object.spec.listeners) == 1 && has(object.metadata.labels) && 'pathcreators.io/edge' in object.metadata.labels && object.metadata.labels['pathcreators.io/edge'] == 'shared')"
+      message: "A per-event Gateway uses the shared GatewayClass, has one listener and no addresses, infrastructure, listener sets or backend TLS, and carries pathcreators.io/edge=shared."
       reason: Forbidden
-    - expression: "request.operation == 'DELETE' || request.resource.resource != 'listenersets' || object.spec.listeners.all(l, has(l.hostname) && l.hostname == variables.host && l.protocol == 'HTTPS' && has(l.tls) && has(l.tls.certificateRefs) && l.tls.certificateRefs.all(c, c.name == variables.secret && (!has(c.namespace) || c.namespace == request.namespace) && (!has(c.kind) || c.kind == 'Secret')) && has(l.allowedRoutes) && has(l.allowedRoutes.namespaces) && has(l.allowedRoutes.namespaces.from) && l.allowedRoutes.namespaces.from == 'Selector' && has(l.allowedRoutes.namespaces.selector) && has(l.allowedRoutes.namespaces.selector.matchLabels) && 'pathcreators.io/team-routes' in l.allowedRoutes.namespaces.selector.matchLabels && l.allowedRoutes.namespaces.selector.matchLabels['pathcreators.io/team-routes'] == 'allowed' && 'pathcreators.io/event' in l.allowedRoutes.namespaces.selector.matchLabels && l.allowedRoutes.namespaces.selector.matchLabels['pathcreators.io/event'] == variables.event)"
-      message: "A per-event listener serves only *.<event slug>.<apps domain> over HTTPS with its own certificate, to team namespaces of that event."
+    - expression: "request.operation == 'DELETE' || request.resource.resource != 'gateways' || object.spec.listeners.all(l, l.name == 'https' && l.port == 443 && has(l.hostname) && l.hostname == variables.host && l.protocol == 'HTTPS' && has(l.tls) && (!has(l.tls.mode) || l.tls.mode == 'Terminate') && !has(l.tls.options) && has(l.tls.certificateRefs) && l.tls.certificateRefs.all(c, c.name == variables.secret && (!has(c.namespace) || c.namespace == request.namespace) && (!has(c.kind) || c.kind == 'Secret')) && has(l.allowedRoutes) && has(l.allowedRoutes.kinds) && size(l.allowedRoutes.kinds) == 1 && l.allowedRoutes.kinds.all(k, k.kind == 'HTTPRoute' && (!has(k.group) || k.group == 'gateway.networking.k8s.io')) && has(l.allowedRoutes.namespaces) && has(l.allowedRoutes.namespaces.from) && l.allowedRoutes.namespaces.from == 'Selector' && has(l.allowedRoutes.namespaces.selector) && has(l.allowedRoutes.namespaces.selector.matchLabels) && 'pathcreators.io/team-routes' in l.allowedRoutes.namespaces.selector.matchLabels && l.allowedRoutes.namespaces.selector.matchLabels['pathcreators.io/team-routes'] == 'allowed' && 'pathcreators.io/event' in l.allowedRoutes.namespaces.selector.matchLabels && l.allowedRoutes.namespaces.selector.matchLabels['pathcreators.io/event'] == variables.event)"
+      message: "A per-event Gateway serves only *.<event slug>.<apps domain> over HTTPS on 443 with its own certificate and no TLS options, to HTTPRoutes of that event's team namespaces only."
       reason: Forbidden
 ---
 apiVersion: admissionregistration.k8s.io/v1
@@ -226,7 +228,40 @@ metadata:
     {{- include "team.labels" . | nindent 4 }}
 data:
   appsDomain: {{ required "listeners.appsDomain is required" .Values.listeners.appsDomain | quote }}
-  gateway: {{ .Values.listeners.gateway | quote }}
+  gatewayClass: {{ .Values.listeners.gatewayClass | quote }}
   issuers: {{ join "," .Values.listeners.issuers | quote }}
   listenerPrefix: {{ .Values.listeners.prefix | quote }}
+---
+# Gateways of the shared class exist only in the shared Gateway's namespace: every one of them
+# is merged onto the shared Envoy fleet and load balancer (mergeGateways), so one anywhere else
+# would put any namespace's listener on the platform's edge. Cluster-wide, for every user.
+# Must match _gateway_class_policy() in pathcreators/integrations/kubernetes/team_namespace.py.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ $gatewayClass }}
+  labels:
+    {{- include "team.labels" . | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [gateway.networking.k8s.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [gateways]
+  validations:
+    - expression: {{ printf "object.spec.gatewayClassName != '%s' || request.namespace == '%s'" .Values.listeners.gatewayClass .Values.listeners.namespace | quote }}
+      message: {{ printf "Gateways of class %s exist only in %s: every one of them is served by the shared Envoy fleet and load balancer." .Values.listeners.gatewayClass .Values.listeners.namespace | quote }}
+      reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ $gatewayClass }}
+  labels:
+    {{- include "team.labels" . | nindent 4 }}
+spec:
+  policyName: {{ $gatewayClass }}
+  validationActions: [Deny]
 {{- end }}

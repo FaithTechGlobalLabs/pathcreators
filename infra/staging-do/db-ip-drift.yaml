@@ -1,0 +1,121 @@
+# Staging-only drift guard for the team egress deny list (docs/engineering/staging-on-digitalocean.md,
+# threat model §6.2). Team pods must never reach the platform Postgres or the cache at their PUBLIC
+# addresses, and scripts/staging-do-values.sh denies those addresses from a DNS snapshot. Every 10
+# minutes this job resolves the hosts again and fails if an address is not in the deployed list;
+# the PrometheusRule turns a failed run into an alert (Alertmanager, the existing alerts path).
+#
+#   scripts/staging-do-values.sh drift-configmap | kubectl apply -f -      # hosts + expected list
+#   BACKEND_IMAGE=registry.digitalocean.com/pathcreators-staging/pathcreators-backend@sha256:… \
+#     envsubst '$BACKEND_IMAGE' < infra/staging-do/db-ip-drift.yaml | kubectl apply -f -
+#
+# When it fires: regenerate the values (scripts/staging-do-values.sh), redeploy, and re-run
+# scripts/staging_do_smoke.py drift isolation. Production needs a real boundary instead (go-live).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: pc-staging-db-ip-drift
+  namespace: pathcreators-system
+  labels: { app.kubernetes.io/name: pc-staging-db-ip-drift, app.kubernetes.io/part-of: pathcreators }
+spec:
+  schedule: "*/10 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 120
+      template:
+        metadata:
+          labels: { app.kubernetes.io/name: pc-staging-db-ip-drift, app.kubernetes.io/part-of: pathcreators }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          imagePullSecrets: [{ name: pathcreators-registry }]
+          nodeSelector: { pathcreators.io/pool: system }
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: check
+              image: ${BACKEND_IMAGE}
+              command:
+                - python
+                - -c
+                - |
+                  import json, os, socket, sys
+                  hosts = os.environ["HOSTS"].split()
+                  expected = set(json.loads(os.environ["EXPECTED"]))
+                  found = set()
+                  for host in hosts:
+                      for info in socket.getaddrinfo(host, None, socket.AF_INET):
+                          found.add(f"{info[4][0]}/32")
+                  missing = sorted(found - expected)
+                  if missing or not found:
+                      print(json.dumps({"level": "error", "event": "staging.db_ip_drift",
+                                        "hosts": hosts, "not_denied": missing}), flush=True)
+                      sys.exit(1)
+                  print(json.dumps({"level": "info", "event": "staging.db_ip_drift_ok",
+                                    "addresses": len(found)}), flush=True)
+              env:
+                - name: HOSTS
+                  valueFrom: { configMapKeyRef: { name: pc-staging-db-public-ips, key: hosts } }
+                - name: EXPECTED
+                  valueFrom: { configMapKeyRef: { name: pc-staging-db-public-ips, key: expected } }
+              resources:
+                requests: { cpu: 10m, memory: 32Mi }
+                limits: { memory: 128Mi }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: [ALL] }
+---
+# DNS out, nothing else, nothing in.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pc-staging-db-ip-drift
+  namespace: pathcreators-system
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: pc-staging-db-ip-drift }
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: pc-staging-db-ip-drift
+  namespace: pathcreators-system
+  labels: { app.kubernetes.io/part-of: pathcreators }
+spec:
+  groups:
+    - name: pc-staging-db-ip-drift
+      rules:
+        - alert: PathCreatorsStagingDbPublicIpDrift
+          # The most recent drift job failed (kube-state-metrics), or none succeeded for 30 min.
+          expr: |
+            (
+              max(
+                kube_job_status_failed{namespace="pathcreators-system", job_name=~"pc-staging-db-ip-drift-.*"}
+                and on (namespace, job_name)
+                topk by (namespace) (1, kube_job_created{namespace="pathcreators-system", job_name=~"pc-staging-db-ip-drift-.*"})
+              ) > 0
+            )
+            or
+            (time() - max(kube_cronjob_status_last_successful_time{namespace="pathcreators-system", cronjob="pc-staging-db-ip-drift"}) > 1800)
+          labels:
+            severity: critical
+            audience: on-call
+          annotations:
+            summary: "Staging: a public address of the platform Postgres or cache isn't on the team egress deny list"
+            description: "The pc-staging-db-ip-drift job found an address that team pods could reach (or hasn't succeeded for 30 minutes). Regenerate scripts/staging-do-values.sh, redeploy, and re-run scripts/staging_do_smoke.py drift isolation."

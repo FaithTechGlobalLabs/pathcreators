@@ -42,7 +42,7 @@ APPS = "apps.example.org"
 def event_objects(issuer: str = "letsencrypt") -> dict[str, dict[str, Any]]:
     out = render_event_listener(
         namespace=GATEWAY_NS,
-        gateway="pathcreators",
+        gateway_class="pathcreators",
         issuer=issuer,
         prefix="apps-",
         event_id=EVENT,
@@ -82,14 +82,24 @@ def test_the_event_listener_admits_only_this_events_team_namespaces() -> None:
         "kind": "ClusterIssuer",
         "name": "letsencrypt",
     }
-    listeners = o["ListenerSet"]["spec"]["listeners"]
-    assert o["ListenerSet"]["spec"]["parentRef"]["name"] == "pathcreators"
-    [https] = listeners
-    assert (https["protocol"], https["port"], https["hostname"]) == (
+    gateway = o["Gateway"]
+    assert gateway["metadata"]["namespace"] == GATEWAY_NS
+    assert gateway["metadata"]["name"] == f"apps-{EVENT.hex}"
+    # Its own Gateway of the shared class (merged onto the shared Envoy fleet), Gateway API v1
+    # only: DOKS's managed CRDs are v1.2.1, without ListenerSet or allowedListeners.
+    assert gateway["apiVersion"] == "gateway.networking.k8s.io/v1"
+    assert gateway["spec"]["gatewayClassName"] == "pathcreators"
+    assert set(gateway["spec"]) == {"gatewayClassName", "listeners"}
+    # The platform's ClientTrafficPolicy (PROXY protocol, TLS 1.2+) selects it by this label.
+    assert gateway["metadata"]["labels"]["pathcreators.io/edge"] == "shared"
+    [https] = gateway["spec"]["listeners"]
+    assert (https["name"], https["protocol"], https["port"], https["hostname"]) == (
+        "https",
         "HTTPS",
         443,
         "*.bn1.apps.example.org",
     )
+    assert https["tls"]["mode"] == "Terminate"
     assert https["tls"]["certificateRefs"] == [
         {"group": "", "kind": "Secret", "name": cert["spec"]["secretName"]}
     ]
@@ -111,7 +121,7 @@ def test_the_route_sends_the_team_hostname_to_its_web_service() -> None:
     [parent] = r["spec"]["parentRefs"]
     assert parent == {
         "group": "gateway.networking.k8s.io",
-        "kind": "ListenerSet",
+        "kind": "Gateway",
         "namespace": GATEWAY_NS,
         "name": f"apps-{EVENT.hex}",
         "sectionName": "https",
@@ -131,7 +141,7 @@ def test_the_orchestrator_gets_routes_and_listeners_and_the_deploy_identity_does
     role = rbac[("Role", "pathcreators-orchestrator-listeners")]
     assert role["metadata"]["namespace"] == GATEWAY_NS
     assert {r for rule in role["rules"] for r in rule["resources"]} == {
-        "listenersets",
+        "gateways",
         "certificates",
     }
     # Server-side apply and read back; never list, update or delete.
@@ -155,7 +165,8 @@ def test_the_scope_policy_allows_only_listeners_outside_team_namespaces() -> Non
     scope = policies[("ValidatingAdmissionPolicy", name)]["spec"]["validations"][0]
     expression = scope["expression"]
     assert f"request.namespace == '{GATEWAY_NS}'" in expression
-    assert "request.resource.resource == 'listenersets'" in expression
+    assert "request.resource.resource == 'gateways'" in expression
+    assert "listenersets" not in expression
     assert "request.resource.resource == 'certificates'" in expression
     assert "rolebindings" not in expression
 
@@ -183,7 +194,7 @@ def test_the_listeners_policy_is_parameterised_and_fails_closed() -> None:
     assert params["metadata"]["namespace"] == GATEWAY_NS
     assert params["data"] == {
         "appsDomain": APPS,
-        "gateway": "pathcreators",
+        "gatewayClass": "pathcreators",
         "issuers": "a,b",
         "listenerPrefix": "apps-",
     }
@@ -201,7 +212,15 @@ def test_the_listeners_policy_is_parameterised_and_fails_closed() -> None:
         "object.spec.dnsNames == [variables.host]",
         "object.spec.secretName == variables.secret",
         "params.data.issuers.split(',')",
-        "object.spec.parentRef.name == params.data.gateway",
+        "object.spec.gatewayClassName == params.data.gatewayClass",
+        "size(object.spec.listeners) == 1",
+        "!has(object.spec.addresses)",
+        "object.metadata.labels['pathcreators.io/edge'] == 'shared'",
+        "l.name == 'https' && l.port == 443",
+        "!has(object.spec.backendTLS)",
+        "!has(l.tls.options)",
+        "size(l.allowedRoutes.kinds) == 1",
+        "k.kind == 'HTTPRoute'",
         "matchLabels['pathcreators.io/event'] == variables.event",
     ):
         assert needle in checks
@@ -235,7 +254,7 @@ def test_chart_event_mode_matches_code(tmp_path: Path, issuer: str) -> None:
             "event": {"id": str(EVENT), "slug": "bn1"},
             "listeners": {
                 "namespace": GATEWAY_NS,
-                "gateway": "pathcreators",
+                "gatewayClass": "pathcreators",
                 "issuer": issuer,
                 "prefix": "apps-",
                 "appsDomain": APPS,
@@ -261,3 +280,24 @@ def test_chart_team_mode_renders_the_route_when_asked(tmp_path: Path) -> None:
     )
     [found] = [d for d in docs if d["kind"] == "HTTPRoute"]
     assert found == route()
+
+
+def test_gateways_of_the_shared_class_live_only_next_to_the_shared_gateway() -> None:
+    # Every Gateway of the class is merged onto the shared Envoy fleet and load balancer, so
+    # the class is fenced to one namespace for everyone, not only the orchestrator.
+    s = TeamNamespaceSettings()
+    objs = {(o["kind"], o["metadata"]["name"]): o for o in render_cluster_policies(s)}
+    name = "pathcreators-team-gateway-class"
+    policy = objs[("ValidatingAdmissionPolicy", name)]["spec"]
+    binding = objs[("ValidatingAdmissionPolicyBinding", name)]["spec"]
+    assert binding["validationActions"] == ["Deny"]
+    assert policy["failurePolicy"] == "Fail"
+    assert "matchConditions" not in policy  # every user
+    assert "namespaceSelector" not in policy["matchConstraints"]  # every namespace
+    [rule] = policy["matchConstraints"]["resourceRules"]
+    assert rule["resources"] == ["gateways"]
+    assert set(rule["operations"]) == {"CREATE", "UPDATE"}
+    [check] = policy["validations"]
+    assert check["expression"] == (
+        f"object.spec.gatewayClassName != 'pathcreators' || request.namespace == '{GATEWAY_NS}'"
+    )

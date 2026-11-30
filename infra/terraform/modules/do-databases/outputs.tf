@@ -37,6 +37,7 @@ output "cache" {
   sensitive   = true
   value = {
     cluster_id   = digitalocean_database_cluster.cache.id
+    host         = digitalocean_database_cluster.cache.host
     private_host = digitalocean_database_cluster.cache.private_host
     port         = digitalocean_database_cluster.cache.port
     password     = digitalocean_database_cluster.cache.password

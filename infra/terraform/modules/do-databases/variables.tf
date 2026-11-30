@@ -28,6 +28,12 @@ variable "platform_trusted_tag" {
   type        = string
 }
 
+variable "platform_trust_cluster" {
+  description = "Also trust the whole Kubernetes cluster (rule type k8s) on the platform DB and cache. Needed on VPC-native clusters, whose pods reach the VPC with pod IPs that the system-pool tag rule never matches; team pods are then kept out by NetworkPolicy and credentials, not by this firewall."
+  type        = bool
+  default     = false
+}
+
 variable "additional_trusted_sources" {
   description = "Extra firewall rules added to every cluster, e.g. a temporary operator IP for a restore drill. Types: droplet, k8s, ip_addr, tag, app. Keep empty in steady state."
   type = list(object({

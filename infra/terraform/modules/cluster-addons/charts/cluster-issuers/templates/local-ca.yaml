@@ -1,6 +1,7 @@
-{{- if eq .Values.mode "local-ca" }}
+{{- if has .Values.mode (list "local-ca" "letsencrypt-http01") }}
 # A self-signed root, a CA certificate signed by it, and a CA ClusterIssuer that signs the
-# wildcard certificate for the local staging domain. Trust the CA with
+# wildcard certificate for the local staging domain (and, in letsencrypt-http01 mode, the
+# *.apps wildcard that HTTP-01 cannot issue). Trust the CA with
 # `scripts/local-staging.sh ca > ca.crt` (public certificate only).
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer

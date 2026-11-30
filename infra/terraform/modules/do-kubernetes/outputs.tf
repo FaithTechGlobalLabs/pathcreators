@@ -47,3 +47,8 @@ output "cluster_subnet" {
   description = "Pod network CIDR."
   value       = var.cluster_subnet
 }
+
+output "registry_integration" {
+  description = "Whether DOKS registry integration is on (a DOCR pull secret in every namespace)."
+  value       = digitalocean_kubernetes_cluster.this.registry_integration
+}

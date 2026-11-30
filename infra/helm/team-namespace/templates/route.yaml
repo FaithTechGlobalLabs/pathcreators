@@ -1,7 +1,7 @@
 {{- if and (eq (include "team.mode" .) "team") .Values.route.host }}
 {{- $ns := include "team.ns" . }}
 # The team's web address (HOST-02): <team>.<event>.apps.<zone> -> Service web:80, through its
-# event's listener on the shared Gateway. Created by the platform, never by the deploy identity
+# event's Gateway (merged onto the shared Envoy fleet). Created by the platform, never by the deploy identity
 # (which can't touch routes), so a team can't claim another team's or the platform's address.
 # Must match render_team_route() in pathcreators/deployments/routes.py.
 apiVersion: gateway.networking.k8s.io/v1
@@ -14,7 +14,7 @@ metadata:
 spec:
   parentRefs:
     - group: gateway.networking.k8s.io
-      kind: ListenerSet
+      kind: Gateway
       namespace: {{ .Values.listeners.namespace }}
       name: {{ printf "%s%s" .Values.listeners.prefix (replace "-" "" (required "team.eventId is required" .Values.team.eventId)) }}
       sectionName: https

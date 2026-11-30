@@ -53,6 +53,7 @@ from tests.db.deploy.conftest import (
     IMAGE_PATH,
     PREFIX,
     REGISTRY_PORT,
+    SYSTEM_NS,
     Cluster,
     kubectl,
 )
@@ -138,7 +139,7 @@ async def admission_refuses_what_isnt_a_per_event_listener(
         o["kind"]: o
         for o in render_event_listener(
             namespace=GATEWAY_NS,
-            gateway=ns.team_namespace_gateway_name,
+            gateway_class=ns.team_namespace_gateway_class,
             issuer="pathcreators-local-ca",
             prefix=ns.team_namespace_listener_prefix,
             event_id=event_id,
@@ -180,7 +181,7 @@ async def admission_refuses_what_isnt_a_per_event_listener(
             "Certificate", lambda o: o["metadata"].update(name="pathcreators-apps")
         ),
         "a listener for grafana.<zone>": changed(
-            "ListenerSet",
+            "Gateway",
             lambda o: o["spec"]["listeners"][0].update(hostname=f"grafana.{zone}"),
         ),
         "a certificate for grafana.<zone>": changed(
@@ -190,7 +191,7 @@ async def admission_refuses_what_isnt_a_per_event_listener(
             "Certificate", lambda o: o["spec"].update(secretName="pathcreators-wildcard-tls")
         ),
         "a listener serving the platform's TLS secret": changed(
-            "ListenerSet",
+            "Gateway",
             lambda o: o["spec"]["listeners"][0]["tls"]["certificateRefs"][0].update(
                 name="pathcreators-wildcard-tls"
             ),
@@ -199,17 +200,48 @@ async def admission_refuses_what_isnt_a_per_event_listener(
             "Certificate",
             lambda o: o["spec"]["issuerRef"].update(name="pathcreators-selfsigned"),
         ),
-        "another Gateway": changed(
-            "ListenerSet", lambda o: o["spec"]["parentRef"].update(name="elsewhere")
+        "another GatewayClass": changed(
+            "Gateway", lambda o: o["spec"].update(gatewayClassName="elsewhere")
+        ),
+        "the shared Gateway itself": changed(
+            "Gateway", lambda o: o["metadata"].update(name="pathcreators")
+        ),
+        "a Gateway with its own addresses": changed(
+            "Gateway", lambda o: o["spec"].update(addresses=[{"value": "203.0.113.9"}])
+        ),
+        "a Gateway with a second listener": changed(
+            "Gateway",
+            lambda o: o["spec"]["listeners"].append(
+                {**o["spec"]["listeners"][0], "name": "http", "protocol": "HTTP", "port": 80}
+            ),
+        ),
+        "a Gateway with backend TLS": changed(
+            "Gateway",
+            lambda o: o["spec"].update(
+                backendTLS={"clientCertificateRef": {"name": "pathcreators-wildcard-tls"}}
+            ),
+        ),
+        "a listener with TLS options": changed(
+            "Gateway",
+            lambda o: o["spec"]["listeners"][0]["tls"].update(options={"example.org/x": "y"}),
+        ),
+        "a listener for other route kinds": changed(
+            "Gateway",
+            lambda o: o["spec"]["listeners"][0]["allowedRoutes"].update(
+                kinds=[{"group": "gateway.networking.k8s.io", "kind": "TLSRoute"}]
+            ),
+        ),
+        "a Gateway outside the shared client policy": changed(
+            "Gateway", lambda o: o["metadata"]["labels"].pop("pathcreators.io/edge")
         ),
         "routes from any team namespace": changed(
-            "ListenerSet",
+            "Gateway",
             lambda o: o["spec"]["listeners"][0]["allowedRoutes"]["namespaces"]["selector"][
                 "matchLabels"
             ].pop("pathcreators.io/event"),
         ),
         "another event's name": changed(
-            "ListenerSet",
+            "Gateway",
             lambda o: o["metadata"]["labels"].update({"pathcreators.io/event": str(uuid.uuid4())}),
         ),
     }
@@ -222,9 +254,19 @@ async def admission_refuses_what_isnt_a_per_event_listener(
         assert code != 0, out
         assert "forbidden" in out.lower(), out
     code, out = as_orchestrator(
-        cluster, "-n", GATEWAY_NS, "delete", "listenerset", good["ListenerSet"]["metadata"]["name"]
+        cluster, "-n", GATEWAY_NS, "delete", "gateway", good["Gateway"]["metadata"]["name"]
     )
     assert code != 0, out  # not even its own: deleting listeners is the event close's job
+
+    # A Gateway of the shared class anywhere but the shared Gateway's namespace is refused for
+    # everyone, cluster-admin included (it would be merged onto the platform's load balancer).
+    # The admin's server-side dry run passes RBAC, so only admission can say no.
+    elsewhere = copy.deepcopy(good["Gateway"])
+    elsewhere["metadata"]["namespace"] = SYSTEM_NS
+    elsewhere["metadata"]["name"] = f"{PREFIX}elsewhere"
+    done = kubectl("apply", "--dry-run=server", "-f", "-", stdin=json.dumps(elsewhere), check=False)
+    assert done.returncode != 0, done.stdout
+    assert "denied request" in done.stderr or "forbidden" in done.stderr.lower(), done.stderr
 
 
 class Watcher:
@@ -517,7 +559,7 @@ async def _demo(
         "auth",
         "can-i",
         "create",
-        "listenersets.gateway.networking.k8s.io",
+        "gateways.gateway.networking.k8s.io",
         check=False,
         kubeconfig=str(kc_file),
     )

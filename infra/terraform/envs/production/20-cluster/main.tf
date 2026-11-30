@@ -57,3 +57,15 @@ resource "terraform_data" "alert_receiver_required" {
     }
   }
 }
+
+# cert-manager's DNS-01 token is stored in a cluster Secret: it must be a custom-scoped token
+# (domain:read + domain:update), never the full-access Terraform token. Compared by hash, so
+# neither value is printed or stored.
+resource "terraform_data" "dns01_token_is_scoped" {
+  lifecycle {
+    precondition {
+      condition     = sha256(var.dns01_digitalocean_token) != var.digitalocean_token_sha256
+      error_message = "dns01_digitalocean_token is the Terraform provider token. Create a custom-scoped DigitalOcean token (domain:read + domain:update) in the control panel, save it as .secrets/digitalocean_dns_token, and set TF_VAR_dns01_digitalocean_token=$(cat .secrets/digitalocean_dns_token)."
+    }
+  }
+}

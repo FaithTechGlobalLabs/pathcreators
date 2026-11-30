@@ -11,6 +11,13 @@ for env in local-staging staging production; do
   helm template pathcreators "$chart" -f "$chart/values-$env.yaml" --set-string image.tag=ci >/dev/null
   echo "    lint + template ok"
 done
+# The first DigitalOcean staging's overlay (docs/engineering/staging-on-digitalocean.md).
+echo "==> helm lint (staging + values-staging-pilot)"
+helm lint --strict "$chart" -f "$chart/values-staging.yaml" -f "$chart/values-staging-pilot.yaml" \
+  --set-string image.tag=ci --set-string domain=203-0-113-10.sslip.io >/dev/null
+helm template pathcreators "$chart" -f "$chart/values-staging.yaml" -f "$chart/values-staging-pilot.yaml" \
+  --set-string image.tag=ci --set-string domain=203-0-113-10.sslip.io >/dev/null
+echo "    lint + template ok"
 # The local-staging-only charts installed by Terraform.
 for c in "$repo_root"/infra/terraform/modules/*/chart "$repo_root"/infra/terraform/modules/*/charts/*; do
   [ -f "$c/Chart.yaml" ] || continue

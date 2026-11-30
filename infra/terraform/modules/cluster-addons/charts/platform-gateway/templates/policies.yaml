@@ -8,10 +8,13 @@ metadata:
   name: {{ .Values.gatewayName }}
   namespace: {{ .Release.Namespace }}
 spec:
-  targetRefs:
+  # Every Gateway on the shared Envoy fleet: this chart's and each event's (E07.S4). They share
+  # the port-443 Envoy listener (mergeGateways), so they must share its client settings.
+  targetSelectors:
     - group: gateway.networking.k8s.io
       kind: Gateway
-      name: {{ .Values.gatewayName }}
+      matchLabels:
+        pathcreators.io/edge: shared
   {{- if .Values.proxyProtocol }}
   proxyProtocol:
     optional: false

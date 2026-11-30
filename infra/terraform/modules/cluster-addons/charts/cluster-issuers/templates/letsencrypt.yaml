@@ -8,7 +8,9 @@ metadata:
 spec:
   acme:
     server: {{ required "letsencrypt.server is required" .Values.letsencrypt.server | quote }}
-    email: {{ required "letsencrypt.email is required" .Values.letsencrypt.email | quote }}
+    {{- with .Values.letsencrypt.email }}
+    email: {{ . | quote }}
+    {{- end }}
     privateKeySecretRef:
       name: {{ .Values.letsencrypt.name }}-account-key
     solvers:
@@ -17,4 +19,31 @@ spec:
             tokenSecretRef:
               name: {{ .Values.letsencrypt.tokenSecretName }}
               key: {{ .Values.letsencrypt.tokenSecretKey }}
+{{- end }}
+{{- if eq .Values.mode "letsencrypt-http01" }}
+# ACME HTTP-01 through the shared Gateway's port-80 listener, for an environment without a
+# DigitalOcean DNS zone (e.g. <lb-ip>.sslip.io). cert-manager answers the challenge with a
+# temporary HTTPRoute (an Exact path match, so it beats the HTTPS redirect). No wildcards:
+# the platform certificate lists its hostnames, team apps use the local CA (local-ca.yaml).
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: {{ .Values.letsencrypt.name }}
+spec:
+  acme:
+    server: {{ required "letsencrypt.server is required" .Values.letsencrypt.server | quote }}
+    {{- with .Values.letsencrypt.email }}
+    email: {{ . | quote }}
+    {{- end }}
+    privateKeySecretRef:
+      name: {{ .Values.letsencrypt.name }}-account-key
+    solvers:
+      - http01:
+          gatewayHTTPRoute:
+            parentRefs:
+              - group: gateway.networking.k8s.io
+                kind: Gateway
+                name: {{ required "letsencrypt.gatewayRef.name is required" .Values.letsencrypt.gatewayRef.name }}
+                namespace: {{ required "letsencrypt.gatewayRef.namespace is required" .Values.letsencrypt.gatewayRef.namespace }}
+                sectionName: {{ .Values.letsencrypt.gatewayRef.sectionName | default "http" }}
 {{- end }}

@@ -8,7 +8,7 @@ ADR-005, ADR-014).
 
 | Piece | Where | What it does |
 | --- | --- | --- |
-| Web address | `orchestrator/reconcilers/web_address.py`, `deployments/routes.py` | The `web_address` part (after `namespace`). It claims the team's hostname (`team_environments.app_host`, unique per event: a numbered team label on a collision), sets up the event's wildcard `Certificate` and `ListenerSet` in the shared Gateway's namespace (once per event) and the team's HTTPRoute `web`, waits until the Gateway serves it, then records `app_url` |
+| Web address | `orchestrator/reconcilers/web_address.py`, `deployments/routes.py` | The `web_address` part (after `namespace`). It claims the team's hostname (`team_environments.app_host`, unique per event: a numbered team label on a collision), sets up the event's wildcard `Certificate` and its own `Gateway` (merged onto the shared Envoy) in the shared Gateway's namespace (once per event) and the team's HTTPRoute `web`, waits until the Gateway serves it, then records `app_url` |
 | Deploy workflow | `templates/team-repo/.github/workflows/deploy.yml` | Report start, secret scan (gitleaks, the pushed commits, gitleaks' own rules), build, push, deploy by digest with the namespace's deploy kubeconfig, report the end |
 | Status callback | `api/deployments.py` `POST /api/deployments/report`, `deployments/oidc.py` | Verifies the run's GitHub Actions OIDC token (the deploy workflow on `main`, a push or Run workflow; each token once) and records the deploy against the team that owns the repository |
 | Records | `deployments/models.py` (`deployments`), `deployments/service.py` | One row per run attempt: commit, started and finished times, status, a link to the log |
@@ -29,7 +29,7 @@ at once can't both get one.
 ## Who may do what
 
 - The **orchestrator** creates the route through its `team-admin` binding, and the per-event
-  `ListenerSet` and `Certificate` through the `…orchestrator-listeners` Role (get, create,
+  `Gateway` and `Certificate` through the `…orchestrator-listeners` Role (get, create,
   patch) in the Gateway's namespace. Two admission policies keyed on its ServiceAccount fence
   that in: the scope policy allows only those two kinds there, and the listeners policy
   (parameters: ConfigMap `…orchestrator-listeners` next to the Gateway) only per-event ones:
@@ -64,14 +64,17 @@ at once can't both get one.
 These are read from elsewhere:
 
 - `TeamNamespaceSettings`: `team_namespace_listener_namespace` (`pathcreators-gateway`),
-  `team_namespace_gateway_name`, `team_namespace_listener_prefix` (`apps-`),
+  `team_namespace_gateway_class` (`pathcreators`), `team_namespace_listener_prefix` (`apps-`),
   `team_namespace_apps_domain` (`apps.<zone>`), `team_namespace_listener_issuers`. The listeners
   policy is rendered from the same values (chart `listeners.*`), so they must match what the
   cluster-mode chart was installed with.
 - `github_org`: when set, only that org's repositories may report.
 
-The shared Gateway accepts ListenerSets from its own namespace only (`allowedListeners` in the
-platform-gateway chart). If it refused, the part fails and says so.
+Each event's Gateway is of the shared GatewayClass, whose EnvoyProxy merges every Gateway onto
+the one Envoy fleet and load balancer (`mergeGateways` in the platform-gateway chart), and it
+carries `pathcreators.io/edge=shared` so the platform's ClientTrafficPolicy (PROXY protocol,
+TLS 1.2+) covers it. Only Gateway API v1 objects: DOKS keeps its managed Gateway API CRDs at
+v1.2.1, which has no ListenerSet. If the Gateway isn't accepted, the part fails and says so.
 
 ## Tests
 
