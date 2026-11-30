@@ -39,6 +39,9 @@ class User(UUIDPrimaryKey, Timestamps, Base):
     last_sign_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     disabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     """A disabled user cannot sign in, and their sessions stop working."""
+    credentials_reset_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    """When a password reset link was used or the address's owner reclaimed the account
+    (X-8). A Creator sign-in approved before then can't be collected any more."""
 
     identities: Mapped[list[UserIdentity]] = relationship(
         back_populates="user", cascade="all, delete-orphan", lazy="raise"
@@ -58,7 +61,16 @@ class UserIdentity(UUIDPrimaryKey, Timestamps, Base):
     """The issuer's stable id for the person (the normalised email for the email provider)."""
     email: Mapped[str] = mapped_column(String(EMAIL_MAX_LENGTH))
     email_verified: Mapped[bool] = mapped_column(Boolean, default=False)
-    """False only for an account an admin created ahead of the person's first sign-in."""
+    """False for an account an admin created ahead of the first sign-in, and for one set up
+    from an invite link that named no address (see ``email_vouched_via``)."""
+    email_verified_via: Mapped[str | None] = mapped_column(String(16))
+    """How the address was proven: ``email`` (a sign-in link or code reached it) or ``invite``
+    (an organiser sent an invite link locked to this address). NULL before X-8."""
+    email_vouched_via: Mapped[str | None] = mapped_column(String(16))
+    """``invite``: an organiser let this person in with an invite link that did NOT name the
+    address, so the address is unproven (``email_verified`` stays false). Enough to take part
+    (register a team); never enough to trust the address. The first person to prove the
+    address by email reclaims the account (``security/invites/reclaim.py``)."""
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     user: Mapped[User] = relationship(back_populates="identities", lazy="raise")

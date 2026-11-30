@@ -1,8 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState, type SubmitEvent } from 'react'
+import { useLocation } from 'react-router'
 
 import { roleLabel } from '../../app/auth/roles'
 import { SESSION_QUERY_KEY, useCurrentUser } from '../../app/auth/session'
+import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
 import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
 import { FormField } from '../../components/ui/form-field'
@@ -13,10 +15,30 @@ import { errorMessage, updateName } from './api'
 /** Your name, email and roles. Behind the route guard, so there is always a user. */
 export function AccountPage() {
   const user = useCurrentUser()
+  const location = useLocation()
+  const passwordRemoved =
+    (location.state as { passwordRemoved?: boolean } | null)?.passwordRemoved === true
   if (!user) return null
   return (
     <section className="max-w-xl space-y-8">
       <h1 className="text-2xl">Your account</h1>
+      {passwordRemoved && (
+        <Alert variant="info" data-testid="password-removed">
+          <AlertTitle>This account is yours now.</AlertTitle>
+          <AlertDescription>
+            <p>
+              This account was set up from an invite link. Signing in with your email proved the
+              address is yours, so the password set through the invite link was removed and everyone
+              else using the account was signed out.
+            </p>
+            <p>
+              Sign in with an email link or code from now on. If you'd like a password (or you set
+              that one yourself), ask your organiser for a reset link. If you're on a team you don't
+              know, you can leave it.
+            </p>
+          </AlertDescription>
+        </Alert>
+      )}
       <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-3">
         <dt className="text-muted-foreground">Name</dt>
         <dd data-testid="account-name">{user.display_name}</dd>

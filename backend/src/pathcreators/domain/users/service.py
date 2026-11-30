@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -68,16 +69,33 @@ async def _identity(db: AsyncSession, issuer: str, subject: str) -> UserIdentity
     return result.scalar_one_or_none()
 
 
+VERIFIED_BY_EMAIL = "email"
+"""``email_verified_via``: a sign-in link or code reached the address."""
+VERIFIED_BY_INVITE = "invite"
+"""``email_verified_via``: an organiser sent an invite link locked to the address."""
+VOUCHED_BY_INVITE = "invite"
+"""``email_vouched_via``: an organiser let the person in with an invite link that named no
+address; the address they typed is unproven."""
+
+
 async def _create(
-    db: AsyncSession, identity: VerifiedIdentity, *, signed_in_at: datetime | None
+    db: AsyncSession,
+    identity: VerifiedIdentity,
+    *,
+    signed_in_at: datetime | None,
+    display_name: str | None = None,
+    verified_via: str | None = None,
+    vouched_via: str | None = None,
 ) -> User:
     user = User(
         email=identity.email,
-        display_name=display_name_from_email(identity.email),
+        display_name=display_name or display_name_from_email(identity.email),
         last_sign_in_at=signed_in_at,
     )
     db.add(user)
     await db.flush()
+    if identity.email_verified and verified_via is None:
+        verified_via = VERIFIED_BY_EMAIL
     db.add(
         UserIdentity(
             user_id=user.id,
@@ -85,6 +103,8 @@ async def _create(
             subject=identity.subject,
             email=identity.email,
             email_verified=identity.email_verified,
+            email_verified_via=verified_via if identity.email_verified else None,
+            email_vouched_via=vouched_via,
             last_used_at=signed_in_at,
         )
     )
@@ -92,11 +112,21 @@ async def _create(
     return user
 
 
-async def get_or_create_user(db: AsyncSession, identity: VerifiedIdentity) -> User:
+async def get_or_create_user(
+    db: AsyncSession,
+    identity: VerifiedIdentity,
+    *,
+    on_existing: Callable[[UserIdentity], Awaitable[object]] | None = None,
+) -> User:
     """The user behind ``identity``, created on first sign-in. Does not commit.
 
     Raises ``UserDisabledError`` for a disabled account. Safe against two first sign-ins racing:
     the loser re-reads the winner's row.
+
+    For an existing account the user row is locked (``FOR UPDATE``) and the identity read again
+    after the lock; ``on_existing`` then sees it as committed, before this sign-in marks it
+    verified. The email sign-in uses it to reclaim an account an invite link set up
+    (``security/invites/reclaim.py``), with no gap a concurrent setup could slip into.
     """
     found = await _identity(db, identity.issuer, identity.subject)
     if found is None:
@@ -108,6 +138,16 @@ async def get_or_create_user(db: AsyncSession, identity: VerifiedIdentity) -> Us
             if found is None:
                 raise
 
+    await db.execute(select(User.id).where(User.id == found.user_id).with_for_update())
+    found = (
+        await db.execute(
+            select(UserIdentity)
+            .where(UserIdentity.id == found.id)
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one()
+    if on_existing is not None:
+        await on_existing(found)
     user = await db.get_one(User, found.user_id)
     if user.disabled_at is not None:
         raise UserDisabledError
@@ -116,6 +156,7 @@ async def get_or_create_user(db: AsyncSession, identity: VerifiedIdentity) -> Us
     found.email = identity.email
     if identity.email_verified:
         found.email_verified = True
+        found.email_verified_via = VERIFIED_BY_EMAIL
         user.email = identity.email
     user.last_sign_in_at = now
     return user
@@ -136,6 +177,48 @@ async def ensure_user_for_email(db: AsyncSession, email: str) -> tuple[User, boo
         return user, False
     identity = VerifiedIdentity(EMAIL_ISSUER, email, email, email_verified=False)
     return await _create(db, identity, signed_in_at=None), True
+
+
+class AccountExistsError(Exception):
+    """An account already signs in with this address."""
+
+
+async def create_invited_user(
+    db: AsyncSession, email: str, display_name: str, *, address_named_by_organiser: bool
+) -> User:
+    """A new account set up from an invite link. Does not commit.
+
+    * The link named the address (``address_named_by_organiser``): the organiser vouched for
+      that address, so it is verified (``email_verified_via = invite``).
+    * The link named no address, so the person typed it: it is **not** verified, only vouched
+      (``email_vouched_via = invite``). Enough to take part; the first person to prove the
+      address by email reclaims the account (no pre-hijacking).
+
+    Raises ``AccountExistsError`` if the address already has an account, including one made
+    a moment ago by someone else (a setup link never takes over an existing account)."""
+    email = normalise_email(email)
+    if await _identity(db, EMAIL_ISSUER, email) is not None:
+        raise AccountExistsError
+    identity = VerifiedIdentity(
+        EMAIL_ISSUER, email, email, email_verified=address_named_by_organiser
+    )
+    try:
+        async with db.begin_nested():
+            return await _create(
+                db,
+                identity,
+                signed_in_at=_now(),
+                display_name=clean_display_name(display_name),
+                verified_via=VERIFIED_BY_INVITE if address_named_by_organiser else None,
+                vouched_via=None if address_named_by_organiser else VOUCHED_BY_INVITE,
+            )
+    except IntegrityError:
+        raise AccountExistsError from None
+
+
+async def identity_for_email(db: AsyncSession, email: str) -> UserIdentity | None:
+    """The email sign-in identity for this address, if any."""
+    return await _identity(db, EMAIL_ISSUER, normalise_email(email))
 
 
 def _check_grantable(role: Role, event_id: uuid.UUID | None) -> None:

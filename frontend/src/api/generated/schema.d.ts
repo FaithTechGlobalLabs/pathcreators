@@ -385,6 +385,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/invite/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Use an invite link: set up the account or a new password, and sign in */
+        post: operations["accept_invite_api_auth_invite_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/invite/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What an invite link is for (uses nothing) */
+        post: operations["preview_invite_api_auth_invite_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/me": {
         parameters: {
             query?: never;
@@ -482,6 +516,23 @@ export interface paths {
         put?: never;
         /** Who a sign-in link signs in as (masked), without using it */
         post: operations["preview_link_api_auth_sign_in_link_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/sign-in/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign in with email and password */
+        post: operations["sign_in_with_password_api_auth_sign_in_password_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1406,6 +1457,58 @@ export interface paths {
         /** Set what the team plans to build (leader). An empty summary removes it */
         put: operations["write_project_api_intake_teams__team_id__project_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Invite links you can see (never their tokens) */
+        get: operations["read_invites_api_invites_get"];
+        put?: never;
+        /** Make invite links (shown once) */
+        post: operations["create_invites_api_invites_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invites/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Admin: a password reset link for an existing account (shown once) */
+        post: operations["create_reset_link_api_invites_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invites/{link_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop an invite link working */
+        post: operations["revoke_invite_api_invites__link_id__revoke_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4288,6 +4391,146 @@ export interface components {
          * @enum {string}
          */
         InviteKind: "email" | "link";
+        /** InviteLinkAcceptIn */
+        InviteLinkAcceptIn: {
+            /** Email */
+            email?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Password */
+            password: string;
+            /** Token */
+            token: string;
+        };
+        /** InviteLinkOut */
+        InviteLinkOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Created By Name
+             * @description None when made with the admin command
+             */
+            created_by_name: string | null;
+            /**
+             * Email
+             * @description The address the link is locked to, if any
+             */
+            email: string | null;
+            /** Event Id */
+            event_id: string | null;
+            /** Event Name */
+            event_name: string | null;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Purpose
+             * @enum {string}
+             */
+            purpose: "setup" | "reset";
+            /** Revoked At */
+            revoked_at: string | null;
+            /** Role */
+            role: string | null;
+            /** Role Label */
+            role_label: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "used" | "expired" | "revoked";
+            /** Used At */
+            used_at: string | null;
+            /** Used By Name */
+            used_by_name: string | null;
+        };
+        /** InviteLinkPreviewOut */
+        InviteLinkPreviewOut: {
+            /**
+             * Email
+             * @description The address the form is locked to, if any
+             */
+            email: string | null;
+            /** Event Name */
+            event_name: string | null;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Password Max Length */
+            password_max_length: number;
+            /** Password Min Length */
+            password_min_length: number;
+            /**
+             * Password Rules
+             * @description The password policy in plain words
+             */
+            password_rules: string;
+            /**
+             * Purpose
+             * @enum {string}
+             */
+            purpose: "setup" | "reset";
+            /** Role */
+            role: string | null;
+            /** Role Label */
+            role_label: string | null;
+        };
+        /** InviteLinkTokenIn */
+        InviteLinkTokenIn: {
+            /** Token */
+            token: string;
+        };
+        /** InviteLinksCreateIn */
+        InviteLinksCreateIn: {
+            /**
+             * Count
+             * @default 1
+             */
+            count: number;
+            /**
+             * Days
+             * @default 7
+             */
+            days: number;
+            /**
+             * Email
+             * @description Lock the link to this address
+             */
+            email?: string | null;
+            /**
+             * Event Id
+             * @description Event the link is for; required for event managers
+             */
+            event_id?: string | null;
+            /**
+             * Role
+             * @description participant or event-manager
+             * @default participant
+             */
+            role: string;
+        };
+        /** InviteLinksOut */
+        InviteLinksOut: {
+            /**
+             * Can Make Manager Links
+             * @description Admins may make event-manager and reset links; event managers only participant links for their events
+             */
+            can_make_manager_links: boolean;
+            /** Links */
+            links: components["schemas"]["InviteLinkOut"][];
+        };
         /**
          * InviteOut
          * @description An open email invite. Only the leader sees these, and they typed the address.
@@ -4425,6 +4668,68 @@ export interface components {
             logs?: components["schemas"]["LogBlock"][];
             /** Pods */
             pods?: components["schemas"]["PodStatus"][];
+        };
+        /** MadeInviteLinkOut */
+        MadeInviteLinkOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Created By Name
+             * @description None when made with the admin command
+             */
+            created_by_name: string | null;
+            /**
+             * Email
+             * @description The address the link is locked to, if any
+             */
+            email: string | null;
+            /** Event Id */
+            event_id: string | null;
+            /** Event Name */
+            event_name: string | null;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Purpose
+             * @enum {string}
+             */
+            purpose: "setup" | "reset";
+            /** Revoked At */
+            revoked_at: string | null;
+            /** Role */
+            role: string | null;
+            /** Role Label */
+            role_label: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "used" | "expired" | "revoked";
+            /**
+             * Url
+             * @description Shown once: only a hash of the token is kept
+             */
+            url: string;
+            /** Used At */
+            used_at: string | null;
+            /** Used By Name */
+            used_by_name: string | null;
+        };
+        /** MadeInviteLinksOut */
+        MadeInviteLinksOut: {
+            /** Links */
+            links: components["schemas"]["MadeInviteLinkOut"][];
         };
         /** MaintenanceIn */
         MaintenanceIn: {
@@ -4979,6 +5284,20 @@ export interface components {
          * @enum {string}
          */
         PartState: "pending" | "in_progress" | "retrying" | "succeeded" | "failed";
+        /** PasswordResetLinkIn */
+        PasswordResetLinkIn: {
+            /** Email */
+            email: string;
+        };
+        /** PasswordSignInIn */
+        PasswordSignInIn: {
+            /** Email */
+            email: string;
+            /** Next */
+            next?: string | null;
+            /** Password */
+            password: string;
+        };
         /** PersonOut */
         PersonOut: {
             /** Display Name */
@@ -5520,6 +5839,12 @@ export interface components {
              * @description Where the person was going before signing in
              */
             next: string | null;
+            /**
+             * Password Removed
+             * @description This sign-in proved the address and took back an account set up from an unlocked invite link: its password was removed and its other sessions ended
+             * @default false
+             */
+            password_removed: boolean;
             /**
              * Switched From
              * @description Name of a different account this browser was signed in to before
@@ -7814,6 +8139,72 @@ export interface operations {
             };
         };
     };
+    accept_invite_api_auth_invite_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteLinkAcceptIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedInOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_invite_api_auth_invite_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteLinkTokenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteLinkPreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_me_api_auth_me_get: {
         parameters: {
             query?: never;
@@ -8006,6 +8397,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LinkPreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sign_in_with_password_api_auth_sign_in_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordSignInIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedInOut"];
                 };
             };
             /** @description Validation Error */
@@ -9972,6 +10396,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_invites_api_invites_get: {
+        parameters: {
+            query?: {
+                event_id?: string | null;
+                /** @description Also used, revoked, expired */
+                include_closed?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteLinksOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_invites_api_invites_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteLinksCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MadeInviteLinksOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_reset_link_api_invites_reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetLinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MadeInviteLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_invite_api_invites__link_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                link_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteLinkOut"];
                 };
             };
             /** @description Validation Error */

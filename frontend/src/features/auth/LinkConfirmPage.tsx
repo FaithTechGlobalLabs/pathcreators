@@ -6,7 +6,14 @@ import { safeNext, SIGN_IN_PATH } from '../../app/auth/paths'
 import { useCurrentUser } from '../../app/auth/session'
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
 import { Button } from '../../components/ui/button'
-import { afterSignIn, errorCode, errorMessage, previewLink, signInWithLink } from './api'
+import {
+  afterSignIn,
+  errorCode,
+  errorMessage,
+  landingAfterSignIn,
+  previewLink,
+  signInWithLink,
+} from './api'
 
 /** Read `#token=…` once and take it out of the address bar and the history. */
 function takeTokenFromUrl(): string | null {
@@ -44,7 +51,10 @@ export function LinkConfirmPage() {
   const confirm = useMutation({
     mutationFn: (value: string) => signInWithLink(client, value),
     onSuccess: (result) => {
-      void navigate(safeNext(result.next) ?? '/', { replace: true, state: afterSignIn(result) })
+      void navigate(landingAfterSignIn(result, safeNext(result.next)), {
+        replace: true,
+        state: afterSignIn(result),
+      })
     },
   })
 

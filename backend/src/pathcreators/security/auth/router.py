@@ -20,6 +20,7 @@ from typing import Annotated
 
 import structlog
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response, status
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from pathcreators.domain.users.identity import (
     EMAIL_ISSUER,
@@ -27,7 +28,7 @@ from pathcreators.domain.users.identity import (
     VerifiedIdentity,
     normalise_email,
 )
-from pathcreators.domain.users.models import User
+from pathcreators.domain.users.models import User, UserIdentity
 from pathcreators.domain.users.roles import Role
 from pathcreators.domain.users.service import (
     UserDisabledError,
@@ -99,12 +100,12 @@ def safe_next_path(value: str | None) -> str | None:
     return value
 
 
-def _meta(request: Request) -> RequestMeta:
+def request_meta(request: Request) -> RequestMeta:
     ip = request.client.host if request.client else "unknown"
     return RequestMeta(ip=ip, user_agent=(request.headers.get("user-agent") or "")[:200] or None)
 
 
-def _busy() -> Exception:
+def busy() -> Exception:
     """The rate-limit store is down and staging/production fail closed."""
     return problem(503, "try_again_shortly", "Sign-in is busy right now. Try again in a minute.")
 
@@ -161,6 +162,14 @@ def _anonymous(request: Request, response: Response, auth: Auth) -> SessionOut:
     )
 
 
+def account_disabled() -> Exception:
+    return problem(
+        403,
+        "account_disabled",
+        "This account has been turned off. Ask a FaithTech admin for help.",
+    )
+
+
 async def _sign_in(
     request: Request,
     response: Response,
@@ -171,17 +180,45 @@ async def _sign_in(
     session_issuer: str,
     next_path: str | None,
 ) -> SignedInOut:
-    """Find or create the account, and start a brand-new session (rotation: any session
-    the browser already had is ended, so a planted session id is useless)."""
-    config = auth.config
+    """Find or create the account, then start a session for it. An address proven by email
+    takes back an account an invite link set up for it (X-8, ``security/invites/reclaim.py``),
+    under the account row lock: the invite's password, sessions, tokens and approvals go."""
+    reclaimed = False
+
+    async def reclaim(found: UserIdentity) -> None:
+        nonlocal reclaimed
+        from pathcreators.security.invites.reclaim import reclaim_locked
+
+        reclaimed = await reclaim_locked(db, found)
+
+    proven_by_email = identity.issuer == EMAIL_ISSUER and identity.email_verified
     try:
-        user = await get_or_create_user(db, identity)
+        user = await get_or_create_user(
+            db, identity, on_existing=reclaim if proven_by_email else None
+        )
     except UserDisabledError:
-        raise problem(
-            403,
-            "account_disabled",
-            "This account has been turned off. Ask a FaithTech admin for help.",
-        ) from None
+        raise account_disabled() from None
+    signed_in = await start_session(
+        request, response, auth, db, user, session_issuer=session_issuer, next_path=next_path
+    )
+    signed_in.password_removed = reclaimed
+    return signed_in
+
+
+async def start_session(
+    request: Request,
+    response: Response,
+    auth: Auth,
+    db: AsyncSession,
+    user: User,
+    *,
+    session_issuer: str,
+    next_path: str | None,
+) -> SignedInOut:
+    """Start a brand-new session for ``user`` and commit (rotation: any session the browser
+    already had is ended, so a planted session id is useless). Every way of signing in ends
+    here: the email link or code, a password, an invite link, the dev login."""
+    config = auth.config
     old = request.cookies.get(config.session_cookie)
     switched_from: str | None = None
     if old:
@@ -246,9 +283,9 @@ async def _complete(
     request: Request, response: Response, auth: Auth, db: Db, proof: Proof
 ) -> SignedInOut:
     try:
-        result = await _provider(auth).complete(proof, _meta(request))
+        result = await _provider(auth).complete(proof, request_meta(request))
     except RateLimitUnavailableError:
-        raise _busy() from None
+        raise busy() from None
     if isinstance(result, Failure):
         raise _failure(result, "link" if isinstance(proof, LinkProof) else "code")
     identity, next_path = result
@@ -310,14 +347,14 @@ async def start_sign_in(
         raise problem(
             422, "invalid_email", "That doesn't look like an email address. Check it and try again."
         ) from None
-    meta = _meta(request)
+    meta = request_meta(request)
     config = auth.config
     try:
         allowed = await auth.limiter.hit(
             f"start:ip:{meta.ip}", config.start_limit_per_ip, config.rate_limit_window_seconds
         )
     except RateLimitUnavailableError:
-        raise _busy() from None
+        raise busy() from None
     if not allowed:
         raise problem(
             429,
@@ -350,9 +387,9 @@ async def preview_link(body: LinkIn, request: Request, auth: Auth, _csrf: Csrf) 
     if not isinstance(provider, SupportsLinkPreview):
         raise problem(404, "not_found", "Not Found")
     try:
-        hint = await provider.preview_link(body.token, _meta(request))
+        hint = await provider.preview_link(body.token, request_meta(request))
     except RateLimitUnavailableError:
-        raise _busy() from None
+        raise busy() from None
     if hint is None:
         raise problem(
             400,

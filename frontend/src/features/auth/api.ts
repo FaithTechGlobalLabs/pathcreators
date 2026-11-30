@@ -7,11 +7,25 @@ import { ApiError, sendJson, type SessionUser } from '../../app/auth/session'
  * `switched_from` (a different account this browser was signed in to just before). */
 export type SignedIn = Schemas['SignedInOut']
 
-/** Router state that makes the shell show "you switched accounts" (see AppLayout). */
+/** Router state that makes the shell show "you switched accounts" (see AppLayout), and the
+ * account page say an invite's password was removed (`passwordRemoved`, X-8 reclaim). */
 export function afterSignIn(result: SignedIn) {
-  return result.switched_from && result.user
-    ? { accountSwitch: { from: result.switched_from, to: result.user.display_name } }
-    : undefined
+  const state = {
+    ...(result.switched_from && result.user
+      ? { accountSwitch: { from: result.switched_from, to: result.user.display_name } }
+      : {}),
+    ...(result.password_removed ? { passwordRemoved: true } : {}),
+  }
+  return Object.keys(state).length ? state : undefined
+}
+
+/**
+ * Where to go after signing in: the page asked for, unless this sign-in took back an account
+ * someone had set up with this address from an invite link. Then the account page, which
+ * says what changed.
+ */
+export function landingAfterSignIn(result: SignedIn, wanted: string | null): string {
+  return result.password_removed ? '/account' : (wanted ?? '/')
 }
 
 export function previewLink(client: QueryClient, token: string) {
@@ -43,6 +57,22 @@ export function signInWithLink(client: QueryClient, token: string) {
     'POST',
     '/api/auth/sign-in/link',
     { token },
+    { newSession: true },
+  )
+}
+
+/** Email and password (X-8): for people who set one up from an invite link. */
+export function signInWithPassword(
+  client: QueryClient,
+  email: string,
+  password: string,
+  next: string | null,
+) {
+  return sendJson<SignedIn>(
+    client,
+    'POST',
+    '/api/auth/sign-in/password',
+    { email, password, next },
     { newSession: true },
   )
 }

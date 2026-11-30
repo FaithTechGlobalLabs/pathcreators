@@ -1,0 +1,338 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import {
+  callTo,
+  CSRF,
+  problem,
+  signedIn,
+  signedOut,
+  stubApi,
+  type Reply,
+} from '../../app/auth/testing'
+import { axePage } from '../../test/axe'
+import { routes as authRoutes } from '../auth/routes'
+import { confirmProblem, forgetTakenToken, passwordProblem, type InvitePreview } from './api'
+import { routes } from './routes'
+
+const TOKEN = 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG'
+const GOOD = 'lamp river orange kite'
+const RULES = 'At least 12 characters. A few words you’ll remember work well.'
+
+function preview(overrides: Partial<InvitePreview> = {}): InvitePreview {
+  return {
+    purpose: 'setup',
+    email: null,
+    role: 'participant',
+    role_label: 'Participant',
+    event_name: null,
+    expires_at: '2030-03-10T18:00:00Z',
+    password_rules: RULES,
+    password_min_length: 12,
+    password_max_length: 128,
+    ...overrides,
+  }
+}
+
+beforeEach(() => {
+  forgetTakenToken()
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  window.history.replaceState(null, '', '/')
+})
+
+function renderInvite(hash = `#token=${TOKEN}`) {
+  // The page reads the token from the real address bar, like a browser opening the link.
+  window.history.replaceState(null, '', `/invite${hash}`)
+  const router = createMemoryRouter(
+    [...routes, ...authRoutes, { index: true, element: <h1>Home page</h1> }],
+    { initialEntries: ['/invite'] },
+  )
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const view = render(
+    <QueryClientProvider client={client}>
+      <main>
+        <RouterProvider router={router} />
+      </main>
+    </QueryClientProvider>,
+  )
+  return { router, ...view }
+}
+
+const signedInReply = (): Reply => ({ body: { ...signedIn(), next: null } })
+
+describe('the password rules the browser checks', () => {
+  const rules = { min: 12, max: 128 }
+  it('asks for length, not composition', () => {
+    expect(passwordProblem('short', null, rules)).toMatch(/at least 12/)
+    expect(passwordProblem(GOOD, null, rules)).toBeNull()
+    expect(passwordProblem('x'.repeat(129), null, rules)).toMatch(/128 characters or fewer/)
+    expect(passwordProblem('', null, rules)).toBe('Choose a password.')
+  })
+  it('refuses the email address and counts characters like the API', () => {
+    expect(passwordProblem('Maya.Cohen@Example.org', 'maya.cohen@example.org', rules)).toMatch(
+      /email address/,
+    )
+    expect(passwordProblem('😀'.repeat(11), null, rules)).toMatch(/at least 12/)
+  })
+  it('checks the two copies match', () => {
+    expect(confirmProblem(GOOD, '')).toBe('Type the password again.')
+    expect(confirmProblem(GOOD, `${GOOD}!`)).toBe("The two passwords don't match.")
+    expect(confirmProblem(GOOD, GOOD)).toBeNull()
+  })
+})
+
+describe('invite page', () => {
+  it('sets up an account and lands signed in on the home page', async () => {
+    const api = stubApi(signedOut, {
+      'POST /api/auth/invite/preview': () => ({ body: preview({ event_name: 'Build Night' }) }),
+      'POST /api/auth/invite/accept': signedInReply,
+    })
+    const { router, container } = renderInvite()
+    await screen.findByRole('textbox', { name: 'Your name' })
+    expect(screen.getByRole('heading', { name: 'Set up your account' })).toBeVisible()
+    expect(window.location.hash).toBe('') // the token left the address bar at once
+    expect(container).toHaveTextContent(/invited to PathCreators for Build Night/)
+    expect(await axePage(container)).toHaveNoViolations()
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Your name' }), 'Maya Cohen')
+    await userEvent.type(screen.getByRole('textbox', { name: 'Email address' }), 'maya@example.org')
+    const password = screen.getByLabelText('Password')
+    expect(password).toHaveAttribute('type', 'password')
+    expect(password).toHaveAttribute('autocomplete', 'new-password')
+    expect(password).toHaveAccessibleDescription(RULES)
+    await userEvent.type(password, GOOD)
+    await userEvent.type(screen.getByLabelText('Type the password again'), GOOD)
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Show password' }))
+    expect(password).toHaveAttribute('type', 'text')
+    await userEvent.click(screen.getByRole('button', { name: 'Set up my account' }))
+
+    expect(await screen.findByRole('heading', { name: 'Home page' })).toBeVisible()
+    expect(router.state.location.pathname).toBe('/')
+    const sent = callTo(api, '/api/auth/invite/accept')
+    expect(sent.body).toEqual({
+      token: TOKEN,
+      name: 'Maya Cohen',
+      email: 'maya@example.org',
+      password: GOOD,
+    })
+    expect(sent.headers.get('X-CSRF-Token')).toBe(CSRF)
+    expect(callTo(api, '/api/auth/invite/preview').body).toEqual({ token: TOKEN })
+  })
+
+  it('says what is wrong next to each field, live after the first try', async () => {
+    const api = stubApi(signedOut, {
+      'POST /api/auth/invite/preview': () => ({ body: preview() }),
+    })
+    const { container } = renderInvite()
+    await screen.findByRole('textbox', { name: 'Your name' })
+    await userEvent.type(screen.getByLabelText('Password'), 'too short')
+    await userEvent.click(screen.getByRole('button', { name: 'Set up my account' }))
+
+    const name = screen.getByRole('textbox', { name: 'Your name' })
+    expect(name).toHaveFocus()
+    expect(name).toHaveAttribute('aria-invalid', 'true')
+    expect(name).toHaveAccessibleDescription(/Add your name/)
+    expect(screen.getByLabelText('Password')).toHaveAccessibleDescription(/at least 12/)
+    expect(await axePage(container)).toHaveNoViolations()
+
+    await userEvent.type(name, 'Maya')
+    expect(name).not.toHaveAttribute('aria-invalid')
+    await userEvent.type(screen.getByLabelText('Password'), ' and longer')
+    expect(screen.getByLabelText('Password')).not.toHaveAttribute('aria-invalid')
+    expect(screen.getByLabelText('Type the password again')).toHaveAccessibleDescription(
+      /Type the password again/,
+    )
+    expect(callTo(api, '/api/auth/invite/accept').count).toBe(0)
+  })
+
+  it('locks the address when the link names one', async () => {
+    stubApi(signedOut, {
+      'POST /api/auth/invite/preview': () => ({
+        body: preview({ email: 'sam@example.org', role: 'event-manager' }),
+      }),
+    })
+    renderInvite()
+    const email = await screen.findByRole('textbox', { name: 'Email address' })
+    expect(email).toHaveValue('sam@example.org')
+    expect(email).toHaveAttribute('readonly')
+    expect(email).toHaveAccessibleDescription('This link is for this address only.')
+    expect(screen.getByText('event manager')).toBeVisible()
+  })
+
+  it('shows the server’s answer on the field: an existing account can sign in instead', async () => {
+    stubApi(signedOut, {
+      'POST /api/auth/invite/preview': () => ({ body: preview() }),
+      'POST /api/auth/invite/accept': () => ({
+        status: 409,
+        body: {
+          detail: {
+            code: 'account_exists',
+            message: 'There is an account.',
+            fields: { email: 'There is an account.' },
+          },
+        },
+      }),
+    })
+    renderInvite()
+    await screen.findByRole('textbox', { name: 'Your name' })
+    await userEvent.type(screen.getByRole('textbox', { name: 'Your name' }), 'Maya')
+    await userEvent.type(screen.getByRole('textbox', { name: 'Email address' }), 'maya@example.org')
+    await userEvent.type(screen.getByLabelText('Password'), GOOD)
+    await userEvent.type(screen.getByLabelText('Type the password again'), GOOD)
+    await userEvent.click(screen.getByRole('button', { name: 'Set up my account' }))
+    const email = screen.getByRole('textbox', { name: 'Email address' })
+    await waitFor(() => {
+      expect(email).toHaveFocus()
+    })
+    expect(email).toHaveAccessibleDescription(/already an account/)
+    expect(screen.getByRole('link', { name: 'Sign in instead' })).toHaveAttribute(
+      'href',
+      '/sign-in',
+    )
+  })
+
+  it('choose a new password from a reset link', async () => {
+    const api = stubApi(signedOut, {
+      'POST /api/auth/invite/preview': () => ({
+        body: preview({
+          purpose: 'reset',
+          email: 'maya@example.org',
+          role: null,
+          role_label: null,
+        }),
+      }),
+      'POST /api/auth/invite/accept': signedInReply,
+    })
+    const { container } = renderInvite()
+    await screen.findByLabelText('New password')
+    expect(screen.getByRole('heading', { name: 'Choose a new password' })).toBeVisible()
+    expect(screen.queryByRole('textbox', { name: 'Your name' })).toBeNull()
+    expect(screen.getByRole('textbox', { name: 'Email address' })).toHaveAttribute(
+      'autocomplete',
+      'username',
+    )
+    expect(await axePage(container)).toHaveNoViolations()
+    await userEvent.type(screen.getByLabelText('New password'), GOOD)
+    await userEvent.type(screen.getByLabelText('Type the password again'), GOOD)
+    await userEvent.click(screen.getByRole('button', { name: 'Save and sign in' }))
+    expect(await screen.findByRole('heading', { name: 'Home page' })).toBeVisible()
+    expect(callTo(api, '/api/auth/invite/accept').body).toEqual({
+      token: TOKEN,
+      name: null,
+      email: null,
+      password: GOOD,
+    })
+  })
+
+  it('a used or expired link gets a friendly page', async () => {
+    stubApi(signedOut, {
+      'POST /api/auth/invite/preview': () => problem(404, 'invalid_invite'),
+    })
+    const { container } = renderInvite()
+    expect(await screen.findByRole('heading', { name: "This link doesn't work" })).toBeVisible()
+    expect(screen.getByRole('alert')).toHaveTextContent(/Ask the person who sent it/)
+    expect(await axePage(container)).toHaveNoViolations()
+  })
+
+  it('a link with no token says to copy the whole link', async () => {
+    const api = stubApi(signedOut)
+    renderInvite('')
+    expect(await screen.findByRole('heading', { name: "This link doesn't work" })).toBeVisible()
+    expect(screen.getByRole('alert')).toHaveTextContent(/Copy the whole link/)
+    expect(callTo(api, '/api/auth/invite/preview').count).toBe(0)
+  })
+})
+
+describe('sign-in page: password tab', () => {
+  function renderSignIn() {
+    const router = createMemoryRouter(
+      [...authRoutes, { index: true, element: <h1>Home page</h1> }],
+      { initialEntries: ['/sign-in'] },
+    )
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const view = render(
+      <QueryClientProvider client={client}>
+        <main>
+          <RouterProvider router={router} />
+        </main>
+      </QueryClientProvider>,
+    )
+    return { router, ...view }
+  }
+
+  afterEach(() => {
+    localStorage.clear()
+  })
+
+  it('signs in with email and password, beside the email link', async () => {
+    const api = stubApi(signedOut, {
+      'POST /api/auth/sign-in/password': signedInReply,
+    })
+    const { container } = renderSignIn()
+    const tabs = await screen.findByRole('tablist', { name: 'How to sign in' })
+    expect(tabs).toBeVisible()
+    expect(screen.getByRole('tab', { name: 'Email me a link or code' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    // Arrow keys move between the tabs (WAI-ARIA tabs).
+    screen.getByRole('tab', { name: 'Email me a link or code' }).focus()
+    await userEvent.keyboard('{ArrowRight}')
+    expect(screen.getByRole('tab', { name: 'Password' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText(/Forgot your password\? Ask your organiser/)).toBeVisible()
+    expect(await axePage(container)).toHaveNoViolations()
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Email address' }), 'maya@example.org')
+    await userEvent.type(screen.getByLabelText('Password', { selector: 'input' }), GOOD)
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByRole('heading', { name: 'Home page' })).toBeVisible()
+    expect(callTo(api, '/api/auth/sign-in/password').body).toEqual({
+      email: 'maya@example.org',
+      password: GOOD,
+      next: null,
+    })
+    expect(localStorage.getItem('pathcreators-sign-in-method')).toBe('password')
+  })
+
+  it('one plain message for a wrong email or password, on the password field', async () => {
+    stubApi(signedOut, {
+      'POST /api/auth/sign-in/password': () => problem(400, 'invalid_credentials'),
+    })
+    renderSignIn()
+    await userEvent.click(await screen.findByRole('tab', { name: 'Password' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Email address' }), 'maya@example.org')
+    await userEvent.type(screen.getByLabelText('Password', { selector: 'input' }), 'not it at all')
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    const password = screen.getByLabelText('Password', { selector: 'input' })
+    await waitFor(() => {
+      expect(password).toHaveAttribute('aria-invalid', 'true')
+    })
+    expect(password).toHaveFocus()
+    expect(screen.getByRole('alert')).toHaveTextContent(/email and password don't match/)
+  })
+})
+
+describe('account page after a reclaim', () => {
+  it('says the invite’s password was removed', async () => {
+    stubApi(signedIn())
+    const router = createMemoryRouter(authRoutes, {
+      initialEntries: [{ pathname: '/account', state: { passwordRemoved: true } }],
+    })
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <main>
+          <RouterProvider router={router} />
+        </main>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByTestId('password-removed')).toHaveTextContent(
+      /password set through the invite link was removed/,
+    )
+  })
+})

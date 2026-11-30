@@ -38,6 +38,11 @@ class SignedInOut(SessionOut):
         default=None,
         description="Name of a different account this browser was signed in to before",
     )
+    password_removed: bool = Field(
+        default=False,
+        description="This sign-in proved the address and took back an account set up from an "
+        "unlocked invite link: its password was removed and its other sessions ended",
+    )
 
 
 class LinkPreviewOut(BaseModel):

@@ -88,6 +88,13 @@ API_ALLOWLIST: dict[Key, Exempt] = {
     ("POST", "/api/auth/sign-in/link/preview"): Exempt(Kind.CSRF_FORM, "magic-link preview"),
     ("POST", "/api/auth/sign-in/link"): Exempt(Kind.CSRF_FORM, "magic-link completion"),
     ("POST", "/api/auth/sign-out"): Exempt(Kind.CSRF_FORM, "signing out works without a session"),
+    ("POST", "/api/auth/sign-in/password"): Exempt(Kind.CSRF_FORM, "sign-in form (password)"),
+    ("POST", "/api/auth/invite/preview"): Exempt(
+        Kind.CSRF_FORM, "an invite link says what it's for before it's used"
+    ),
+    ("POST", "/api/auth/invite/accept"): Exempt(
+        Kind.CSRF_FORM, "set up an account (or a new password) from an invite link"
+    ),
     ("POST", "/api/teams/invites/preview"): Exempt(
         Kind.CSRF_FORM, "an invite link shows its team before you sign in"
     ),

@@ -8,6 +8,7 @@ console showed (the **Last error** line, or the doctor report).
 - [Quick lookup: what the builder sees](#quick-lookup-what-the-builder-sees)
 - [Reading a doctor report](#reading-a-doctor-report)
 - Cases: [can't sign in](#cant-sign-in-to-pathcreators) ·
+  [invite links](#giving-someone-an-invite-link-account-with-a-password) ·
   [Creator won't sign in](#creator-wont-sign-in-or-start) ·
   [setup failed](#a-teams-setup-failed) ·
   [repository or invitation](#repository-or-invitation-problems) ·
@@ -108,8 +109,51 @@ The same lines appear in the request's **Doctor report**.
 3. After 5 emails in an hour to the same address from the same network, PathCreators stops
    sending for a while. Wait, or use the link from the newest email.
 4. Still nothing: platform team (email delivery).
+5. If they signed up with a password (an invite link), they can sign in with it on the
+   **Password** tab. Forgot it? An admin makes them a reset link (below).
 
 > **Before the first real event:** rehearsed with Mailpit (go-live G-5).
+
+## Giving someone an invite link (account with a password)
+
+Use it when email can't reach people (staging, testers) or to hand someone a ready account.
+
+**In the console (Console → Invite people):**
+1. Choose **Participant** (or, admins only, **Event manager**), the event, how long it works
+   (7 days by default) and how many links. **Inviting someone specific? Lock the link to their
+   email** (event-manager links must be locked). An unlocked link is for anyone you hand it
+   to: if someone types another person's address into it, that person takes the account back
+   (and its password is removed) the first time they sign in with an email link.
+2. Press **Make links**. Copy each one **now**: it is shown only once.
+3. Send each person their own link, privately (a direct message, not a group chat). Each link
+   works once: they choose a name, email and password, and are signed in.
+4. Sent to the wrong place? Press **Revoke** next to it under **Open links**.
+
+**Forgot their password (admins):** in **Invite people → Reset someone's password**, type the
+address they sign in with and press **Make a reset link**. It works once, for 24 hours, and
+signs them out everywhere else. Only the newest reset link works.
+
+**From a terminal** (staging or production, needs cluster access):
+
+```sh
+kubectl -n pathcreators-system exec deploy/api -- \
+  python -m pathcreators.domain.users invite --role participant --count 5
+kubectl -n pathcreators-system exec deploy/api -- \
+  python -m pathcreators.domain.users invite --role event-manager --email sam@example.org \
+  --event <event-id>
+kubectl -n pathcreators-system exec deploy/api -- \
+  python -m pathcreators.domain.users invite --reset --email maya@example.org
+```
+
+**Granting a role to someone who set up through an invite link:** `grant` refuses until they
+have signed in once with an email link or code (so we know the address is theirs). If they
+can't, `grant --reclaim` removes the invite's password and signs everyone out of that account
+first; they then sign in by email.
+
+**They say "this link doesn't work any more":** it was used, revoked or expired. Make a new
+one. **"There's already an account for this address":** they already have an account; they
+sign in, or an admin makes a reset link. Event managers can make participant links for their
+own events only; admin links can't be made at all.
 
 ## Creator won't sign in or start
 

@@ -18,10 +18,12 @@ import {
   devSignIn,
   errorCode,
   errorMessage,
+  landingAfterSignIn,
   signInWithCode,
   startSignIn,
   type SignedIn,
 } from './api'
+import { SignInMethods } from './SignInMethods'
 
 const linkClass = cn('rounded-sm text-link underline underline-offset-4', focusRing)
 
@@ -36,7 +38,7 @@ export function SignInPage() {
   const [sentTo, setSentTo] = useState<string | null>(null)
 
   const finish = (result: SignedIn) => {
-    void navigate(safeNext(next ?? result.next) ?? '/', {
+    void navigate(landingAfterSignIn(result, safeNext(next ?? result.next)), {
       replace: true,
       state: afterSignIn(result),
     })
@@ -119,15 +121,11 @@ function EmailStep({ next, onSent }: { next: string | null; onSent: (email: stri
     start.mutate(address)
   }
 
-  return (
+  const emailForm = (
     <>
-      <div className="space-y-2">
-        <h1 className="text-2xl">Sign in to PathCreators</h1>
-        <p className="text-muted-foreground">
-          Enter your email address. We'll email you a code and a link to sign in, so there's no
-          password to remember.
-        </p>
-      </div>
+      <p className="text-muted-foreground">
+        Enter your email address. We'll email you a code and a link to sign in.
+      </p>
       <form noValidate onSubmit={submit} className="space-y-4">
         <FormField label="Email address" error={problem}>
           <Input
@@ -146,6 +144,12 @@ function EmailStep({ next, onSent }: { next: string | null; onSent: (email: stri
           {start.isPending ? 'Sending…' : 'Email me a code'}
         </Button>
       </form>
+    </>
+  )
+  return (
+    <>
+      <h1 className="text-2xl">Sign in to PathCreators</h1>
+      <SignInMethods next={next} emailForm={emailForm} />
     </>
   )
 }

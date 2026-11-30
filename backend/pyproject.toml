@@ -28,6 +28,7 @@ dependencies = [
     "botocore>=1.40",
     "google-auth>=2.40",
     "mcp>=1.26,<2",
+    "argon2-cffi>=25.1.0",
 ]
 
 [project.scripts]

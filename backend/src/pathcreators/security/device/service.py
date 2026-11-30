@@ -46,6 +46,7 @@ from pathcreators.security.device.tokens import (
     token_digest,
     user_code_digest,
 )
+from pathcreators.security.revocation import decided_before_reset, lock_user
 
 log = structlog.get_logger(__name__)
 
@@ -319,10 +320,12 @@ async def approve(
     user_id: uuid.UUID,
     choice: TeamChoice,
     now: datetime,
+    session_created_at: datetime | None = None,
 ) -> None:
     row.status = AuthorizationStatus.APPROVED.value
     row.decided_by_user_id = user_id
     row.decided_at = now
+    row.decided_session_created_at = session_created_at
     row.team_id = choice.team_id
     row.event_id = choice.event_id
     await audit.record(
@@ -338,11 +341,17 @@ async def approve(
 
 
 async def deny(
-    db: AsyncSession, row: DeviceAuthorization, *, user_id: uuid.UUID, now: datetime
+    db: AsyncSession,
+    row: DeviceAuthorization,
+    *,
+    user_id: uuid.UUID,
+    now: datetime,
+    session_created_at: datetime | None = None,
 ) -> None:
     row.status = AuthorizationStatus.DENIED.value
     row.decided_by_user_id = user_id
     row.decided_at = now
+    row.decided_session_created_at = session_created_at
     await audit.record(
         db,
         actor=audit.Actor.user(user_id),
@@ -370,11 +379,25 @@ async def exchange(
     and a ``slow_down`` interval are part of the state."""
     if client_id != CLIENT_ID:
         return DeviceError.INVALID_CLIENT
+    digest = device_code_digest(pepper, device_code)
+    # Lock order (pathcreators.security.revocation): the approving account's row first, then
+    # this authorization, then tokens. The approver is read before any lock, the account is
+    # locked, then the authorization is locked and read again: if it was decided by someone
+    # else in between, this poll issues nothing and Creator simply polls again.
+    approver = (
+        await db.execute(
+            select(DeviceAuthorization.decided_by_user_id).where(
+                DeviceAuthorization.device_code_hash == digest
+            )
+        )
+    ).scalar_one_or_none()
+    reset_at = await lock_user(db, approver) if approver is not None else None
     row = (
         await db.execute(
             select(DeviceAuthorization)
-            .where(DeviceAuthorization.device_code_hash == device_code_digest(pepper, device_code))
+            .where(DeviceAuthorization.device_code_hash == digest)
             .with_for_update()
+            .execution_options(populate_existing=True)
         )
     ).scalar_one_or_none()
     if row is None or row.status == AuthorizationStatus.ISSUED.value:
@@ -397,6 +420,14 @@ async def exchange(
 
     # Approved: check again that this person may still sign in for that team.
     if row.decided_by_user_id is None or row.team_id is None:  # pragma: no cover - a CHECK
+        return DeviceError.ACCESS_DENIED
+    if row.decided_by_user_id != approver:
+        # Approved after this poll read it, so that account isn't locked yet: try next poll.
+        return DeviceError.AUTHORIZATION_PENDING
+    if decided_before_reset(reset_at, row.decided_session_created_at):
+        # Approved before the account's password was reset or its owner reclaimed it, or from
+        # a session that started before then (X-8).
+        row.status = AuthorizationStatus.DENIED.value
         return DeviceError.ACCESS_DENIED
     choices, _ = await builder_options(
         db, row.decided_by_user_id, now=now, grace=settings.grace(), hard_cap=settings.hard_cap()

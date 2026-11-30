@@ -93,9 +93,13 @@ test('sign in, as a screen reader reads it', async ({ page }) => {
   await expect(page.getByRole('main')).toMatchAriaSnapshot(`
     - main:
       - heading "Sign in to PathCreators" [level=1]
-      - paragraph: /Enter your email address/
-      - textbox "Email address"
-      - button "Email me a code"
+      - tablist "How to sign in":
+        - tab "Email me a link or code" [selected]
+        - tab "Password"
+      - tabpanel "Email me a link or code":
+        - paragraph: /Enter your email address/
+        - textbox "Email address"
+        - button "Email me a code"
   `)
   await page.getByRole('button', { name: 'Email me a code' }).click()
   // The error is an alert, and describes the field.

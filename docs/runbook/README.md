@@ -51,6 +51,8 @@ The top bar has **Status**, **Your teams**, **Events**, **Console** and, for adm
   - **Who is coming**: intakes, laptops, GitHub usernames, **Who needs a nudge**.
   - **System health**, **Alerts** (and **Chat alerts**), **Help requests**,
     **Team environments**, **Spend**, **Close report**, **AI upstreams and routing**.
+  - **Invite people**: links that let someone set up an account with a password, shown
+    once ([how](support-playbook.md#giving-someone-an-invite-link-account-with-a-password)).
   - If you manage more than one event, pick it in **Event** at the top right.
 - **A team's page**: press a team name in the console. You see what the team sees, plus
   **Resend invite** for any member's GitHub invitation.

@@ -42,6 +42,7 @@ from pathcreators.domain.teams.models import Membership, Team, TeamStatus
 from pathcreators.domain.users.models import User
 from pathcreators.gateway.access import revocations
 from pathcreators.security.auth.dependencies import Auth, CurrentUser, Db, problem
+from pathcreators.security.auth.models import AuthSession
 from pathcreators.security.auth.ratelimit import RateLimitUnavailableError
 from pathcreators.security.auth.settings import AuthSettings
 from pathcreators.security.device import downloads
@@ -79,6 +80,7 @@ from pathcreators.security.device.service import (
 )
 from pathcreators.security.device.settings import DeviceAuthSettings, check_device_config
 from pathcreators.security.device.tokens import display_user_code, normalise_user_code
+from pathcreators.security.revocation import lock_user, session_predates_reset
 from pathcreators.settings import get_settings
 
 log = structlog.get_logger(__name__)
@@ -92,7 +94,8 @@ ERROR_TEXT = {
     DeviceError.AUTHORIZATION_PENDING: "Waiting for you to approve the sign-in in your browser.",
     DeviceError.SLOW_DOWN: "Asking too often; wait a little longer between tries.",
     DeviceError.ACCESS_DENIED: "The sign-in was denied in the browser, or this account can't "
-    "sign in for that team any more.",
+    "sign in for that team any more (for example its password was reset since you approved "
+    "it). Run `creator login` again.",
     DeviceError.EXPIRED_TOKEN: "The sign-in code expired before it was approved. Run "
     "`creator login` again.",
     DeviceError.INVALID_GRANT: "This sign-in request is unknown or was already used. Run "
@@ -468,6 +471,23 @@ async def device_lookup(
     )
 
 
+async def _locked_session(db: Db, user: CurrentUser) -> datetime:
+    """Lock the account row first (the lock order in ``pathcreators.security.revocation``) and
+    check, inside this transaction, that the session deciding still exists and started after
+    the account's last password reset or reclaim. Returns when that session started."""
+    reset_at = await lock_user(db, user.user_id)
+    session = (
+        await db.execute(
+            select(AuthSession)
+            .where(AuthSession.id == user.session_id)
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one_or_none()
+    if session is None or session_predates_reset(reset_at, session.created_at):
+        raise problem(401, "not_signed_in", "Sign in to PathCreators to continue.")
+    return session.created_at
+
+
 @router.post(
     "/device/approve",
     response_model=DecisionOut,
@@ -476,6 +496,7 @@ async def device_lookup(
 async def device_approve(
     body: ApproveIn, request: Request, auth: Auth, db: Db, user: CurrentUser
 ) -> DecisionOut:
+    session_started = await _locked_session(db, user)
     _, _, row = await _pending(request, auth, db, user, body.user_code, lock=True)
     now = utcnow()
     choices, _ = await builder_options(
@@ -489,7 +510,9 @@ async def device_approve(
             "Only builders on an approved team can connect a computer, and only for their own "
             "team. Check your team page.",
         )
-    await approve(db, row, user_id=user.user_id, choice=choice, now=now)
+    await approve(
+        db, row, user_id=user.user_id, choice=choice, now=now, session_created_at=session_started
+    )
     await db.commit()
     return DecisionOut(status="approved", team_name=choice.team_name, event_name=choice.event_name)
 
@@ -500,8 +523,9 @@ async def device_approve(
 async def device_deny(
     body: UserCodeIn, request: Request, auth: Auth, db: Db, user: CurrentUser
 ) -> DecisionOut:
+    session_started = await _locked_session(db, user)
     _, _, row = await _pending(request, auth, db, user, body.user_code, lock=True)
-    await deny(db, row, user_id=user.user_id, now=utcnow())
+    await deny(db, row, user_id=user.user_id, now=utcnow(), session_created_at=session_started)
     await db.commit()
     return DecisionOut(status="denied")
 

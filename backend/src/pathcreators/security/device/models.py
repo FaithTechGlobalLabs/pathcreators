@@ -51,6 +51,11 @@ class RevokedReason(StrEnum):
     """Revoked by hand (``python -m pathcreators.security.device revoke``)."""
     EVENT_CLOSED = "event_closed"
     """The event's AI window closed (E13.S1's close job, ``gateway/window/close.py``)."""
+    PASSWORD_RESET = "password_reset"  # noqa: S105 (a reason, not a secret)
+    """A password reset link was used: every credential of the account ends (X-8)."""
+    ACCOUNT_RECLAIMED = "account_reclaimed"
+    """The owner of the address proved it by email and took back an account someone set up
+    with an unlocked invite link (X-8, ``security/invites/reclaim.py``)."""
 
 
 class AuthorizationStatus(StrEnum):
@@ -147,6 +152,9 @@ class DeviceAuthorization(UUIDPrimaryKey, Base):
     decided_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE")
     )
+    decided_session_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    """When the web session that approved or denied it started. The token endpoint refuses an
+    approval from a session older than the account's ``credentials_reset_at`` (X-8)."""
     team_id: Mapped[uuid.UUID | None] = mapped_column()
     event_id: Mapped[uuid.UUID | None] = mapped_column()
     token_id: Mapped[uuid.UUID | None] = mapped_column(

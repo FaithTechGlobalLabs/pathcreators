@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -316,13 +316,17 @@ async def _already_on_team(db: AsyncSession, event: Event, user_id: uuid.UUID) -
 
 
 async def _require_confirmed_email(db: AsyncSession, user_id: uuid.UUID) -> None:
-    """Only someone who has proved they own an email address registers a team (E14.S6 R-13).
-    Every email sign-in proves it; an account an admin created ahead of the first sign-in
-    hasn't yet."""
+    """Only someone who has proved they own an email address, or whom an organiser let in
+    with an invite link (X-8, ``email_vouched_via``), registers a team (E14.S6 R-13). Every
+    email sign-in proves it; an account an admin created ahead of the first sign-in hasn't
+    yet."""
     confirmed = await db.scalar(
         select(func.count())
         .select_from(UserIdentity)
-        .where(UserIdentity.user_id == user_id, UserIdentity.email_verified.is_(True))
+        .where(
+            UserIdentity.user_id == user_id,
+            or_(UserIdentity.email_verified.is_(True), UserIdentity.email_vouched_via.is_not(None)),
+        )
     )
     if not confirmed:
         raise TeamError(

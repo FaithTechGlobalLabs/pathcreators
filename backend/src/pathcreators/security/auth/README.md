@@ -1,7 +1,8 @@
 # Sign-in, sessions and roles (E04.S1, ADR-006)
 
 PathCreators has its own accounts. People sign in with an **email link or a 6-digit code**
-from the same email. There are no passwords.
+from the same email, or, once an organiser has sent them an invite link, with an **email
+and password** (X-8, below).
 
 ## How sign-in works
 
@@ -53,6 +54,29 @@ The app is the single place this trust lives (`create_app` adds the proxy-header
 
 Link tokens (256 bits) and codes are stored only as HMAC-SHA-256 keyed with
 `magic_link_secret`. Session tokens are stored as SHA-256.
+
+## Invite links and passwords (X-8)
+
+An organiser makes a single-use link (`/invite#token=…`); opening it sets up a new account
+with a password, or (a reset link) sets a new password for an existing one. Afterwards the
+person signs in with `POST /api/auth/sign-in/password`. Details and the security rules:
+[ADR-006 amendment](../../../../../docs/adr/ADR-006-own-sign-in.md), the code in
+`security/invites/` and `security/passwords/`.
+
+| Rule | Value | Setting (`PATHCREATORS_…`) |
+| --- | --- | --- |
+| Setup link lifetime | 7 days by default, 1–30 | per link |
+| Reset link lifetime | 24 hours | — |
+| Password tries per address, from one IP | 10 per hour | `AUTH_PASSWORD_LIMIT_PER_EMAIL_IP` |
+| Password tries per address, from anywhere | 30 per hour | `AUTH_PASSWORD_LIMIT_PER_EMAIL` |
+| Password tries per IP | 3,000 per hour (a venue NAT) | `AUTH_PASSWORD_LIMIT_PER_IP` |
+| Password | 12–128 characters, not the email, not a common password | — |
+
+```sh
+# links on the command line (local; on Kubernetes: kubectl -n pathcreators-system exec deploy/api --)
+uv run python -m pathcreators.domain.users invite --role participant --count 5
+uv run python -m pathcreators.domain.users invite --reset --email maya@example.org
+```
 
 ## Using the guards in your feature
 
@@ -116,6 +140,9 @@ uv run python -m pathcreators.domain.users list
 kubectl -n pathcreators-system exec deploy/api -- \
   python -m pathcreators.domain.users grant --email you@example.org --role admin
 ```
+
+`grant` refuses an account an invite link set up until its address is proven by an email
+sign-in; `grant --reclaim` wipes its password, sessions, tokens and device approvals first.
 
 If the person has never signed in, `grant` creates the account first. It becomes theirs the
 first time they sign in with that address; nobody can use it without the email. Roles show
