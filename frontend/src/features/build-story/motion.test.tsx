@@ -167,7 +167,8 @@ describe('reveal', () => {
     expect(container.querySelector('[data-reveal="hidden"]')).toBeNull()
     expect(container.querySelector('[data-reveal]')).toHaveAttribute('data-reveal', 'static')
     expect(screen.queryAllByTestId('count-up')).toHaveLength(0)
-    expect(screen.getByText('≈60×', { selector: 'dd span' })).toBeVisible()
+    // The live figure changes as the history grows; any "≈N×" final value counts.
+    expect(screen.getByText(/^≈\d+×$/, { selector: 'dd span' })).toBeVisible()
   })
 
   it('with an observer the hero waits for it, then shows', () => {
