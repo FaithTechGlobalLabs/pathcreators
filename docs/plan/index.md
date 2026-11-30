@@ -185,6 +185,22 @@ _Nothing in progress._
 
 <!-- progress:end -->
 
+## Beyond the plan (extra work)
+
+Work done on top of the 55 planned stories: hardening that came out of the reviews, the move to real infrastructure, and the public build story. Kept here by hand (outside the generated progress block), updated as each item merges.
+
+`██████████████████░░` **6 of 7 done** · 1 in progress
+
+| # | Work | Why | Status | Where |
+| --- | --- | --- | --- | --- |
+| X-1 | Build moved to a new machine; dev stack and every test suite made to run on macOS | The first build machine ran out of usage; finishing needed a second one. Also closed a hole where the team repos' secret scan scanned nothing on Docker Desktop | ✅ Done | `39ce0f7` |
+| X-2 | Security batch 1: scoped pod secrets, per-team `count_tokens` limit, trusted Creator hosts, teams-database lock without a race, instant token revocation on every replica, total-outage alerts (F-01, F-02, F-04, F-05, F-08, F-15; R-01…R-04) | Threat-model findings (E14.S1) and the pre-pilot review (E14.S6) | ✅ Done | `0681f8d` |
+| X-3 | Security batch 2: deploy credential rotation on leave, safe repo adoption, restricted pod security and RoleBinding pins, no projected service-account tokens (F-03 partly, F-06, F-07, F-09; R-08, R-09) | Same reviews | ✅ Done | `73b82f6` |
+| X-4 | Real staging on DigitalOcean at `staging.pathcreators.estephanbe.com`: delegated DNS zone, Let's Encrypt certificates (DNS-01), one Gateway per event merged on one load balancer, team egress blocked from platform databases with a drift guard, Terraform state kept outside the repo | Prove the platform on real cloud infrastructure, not only local stand-ins | ✅ Done, live | `5bf861e` · [runbook](../engineering/staging-on-digitalocean.md) |
+| X-5 | Final `main` deployed to staging; 19/19 smoke checks; owner seeded as admin | Keep staging equal to `main` | ✅ Done | image `f50cd0dda7fc` |
+| X-6 | Public build-story page: code, tests and plan-vs-calendar numbers counted from the repo, and credits for the FaithTech hackathon team and framework | Open-source launch: show how it was built | ✅ Done | `9ffd3a1`, `f50cd0d` |
+| X-7 | Build-story page v2: renamed to `/how-this-was-built`, scroll-linked (Apple-style) motion, link from the home page | Owner request | 🔄 In progress | branch `feat/how-this-was-built` |
+
 ## Milestones
 
 | | Exit criteria (summary — full text in [implementation-plan §8](./implementation-plan.md#8-delivery-phases-and-milestones)) |
