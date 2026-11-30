@@ -131,7 +131,12 @@ type sandbox struct {
 
 func newSandbox(t *testing.T, server string) *sandbox {
 	t.Helper()
-	root := t.TempDir()
+	// No symlinks in the sandbox's own path (macOS's temp dir is under /var, a link to
+	// /private/var): setup writes the real path of creator into settings.json.
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	home := filepath.Join(root, "home")
 	tools := filepath.Join(root, "tools") // outside home: Claude Code, installed by the builder
 	for _, d := range []string{filepath.Join(root, "tmp"), filepath.Join(home, ".local", "bin"), filepath.Join(home, ".config"), filepath.Join(home, ".claude"), tools} {
@@ -151,6 +156,11 @@ func newSandbox(t *testing.T, server string) *sandbox {
 		t.Fatal(err)
 	}
 	s := &sandbox{t: t, home: home, creator: filepath.Join(home, ".local", "bin", "creator")}
+	// The folder Creator's own folder goes in, which every real home has (~/.config, or
+	// ~/Library/Application Support on macOS).
+	if err := os.MkdirAll(filepath.Dir(s.creatorDir()), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	s.env = []string{
 		"HOME=" + home,
 		"XDG_CONFIG_HOME=" + filepath.Join(home, ".config"),
@@ -217,6 +227,15 @@ func (s *sandbox) snapshot() map[string]string {
 }
 
 func (s *sandbox) settings() string { return filepath.Join(s.home, ".claude", "settings.json") }
+
+// creatorDir is config.Dir() inside the sandbox: os.UserConfigDir follows XDG_CONFIG_HOME on
+// Linux but is always ~/Library/Application Support on macOS.
+func (s *sandbox) creatorDir() string {
+	if runtime.GOOS == "darwin" {
+		return filepath.Join(s.home, "Library", "Application Support", "PathCreators")
+	}
+	return filepath.Join(s.home, ".config", "pathcreators")
+}
 
 func mustContain(t *testing.T, what, text string, wants ...string) {
 	t.Helper()
@@ -298,7 +317,7 @@ func TestDemoBreakDoctorRepairUninstall(t *testing.T) {
 	if err := os.WriteFile(box.settings(), []byte(broken), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Remove(filepath.Join(box.home, ".config", "pathcreators", "credentials.json")); err != nil {
+	if err := os.Remove(filepath.Join(box.creatorDir(), "credentials.json")); err != nil {
 		t.Fatal(err)
 	}
 

@@ -262,6 +262,12 @@ def demo(
         (run / sub).mkdir()
     (run / "home" / ".config").mkdir()
     (run / "config-link").symlink_to(run / "home" / ".config")
+    if sys.platform == "darwin":
+        # Creator's folder is under ~/Library/Application Support there, whatever
+        # XDG_CONFIG_HOME says: make that the link instead.
+        (run / "app-support").mkdir()
+        (run / "home" / "Library").mkdir()
+        (run / "home" / "Library" / "Application Support").symlink_to(run / "app-support")
     assert CLAUDE is not None
     (run / "bin" / "claude").symlink_to(Path(CLAUDE).resolve())
     logs = run / "logs"

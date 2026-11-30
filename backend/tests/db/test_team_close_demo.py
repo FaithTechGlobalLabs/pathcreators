@@ -17,7 +17,9 @@ from __future__ import annotations
 import asyncio
 import base64
 import os
+import re
 import secrets
+import shutil
 import subprocess
 import uuid
 from collections.abc import AsyncIterator
@@ -78,12 +80,33 @@ def plain(url: str) -> str:
     return url.replace("postgresql+asyncpg://", "postgresql://")
 
 
+def require_client(tool: str, server_major: int) -> None:
+    """Stop at once, with the fix, if ``tool`` is missing or older than the server: otherwise
+    the close only retries its dump step and the demo fails far from the cause."""
+    found = shutil.which(tool)
+    version = (
+        subprocess.run([found, "--version"], capture_output=True, text=True, check=False).stdout  # noqa: S603
+        if found
+        else ""
+    )
+    match = re.search(r"\(PostgreSQL\) (\d+)", version)
+    if match is None or int(match.group(1)) < server_major:
+        pytest.fail(
+            f"needs {tool} {server_major} or newer on PATH (found: {version.strip() or 'none'})."
+            f" On macOS: brew install postgresql@{server_major} and put"
+            f" $(brew --prefix postgresql@{server_major})/bin first on PATH."
+        )
+
+
 @pytest.fixture
 async def teams_admin_url(database_url: str) -> AsyncIterator[str]:
     """A non-superuser admin with CREATEROLE and CREATEDB on the teams server stand-in."""
     name, password = f"pc_e13s2_admin_{uuid.uuid4().hex[:8]}", secrets.token_hex(16)
     root = await asyncpg.connect(plain(database_url))
     try:
+        server_major = int(await root.fetchval("SHOW server_version_num")) // 10000
+        for tool in ("pg_dump", "pg_restore"):
+            require_client(tool, server_major)
         await root.execute(
             f"CREATE ROLE \"{name}\" LOGIN CREATEROLE CREATEDB PASSWORD '{password}'"
         )

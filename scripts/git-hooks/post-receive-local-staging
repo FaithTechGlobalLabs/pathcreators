@@ -107,6 +107,18 @@ mkdir -p "$(dirname "$log")"
 echo "$(stamp) push to $branch received; queueing a deploy" >>"$log"
 detach=()
 command -v setsid >/dev/null 2>&1 && detach=(setsid)
-GIT_DIR="$git_dir" nohup ${detach[@]+"${detach[@]}"} bash "$self" --run </dev/null >>"$log" 2>&1 &
+# The job must hold nothing that belongs to the push. Redirecting 0-2 is not enough: git
+# can hand the hook more descriptors (on macOS receive-pack passes the pusher's stderr pipe
+# as fd 5 and a sideband pipe as fd 10), and while the job holds one, whoever reads the
+# push's output waits for the deploy to finish. So the subshell closes every fd above 2
+# (255 is bash's own script fd, close-on-exec) before it starts the job.
+(
+  for fd in /dev/fd/*; do
+    fd=${fd##*/}
+    case $fd in '' | *[!0-9]* | 0 | 1 | 2 | 255) continue ;; esac
+    eval "exec $fd>&-"
+  done
+  GIT_DIR="$git_dir" exec nohup ${detach[@]+"${detach[@]}"} bash "$self" --run
+) </dev/null >>"$log" 2>&1 &
 echo "local staging: deploy of $branch queued; follow it with: tail -f $log"
 exit 0

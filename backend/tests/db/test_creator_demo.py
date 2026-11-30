@@ -44,6 +44,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from pathcreators.domain.users.identity import EMAIL_ISSUER, VerifiedIdentity
 from pathcreators.domain.users.service import get_or_create_user
 from pathcreators.gateway.quota.provision import ensure_team_quota
+from tests import creator_folders
 from tests.ports import free_ports, wait_for_port
 
 REPO = Path(__file__).resolve().parents[3]
@@ -380,7 +381,7 @@ def test_demo_login_setup_and_a_claude_code_session_through_the_gateway(demo: De
     assert shutil.which("claude", path=demo.device_env()["PATH"])  # Claude Code is kept
 
     # 5. creator logout revokes the token: the gateway refuses it.
-    token_file = demo.run / "home" / ".config" / "pathcreators" / "credentials.json"
+    token_file = creator_folders.config_dir(demo.run / "home") / "credentials.json"
     token = re.search(r"pcb_[A-Za-z0-9_\-]+", token_file.read_text())
     assert token is not None
     assert creator(demo, "logout").returncode == 0

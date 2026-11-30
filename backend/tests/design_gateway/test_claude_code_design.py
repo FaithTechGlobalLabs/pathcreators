@@ -32,6 +32,7 @@ from typing import Any
 
 import pytest
 
+from tests import creator_folders
 from tests.ports import free_ports, wait_for_port
 
 BACKEND = Path(__file__).resolve().parents[2]
@@ -107,7 +108,7 @@ class Demo:
         home = self.run / "devices" / name
         config = home / ".claude"
         config.mkdir(parents=True, exist_ok=True)
-        store = home / ".config" / "pathcreators"
+        store = creator_folders.config_dir(home)
         store.mkdir(parents=True, mode=0o700)
         credential = {
             "server": self.server,

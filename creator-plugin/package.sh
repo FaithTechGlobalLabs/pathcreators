@@ -69,9 +69,13 @@ fi
 
 mkdir -p "$out"
 bundle="faithtech-plugin_${version}.tar.gz"
-# Reproducible: same sources, same bytes (GNU tar; on macOS install gnu-tar as gtar).
-tar_bin=tar
-if command -v gtar >/dev/null 2>&1; then tar_bin=gtar; fi
+# Reproducible: same sources, same bytes on every machine, which needs GNU tar (--sort,
+# --mtime, --owner). macOS ships bsdtar as tar; Homebrew's gnu-tar installs GNU tar as gtar.
+tar_bin=
+for candidate in gtar tar; do
+  if "$candidate" --version 2>/dev/null | grep 'GNU tar' >/dev/null; then tar_bin=$candidate && break; fi
+done
+[ -n "$tar_bin" ] || { echo "GNU tar is needed to package the plugin reproducibly (macOS: brew install gnu-tar)." >&2; exit 1; }
 (cd "$stage/faithtech" && "$tar_bin" --sort=name --mtime='2026-01-01 00:00:00Z' --owner=0 --group=0 \
   --numeric-owner --mode='u+rwX,go+rX,go-w' -cf - .) | gzip -n -9 >"$out/$bundle"
 

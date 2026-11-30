@@ -33,7 +33,13 @@ func (f *fakeRun) run(_ context.Context, name string, args ...string) ([]byte, e
 
 func testMachine(t *testing.T) (*machine, *fakeRun) {
 	t.Helper()
-	root := t.TempDir()
+	// A machine with no symlinks in its folders. macOS's temp dir is one (/var is
+	// /private/var), which would give the plugin step a second read rule;
+	// TestSkillsRulesNameThePathClaudeSeesAndTheRealOne covers that case on every OS.
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	run := &fakeRun{}
 	return &machine{
 		home:       filepath.Join(root, "home"),

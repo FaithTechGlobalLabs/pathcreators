@@ -464,6 +464,11 @@ def test_demo_tiny_quota_fills_until_claude_says_team_quota_reached(demo: Demo) 
     message = str(refusal.get("result"))
     assert "Request rejected (429)" in message
     assert "PathCreators: team quota reached." in message
+    # The refused prompt's first request went through and pushed the live counter past the
+    # budget; its usage reaches Postgres (what "creator status" shows) at the next flush.
+    deadline = time.monotonic() + 15
+    while status(demo)["percent_used"] < 100 and time.monotonic() < deadline:
+        pass
     final = creator(demo, "status")
     sys.stdout.write(f"Claude Code said: {message}\n\n$ creator status\n{final.stdout}\n")
     assert "[####################] 100% used" in final.stdout, final.stdout

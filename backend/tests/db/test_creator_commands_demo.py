@@ -58,6 +58,7 @@ from pathcreators.domain.users.identity import EMAIL_ISSUER, VerifiedIdentity
 from pathcreators.domain.users.service import get_or_create_user
 from pathcreators.gateway.quota.provision import ensure_team_quota
 from pathcreators.orchestrator.state.models import TeamEnvironment
+from tests import creator_folders
 from tests.fakes.actions import FakeActionsOidc, RunClaims
 from tests.fakes.commands_upstream import COMMIT_MESSAGE, FLOWS, NEW_HEADING, SCREENS
 from tests.ports import free_ports, wait_for_port
@@ -592,7 +593,7 @@ def test_demo_inspire_then_put_it_live(demo: Demo) -> None:
     git("-C", str(demo.clone), "config", "user.name", "Maya Haddad")
     git("-C", str(demo.clone), "config", "user.email", demo.builder_email)
 
-    session_settings = demo.home / ".cache" / "pathcreators" / "session-settings.json"
+    session_settings = creator_folders.cache_dir(demo.home) / "session-settings.json"
     before = status_line(demo, NO_COLOR="1")
     say(f"\nStatus line before: {before}")
     assert before.endswith(f"· not live yet: {APP_URL} · runs Claude Code"), before

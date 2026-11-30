@@ -231,8 +231,15 @@ func TestCreatorFoldersAreListedOnce(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "pathcreators")
 	writeFile(t, filepath.Join(dir, "config.json"), "{}")
 	writeFile(t, filepath.Join(cache, "pathcreators", "x"), "x")
-	// A case-insensitive disk shows the same folder under both names: a link stands in for it.
-	if err := os.Symlink(filepath.Join(cache, "pathcreators"), filepath.Join(cache, "PathCreators")); err != nil {
+	// A case-insensitive disk shows the same folder under both names. Where the disk is
+	// case-sensitive (Linux), a link stands in for it; on macOS's default APFS the second
+	// name already resolves to the same folder.
+	upper := filepath.Join(cache, "PathCreators")
+	if _, err := os.Stat(upper); os.IsNotExist(err) {
+		if err := os.Symlink(filepath.Join(cache, "pathcreators"), upper); err != nil {
+			t.Fatal(err)
+		}
+	} else if err != nil {
 		t.Fatal(err)
 	}
 	if got := creatorFolders(dir); len(got) != 2 {

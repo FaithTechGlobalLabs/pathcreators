@@ -13,6 +13,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/faithtech/pathcreators/cli/internal/launch"
 )
 
 var helpRequests atomic.Int32
@@ -92,6 +94,17 @@ func launchHome(t *testing.T, server string) string {
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Chdir(home)
 	return home
+}
+
+// sessionLog is the session log in the test home's cache folder: ~/.cache/pathcreators
+// (XDG_CACHE_HOME) on Linux, ~/Library/Caches/PathCreators on macOS.
+func sessionLog(t *testing.T) string {
+	t.Helper()
+	dir, err := cacheDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return filepath.Join(dir, launch.SessionLogFile)
 }
 
 func captureLaunch(t *testing.T) *launched {
@@ -181,7 +194,7 @@ func TestCreatorWithNoArgumentsShowsTheBannerAndStartsClaudeCode(t *testing.T) {
 	}
 	t.Setenv("PATHCREATORS_SESSION", "creator")
 	code, _, _ = runCreator(t, `{"reason":"prompt_input_exit"}`, "hook", "session-end")
-	log, _ := os.ReadFile(filepath.Join(home, ".cache", "pathcreators", "sessions.jsonl"))
+	log, _ := os.ReadFile(sessionLog(t))
 	if code != 0 || !strings.Contains(string(log), `"event":"start"`) || !strings.Contains(string(log), `"reason":"prompt_input_exit"`) {
 		t.Fatalf("session log: %s", log)
 	}
@@ -310,9 +323,9 @@ func TestHooksStaySilentOutsideALiveOpenEvent(t *testing.T) {
 	}
 	// Plain claude's session end isn't logged.
 	t.Setenv("PATHCREATORS_SESSION", "")
-	home := launchHome(t, srv2.URL)
+	launchHome(t, srv2.URL)
 	runCreator(t, `{"reason":"other"}`, "hook", "session-end")
-	if _, err := os.Stat(filepath.Join(home, ".cache", "pathcreators", "sessions.jsonl")); !os.IsNotExist(err) {
+	if _, err := os.Stat(sessionLog(t)); !os.IsNotExist(err) {
 		t.Fatal("logged a plain claude session")
 	}
 }

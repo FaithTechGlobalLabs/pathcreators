@@ -54,6 +54,7 @@ from pathcreators.team_context.profile import MemberProfile, TeamProfile
 from pathcreators.team_context.redact import literal_variants
 from pathcreators.team_context.service import DeployStatusOut, LogsOut
 from pathcreators.team_context.snapshots import MemorySnapshotStore, TeamSnapshot
+from tests import creator_folders
 from tests.fakes.github import running_fake_github
 from tests.ports import free_ports, wait_for_port
 from tests.team_context.cluster import KUBECONFIG, TEAMS, TEMPLATE, broken_main, team_namespaces
@@ -296,7 +297,7 @@ class Demo:
         assert CLAUDE is not None
         home = self.run / "devices" / name
         (home / ".claude").mkdir(parents=True, exist_ok=True)
-        store = home / ".config" / "pathcreators"
+        store = creator_folders.config_dir(home)
         store.mkdir(parents=True, mode=0o700)
         credential = {
             "server": self.server,

@@ -63,7 +63,11 @@ code=0
 for scan in "${scans[@]}"; do
   read -r -a args <<<"$scan"
   set +e
+  # safe.directory: Docker Desktop (macOS, Windows) shows the mounted folder as root's, so
+  # git in the container would refuse the repository as "dubious ownership", and gitleaks
+  # would then report no leaks having scanned nothing.
   docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -w /tmp \
+    -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
     -e GITLEAKS_CONFIG_TOML=$'[extend]\nuseDefault = true' \
     -v "$PWD:/repo:ro" "$IMAGE" \
     "${args[@]}" --gitleaks-ignore-path /tmp --redact --verbose --no-banner --exit-code 3 \

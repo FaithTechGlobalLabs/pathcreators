@@ -11,6 +11,8 @@
 | pnpm | 9 | frontend dependencies |
 | Go | 1.27 | Creator CLI |
 | gitleaks | 8.x | secret scanning (pre-commit hook) |
+| PostgreSQL client (`pg_dump`, `pg_restore`) | 16+ (the test server's major) | the team-close demo test copies a real database. On macOS `brew install postgresql@16` and put `$(brew --prefix postgresql@16)/bin` first on `PATH` (Homebrew doesn't link it) |
+| GNU tar | 1.30+ | reproducible FaithTech plugin bundles (`creator-plugin/package.sh`). Linux has it; on macOS `brew install gnu-tar` (installs `gtar`) |
 | k3d, kubectl | optional | local Kubernetes for orchestrator work |
 
 ## First run

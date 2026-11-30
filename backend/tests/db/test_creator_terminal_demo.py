@@ -50,6 +50,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from pathcreators.domain.users.identity import EMAIL_ISSUER, VerifiedIdentity
 from pathcreators.domain.users.service import get_or_create_user
 from pathcreators.gateway.quota.provision import ensure_team_quota
+from tests import creator_folders
 from tests.ports import free_ports, wait_for_port
 
 REPO = Path(__file__).resolve().parents[3]
@@ -492,7 +493,7 @@ def test_demo_maya_types_creator(demo: Demo) -> None:
     assert "FaithTech PathCreators session. The builder is Maya" in reached
     assert "FaithTech PathCreators voice" in reached, "the output style reached the model"
     assert "Welcome, Maya. Team Lamplight is building tonight." in json.dumps(
-        json.loads((demo.home / ".cache" / "pathcreators" / "session-settings.json").read_text())
+        json.loads((creator_folders.cache_dir(demo.home) / "session-settings.json").read_text())
     )
     # The banner, pre-flight and hook shared one status request (cached for a minute).
     assert session_requests(demo) - before == 1
@@ -500,7 +501,7 @@ def test_demo_maya_types_creator(demo: Demo) -> None:
     # 3. The status line command Claude Code runs (session settings) prints the right line,
     #    from the cache: many refreshes, no new request within the minute.
     session_settings = json.loads(
-        (demo.home / ".cache" / "pathcreators" / "session-settings.json").read_text()
+        (creator_folders.cache_dir(demo.home) / "session-settings.json").read_text()
     )
     assert session_settings["statusLine"]["command"] == f"{demo.creator} statusline"
     assert session_settings["apiKeyHelper"] == f"{demo.creator} token"
@@ -569,7 +570,7 @@ def test_demo_maya_types_creator(demo: Demo) -> None:
     assert '"event": "gateway.request"' in demo.gateway_log.read_text()
 
     # Session metadata only (CRT-09): start/stop, versions, pre-flight; no prompts or code.
-    log = (demo.home / ".cache" / "pathcreators" / "sessions.jsonl").read_text()
+    log = (creator_folders.cache_dir(demo.home) / "sessions.jsonl").read_text()
     records = [json.loads(line) for line in log.splitlines()]
     assert {r["event"] for r in records} >= {"start", "stop"}
     assert records[0]["preflight"]["plugin"] == "ok"
