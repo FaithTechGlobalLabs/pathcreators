@@ -8,7 +8,12 @@ Every request runs these steps in order; the first one that refuses ends it:
    So is a token the close job revoked (E13.S1, ``ClosedTokenSource``; real, from
    ``gateway/window``): revoking at close must not turn "event closed" into "sign in again".
    If the window was extended after that close, the token stays revoked and the builder is
-   told to run ``creator login`` (``signed_out_at_close``).
+   told to run ``creator login`` (``signed_out_at_close``). A token someone else ended (an
+   organiser signed the computer out, the builder was taken off the team or the team was
+   rejected or withdrawn, or the builder signed in on too many computers) is explained the
+   same way (``RevokedToken``, E15.S2 pilot): otherwise Claude Code retries the 401 for
+   minutes and the builder sees nothing. A token the builder ended with ``creator logout``
+   stays a 401: Creator no longer has it, so Claude Code doesn't send it.
 2. ``BuilderStep``: the builder is still a builder on the team (``BuilderDirectory``; real,
    from team membership, in ``directory.py``).
    A builder suspended by an event manager (GW-08, ``suspensions.py``) is refused here.
@@ -94,6 +99,13 @@ MESSAGES = {
     "access is off. Your code is safe in your team repo.",
     "event_unknown": "PathCreators: we can't find the event your sign-in belongs to. Run "
     "`creator login` again.",
+    # A token an organiser revoked (console "Sign out this computer", the alerts panel, or
+    # `python -m pathcreators.security.device revoke`), and one retired by a newer sign-in.
+    "signed_out_by_organiser": "PathCreators: an organiser signed this computer out. Run "
+    "`creator login` to sign in again; if you don't know why, talk to an organiser at the "
+    "help desk.",
+    "signed_out_replaced": "PathCreators: you signed in on another computer, so this one was "
+    "signed out. Run `creator login` here to use it again.",
     # A token revoked when the window closed, after the window was extended again (E13.S1).
     "signed_out_at_close": "PathCreators: AI access for {event} was opened again after it "
     "closed. Computers were signed out at the close, so run `creator login` to sign in again.",
@@ -153,6 +165,31 @@ class SignedOutAtClose:
 
 
 @dataclass(frozen=True)
+class RevokedToken:
+    """A token revoked before its event closed, for a reason the builder didn't choose
+    (``RevokedReason``: an organiser's sign-out, removal from the team, the team rejected or
+    withdrawn, or replaced by a newer sign-in). The gateway says why (429, no retry), because
+    Claude Code retries a 401 for minutes before it shows anything (E15.S2 pilot)."""
+
+    claims: TokenClaims
+    event_name: str
+    reason: str
+
+
+REVOKED_MESSAGES = {
+    "admin": "signed_out_by_organiser",
+    "replaced": "signed_out_replaced",
+    "member_removed": "builder_not_on_team",
+    "member_left": "builder_not_on_team",
+    "no_longer_builder": "builder_not_on_team",
+    "team_rejected": "team_rejected",
+    "team_withdrawn": "team_withdrawn",
+}
+"""Revocation reasons the token step explains, and the message each gets. ``signed_out``
+(``creator logout``) and ``event_closed`` (handled as above) are not here."""
+
+
+@dataclass(frozen=True)
 class BuilderStatus:
     on_team: bool
     suspended: bool = False
@@ -196,10 +233,11 @@ class TokenVerifier(Protocol):
 class ClosedTokenSource(Protocol):
     async def closed_token(
         self, token: str, now: datetime
-    ) -> ExpiredToken | SignedOutAtClose | None:
+    ) -> ExpiredToken | SignedOutAtClose | RevokedToken | None:
         """For a token the verifier refused: ``ExpiredToken`` if the close job revoked it and
         its event's window is still closed, ``SignedOutAtClose`` if the window has been
-        extended since, ``None`` if a close didn't revoke it (it stays a 401)."""
+        extended since, ``RevokedToken`` if it was revoked for a reason in
+        ``REVOKED_MESSAGES``, ``None`` otherwise (it stays a 401)."""
         ...
 
 
@@ -275,7 +313,7 @@ class TokenStep:
         token = ctx.caller.token
         if not token:
             raise AccessDenied("no_token", MESSAGES["no_token"], DenialKind.AUTH)
-        claims: TokenClaims | ExpiredToken | SignedOutAtClose | None
+        claims: TokenClaims | ExpiredToken | SignedOutAtClose | RevokedToken | None
         claims = await self.verifier.verify(token)
         if claims is None and self.closed is not None:
             claims = await self.closed.closed_token(token, ctx.caller.now)
@@ -290,6 +328,9 @@ class TokenStep:
                 "signed_out_at_close",
                 MESSAGES["signed_out_at_close"].format(event=claims.event_name),
             )
+        if isinstance(claims, RevokedToken):
+            code = REVOKED_MESSAGES[claims.reason]
+            raise AccessDenied(code, MESSAGES[code])
         ctx.claims = claims
 
 

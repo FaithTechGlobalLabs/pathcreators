@@ -143,6 +143,41 @@ replaces the journey's stand-ins:
    once). Scrape the gateway's `/metrics` before and after for M-5's denial counts.
 9. **Runbook:** each incident's response follows E15.S1's runbook, and any gap is a retro item.
 
+### 5.1 How T2 was run (2026-11-30, this Mac)
+
+§5 was the plan. What ran, and where it differs:
+
+| Piece | Module | What it is |
+| --- | --- | --- |
+| Full run, local | `full.py`, `test_pilot_full.py` | The smoke journey's phases with real processes: the AI gateway (design gateway inside) as a `uvicorn` process, two fake Anthropic upstream processes (the outage stops the primary's), the fake Mobbin, an egress trap; the API served on a real port; the built `creator` and the real `claude` CLI per builder in a sealed HOME; the fake Miro over HTTP; the operator commands as processes. Opt-in: `PC_PILOT_FULL=1`. |
+| Deploys and the broken build | `deploy_phase.py` | Only with `PATHCREATORS_TEST_KUBECONFIG`: a short-lived k3d local staging (`pc-e15s2`, ports 59320–59323, deleted after) instead of `pc-e01s2`, which doesn't exist on this Mac. The template's workflow via `tests/fakes/actions`: good push live, leaked token stopped by the scan, a version whose migration step crashes rolled back, then a fixed push live. |
+| Installers (M-2) | `time_installers.sh` | `install.sh` in an Ubuntu 24.04 container and `install.ps1` under PowerShell 7 on this Mac, against a `just release-dry-run` release. The timings are added in front of each builder's Creator sign-in (`PC_PILOT_INSTALLERS`). |
+| DigitalOcean staging | `staging.py` | The URL-pointable phases against real staging, a Creator built with the staging address, real Claude Code through the public gateway to staging's mock upstream; metrics by the same collectors, piped into the API pod (`kubectl exec -i … python -`, read only). |
+
+Not done as planned: the browser steps with Playwright (the personas use the API; the key
+flows' browser and accessibility suites are E11.S3's), Mailpit on the local run (in-memory
+mailbox), and the orchestrator's namespace part during the environments phase (in-memory
+Kubernetes API; the deploy phase uses the cluster).
+
+```sh
+backend/tests/pilot/time_installers.sh .run/release-dry-run/storage "$PWD/.run/pilot/installers.json"
+PC_STAGING_CLUSTER=pc-e15s2 PC_STAGING_API_PORT=59320 PC_STAGING_REGISTRY_PORT=59321 \
+  PC_STAGING_HTTP_PORT=59322 PC_STAGING_HTTPS_PORT=59323 PC_STAGING_DOMAIN=pc-e15s2.localtest.me \
+  scripts/local-staging.sh up                          # optional: the deploy phase
+cd backend
+PC_PILOT_FULL=1 PC_PILOT_RESULTS_DIR=../docs/pilot/results \
+  PC_PILOT_INSTALLERS=$PWD/../.run/pilot/installers.json \
+  PATHCREATORS_TEST_KUBECONFIG=$PWD/../.run/k3d-pc-e15s2.kubeconfig \
+  uv run pytest tests/pilot/test_pilot_full.py -s     # with the same PC_STAGING_* exported
+uv run python -m tests.pilot.staging --domain staging.pathcreators.estephanbe.com \
+  --mailpit http://127.0.0.1:59330 --kubeconfig ../.run/kubeconfig-pc-staging
+```
+
+On this Mac, Docker's disk was 92 % full (shared), so k3s put the nodes under disk pressure and
+evicted the gateway. The run's nodes got lower eviction thresholds
+(`/etc/rancher/k3s/config.yaml`: `eviction-hard=imagefs.available<2%,nodefs.available<2%`,
+then a restart of the two node containers). See the retro's fix list.
+
 ## 6. Safety
 
 - No fixed ports in tests: the smoke run is entirely in process. The fake GitHub binds port 0.

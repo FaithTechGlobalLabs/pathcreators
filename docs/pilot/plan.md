@@ -2,9 +2,10 @@
 
 **Story:** E15.S2, "A real team completes the full journey" (W10, metrics M-1 … M-9 in
 [requirements-v2 §2.3](../requirements-v2.md)). **Task:** E15.S2.T1, the plan and the harness.
-**Status:** plan written; harness built and smoke-tested (see [harness.md](harness.md) and
-[results/](results/)). T2, the full run, waits for E11.S3 (accessibility audit), E14.S6
-(adversarial review) and E15.S1 (runbook).
+**Status:** plan written; harness built and smoke-tested (T1). The full run (T2) ran on
+2026-11-30 on this Mac and, for the URL-pointable phases, on DigitalOcean staging
+([harness.md §5.1](harness.md#51-how-t2-was-run-2026-11-30-this-mac), [results/](results/)). The
+retro and fix list (T3) are in [retro.md](retro.md).
 
 ## 1. What this pilot is
 

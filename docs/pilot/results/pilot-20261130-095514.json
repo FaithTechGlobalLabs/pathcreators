@@ -1,0 +1,1425 @@
+{
+  "run": "pilot-20261130-095514",
+  "generated_at": "2026-11-30T09:56:07.558167+00:00",
+  "verdict": "PASS",
+  "metrics": [
+    {
+      "id": "M-1",
+      "title": "Builders who can use Claude through PathCreators before build time",
+      "target": "100% of registered builders who ran the installer",
+      "value": 100.0,
+      "display": "2/2 (100.0%)",
+      "passed": true,
+      "method": "Builders of approved teams with a builder token issued before build start (they ran the installer and `creator login`) whose first `ok` AI gateway request (ai_usage_records) is before build start.",
+      "evidence": {
+        "build_start": "2026-11-30T09:55:24.030397+00:00",
+        "builders": [
+          {
+            "name": "Daniel Mansour",
+            "team": "Lamplight",
+            "first_token": "2026-11-30T09:55:22.446823+00:00",
+            "first_ok_request": "2026-11-30T09:55:23.956771+00:00"
+          },
+          {
+            "name": "Maya Haddad",
+            "team": "Lamplight",
+            "first_token": "2026-11-30T09:55:19.640168+00:00",
+            "first_ok_request": "2026-11-30T09:55:21.329349+00:00"
+          }
+        ],
+        "did_not_run_installer": []
+      },
+      "notes": [],
+      "verdict": "pass"
+    },
+    {
+      "id": "M-2",
+      "title": "Time from starting the installer to a working Claude Code session",
+      "target": "\u2264 10 min on a supported device (placeholder)",
+      "value": 4.439483,
+      "display": "slowest 4 s of 2 installs",
+      "passed": true,
+      "method": "Client side, per builder: the harness (or an observer with a stopwatch) records the moment the installer starts and the first successful Claude Code reply (timeline `installs`). Server-side cross-check: first device code to first `ok` gateway request (device_authorizations, ai_usage_records), which leaves out the download and Claude Code install.",
+      "evidence": {
+        "installs": [
+          {
+            "persona": "maya",
+            "os": "Windows 11, PowerShell 5.1, no Docker",
+            "method": "PowerShell 7 on this Mac (Maya's Windows 5.1 stand-in), install.ps1 one-liner (1.3 s), then real creator (built from cli/) + real Claude Code CLI on this Mac, sealed HOME; installer timed separately in a container / pwsh",
+            "seconds": 4.439483
+          },
+          {
+            "persona": "daniel",
+            "os": "macOS 15, zsh, Docker and gh installed",
+            "method": "Ubuntu 24.04 container (Daniel's macOS stand-in), install.sh one-liner (1.2 s), then real creator (built from cli/) + real Claude Code CLI on this Mac, sealed HOME; installer timed separately in a container / pwsh",
+            "seconds": 3.752212
+          }
+        ],
+        "server_side_seconds": {
+          "Maya Haddad": 2.702089,
+          "Daniel Mansour": 2.51659
+        }
+      },
+      "notes": [],
+      "verdict": "pass"
+    },
+    {
+      "id": "M-3",
+      "title": "Participants who had to register or pay for another tool",
+      "target": "0 (besides Pathfinder/PathCreators and a free GitHub account)",
+      "value": 0,
+      "display": "0 of 4 participants",
+      "passed": true,
+      "method": "Each persona's scripted journey lists every account it needs (timeline `external_accounts`); anything outside PathCreators and a free GitHub account counts. Backed by the egress trap: the stand-ins record any request for a host that isn't ours (timeline `egress`), which would mean a tool reached outside. With real people: the exit survey's question 3.",
+      "evidence": {
+        "checked": [
+          "lena",
+          "maya",
+          "daniel",
+          "grace"
+        ],
+        "accounts": [
+          {
+            "persona": "lena",
+            "tool": "GitHub (free)",
+            "reason": "team repository",
+            "paid": false
+          },
+          {
+            "persona": "maya",
+            "tool": "GitHub (free)",
+            "reason": "team repository",
+            "paid": false
+          },
+          {
+            "persona": "daniel",
+            "tool": "GitHub (free)",
+            "reason": "team repository",
+            "paid": false
+          }
+        ],
+        "egress_hosts": []
+      },
+      "notes": [],
+      "verdict": "pass"
+    },
+    {
+      "id": "M-4",
+      "title": "Teams with a completed intake (GitHub usernames for builders) before the event",
+      "target": "100%",
+      "value": 100.0,
+      "display": "1/1 teams (100.0%)",
+      "passed": true,
+      "method": "The product's own completeness rule (`missing_answers`, via the intake summary's `members_of`): skill level and a role for everyone, device and GitHub username for builders, for every member of every approved team; and no intake changed after the event started. Same numbers as the console's intake summary (GET /api/intake-summary/events/{id}).",
+      "evidence": {
+        "event_start": "2026-11-30T09:55:17.140505+00:00",
+        "teams": {
+          "Lamplight": {
+            "complete": true,
+            "members": [
+              {
+                "name": "Lena Leader",
+                "builder": false,
+                "status": "complete",
+                "missing": [],
+                "github": "verified",
+                "changed_after_start": false
+              },
+              {
+                "name": "Maya Haddad",
+                "builder": true,
+                "status": "complete",
+                "missing": [],
+                "github": "verified",
+                "changed_after_start": false
+              },
+              {
+                "name": "Daniel Mansour",
+                "builder": true,
+                "status": "complete",
+                "missing": [],
+                "github": "verified",
+                "changed_after_start": false
+              },
+              {
+                "name": "Grace Nasser",
+                "builder": false,
+                "status": "complete",
+                "missing": [],
+                "github": null,
+                "changed_after_start": false
+              }
+            ]
+          }
+        }
+      },
+      "notes": [],
+      "verdict": "pass"
+    },
+    {
+      "id": "M-5",
+      "title": "Requests accepted outside the event window or above quota",
+      "target": "0",
+      "value": 0,
+      "display": "0 accepted (27 gateway requests, 2 probes)",
+      "passed": true,
+      "method": "Every AI gateway request is in ai_usage_records with its outcome. Accepted ones (not `denied:*`, `refused:*` or `capacity_busy`) must fall inside the open window, rebuilt from the event and the audit log's early closes and extensions; and none may be accepted once the team had used up a limit in force then (running totals with the product's `counts_as_request` / `quota_tokens`, limits rebuilt from `quota.changed` audit entries). Design: design_usage requests may not exceed the design quota. Plus every deliberate probe (timeline `probes`) must have been refused. Access denials (quota, window, revoked token) happen before a request is tied to a team, so they are not usage records: on a stack they are counted by pathcreators_gateway_requests_total{status_class=\"denied\"}.",
+      "evidence": {
+        "window": [
+          [
+            "2026-11-30T09:55:17.140505+00:00",
+            "2026-11-30T09:56:05.098696+00:00"
+          ]
+        ],
+        "outside_window": [],
+        "over_quota": [],
+        "design_over_quota": [],
+        "accepted_probes": [],
+        "probes": [
+          {
+            "kind": "over_quota",
+            "persona": "maya",
+            "at": "2026-11-30T09:55:29.006682+00:00",
+            "status": 429,
+            "accepted": false,
+            "detail": "{\"type\":\"error\",\"error\":{\"type\":\"rate_limit_error\",\"message\":\"PathCreators: team quota reached. Your team has used all of its AI requests for Pilot Build Night,"
+          },
+          {
+            "kind": "outside_window",
+            "persona": "maya",
+            "at": "2026-11-30T09:56:05.227844+00:00",
+            "status": 429,
+            "accepted": false,
+            "detail": "{\"type\":\"error\",\"error\":{\"type\":\"rate_limit_error\",\"message\":\"PathCreators: event closed. The build window for Pilot Build Night has ended, so AI access is off."
+          }
+        ],
+        "refused_after_access_check": {
+          "refused:invalid_json": 1
+        },
+        "requests": 27
+      },
+      "notes": [],
+      "verdict": "pass"
+    },
+    {
+      "id": "M-6",
+      "title": "Upstream capacity used vs. available during the event",
+      "target": "Tracked; target set after the pilot",
+      "value": 28.0,
+      "display": "peak minute at 28.0% of the busiest upstream's limit",
+      "passed": null,
+      "method": "Per upstream: requests and tokens served (ai_usage_records.upstream), the busiest minute, and the declared per-minute limits (upstreams.limits, the same figures as GET /api/admin/ai-gateway/capacity). Utilisation = busiest minute / per-minute limit, and tokens over the window / (tokens-per-minute x window minutes). Requests answered by a fallback after a failed attempt are counted per upstream.",
+      "evidence": {
+        "window_minutes": 1.0,
+        "upstreams": [
+          {
+            "upstream": "pilot-fallback-21bf30",
+            "requests": 12,
+            "tokens": 1764,
+            "failed_over_to_here": 1,
+            "peak_minute_requests": 12,
+            "peak_minute_tokens": 1644,
+            "requests_per_minute_limit": 50,
+            "tokens_per_minute_limit": 200000,
+            "peak_request_utilisation_pct": 24.0,
+            "window_token_utilisation_pct": 0.882
+          },
+          {
+            "upstream": "pilot-primary-21bf30",
+            "requests": 14,
+            "tokens": 2506,
+            "failed_over_to_here": 0,
+            "peak_minute_requests": 14,
+            "peak_minute_tokens": 2366,
+            "requests_per_minute_limit": 50,
+            "tokens_per_minute_limit": 200000,
+            "peak_request_utilisation_pct": 28.0,
+            "window_token_utilisation_pct": 1.253
+          }
+        ]
+      },
+      "notes": [],
+      "verdict": "tracked"
+    },
+    {
+      "id": "M-7",
+      "title": "Teams exceeding their spend cap",
+      "target": "0",
+      "value": 0,
+      "display": "0 of 1 teams (cap $50)",
+      "passed": true,
+      "method": "The console's spend breakdown (`event_spend`, GET /api/spend/events/{id}): AI actual from the gateway's totals plus hosting, database and CI estimates, per approved team, against the event's spend cap. AI is cross-checked against the sum of ai_usage_records.cost_micros.",
+      "evidence": {
+        "spend_cap_usd": 50,
+        "teams": [
+          {
+            "team": "Lamplight",
+            "ai_usd": 0.0387,
+            "ai_usd_from_usage_records": 0.038744,
+            "ai_budget_usd": 41.0149,
+            "total_usd": 8.9777,
+            "ceiling_usd": 49.9538,
+            "over_cap": false
+          }
+        ]
+      },
+      "notes": [],
+      "verdict": "pass"
+    },
+    {
+      "id": "M-8",
+      "title": "Teams with a repository and all members invited before build time",
+      "target": "100%",
+      "value": 100.0,
+      "display": "1/1 teams (100.0%)",
+      "passed": true,
+      "method": "team_repositories.created_on_github_at and, for every member who gave a GitHub username, team_repo_collaborators.invited_at, both before build start. Members without a username can't be invited (listed; a builder without one fails the team). Same data as the team page's repository section.",
+      "evidence": {
+        "build_start": "2026-11-30T09:55:24.030397+00:00",
+        "teams": {
+          "Lamplight": {
+            "repository_created": "2026-11-30T09:55:16.829013+00:00",
+            "ok": true,
+            "members": [
+              {
+                "name": "Daniel Mansour",
+                "github": "daniel-dev",
+                "invited_at": "2026-11-30T09:55:16.921842+00:00",
+                "accepted_at": "2026-11-30T09:55:17.068947+00:00",
+                "status": "accepted"
+              },
+              {
+                "name": "Lena Leader",
+                "github": "lena-leads",
+                "invited_at": "2026-11-30T09:55:16.902388+00:00",
+                "accepted_at": "2026-11-30T09:55:16.991765+00:00",
+                "status": "accepted"
+              },
+              {
+                "name": "Maya Haddad",
+                "github": "maya-makes",
+                "invited_at": "2026-11-30T09:55:16.916183+00:00",
+                "accepted_at": "2026-11-30T09:55:17.030605+00:00",
+                "status": "accepted"
+              }
+            ],
+            "no_github_username": [
+              "Grace Nasser"
+            ]
+          }
+        }
+      },
+      "notes": [
+        "Reading: 'all members' = every member who gave a GitHub username. Participants need none (requirements-v2 \u00a73), so the requirement's wording needs confirming."
+      ],
+      "verdict": "pass"
+    },
+    {
+      "id": "M-9",
+      "title": "Team hosting resources handled per the close policy (D-10)",
+      "target": "100%, within 24 h of each step falling due",
+      "value": 100.0,
+      "display": "1/1 teams (100.0%)",
+      "passed": true,
+      "method": "Every approved team has a team_closes row once the event closed, and each close-policy step (archive, transfer offer, database copy, app removal, database drop) that is due by the measuring time finished (`succeeded` or `skipped`) within 24 h of its due_at (team_close_steps). The close report (GET /api/team-close/events/{id}/report) shows the same rows.",
+      "evidence": {
+        "as_of": "2026-12-30T13:00:17.140505+00:00",
+        "closures": 1,
+        "teams": [
+          {
+            "team": "Lamplight",
+            "closes_at": "2026-11-30T12:55:17.140505+00:00",
+            "finished_at": "2026-12-30T13:00:17.140505+00:00",
+            "handled": true,
+            "steps": [
+              {
+                "step": "database_dump",
+                "state": "succeeded",
+                "due_at": "2026-11-30T09:56:05.719186+00:00",
+                "finished_at": "2026-11-30T09:56:05.899206+00:00",
+                "runs": 2,
+                "hours_after_due": 0.0,
+                "due_yet": true,
+                "attempts": 0
+              },
+              {
+                "step": "repo_archive",
+                "state": "succeeded",
+                "due_at": "2026-11-30T09:56:05.719186+00:00",
+                "finished_at": "2026-11-30T09:56:05.719186+00:00",
+                "runs": 1,
+                "hours_after_due": 0.0,
+                "due_yet": true,
+                "attempts": 0
+              },
+              {
+                "step": "repo_transfer",
+                "state": "succeeded",
+                "due_at": "2026-12-01T09:56:05.967477+00:00",
+                "finished_at": "2026-12-01T13:05:17.140505+00:00",
+                "runs": 1,
+                "hours_after_due": 3.15,
+                "due_yet": true,
+                "attempts": 0
+              },
+              {
+                "step": "app_remove",
+                "state": "succeeded",
+                "due_at": "2026-12-14T12:55:17.140505+00:00",
+                "finished_at": "2026-12-14T13:00:17.140505+00:00",
+                "runs": 1,
+                "hours_after_due": 0.08,
+                "due_yet": true,
+                "attempts": 0
+              },
+              {
+                "step": "database_drop",
+                "state": "succeeded",
+                "due_at": "2026-12-30T12:55:17.140505+00:00",
+                "finished_at": "2026-12-30T13:00:17.140505+00:00",
+                "runs": 1,
+                "hours_after_due": 0.08,
+                "due_yet": true,
+                "attempts": 0
+              },
+              {
+                "step": "repo_offer_end",
+                "state": "skipped",
+                "due_at": "2026-12-30T12:55:17.140505+00:00",
+                "finished_at": "2026-12-30T13:00:17.140505+00:00",
+                "runs": 1,
+                "hours_after_due": 0.08,
+                "due_yet": true,
+                "attempts": 0
+              }
+            ]
+          }
+        ]
+      },
+      "notes": [],
+      "verdict": "pass"
+    }
+  ],
+  "timeline": {
+    "run_id": "pilot-20261130-095514",
+    "mode": "compressed-stack",
+    "started_at": "2026-11-30T09:55:14.514974+00:00",
+    "ended_at": "2026-11-30T09:56:06.259642+00:00",
+    "event_id": "9a873731-4115-4b85-a881-278a5aea84c6",
+    "milestones": {
+      "registration_opens": "2026-11-30T09:55:15.635580+00:00",
+      "approved": "2026-11-30T09:55:16.406704+00:00",
+      "event_start": "2026-11-30T09:55:17.140505+00:00",
+      "build_start": "2026-11-30T09:55:24.030397+00:00",
+      "window_close": "2026-11-30T09:56:05.151322+00:00",
+      "close": "2026-11-30T09:56:05.715577+00:00",
+      "event_end": "2026-11-30T12:55:17.140505+00:00"
+    },
+    "steps": [
+      {
+        "persona": "amal",
+        "phase": "setup",
+        "name": "register upstreams and keys",
+        "started_at": "2026-11-30T09:55:15.400022+00:00",
+        "ended_at": "2026-11-30T09:55:15.589141+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "sam",
+        "phase": "setup",
+        "name": "create the event",
+        "started_at": "2026-11-30T09:55:15.589146+00:00",
+        "ended_at": "2026-11-30T09:55:15.635584+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "lena",
+        "phase": "registration",
+        "name": "register the team and invite",
+        "started_at": "2026-11-30T09:55:15.635598+00:00",
+        "ended_at": "2026-11-30T09:55:15.826989+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "maya",
+        "phase": "registration",
+        "name": "mark myself a builder",
+        "started_at": "2026-11-30T09:55:15.826995+00:00",
+        "ended_at": "2026-11-30T09:55:15.968084+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "daniel",
+        "phase": "registration",
+        "name": "mark myself a builder",
+        "started_at": "2026-11-30T09:55:15.968091+00:00",
+        "ended_at": "2026-11-30T09:55:16.023314+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "lena",
+        "phase": "intake",
+        "name": "fill the intake",
+        "started_at": "2026-11-30T09:55:16.023325+00:00",
+        "ended_at": "2026-11-30T09:55:16.158697+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "maya",
+        "phase": "intake",
+        "name": "fill the intake",
+        "started_at": "2026-11-30T09:55:16.158707+00:00",
+        "ended_at": "2026-11-30T09:55:16.204913+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "daniel",
+        "phase": "intake",
+        "name": "fill the intake",
+        "started_at": "2026-11-30T09:55:16.204924+00:00",
+        "ended_at": "2026-11-30T09:55:16.250115+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "grace",
+        "phase": "intake",
+        "name": "fill the intake",
+        "started_at": "2026-11-30T09:55:16.250124+00:00",
+        "ended_at": "2026-11-30T09:55:16.259739+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "lena",
+        "phase": "intake",
+        "name": "write the project summary",
+        "started_at": "2026-11-30T09:55:16.259747+00:00",
+        "ended_at": "2026-11-30T09:55:16.274449+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "lena",
+        "phase": "registration",
+        "name": "invite Noah (by mistake)",
+        "started_at": "2026-11-30T09:55:16.285873+00:00",
+        "ended_at": "2026-11-30T09:55:16.335052+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "sam",
+        "phase": "approval",
+        "name": "review the intake summary and approve",
+        "started_at": "2026-11-30T09:55:16.335064+00:00",
+        "ended_at": "2026-11-30T09:55:16.411454+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "grace",
+        "phase": "environments",
+        "name": "open the team's Miro board",
+        "started_at": "2026-11-30T09:55:16.411477+00:00",
+        "ended_at": "2026-11-30T09:55:16.423536+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "orchestrator",
+        "phase": "environments",
+        "name": "hosting space and database",
+        "started_at": "2026-11-30T09:55:16.423558+00:00",
+        "ended_at": "2026-11-30T09:55:16.627468+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "lena",
+        "phase": "environments",
+        "name": "create the repository",
+        "started_at": "2026-11-30T09:55:16.627480+00:00",
+        "ended_at": "2026-11-30T09:55:16.936338+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "lena",
+        "phase": "environments",
+        "name": "accept the GitHub invitation",
+        "started_at": "2026-11-30T09:55:16.936352+00:00",
+        "ended_at": "2026-11-30T09:55:16.995201+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "maya",
+        "phase": "environments",
+        "name": "accept the GitHub invitation",
+        "started_at": "2026-11-30T09:55:16.995207+00:00",
+        "ended_at": "2026-11-30T09:55:17.033533+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "daniel",
+        "phase": "environments",
+        "name": "accept the GitHub invitation",
+        "started_at": "2026-11-30T09:55:17.033540+00:00",
+        "ended_at": "2026-11-30T09:55:17.071265+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "lena",
+        "phase": "environments",
+        "name": "read my team page checklist",
+        "started_at": "2026-11-30T09:55:17.071274+00:00",
+        "ended_at": "2026-11-30T09:55:17.089945+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "maya",
+        "phase": "environments",
+        "name": "read my team page checklist",
+        "started_at": "2026-11-30T09:55:17.089951+00:00",
+        "ended_at": "2026-11-30T09:55:17.110035+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "daniel",
+        "phase": "environments",
+        "name": "read my team page checklist",
+        "started_at": "2026-11-30T09:55:17.110041+00:00",
+        "ended_at": "2026-11-30T09:55:17.126391+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "grace",
+        "phase": "environments",
+        "name": "read my team page checklist",
+        "started_at": "2026-11-30T09:55:17.126397+00:00",
+        "ended_at": "2026-11-30T09:55:17.140447+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "maya",
+        "phase": "creator install",
+        "name": "login, setup, first Claude Code reply",
+        "started_at": "2026-11-30T09:55:18.278809+00:00",
+        "ended_at": "2026-11-30T09:55:21.429363+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "daniel",
+        "phase": "creator install",
+        "name": "login, setup, first Claude Code reply",
+        "started_at": "2026-11-30T09:55:21.429878+00:00",
+        "ended_at": "2026-11-30T09:55:24.030150+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "maya",
+        "phase": "build night",
+        "name": "two turns with Claude Code",
+        "started_at": "2026-11-30T09:55:24.042838+00:00",
+        "ended_at": "2026-11-30T09:55:24.628526+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "daniel",
+        "phase": "build night",
+        "name": "two turns with Claude Code",
+        "started_at": "2026-11-30T09:55:24.628576+00:00",
+        "ended_at": "2026-11-30T09:55:25.206666+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "maya",
+        "phase": "build night",
+        "name": "ask Claude Code for design inspiration",
+        "started_at": "2026-11-30T09:55:25.206708+00:00",
+        "ended_at": "2026-11-30T09:55:25.505639+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "daniel",
+        "phase": "build night",
+        "name": "work through the primary's outage",
+        "started_at": "2026-11-30T09:55:25.623097+00:00",
+        "ended_at": "2026-11-30T09:55:26.213311+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "worker",
+        "phase": "build night",
+        "name": "alerts.evaluate (outage)",
+        "started_at": "2026-11-30T09:55:28.226138+00:00",
+        "ended_at": "2026-11-30T09:55:28.268182+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "maya",
+        "phase": "build night",
+        "name": "keep going until the quota runs out",
+        "started_at": "2026-11-30T09:55:28.619684+00:00",
+        "ended_at": "2026-11-30T09:55:28.904688+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "worker",
+        "phase": "build night",
+        "name": "alerts.evaluate (quota)",
+        "started_at": "2026-11-30T09:55:28.904729+00:00",
+        "ended_at": "2026-11-30T09:55:28.943180+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "sam",
+        "phase": "build night",
+        "name": "raise the team's limit back (console)",
+        "started_at": "2026-11-30T09:55:29.006708+00:00",
+        "ended_at": "2026-11-30T09:55:29.329626+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "someone else",
+        "phase": "build night",
+        "name": "use Daniel's token elsewhere",
+        "started_at": "2026-11-30T09:55:29.339824+00:00",
+        "ended_at": "2026-11-30T09:55:29.407961+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "worker",
+        "phase": "build night",
+        "name": "alerts.evaluate",
+        "started_at": "2026-11-30T09:55:31.908906+00:00",
+        "ended_at": "2026-11-30T09:55:31.950597+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "sam",
+        "phase": "build night",
+        "name": "see the flag and sign that computer out",
+        "started_at": "2026-11-30T09:55:31.950616+00:00",
+        "ended_at": "2026-11-30T09:55:31.973816+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "daniel",
+        "phase": "build night",
+        "name": "signed out: Claude Code stops",
+        "started_at": "2026-11-30T09:55:31.973822+00:00",
+        "ended_at": "2026-11-30T09:55:32.244404+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "daniel",
+        "phase": "build night",
+        "name": "creator login again, carry on",
+        "started_at": "2026-11-30T09:55:32.244439+00:00",
+        "ended_at": "2026-11-30T09:55:33.662579+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "maya",
+        "phase": "build night",
+        "name": "Get help from the team page",
+        "started_at": "2026-11-30T09:55:33.662823+00:00",
+        "ended_at": "2026-11-30T09:55:33.702407+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "daniel",
+        "phase": "build night",
+        "name": "creator doctor --send",
+        "started_at": "2026-11-30T09:55:33.702415+00:00",
+        "ended_at": "2026-11-30T09:55:33.895372+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "sam",
+        "phase": "build night",
+        "name": "answer the help requests",
+        "started_at": "2026-11-30T09:55:33.895386+00:00",
+        "ended_at": "2026-11-30T09:55:33.931994+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "maya",
+        "phase": "build night",
+        "name": "see my request resolved",
+        "started_at": "2026-11-30T09:55:33.932002+00:00",
+        "ended_at": "2026-11-30T09:55:33.939335+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "sam",
+        "phase": "build night",
+        "name": "remove a member (operator command)",
+        "started_at": "2026-11-30T09:55:33.939361+00:00",
+        "ended_at": "2026-11-30T09:55:35.131657+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "orchestrator",
+        "phase": "deploy",
+        "name": "namespace and web address on k3d",
+        "started_at": "2026-11-30T09:55:35.165929+00:00",
+        "ended_at": "2026-11-30T09:55:37.926490+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "daniel",
+        "phase": "deploy",
+        "name": "first push goes live",
+        "started_at": "2026-11-30T09:55:37.954410+00:00",
+        "ended_at": "2026-11-30T09:55:45.013912+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "daniel",
+        "phase": "deploy",
+        "name": "push a commit with a leaked token",
+        "started_at": "2026-11-30T09:55:45.013949+00:00",
+        "ended_at": "2026-11-30T09:55:45.976628+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "daniel",
+        "phase": "deploy",
+        "name": "remove the token, push a version that crashes",
+        "started_at": "2026-11-30T09:55:45.976645+00:00",
+        "ended_at": "2026-11-30T09:55:58.281166+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "daniel",
+        "phase": "deploy",
+        "name": "fix it and push again",
+        "started_at": "2026-11-30T09:55:58.281190+00:00",
+        "ended_at": "2026-11-30T09:56:05.047053+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "sam",
+        "phase": "close",
+        "name": "close AI access",
+        "started_at": "2026-11-30T09:56:05.087789+00:00",
+        "ended_at": "2026-11-30T09:56:05.151328+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "worker",
+        "phase": "close",
+        "name": "event_close.cut_off",
+        "started_at": "2026-11-30T09:56:05.667751+00:00",
+        "ended_at": "2026-11-30T09:56:05.904762+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "worker",
+        "phase": "close timers",
+        "name": "at the event's end: archive and copy",
+        "started_at": "2026-11-30T09:56:05.915316+00:00",
+        "ended_at": "2026-11-30T09:56:05.927289+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "lena",
+        "phase": "close",
+        "name": "download the database copy",
+        "started_at": "2026-11-30T09:56:05.927310+00:00",
+        "ended_at": "2026-11-30T09:56:05.964579+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "lena",
+        "phase": "close",
+        "name": "move the repository to my account",
+        "started_at": "2026-11-30T09:56:05.964585+00:00",
+        "ended_at": "2026-11-30T09:56:06.008312+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "worker",
+        "phase": "close timers",
+        "name": "day 14: the app is removed",
+        "started_at": "2026-11-30T09:56:06.008321+00:00",
+        "ended_at": "2026-11-30T09:56:06.125389+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "worker",
+        "phase": "close timers",
+        "name": "day 30: database dropped, offer ends",
+        "started_at": "2026-11-30T09:56:06.125418+00:00",
+        "ended_at": "2026-11-30T09:56:06.225042+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "sam",
+        "phase": "close",
+        "name": "read the close report",
+        "started_at": "2026-11-30T09:56:06.225203+00:00",
+        "ended_at": "2026-11-30T09:56:06.237467+00:00",
+        "ok": true,
+        "note": ""
+      }
+    ],
+    "installs": [
+      {
+        "persona": "maya",
+        "os": "Windows 11, PowerShell 5.1, no Docker",
+        "method": "PowerShell 7 on this Mac (Maya's Windows 5.1 stand-in), install.ps1 one-liner (1.3 s), then real creator (built from cli/) + real Claude Code CLI on this Mac, sealed HOME; installer timed separately in a container / pwsh",
+        "started_at": "2026-11-30T09:55:16.989824+00:00",
+        "session_ready_at": "2026-11-30T09:55:21.429307+00:00",
+        "steps": {
+          "code_shown": "2026-11-30T09:55:18.694568+00:00",
+          "approved_in_browser": "2026-11-30T09:55:18.719143+00:00",
+          "token": "2026-11-30T09:55:19.657256+00:00",
+          "setup_done": "2026-11-30T09:55:21.071145+00:00",
+          "installer_started": "2026-11-30T09:55:16.989824+00:00",
+          "installer_seconds": "1.289",
+          "creator_started": "2026-11-30T09:55:18.278824+00:00"
+        },
+        "seconds": 4.439483
+      },
+      {
+        "persona": "daniel",
+        "os": "macOS 15, zsh, Docker and gh installed",
+        "method": "Ubuntu 24.04 container (Daniel's macOS stand-in), install.sh one-liner (1.2 s), then real creator (built from cli/) + real Claude Code CLI on this Mac, sealed HOME; installer timed separately in a container / pwsh",
+        "started_at": "2026-11-30T09:55:20.277891+00:00",
+        "session_ready_at": "2026-11-30T09:55:24.030103+00:00",
+        "steps": {
+          "code_shown": "2026-11-30T09:55:21.534338+00:00",
+          "approved_in_browser": "2026-11-30T09:55:21.549694+00:00",
+          "token": "2026-11-30T09:55:22.486521+00:00",
+          "setup_done": "2026-11-30T09:55:23.711670+00:00",
+          "installer_started": "2026-11-30T09:55:20.277891+00:00",
+          "installer_seconds": "1.152",
+          "creator_started": "2026-11-30T09:55:21.429891+00:00"
+        },
+        "seconds": 3.752212
+      }
+    ],
+    "external_accounts": [
+      {
+        "persona": "lena",
+        "tool": "GitHub (free)",
+        "reason": "team repository",
+        "paid": false
+      },
+      {
+        "persona": "maya",
+        "tool": "GitHub (free)",
+        "reason": "team repository",
+        "paid": false
+      },
+      {
+        "persona": "daniel",
+        "tool": "GitHub (free)",
+        "reason": "team repository",
+        "paid": false
+      }
+    ],
+    "accounts_checked": [
+      "lena",
+      "maya",
+      "daniel",
+      "grace"
+    ],
+    "egress": [],
+    "probes": [
+      {
+        "kind": "over_quota",
+        "persona": "maya",
+        "at": "2026-11-30T09:55:29.006682+00:00",
+        "status": 429,
+        "accepted": false,
+        "detail": "{\"type\":\"error\",\"error\":{\"type\":\"rate_limit_error\",\"message\":\"PathCreators: team quota reached. Your team has used all of its AI requests for Pilot Build Night,"
+      },
+      {
+        "kind": "outside_window",
+        "persona": "maya",
+        "at": "2026-11-30T09:56:05.227844+00:00",
+        "status": 429,
+        "accepted": false,
+        "detail": "{\"type\":\"error\",\"error\":{\"type\":\"rate_limit_error\",\"message\":\"PathCreators: event closed. The build window for Pilot Build Night has ended, so AI access is off."
+      }
+    ],
+    "incidents": [
+      {
+        "kind": "upstream_outage",
+        "injected_at": "2026-11-30T09:55:25.505688+00:00",
+        "detected_at": "2026-11-30T09:55:28.226112+00:00",
+        "detected_by": "gateway failover: usage records show the fallback serving (4 requests, upstreams ['pilot-fallback-21bf30'])",
+        "resolved_at": "2026-11-30T09:55:28.586459+00:00",
+        "resolution": "Amal restarted the primary's process; builders saw no error (the fallback answered). No event-manager email (provider alerts go to admins and on-call only).",
+        "evidence": {
+          "requests_during_outage": 4,
+          "served_by": [
+            "pilot-fallback-21bf30"
+          ],
+          "attempts": [
+            [
+              "pilot-primary-21bf30:connect",
+              "pilot-fallback-21bf30:ok"
+            ],
+            [
+              "pilot-fallback-21bf30:ok"
+            ],
+            [
+              "pilot-fallback-21bf30:ok"
+            ],
+            [
+              "pilot-fallback-21bf30:ok"
+            ]
+          ],
+          "alerts_fired": []
+        },
+        "skipped": ""
+      },
+      {
+        "kind": "quota_exhaustion",
+        "injected_at": "2026-11-30T09:55:28.586701+00:00",
+        "detected_at": "2026-11-30T09:55:28.904712+00:00",
+        "detected_by": "Maya's Claude Code said: API Error: Request rejected (429) \u00b7 PathCreators: team quota reached. Your team has used all of its AI requests for Pilo; Sam's console alerts: ['quota_100', 'quota_80']; Sam's email: []",
+        "resolved_at": "2026-11-30T09:55:29.329654+00:00",
+        "resolution": "Sam put the request limit back from the console; Maya carried on.",
+        "evidence": {
+          "maya_saw": "API Error: Request rejected (429) \u00b7 PathCreators: team quota reached. Your team has used all of its AI requests for Pilot Build Night, so AI access is paused. If you need more, ask an organiser at the help desk.",
+          "limit": {
+            "original": 2000,
+            "drill": 3
+          },
+          "alerts_fired": [
+            "quota_100",
+            "quota_80"
+          ]
+        },
+        "skipped": ""
+      },
+      {
+        "kind": "token_sharing",
+        "injected_at": "2026-11-30T09:55:29.329803+00:00",
+        "detected_at": "2026-11-30T09:55:31.961859+00:00",
+        "detected_by": "console alert token_many_networks (5 networks)",
+        "resolved_at": "2026-11-30T09:55:33.662609+00:00",
+        "resolution": "Sam signed the shared sign-in out; Daniel ran `creator login` again.",
+        "evidence": {
+          "networks": 5,
+          "alerts_fired": [
+            "token_many_networks"
+          ],
+          "alerts_sent": 1,
+          "daniel_saw_when_signed_out": "API Error: Request rejected (429) \u00b7 PathCreators: an organiser signed this computer out. Run `creator login` to sign in again; if you don't know why, talk to an organiser at the help desk."
+        },
+        "skipped": ""
+      },
+      {
+        "kind": "help_request",
+        "injected_at": "2026-11-30T09:55:33.662804+00:00",
+        "detected_at": "2026-11-30T09:55:33.906988+00:00",
+        "detected_by": "Sam's help inbox (2 requests, with team context)",
+        "resolved_at": "2026-11-30T09:55:33.939338+00:00",
+        "resolution": "Both requests (team page and creator doctor --send) resolved.",
+        "evidence": {
+          "requests": 2,
+          "doctor_send_exit": 0
+        },
+        "skipped": ""
+      },
+      {
+        "kind": "broken_build",
+        "injected_at": "2026-11-30T09:55:45.013929+00:00",
+        "detected_at": "2026-11-30T09:55:45.976480+00:00",
+        "detected_by": "the workflow's secret scan (before the build); the team page shows Failed with the previous version live",
+        "resolved_at": "2026-11-30T09:56:05.047084+00:00",
+        "resolution": "Daniel dropped the leaked token from history and fixed the crashing version; the next push went live. The first version served throughout.",
+        "evidence": {
+          "host": "lamplight.pilot-build-night.apps.pc-e15s2.localtest.me",
+          "deploys": [
+            null,
+            null,
+            null,
+            null
+          ],
+          "lena_sees": "live",
+          "at": "2026-11-30T09:56:05.062738+00:00"
+        },
+        "skipped": ""
+      }
+    ],
+    "observations": [
+      {
+        "observer": "amal",
+        "at": "2026-11-30T09:55:15.589134+00:00",
+        "text": "Capacity source: upstream pool."
+      },
+      {
+        "observer": "sam",
+        "at": "2026-11-30T09:55:16.343325+00:00",
+        "text": "Intake summary before approval: 1 team(s), 0 member(s) flagged."
+      },
+      {
+        "observer": "grace",
+        "at": "2026-11-30T09:55:16.421521+00:00",
+        "text": "Team board: status=ready, view link shown: Everyone on your team can open and edit this board. No Miro account needed."
+      },
+      {
+        "observer": "grace",
+        "at": "2026-11-30T09:55:16.423531+00:00",
+        "text": "Added a sticky note with the link, no Miro account: 201."
+      },
+      {
+        "observer": "lena",
+        "at": "2026-11-30T09:55:17.089939+00:00",
+        "text": "Team page checklist: 2/3 done, next: None."
+      },
+      {
+        "observer": "maya",
+        "at": "2026-11-30T09:55:17.110030+00:00",
+        "text": "Team page checklist: 4/6 done, next: creator."
+      },
+      {
+        "observer": "daniel",
+        "at": "2026-11-30T09:55:17.126387+00:00",
+        "text": "Team page checklist: 4/6 done, next: creator."
+      },
+      {
+        "observer": "grace",
+        "at": "2026-11-30T09:55:17.140443+00:00",
+        "text": "Team page checklist: 2/3 done, next: None."
+      },
+      {
+        "observer": "maya",
+        "at": "2026-11-30T09:55:21.429347+00:00",
+        "text": "creator setup: Your computer is ready."
+      },
+      {
+        "observer": "daniel",
+        "at": "2026-11-30T09:55:24.030134+00:00",
+        "text": "creator setup: Your computer is ready."
+      },
+      {
+        "observer": "maya",
+        "at": "2026-11-30T09:55:25.505611+00:00",
+        "text": "Design inspiration: [{'type': 'text', 'text': 'Mobbin screens for \"prayer\" (web, 6 results). For inspiration only: descr"
+      },
+      {
+        "observer": "daniel",
+        "at": "2026-11-30T09:55:31.982648+00:00",
+        "text": "The gateway answers the signed-out token 429: {\"type\":\"error\",\"error\":{\"type\":\"rate_limit_error\",\"message\":\"PathCreators: an organiser signed this computer out. Run `creator login` to sign in again; if you "
+      },
+      {
+        "observer": "daniel",
+        "at": "2026-11-30T09:55:32.244376+00:00",
+        "text": "After the sign-out: API Error: Request rejected (429) \u00b7 PathCreators: an organiser signed this computer out. Run `creator login` to sign in again; if you don't "
+      },
+      {
+        "observer": "daniel",
+        "at": "2026-11-30T09:55:33.895352+00:00",
+        "text": "creator doctor --send: exit 0, Follow it on your team page: http://127.0.0.1:5173/teams/32ef662a-eb31-4bb5-b380-4248c0ffdb13"
+      },
+      {
+        "observer": "maya",
+        "at": "2026-11-30T09:55:33.939332+00:00",
+        "text": "My help requests: ['resolved']."
+      },
+      {
+        "observer": "orchestrator",
+        "at": "2026-11-30T09:55:37.926450+00:00",
+        "text": "Lamplight's web address: https://lamplight.pilot-build-night.apps.pc-e15s2.localtest.me:59323"
+      },
+      {
+        "observer": "daniel",
+        "at": "2026-11-30T09:55:45.013877+00:00",
+        "text": "Team page after the first push: live at https://lamplight.pilot-build-night.apps.pc-e15s2.localtest.me:59323"
+      },
+      {
+        "observer": "daniel",
+        "at": "2026-11-30T09:55:45.976613+00:00",
+        "text": "Scan said: 9:55AM WRN leaks found: 1"
+      },
+      {
+        "observer": "daniel",
+        "at": "2026-11-30T09:55:58.281133+00:00",
+        "text": "Rollout failed: ::error::A database migration failed, so the new version didn't start. Your previous version is still live."
+      },
+      {
+        "observer": "maya",
+        "at": "2026-11-30T09:56:05.498033+00:00",
+        "text": "Claude Code after the close: API Error: Request rejected (429) \u00b7 PathCreators: event closed. The build window for Pilot Build Night has ended, so AI access is off. Your "
+      },
+      {
+        "observer": "sam",
+        "at": "2026-11-30T09:56:06.237460+00:00",
+        "text": "Close report: clean=True, 1/1 teams finished."
+      }
+    ],
+    "notes": {
+      "runbook_gate": {
+        "auto_approve_off": true,
+        "migrations": "applied once before the run; none during the event (084cb9b140ee incl.)",
+        "remove_member": {
+          "exit": 0,
+          "said": "Removed noah.pilot@example.org from the team. Delivered 1 outbox event(s): their tokens are revoked and their repository access is being taken back.",
+          "audited": [
+            "team.member_removed"
+          ]
+        }
+      },
+      "deploy_namespace": "pc-e07s4-pilot-buil-lamplight-32ef662aeb314bb5b3804248c0ffdb13",
+      "namespace_removed": true,
+      "installers": {
+        "version": "0.0.1-next",
+        "daniel": {
+          "device": "Ubuntu 24.04 container (Daniel's macOS stand-in), install.sh one-liner",
+          "exit": 0,
+          "seconds": 1.152,
+          "tail": [
+            "",
+            "Next: run \"creator login\" to connect this computer to your team.",
+            "creator 0.0.1-next (commit ac29ca9, built 2026-11-30T08:56:59Z) linux/arm64"
+          ]
+        },
+        "maya": {
+          "device": "PowerShell 7 on this Mac (Maya's Windows 5.1 stand-in), install.ps1 one-liner",
+          "exit": 1,
+          "seconds": 1.289,
+          "installed": [
+            "creator.exe"
+          ],
+          "tail": [
+            "Invoke-Expression: Program 'creator.exe' failed to run: An error occurred trying to start process '/var/folders/z_/v5cnsql51sbfm8gykp4mzymr0000gn/T/pc-e15s2-installers.cvsCGN/home-maya/AppData/Local/Programs/PathCreators/creator.exe' with working directory '/Users/macbosh/ITC/faithtech/pc-worktrees/E15.S2'. Exec format errorAt line:161 char:9",
+            "+         & $Exe config server $Server | Out-Null",
+            "+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~."
+          ]
+        },
+        "work": "/var/folders/z_/v5cnsql51sbfm8gykp4mzymr0000gn/T//pc-e15s2-installers.cvsCGN"
+      },
+      "claude_code_sessions": {
+        "maya": [
+          {
+            "prompt": "Add hello.txt to our prayer wall.",
+            "exit": 0,
+            "seconds": 0.36,
+            "is_error": false,
+            "result": "Done. I wrote /private/var/folders/z_/v5cnsql51sbfm8gykp4mzymr0000gn/T/pytest-of-macbosh/pytest-460/test_full_pilot_run0/stack/devices/maya/work/hello.txt.",
+            "tool_results": [
+              "File created successfully at: /private/var/folders/z_/v5cnsql51sbfm8gykp4mzymr0000gn/T/pytest-of-macbosh/pytest-460/test_full_pilot_run0/stack/devices/maya/work/hello.txt (file state is current in your context \u2014 no need to Read it back)"
+            ],
+            "tool_errors": [
+              false
+            ]
+          },
+          {
+            "prompt": "Add wall-1.txt to our prayer wall.",
+            "exit": 0,
+            "seconds": 0.29,
+            "is_error": false,
+            "result": "Done. I wrote /private/var/folders/z_/v5cnsql51sbfm8gykp4mzymr0000gn/T/pytest-of-macbosh/pytest-460/test_full_pilot_run0/stack/devices/maya/work/wall-1.txt.",
+            "tool_results": [
+              "File created successfully at: /private/var/folders/z_/v5cnsql51sbfm8gykp4mzymr0000gn/T/pytest-of-macbosh/pytest-460/test_full_pilot_run0/stack/devices/maya/work/wall-1.txt (file state is current in your context \u2014 no need to Read it back)"
+            ],
+            "tool_errors": [
+              false
+            ]
+          },
+          {
+            "prompt": "Add wall-2.txt to our prayer wall.",
+            "exit": 0,
+            "seconds": 0.29,
+            "is_error": false,
+            "result": "Done. I wrote /private/var/folders/z_/v5cnsql51sbfm8gykp4mzymr0000gn/T/pytest-of-macbosh/pytest-460/test_full_pilot_run0/stack/devices/maya/work/wall-2.txt.",
+            "tool_results": [
+              "File created successfully at: /private/var/folders/z_/v5cnsql51sbfm8gykp4mzymr0000gn/T/pytest-of-macbosh/pytest-460/test_full_pilot_run0/stack/devices/maya/work/wall-2.txt (file state is current in your context \u2014 no need to Read it back)"
+            ],
+            "tool_errors": [
+              false
+            ]
+          },
+          {
+            "prompt": "Show me prayer request screens.",
+            "exit": 0,
+            "seconds": 0.3,
+            "is_error": false,
+            "result": "The design gateway answered:\nMobbin screens for \"prayer\" (web, 6 results). For inspiration only: describe and adapt the ideas; don't copy these images into the app.\n1. Prayer screen 1 \u2014 Lumen Pay (image below)\n   Image: http://127.0.0.1:65240/images/screen-e7188475c5.png\n   On Mobbin: https://mobbin.com/screens/screen-e7188475c5\n2. Prayer screen 2 \u2014 Harvest (image below)\n   Image: http://127.0.0.1",
+            "tool_results": [
+              "[{'type': 'text', 'text': 'Mobbin screens for \"prayer\" (web, 6 results). For inspiration only: describe and adapt the ideas; don\\'t copy these images into the app.\\n1. Prayer screen 1 \u2014 Lumen Pay (image below)\\n   Image: http://127.0.0.1:65240/images/screen-e7188475c5.png\\n   On Mobbin: https://mobb"
+            ],
+            "tool_errors": [
+              false
+            ]
+          },
+          {
+            "prompt": "Add q0.txt to our prayer wall.",
+            "exit": 1,
+            "seconds": 0.28,
+            "is_error": true,
+            "result": "API Error: Request rejected (429) \u00b7 PathCreators: team quota reached. Your team has used all of its AI requests for Pilot Build Night, so AI access is paused. If you need more, ask an organiser at the help desk.",
+            "tool_results": [],
+            "tool_errors": []
+          },
+          {
+            "prompt": "Add back.txt to our prayer wall.",
+            "exit": 0,
+            "seconds": 0.31,
+            "is_error": false,
+            "result": "Done. I wrote /private/var/folders/z_/v5cnsql51sbfm8gykp4mzymr0000gn/T/pytest-of-macbosh/pytest-460/test_full_pilot_run0/stack/devices/maya/work/back.txt.",
+            "tool_results": [
+              "File created successfully at: /private/var/folders/z_/v5cnsql51sbfm8gykp4mzymr0000gn/T/pytest-of-macbosh/pytest-460/test_full_pilot_run0/stack/devices/maya/work/back.txt (file state is current in your context \u2014 no need to Read it back)"
+            ],
+            "tool_errors": [
+              false
+            ]
+          },
+          {
+            "prompt": "Add late.txt to our prayer wall.",
+            "exit": 1,
+            "seconds": 0.27,
+            "is_error": true,
+            "result": "API Error: Request rejected (429) \u00b7 PathCreators: event closed. The build window for Pilot Build Night has ended, so AI access is off. Your code is safe in your team repo.",
+            "tool_results": [],
+            "tool_errors": []
+          }
+        ],
+        "daniel": [
+          {
+            "prompt": "Add hello.txt to our prayer wall.",
+            "exit": 0,
+            "seconds": 0.32,
+            "is_error": false,
+            "result": "Done. I wrote /private/var/folders/z_/v5cnsql51sbfm8gykp4mzymr0000gn/T/pytest-of-macbosh/pytest-460/test_full_pilot_run0/stack/devices/daniel/work/hello.txt.",
+            "tool_results": [
+              "File created successfully at: /private/var/folders/z_/v5cnsql51sbfm8gykp4mzymr0000gn/T/pytest-of-macbosh/pytest-460/test_full_pilot_run0/stack/devices/daniel/work/hello.txt (file state is current in your context \u2014 no need to Read it back)"
+            ],
+            "tool_errors": [
+              false
+            ]
+          },
+          {
+            "prompt": "Add wall-1.txt to our prayer wall.",
+            "exit": 0,
+            "seconds": 0.29,
+            "is_error": false,
+            "result": "Done. I wrote /private/var/folders/z_/v5cnsql51sbfm8gykp4mzymr0000gn/T/pytest-of-macbosh/pytest-460/test_full_pilot_run0/stack/devices/daniel/work/wall-1.txt.",
+            "tool_results": [
+              "File created successfully at: /private/var/folders/z_/v5cnsql51sbfm8gykp4mzymr0000gn/T/pytest-of-macbosh/pytest-460/test_full_pilot_run0/stack/devices/daniel/work/wall-1.txt (file state is current in your context \u2014 no need to Read it back)"
+            ],
+            "tool_errors": [
+              false
+            ]
+          },
+          {
+            "prompt": "Add wall-2.txt to our prayer wall.",
+            "exit": 0,
+            "seconds": 0.29,
+            "is_error": false,
+            "result": "Done. I wrote /private/var/folders/z_/v5cnsql51sbfm8gykp4mzymr0000gn/T/pytest-of-macbosh/pytest-460/test_full_pilot_run0/stack/devices/daniel/work/wall-2.txt.",
+            "tool_results": [
+              "File created successfully at: /private/var/folders/z_/v5cnsql51sbfm8gykp4mzymr0000gn/T/pytest-of-macbosh/pytest-460/test_full_pilot_run0/stack/devices/daniel/work/wall-2.txt (file state is current in your context \u2014 no need to Read it back)"
+            ],
+            "tool_errors": [
+              false
+            ]
+          },
+          {
+            "prompt": "Add o1.txt to our prayer wall.",
+            "exit": 0,
+            "seconds": 0.29,
+            "is_error": false,
+            "result": "Done. I wrote /private/var/folders/z_/v5cnsql51sbfm8gykp4mzymr0000gn/T/pytest-of-macbosh/pytest-460/test_full_pilot_run0/stack/devices/daniel/work/o1.txt.",
+            "tool_results": [
+              "File created successfully at: /private/var/folders/z_/v5cnsql51sbfm8gykp4mzymr0000gn/T/pytest-of-macbosh/pytest-460/test_full_pilot_run0/stack/devices/daniel/work/o1.txt (file state is current in your context \u2014 no need to Read it back)"
+            ],
+            "tool_errors": [
+              false
+            ]
+          },
+          {
+            "prompt": "Add o2.txt to our prayer wall.",
+            "exit": 0,
+            "seconds": 0.3,
+            "is_error": false,
+            "result": "Done. I wrote /private/var/folders/z_/v5cnsql51sbfm8gykp4mzymr0000gn/T/pytest-of-macbosh/pytest-460/test_full_pilot_run0/stack/devices/daniel/work/o2.txt.",
+            "tool_results": [
+              "File created successfully at: /private/var/folders/z_/v5cnsql51sbfm8gykp4mzymr0000gn/T/pytest-of-macbosh/pytest-460/test_full_pilot_run0/stack/devices/daniel/work/o2.txt (file state is current in your context \u2014 no need to Read it back)"
+            ],
+            "tool_errors": [
+              false
+            ]
+          },
+          {
+            "prompt": "Add after.txt to our prayer wall.",
+            "exit": 1,
+            "seconds": 0.26,
+            "is_error": true,
+            "result": "API Error: Request rejected (429) \u00b7 PathCreators: an organiser signed this computer out. Run `creator login` to sign in again; if you don't know why, talk to an organiser at the help desk.",
+            "tool_results": [],
+            "tool_errors": []
+          },
+          {
+            "prompt": "Add back.txt to our prayer wall.",
+            "exit": 0,
+            "seconds": 0.35,
+            "is_error": false,
+            "result": "Done. I wrote /private/var/folders/z_/v5cnsql51sbfm8gykp4mzymr0000gn/T/pytest-of-macbosh/pytest-460/test_full_pilot_run0/stack/devices/daniel/work/back.txt.",
+            "tool_results": [
+              "File created successfully at: /private/var/folders/z_/v5cnsql51sbfm8gykp4mzymr0000gn/T/pytest-of-macbosh/pytest-460/test_full_pilot_run0/stack/devices/daniel/work/back.txt (file state is current in your context \u2014 no need to Read it back)"
+            ],
+            "tool_errors": [
+              false
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

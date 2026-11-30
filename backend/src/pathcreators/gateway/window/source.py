@@ -24,7 +24,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from pathcreators.domain.events.models import Event
 from pathcreators.gateway.access.cache import VersionedCache
 from pathcreators.gateway.access.invalidation import Invalidation
-from pathcreators.gateway.access.pipeline import EventWindow, ExpiredToken, SignedOutAtClose
+from pathcreators.gateway.access.pipeline import (
+    EventWindow,
+    ExpiredToken,
+    RevokedToken,
+    SignedOutAtClose,
+)
 from pathcreators.gateway.window.closed import DbClosedTokens
 
 
@@ -60,7 +65,7 @@ class DbEventWindows:
 
     async def closed_token(
         self, token: str, now: datetime
-    ) -> ExpiredToken | SignedOutAtClose | None:
+    ) -> ExpiredToken | SignedOutAtClose | RevokedToken | None:
         return await self.closed.closed_token(token, now)
 
     def forget_access(self, change: Invalidation) -> None:

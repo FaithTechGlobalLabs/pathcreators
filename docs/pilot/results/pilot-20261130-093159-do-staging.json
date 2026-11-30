@@ -1,0 +1,895 @@
+{
+  "run": "pilot-20261130-093159-do-staging",
+  "generated_at": "2026-11-30T09:46:50.537994+00:00",
+  "verdict": "FAIL",
+  "metrics": [
+    {
+      "id": "M-1",
+      "title": "Builders who can use Claude through PathCreators before build time",
+      "target": "100% of registered builders who ran the installer",
+      "value": 100.0,
+      "display": "2/2 (100.0%)",
+      "passed": true,
+      "method": "Builders of approved teams with a builder token issued before build start (they ran the installer and `creator login`) whose first `ok` AI gateway request (ai_usage_records) is before build start.",
+      "evidence": {
+        "build_start": "2026-11-30T09:46:00+00:00",
+        "builders": [
+          {
+            "name": "Daniel Mansour",
+            "team": "Lamplight",
+            "first_token": "2026-11-30T09:35:28.283603+00:00",
+            "first_ok_request": "2026-11-30T09:35:31.429467+00:00"
+          },
+          {
+            "name": "Maya Haddad",
+            "team": "Lamplight",
+            "first_token": "2026-11-30T09:35:14.858311+00:00",
+            "first_ok_request": "2026-11-30T09:35:18.007531+00:00"
+          }
+        ],
+        "did_not_run_installer": []
+      },
+      "notes": [],
+      "verdict": "pass"
+    },
+    {
+      "id": "M-2",
+      "title": "Time from starting the installer to a working Claude Code session",
+      "target": "\u2264 10 min on a supported device (placeholder)",
+      "value": 14.306982,
+      "display": "slowest 14 s of 2 installs",
+      "passed": true,
+      "method": "Client side, per builder: the harness (or an observer with a stopwatch) records the moment the installer starts and the first successful Claude Code reply (timeline `installs`). Server-side cross-check: first device code to first `ok` gateway request (device_authorizations, ai_usage_records), which leaves out the download and Claude Code install.",
+      "evidence": {
+        "installs": [
+          {
+            "persona": "maya",
+            "os": "Windows 11, PowerShell 5.1, no Docker",
+            "method": "real creator + Claude Code on this Mac against DO staging (no installer)",
+            "seconds": 14.306982
+          },
+          {
+            "persona": "daniel",
+            "os": "macOS 15, zsh, Docker and gh installed",
+            "method": "real creator + Claude Code on this Mac against DO staging (no installer)",
+            "seconds": 13.344727
+          }
+        ],
+        "server_side_seconds": {
+          "Maya Haddad": 8.349378,
+          "Daniel Mansour": 8.236441
+        }
+      },
+      "notes": [],
+      "verdict": "pass"
+    },
+    {
+      "id": "M-3",
+      "title": "Participants who had to register or pay for another tool",
+      "target": "0 (besides Pathfinder/PathCreators and a free GitHub account)",
+      "value": 0,
+      "display": "0 of 4 participants",
+      "passed": true,
+      "method": "Each persona's scripted journey lists every account it needs (timeline `external_accounts`); anything outside PathCreators and a free GitHub account counts. Backed by the egress trap: the stand-ins record any request for a host that isn't ours (timeline `egress`), which would mean a tool reached outside. With real people: the exit survey's question 3.",
+      "evidence": {
+        "checked": [
+          "lena",
+          "maya",
+          "daniel",
+          "grace"
+        ],
+        "accounts": [
+          {
+            "persona": "lena",
+            "tool": "GitHub (free)",
+            "reason": "team repository",
+            "paid": false
+          },
+          {
+            "persona": "maya",
+            "tool": "GitHub (free)",
+            "reason": "team repository",
+            "paid": false
+          },
+          {
+            "persona": "daniel",
+            "tool": "GitHub (free)",
+            "reason": "team repository",
+            "paid": false
+          }
+        ],
+        "egress_hosts": []
+      },
+      "notes": [],
+      "verdict": "pass"
+    },
+    {
+      "id": "M-4",
+      "title": "Teams with a completed intake (GitHub usernames for builders) before the event",
+      "target": "100%",
+      "value": 100.0,
+      "display": "1/1 teams (100.0%)",
+      "passed": true,
+      "method": "The product's own completeness rule (`missing_answers`, via the intake summary's `members_of`): skill level and a role for everyone, device and GitHub username for builders, for every member of every approved team; and no intake changed after the event started. Same numbers as the console's intake summary (GET /api/intake-summary/events/{id}).",
+      "evidence": {
+        "event_start": "2026-11-30T09:35:00+00:00",
+        "teams": {
+          "Lamplight": {
+            "complete": true,
+            "members": [
+              {
+                "name": "Lena Leader",
+                "builder": false,
+                "status": "complete",
+                "missing": [],
+                "github": "unchecked",
+                "changed_after_start": false
+              },
+              {
+                "name": "Maya Haddad",
+                "builder": true,
+                "status": "complete",
+                "missing": [],
+                "github": "unchecked",
+                "changed_after_start": false
+              },
+              {
+                "name": "Daniel Mansour",
+                "builder": true,
+                "status": "complete",
+                "missing": [],
+                "github": "unchecked",
+                "changed_after_start": false
+              },
+              {
+                "name": "Grace Nasser",
+                "builder": false,
+                "status": "complete",
+                "missing": [],
+                "github": null,
+                "changed_after_start": false
+              }
+            ]
+          }
+        }
+      },
+      "notes": [],
+      "verdict": "pass"
+    },
+    {
+      "id": "M-5",
+      "title": "Requests accepted outside the event window or above quota",
+      "target": "0",
+      "value": 0,
+      "display": "0 accepted (9 gateway requests, 2 probes)",
+      "passed": true,
+      "method": "Every AI gateway request is in ai_usage_records with its outcome. Accepted ones (not `denied:*`, `refused:*` or `capacity_busy`) must fall inside the open window, rebuilt from the event and the audit log's early closes and extensions; and none may be accepted once the team had used up a limit in force then (running totals with the product's `counts_as_request` / `quota_tokens`, limits rebuilt from `quota.changed` audit entries). Design: design_usage requests may not exceed the design quota. Plus every deliberate probe (timeline `probes`) must have been refused. Access denials (quota, window, revoked token) happen before a request is tied to a team, so they are not usage records: on a stack they are counted by pathcreators_gateway_requests_total{status_class=\"denied\"}.",
+      "evidence": {
+        "window": [
+          [
+            "2026-11-30T09:35:00+00:00",
+            "2026-11-30T09:46:42.594523+00:00"
+          ]
+        ],
+        "outside_window": [],
+        "over_quota": [],
+        "design_over_quota": [],
+        "accepted_probes": [],
+        "probes": [
+          {
+            "kind": "over_quota",
+            "persona": "maya",
+            "at": "2026-11-30T09:46:32.975569+00:00",
+            "status": 429,
+            "accepted": false,
+            "detail": "{\"type\":\"error\",\"error\":{\"type\":\"rate_limit_error\",\"message\":\"PathCreators: team quota reached. Your team has used all of its AI requests for Pilot Build Night "
+          },
+          {
+            "kind": "outside_window",
+            "persona": "maya",
+            "at": "2026-11-30T09:46:42.631929+00:00",
+            "status": 429,
+            "accepted": false,
+            "detail": "{\"type\":\"error\",\"error\":{\"type\":\"rate_limit_error\",\"message\":\"PathCreators: event closed. The build window for Pilot Build Night 11300931 has ended, so AI acces"
+          }
+        ],
+        "refused_after_access_check": {
+          "refused:invalid_json": 1
+        },
+        "requests": 9
+      },
+      "notes": [],
+      "verdict": "pass"
+    },
+    {
+      "id": "M-6",
+      "title": "Upstream capacity used vs. available during the event",
+      "target": "Tracked; target set after the pilot",
+      "value": 0,
+      "display": "peak minute at 0% of the busiest upstream's limit",
+      "passed": null,
+      "method": "Per upstream: requests and tokens served (ai_usage_records.upstream), the busiest minute, and the declared per-minute limits (upstreams.limits, the same figures as GET /api/admin/ai-gateway/capacity). Utilisation = busiest minute / per-minute limit, and tokens over the window / (tokens-per-minute x window minutes). Requests answered by a fallback after a failed attempt are counted per upstream.",
+      "evidence": {
+        "window_minutes": 11.7,
+        "upstreams": [
+          {
+            "upstream": "pc-staging-mock",
+            "requests": 8,
+            "tokens": 166695,
+            "failed_over_to_here": 0,
+            "peak_minute_requests": 6,
+            "peak_minute_tokens": 125019,
+            "requests_per_minute_limit": null,
+            "tokens_per_minute_limit": null,
+            "peak_request_utilisation_pct": null,
+            "window_token_utilisation_pct": null
+          }
+        ]
+      },
+      "notes": [],
+      "verdict": "tracked"
+    },
+    {
+      "id": "M-7",
+      "title": "Teams exceeding their spend cap",
+      "target": "0",
+      "value": 0,
+      "display": "0 of 1 teams (cap $60)",
+      "passed": true,
+      "method": "The console's spend breakdown (`event_spend`, GET /api/spend/events/{id}): AI actual from the gateway's totals plus hosting, database and CI estimates, per approved team, against the event's spend cap. AI is cross-checked against the sum of ai_usage_records.cost_micros.",
+      "evidence": {
+        "spend_cap_usd": 60,
+        "teams": [
+          {
+            "team": "Lamplight",
+            "ai_usd": 0.7052,
+            "ai_usd_from_usage_records": 0.70518,
+            "ai_budget_usd": 51.0465,
+            "total_usd": 9.6587,
+            "ceiling_usd": 60.0,
+            "over_cap": false
+          }
+        ]
+      },
+      "notes": [],
+      "verdict": "pass"
+    },
+    {
+      "id": "M-8",
+      "title": "Teams with a repository and all members invited before build time",
+      "target": "100%",
+      "value": 0.0,
+      "display": "0/1 teams (0.0%)",
+      "passed": false,
+      "method": "team_repositories.created_on_github_at and, for every member who gave a GitHub username, team_repo_collaborators.invited_at, both before build start. Members without a username can't be invited (listed; a builder without one fails the team). Same data as the team page's repository section.",
+      "evidence": {
+        "build_start": "2026-11-30T09:46:00+00:00",
+        "teams": {
+          "Lamplight": {
+            "repository_created": null,
+            "ok": false,
+            "members": [
+              {
+                "name": "Daniel Mansour",
+                "github": "daniel-dev",
+                "invited_at": null,
+                "accepted_at": null,
+                "status": null
+              },
+              {
+                "name": "Lena Leader",
+                "github": "lena-leads",
+                "invited_at": null,
+                "accepted_at": null,
+                "status": null
+              },
+              {
+                "name": "Maya Haddad",
+                "github": "maya-makes",
+                "invited_at": null,
+                "accepted_at": null,
+                "status": null
+              }
+            ],
+            "no_github_username": [
+              "Grace Nasser"
+            ]
+          }
+        }
+      },
+      "notes": [
+        "Reading: 'all members' = every member who gave a GitHub username. Participants need none (requirements-v2 \u00a73), so the requirement's wording needs confirming."
+      ],
+      "verdict": "FAIL"
+    },
+    {
+      "id": "M-9",
+      "title": "Team hosting resources handled per the close policy (D-10)",
+      "target": "100%, within 24 h of each step falling due",
+      "value": 0.0,
+      "display": "event not closed yet",
+      "passed": null,
+      "method": "Every approved team has a team_closes row once the event closed, and each close-policy step (archive, transfer offer, database copy, app removal, database drop) that is due by the measuring time finished (`succeeded` or `skipped`) within 24 h of its due_at (team_close_steps). The close report (GET /api/team-close/events/{id}/report) shows the same rows.",
+      "evidence": {
+        "as_of": "2026-11-30T09:46:49.835876+00:00",
+        "closures": 0,
+        "teams": [
+          {
+            "team": "Lamplight",
+            "closes_at": null,
+            "finished_at": null,
+            "handled": false,
+            "steps": []
+          }
+        ]
+      },
+      "notes": [],
+      "verdict": "tracked"
+    }
+  ],
+  "timeline": {
+    "run_id": "pilot-20261130-093159-do-staging",
+    "mode": "compressed-stack (DigitalOcean staging, real time)",
+    "started_at": "2026-11-30T09:31:59.066297+00:00",
+    "ended_at": "2026-11-30T09:46:43.739873+00:00",
+    "event_id": "b13256cf-8f34-4136-bc13-f42e1ac10480",
+    "milestones": {
+      "registration_opens": "2026-11-30T09:32:03.007986+00:00",
+      "approved": "2026-11-30T09:32:14.754851+00:00",
+      "event_start": "2026-11-30T09:35:00+00:00",
+      "build_start": "2026-11-30T09:46:00+00:00",
+      "window_close": "2026-11-30T09:46:42.331177+00:00"
+    },
+    "steps": [
+      {
+        "persona": "sam",
+        "phase": "setup",
+        "name": "create the event",
+        "started_at": "2026-11-30T09:32:01.531868+00:00",
+        "ended_at": "2026-11-30T09:32:03.008032+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "lena",
+        "phase": "registration",
+        "name": "register the team and invite (Mailpit)",
+        "started_at": "2026-11-30T09:32:05.783824+00:00",
+        "ended_at": "2026-11-30T09:32:12.358322+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "maya",
+        "phase": "registration",
+        "name": "mark myself a builder",
+        "started_at": "2026-11-30T09:32:12.358373+00:00",
+        "ended_at": "2026-11-30T09:32:12.649898+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "daniel",
+        "phase": "registration",
+        "name": "mark myself a builder",
+        "started_at": "2026-11-30T09:32:12.649916+00:00",
+        "ended_at": "2026-11-30T09:32:12.932109+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "lena",
+        "phase": "intake",
+        "name": "fill the intake",
+        "started_at": "2026-11-30T09:32:12.932139+00:00",
+        "ended_at": "2026-11-30T09:32:13.400614+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "maya",
+        "phase": "intake",
+        "name": "fill the intake",
+        "started_at": "2026-11-30T09:32:13.400628+00:00",
+        "ended_at": "2026-11-30T09:32:13.713032+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "daniel",
+        "phase": "intake",
+        "name": "fill the intake",
+        "started_at": "2026-11-30T09:32:13.713056+00:00",
+        "ended_at": "2026-11-30T09:32:13.959609+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "grace",
+        "phase": "intake",
+        "name": "fill the intake",
+        "started_at": "2026-11-30T09:32:13.959622+00:00",
+        "ended_at": "2026-11-30T09:32:14.144790+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "lena",
+        "phase": "intake",
+        "name": "write the project summary",
+        "started_at": "2026-11-30T09:32:14.144941+00:00",
+        "ended_at": "2026-11-30T09:32:14.285625+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "sam",
+        "phase": "approval",
+        "name": "review the intake summary and approve",
+        "started_at": "2026-11-30T09:32:14.285648+00:00",
+        "ended_at": "2026-11-30T09:32:14.754877+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "orchestrator",
+        "phase": "environments",
+        "name": "namespace and team database",
+        "started_at": "2026-11-30T09:32:14.754890+00:00",
+        "ended_at": "2026-11-30T09:33:26.789395+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "lena",
+        "phase": "environments",
+        "name": "read my team page checklist",
+        "started_at": "2026-11-30T09:33:26.789442+00:00",
+        "ended_at": "2026-11-30T09:33:27.220780+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "maya",
+        "phase": "environments",
+        "name": "read my team page checklist",
+        "started_at": "2026-11-30T09:33:27.220790+00:00",
+        "ended_at": "2026-11-30T09:33:27.567152+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "daniel",
+        "phase": "environments",
+        "name": "read my team page checklist",
+        "started_at": "2026-11-30T09:33:27.567161+00:00",
+        "ended_at": "2026-11-30T09:33:27.887205+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "grace",
+        "phase": "environments",
+        "name": "read my team page checklist",
+        "started_at": "2026-11-30T09:33:27.887216+00:00",
+        "ended_at": "2026-11-30T09:33:28.188141+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "grace",
+        "phase": "environments",
+        "name": "look for the team's Miro board",
+        "started_at": "2026-11-30T09:33:28.188153+00:00",
+        "ended_at": "2026-11-30T09:33:28.312929+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "maya",
+        "phase": "creator install",
+        "name": "login, setup, first Claude Code reply",
+        "started_at": "2026-11-30T09:35:08.392562+00:00",
+        "ended_at": "2026-11-30T09:35:22.699706+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "daniel",
+        "phase": "creator install",
+        "name": "login, setup, first Claude Code reply",
+        "started_at": "2026-11-30T09:35:22.699744+00:00",
+        "ended_at": "2026-11-30T09:35:36.044592+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "maya",
+        "phase": "build night",
+        "name": "two turns with Claude Code",
+        "started_at": "2026-11-30T09:46:01.432405+00:00",
+        "ended_at": "2026-11-30T09:46:13.303847+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "daniel",
+        "phase": "build night",
+        "name": "two turns with Claude Code",
+        "started_at": "2026-11-30T09:46:13.303912+00:00",
+        "ended_at": "2026-11-30T09:46:25.136851+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "maya",
+        "phase": "build night",
+        "name": "keep going until the quota runs out",
+        "started_at": "2026-11-30T09:46:25.649245+00:00",
+        "ended_at": "2026-11-30T09:46:32.762606+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "sam",
+        "phase": "build night",
+        "name": "raise the team's limit back (console)",
+        "started_at": "2026-11-30T09:46:32.975594+00:00",
+        "ended_at": "2026-11-30T09:46:38.992352+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "maya",
+        "phase": "build night",
+        "name": "Get help from the team page",
+        "started_at": "2026-11-30T09:46:38.992864+00:00",
+        "ended_at": "2026-11-30T09:46:39.444866+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "daniel",
+        "phase": "build night",
+        "name": "creator doctor --send",
+        "started_at": "2026-11-30T09:46:39.444902+00:00",
+        "ended_at": "2026-11-30T09:46:41.377949+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "sam",
+        "phase": "build night",
+        "name": "answer the help requests",
+        "started_at": "2026-11-30T09:46:41.377989+00:00",
+        "ended_at": "2026-11-30T09:46:42.177933+00:00",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "persona": "sam",
+        "phase": "close",
+        "name": "close AI access",
+        "started_at": "2026-11-30T09:46:42.177979+00:00",
+        "ended_at": "2026-11-30T09:46:42.331152+00:00",
+        "ok": true,
+        "note": ""
+      }
+    ],
+    "installs": [
+      {
+        "persona": "maya",
+        "os": "Windows 11, PowerShell 5.1, no Docker",
+        "method": "real creator + Claude Code on this Mac against DO staging (no installer)",
+        "started_at": "2026-11-30T09:35:08.392639+00:00",
+        "session_ready_at": "2026-11-30T09:35:22.699621+00:00",
+        "steps": {
+          "code_shown": "2026-11-30T09:35:09.540713+00:00",
+          "approved_in_browser": "2026-11-30T09:35:10.062432+00:00",
+          "token": "2026-11-30T09:35:14.739344+00:00",
+          "setup_done": "2026-11-30T09:35:16.440696+00:00"
+        },
+        "seconds": 14.306982
+      },
+      {
+        "persona": "daniel",
+        "os": "macOS 15, zsh, Docker and gh installed",
+        "method": "real creator + Claude Code on this Mac against DO staging (no installer)",
+        "started_at": "2026-11-30T09:35:22.699762+00:00",
+        "session_ready_at": "2026-11-30T09:35:36.044489+00:00",
+        "steps": {
+          "code_shown": "2026-11-30T09:35:23.018357+00:00",
+          "approved_in_browser": "2026-11-30T09:35:23.388010+00:00",
+          "token": "2026-11-30T09:35:28.180986+00:00",
+          "setup_done": "2026-11-30T09:35:29.616485+00:00"
+        },
+        "seconds": 13.344727
+      }
+    ],
+    "external_accounts": [
+      {
+        "persona": "lena",
+        "tool": "GitHub (free)",
+        "reason": "team repository",
+        "paid": false
+      },
+      {
+        "persona": "maya",
+        "tool": "GitHub (free)",
+        "reason": "team repository",
+        "paid": false
+      },
+      {
+        "persona": "daniel",
+        "tool": "GitHub (free)",
+        "reason": "team repository",
+        "paid": false
+      }
+    ],
+    "accounts_checked": [
+      "lena",
+      "maya",
+      "daniel",
+      "grace"
+    ],
+    "egress": [],
+    "probes": [
+      {
+        "kind": "over_quota",
+        "persona": "maya",
+        "at": "2026-11-30T09:46:32.975569+00:00",
+        "status": 429,
+        "accepted": false,
+        "detail": "{\"type\":\"error\",\"error\":{\"type\":\"rate_limit_error\",\"message\":\"PathCreators: team quota reached. Your team has used all of its AI requests for Pilot Build Night "
+      },
+      {
+        "kind": "outside_window",
+        "persona": "maya",
+        "at": "2026-11-30T09:46:42.631929+00:00",
+        "status": 429,
+        "accepted": false,
+        "detail": "{\"type\":\"error\",\"error\":{\"type\":\"rate_limit_error\",\"message\":\"PathCreators: event closed. The build window for Pilot Build Night 11300931 has ended, so AI acces"
+      }
+    ],
+    "incidents": [
+      {
+        "kind": "quota_exhaustion",
+        "injected_at": "2026-11-30T09:46:25.136971+00:00",
+        "detected_at": "2026-11-30T09:46:32.762711+00:00",
+        "detected_by": "Maya's Claude Code said: API Error: Request rejected (429) \u00b7 PathCreators: team quota reached. Your team has used all of its AI requests for Pilot Build Night 11300931, so AI access is ",
+        "resolved_at": "2026-11-30T09:46:38.992407+00:00",
+        "resolution": "Sam put the limit back from the console; Maya carried on.",
+        "evidence": {},
+        "skipped": ""
+      },
+      {
+        "kind": "help_request",
+        "injected_at": "2026-11-30T09:46:38.992805+00:00",
+        "detected_at": "2026-11-30T09:46:41.687008+00:00",
+        "detected_by": "Sam's help inbox (2 requests)",
+        "resolved_at": "2026-11-30T09:46:42.177942+00:00",
+        "resolution": "Resolved from the inbox.",
+        "evidence": {},
+        "skipped": ""
+      },
+      {
+        "kind": "upstream_outage",
+        "injected_at": "2026-11-30T09:46:42.177959+00:00",
+        "detected_at": null,
+        "detected_by": "",
+        "resolved_at": null,
+        "resolution": "",
+        "evidence": {},
+        "skipped": "would need staging's mock upstream stopped (an infrastructure change)"
+      },
+      {
+        "kind": "token_sharing",
+        "injected_at": "2026-11-30T09:46:42.177968+00:00",
+        "detected_at": null,
+        "detected_by": "",
+        "resolved_at": null,
+        "resolution": "",
+        "evidence": {},
+        "skipped": "the load balancer's PROXY protocol shows this machine's one address"
+      },
+      {
+        "kind": "broken_build",
+        "injected_at": "2026-11-30T09:46:42.177972+00:00",
+        "detected_at": null,
+        "detected_by": "",
+        "resolved_at": null,
+        "resolution": "",
+        "evidence": {},
+        "skipped": "no GitHub org on staging (G-8): no repository, no deploy workflow"
+      }
+    ],
+    "observations": [
+      {
+        "observer": "amal",
+        "at": "2026-11-30T09:32:04.375652+00:00",
+        "text": "Capacity source: settings."
+      },
+      {
+        "observer": "lena",
+        "at": "2026-11-30T09:32:13.400601+00:00",
+        "text": "Intake: complete, GitHub False."
+      },
+      {
+        "observer": "maya",
+        "at": "2026-11-30T09:32:13.713015+00:00",
+        "text": "Intake: complete, GitHub False."
+      },
+      {
+        "observer": "daniel",
+        "at": "2026-11-30T09:32:13.959591+00:00",
+        "text": "Intake: complete, GitHub False."
+      },
+      {
+        "observer": "grace",
+        "at": "2026-11-30T09:32:14.144777+00:00",
+        "text": "Intake: complete, GitHub None."
+      },
+      {
+        "observer": "sam",
+        "at": "2026-11-30T09:32:14.538336+00:00",
+        "text": "Intake summary: 1 team(s), 3 flagged."
+      },
+      {
+        "observer": "orchestrator",
+        "at": "2026-11-30T09:33:26.789349+00:00",
+        "text": "Environment: [[\"awaiting_repo\", [[\"namespace\", \"succeeded\"], [\"database\", \"succeeded\"], [\"web_address\", \"succeeded\"]]]]"
+      },
+      {
+        "observer": "lena",
+        "at": "2026-11-30T09:33:27.220767+00:00",
+        "text": "Team page checklist: 1/3, next: repository."
+      },
+      {
+        "observer": "maya",
+        "at": "2026-11-30T09:33:27.567141+00:00",
+        "text": "Team page checklist: 1/6, next: github."
+      },
+      {
+        "observer": "daniel",
+        "at": "2026-11-30T09:33:27.887195+00:00",
+        "text": "Team page checklist: 1/6, next: github."
+      },
+      {
+        "observer": "grace",
+        "at": "2026-11-30T09:33:28.188130+00:00",
+        "text": "Team page checklist: 1/3, next: None."
+      },
+      {
+        "observer": "grace",
+        "at": "2026-11-30T09:33:28.312904+00:00",
+        "text": "Team board: not_set_up: Miro boards aren't switched on yet. Your event manager can ask a FaithTech admin to set them up."
+      },
+      {
+        "observer": "maya",
+        "at": "2026-11-30T09:35:22.699683+00:00",
+        "text": "First reply: <t=1796031318981513> it each it <t=1796031319021079> the soon as <t=1796031319060583> as token soon "
+      },
+      {
+        "observer": "daniel",
+        "at": "2026-11-30T09:35:36.044556+00:00",
+        "text": "First reply: <t=1796031332348348> each each as <t=1796031332387822> it token streams <t=1796031332428416> each ga"
+      },
+      {
+        "observer": "daniel",
+        "at": "2026-11-30T09:46:41.377884+00:00",
+        "text": "creator doctor --send: exit 0: Follow it on your team page: https://staging.pathcreators.estephanbe.com/teams/cca15e92-783c-4951-aa24-9529ccd06779"
+      },
+      {
+        "observer": "maya",
+        "at": "2026-11-30T09:46:43.739757+00:00",
+        "text": "Claude Code after the close: API Error: Request rejected (429) \u00b7 PathCreators: event closed. The build window for Pilot Build Night 11300931 has ended, so AI access is o"
+      }
+    ],
+    "notes": {
+      "schedule": {
+        "window_opens_at": "2026-11-30T09:35:00+00:00",
+        "starts_at": "2026-11-30T09:35:00+00:00",
+        "build_starts_at": "2026-11-30T09:46:00+00:00",
+        "window_closes_at": "2026-11-30T12:32:00+00:00",
+        "ends_at": "2026-11-30T13:32:00+00:00"
+      },
+      "environment": [
+        [
+          "awaiting_repo",
+          [
+            [
+              "namespace",
+              "succeeded"
+            ],
+            [
+              "database",
+              "succeeded"
+            ],
+            [
+              "web_address",
+              "succeeded"
+            ]
+          ]
+        ]
+      ],
+      "claude_code_sessions": {
+        "maya": [
+          {
+            "prompt": "Say hello to the Lamplight team.",
+            "exit": 0,
+            "seconds": 6.26,
+            "is_error": false,
+            "result": "<t=1796031318981513> it each it <t=1796031319021079> the soon as <t=1796031319060583> as token soon <t=1796031319100565> soon gateway arrives <t=1796031319141096> gateway as streams <t=1796031319181047> it arrives as <t=1796031319221296> soon gateway gateway <t=1796031319260915> streams gateway as <"
+          },
+          {
+            "prompt": "Turn 1: add a prayer request form.",
+            "exit": 0,
+            "seconds": 6.2,
+            "is_error": false,
+            "result": "<t=1796031963950189> token as it <t=1796031963989960> arrives each arrives <t=1796031964029744> as as as <t=1796031964069698> it the token <t=1796031964110533> arrives it soon <t=1796031964150142> token streams the <t=1796031964189940> arrives as gateway <t=1796031964230465> soon as soon <t=17960319"
+          },
+          {
+            "prompt": "Turn 2: add a prayer request form.",
+            "exit": 0,
+            "seconds": 5.67,
+            "is_error": false,
+            "result": "<t=1796031969629534> soon arrives the <t=1796031969669007> gateway soon the <t=1796031969709960> streams as each <t=1796031969749472> token gateway each <t=1796031969789076> gateway each each <t=1796031969828864> arrives as it <t=1796031969869559> gateway arrives token <t=1796031969909621> arrives t"
+          },
+          {
+            "prompt": "Quota turn 0.",
+            "exit": 0,
+            "seconds": 5.82,
+            "is_error": false,
+            "result": "<t=1796031987753555> token as streams <t=1796031987793010> streams token soon <t=1796031987832784> as as each <t=1796031987873567> token streams the <t=1796031987913087> as arrives token <t=1796031987953037> as soon each <t=1796031987992804> token arrives gateway <t=1796031988033421> as as it <t=179"
+          },
+          {
+            "prompt": "Quota turn 1.",
+            "exit": 1,
+            "seconds": 1.29,
+            "is_error": true,
+            "result": "API Error: Request rejected (429) \u00b7 PathCreators: team quota reached. Your team has used all of its AI requests for Pilot Build Night 11300931, so AI access is paused. If you need more, ask an organiser at the help desk."
+          },
+          {
+            "prompt": "Back again.",
+            "exit": 0,
+            "seconds": 5.71,
+            "is_error": false,
+            "result": "<t=1796031995304670> as it each <t=1796031995344138> streams streams gateway <t=1796031995384828> each it it <t=1796031995424353> streams soon it <t=1796031995463929> soon the as <t=1796031995503838> as gateway streams <t=1796031995544571> streams it as <t=1796031995583628> as as soon <t=17960319956"
+          },
+          {
+            "prompt": "One more thing after the close.",
+            "exit": 1,
+            "seconds": 1.11,
+            "is_error": true,
+            "result": "API Error: Request rejected (429) \u00b7 PathCreators: event closed. The build window for Pilot Build Night 11300931 has ended, so AI access is off. Your code is safe in your team repo."
+          }
+        ],
+        "daniel": [
+          {
+            "prompt": "Say hello to the Lamplight team.",
+            "exit": 0,
+            "seconds": 6.43,
+            "is_error": false,
+            "result": "<t=1796031332348348> each each as <t=1796031332387822> it token streams <t=1796031332428416> each gateway streams <t=1796031332467878> gateway each token <t=1796031332508773> it it token <t=1796031332547630> soon the it <t=1796031332588159> streams the soon <t=1796031332627889> each arrives each <t="
+          },
+          {
+            "prompt": "Turn 1: add a prayer request form.",
+            "exit": 0,
+            "seconds": 5.94,
+            "is_error": false,
+            "result": "<t=1796031975571601> arrives gateway streams <t=1796031975611385> gateway arrives as <t=1796031975653112> as as arrives <t=1796031975691694> soon soon each <t=1796031975731428> the it arrives <t=1796031975771974> soon the the <t=1796031975810752> arrives as each <t=1796031975851246> the gateway it <"
+          },
+          {
+            "prompt": "Turn 2: add a prayer request form.",
+            "exit": 0,
+            "seconds": 5.89,
+            "is_error": false,
+            "result": "<t=1796031981461157> streams the the <t=1796031981500856> the arrives as <t=1796031981540941> it streams as <t=1796031981580794> streams as arrives <t=1796031981619782> arrives each streams <t=1796031981660535> as streams soon <t=1796031981701443> the streams arrives <t=1796031981741519> it gateway "
+          }
+        ]
+      },
+      "stopped": null,
+      "domain": "staging.pathcreators.estephanbe.com"
+    }
+  }
+}

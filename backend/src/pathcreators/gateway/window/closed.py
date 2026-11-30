@@ -10,7 +10,11 @@ verifier refused, the token step asks ``DbClosedTokens.closed_token``:
   no retry), for as long as the token row exists;
 * revoked by a close and the window **extended since**: ``SignedOutAtClose``. Revoked tokens
   never come back (E06.S1), so the builder is told to run ``creator login`` (429, no retry);
-* anything else: ``None``, and the request stays a 401.
+* revoked before the close for a reason the builder didn't choose (an organiser's sign-out,
+  removal from the team, the team rejected or withdrawn, a newer sign-in): ``RevokedToken``,
+  so the builder reads why at once (429, no retry) instead of Claude Code retrying a 401 for
+  minutes (found in the E15.S2 pilot);
+* anything else, ``creator logout`` included: ``None``, and the request stays a 401.
 
 A disabled account's token is never explained (it stays a 401). The token is looked up by its
 peppered HMAC like the verifier does, then compared again in constant time. Answers that
@@ -34,14 +38,20 @@ from dataclasses import dataclass
 from datetime import datetime
 
 import structlog
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from pathcreators.domain.events.models import Event
 from pathcreators.domain.users.models import User
 from pathcreators.gateway.access.cache import VersionedCache
 from pathcreators.gateway.access.invalidation import Invalidation
-from pathcreators.gateway.access.pipeline import ExpiredToken, SignedOutAtClose, TokenClaims
+from pathcreators.gateway.access.pipeline import (
+    REVOKED_MESSAGES,
+    ExpiredToken,
+    RevokedToken,
+    SignedOutAtClose,
+    TokenClaims,
+)
 from pathcreators.gateway.window.models import ClosedBuilderToken
 from pathcreators.security.device.lookup import GATE, LookupGate
 from pathcreators.security.device.models import BuilderToken
@@ -60,6 +70,8 @@ class _Closed:
     claims: TokenClaims
     event_name: str
     window_closes_at: datetime
+    revoked_reason: str | None = None
+    """Set when the token was revoked before (not by) the event's close."""
 
 
 def _configured_pepper() -> bytes | None:
@@ -86,7 +98,7 @@ class DbClosedTokens:
 
     async def closed_token(
         self, token: str, now: datetime
-    ) -> ExpiredToken | SignedOutAtClose | None:
+    ) -> ExpiredToken | SignedOutAtClose | RevokedToken | None:
         if not looks_like_builder_token(token):
             return None
         pepper = self._pepper()
@@ -103,6 +115,15 @@ class DbClosedTokens:
                 self._cache.drop()
                 ticket = self._cache.ticket()
             self._cache.put(digest, closed, ticket)
+        if closed.revoked_reason is not None:
+            log.info(
+                "gateway.token_revoked",
+                event_id=str(closed.claims.event_id),
+                reason=closed.revoked_reason,
+            )
+            return RevokedToken(
+                claims=closed.claims, event_name=closed.event_name, reason=closed.revoked_reason
+            )
         log.info("gateway.token_revoked_at_close", event_id=str(closed.claims.event_id))
         if now >= closed.window_closes_at:
             return ExpiredToken(claims=closed.claims, event_name=closed.event_name)
@@ -114,16 +135,31 @@ class DbClosedTokens:
         async with self._gate.slots, self._session() as db:
             row = (
                 await db.execute(
-                    select(BuilderToken, Event.name, Event.window_closes_at)
-                    .join(ClosedBuilderToken, ClosedBuilderToken.token_id == BuilderToken.id)
+                    select(
+                        BuilderToken,
+                        Event.name,
+                        Event.window_closes_at,
+                        ClosedBuilderToken.token_id.is_not(None),
+                    )
+                    .outerjoin(ClosedBuilderToken, ClosedBuilderToken.token_id == BuilderToken.id)
                     .join(Event, Event.id == BuilderToken.event_id)
                     .join(User, User.id == BuilderToken.user_id)
-                    .where(BuilderToken.token_hash == digest, User.disabled_at.is_(None))
+                    .where(
+                        BuilderToken.token_hash == digest,
+                        User.disabled_at.is_(None),
+                        or_(
+                            ClosedBuilderToken.token_id.is_not(None),
+                            BuilderToken.revoked_at.is_not(None),
+                        ),
+                    )
                 )
             ).one_or_none()
         if row is None:
             return None
-        token, name, closes_at = row
+        token, name, closes_at, by_close = row
+        reason = None if by_close else token.revoked_reason
+        if not by_close and reason not in REVOKED_MESSAGES:
+            return None  # creator logout, or no reason recorded: stays a 401
         if not hmac.compare_digest(token.token_hash, digest):
             return None
         claims = TokenClaims(
@@ -132,7 +168,9 @@ class DbClosedTokens:
             team_id=token.team_id,
             event_id=token.event_id,
         )
-        return _Closed(claims=claims, event_name=name, window_closes_at=closes_at)
+        return _Closed(
+            claims=claims, event_name=name, window_closes_at=closes_at, revoked_reason=reason
+        )
 
     def forget_access(self, change: Invalidation) -> None:
         if change.scope == "all":
