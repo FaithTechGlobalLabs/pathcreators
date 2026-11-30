@@ -10040,6 +10040,17 @@
             "title": "Can Create",
             "type": "boolean"
           },
+          "deploy_secret_warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deploy Secret Warning"
+          },
           "environment_state": {
             "anyOf": [
               {

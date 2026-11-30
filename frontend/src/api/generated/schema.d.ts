@@ -6321,6 +6321,8 @@ export interface components {
         TeamRepositoryOut: {
             /** Can Create */
             can_create: boolean;
+            /** Deploy Secret Warning */
+            deploy_secret_warning?: string | null;
             /** Environment State */
             environment_state: string | null;
             /** Error */

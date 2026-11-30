@@ -241,6 +241,14 @@ function Ready({ data }: { data: TeamRepository }) {
           </AlertDescription>
         </Alert>
       )}
+      {data.deploy_secret_warning && (
+        <Alert variant="warning">
+          <AlertTitle>Any branch can read this team&apos;s deploy credential.</AlertTitle>
+          <AlertDescription>
+            <p>{data.deploy_secret_warning}</p>
+          </AlertDescription>
+        </Alert>
+      )}
       {repo?.url && (
         <p>
           <a

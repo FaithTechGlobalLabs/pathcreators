@@ -184,7 +184,7 @@ GitHub and PathCreators and handed over when needed, by name:
 | Name | Where it lives | What it is |
 | --- | --- | --- |
 | `DATABASE_URL` | Your app's environment, on the internet (from the `team-db` secret) | Your team's database address |
-| `PC_KUBECONFIG` | GitHub: Actions secret | Lets the deploy update your app, and nothing else |
+| `PC_KUBECONFIG` | GitHub: secret of the `live` environment (runs on `main` only; repository-wide if the org's plan has no environments) | Lets the deploy update your app, and nothing else |
 | `PC_IMAGE`, `PC_IMAGE_PULL` | GitHub: Actions variables | Where your packaged app is stored |
 | `PC_TEAM`, `PC_APP_HOST` | GitHub: Actions variables | Your team's short name and web address |
 | `PC_API_URL` | GitHub: Actions variable | PathCreators' address, to report each deploy |

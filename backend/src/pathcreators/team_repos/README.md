@@ -15,13 +15,27 @@ write access (GIT-01 … GIT-06, D-14, ADR-004).
    team-requested `repository` part: `AwaitingRepo` → `CreatingRepo`. Audited.
 3. The worker runs `orchestrator/reconcilers/repository.py` → `sync.RepositoryWorker.create`:
    generate from the template (private); wait for GitHub's copy; store `PC_KUBECONFIG` (a
-   72-hour token of the namespace's `deploy` ServiceAccount) as an Actions secret and
+   72-hour token of the namespace's `deploy` ServiceAccount) as a secret of the repository's
+   `live` environment, which only runs on `main` may use (F-03; any repository-wide copy is
+   deleted) with `PATHCREATORS_GITHUB_ENVIRONMENTS=required` (GitHub Team or Enterprise; a
+   refusal fails the part with a setup error). The default `off`, for ADR-004's GitHub Free org
+   (no private-repo environments), keeps it repository-wide, logs
+   `team_repos.deploy_secret_repository_wide` once per org and shows managers a warning on the
+   repository section (`deploy_secret_scope = repository`). The mode is a setting, never
+   guessed from GitHub's answers. The template's job takes its environment from the
+   `PC_DEPLOY_ENVIRONMENT` variable: `live` in `required`, deleted in `off`, so on a Free org
+   the job names no environment. And
    `PC_IMAGE`, `PC_IMAGE_PULL`, `PC_TEAM`, `PC_NAMESPACE`, `PC_APP_HOST` (the hostname the
    `web_address` part claimed) and `PC_API_URL` (where deploys are reported, E07.S4) as Actions
    variables;
    invite every member whose intake has a `github_verified` id (re-resolved by id first).
    Success: `Ready`. Failure: retries with backoff, then `Failed`; the leader's button tries
-   again. A name GitHub already has for something else gets `-2`, `-3`...
+   again. A name GitHub already has for something else gets `-2`, `-3`... A private copy of
+   the template already under the name is adopted only if it is our own lost creation (its
+   description carries the random nonce our earlier attempt for that name sent); then every direct
+   collaborator and invitation not belonging to a team member is removed. Anyone else's copy
+   is refused (`Failed`, with a message for the manager; `team_repository.adoption_refused`)
+   (F-07).
 4. Invite status: signed `member` webhooks (`/api/github/webhook`, deduplicated by delivery
    GUID in the same transaction), plus `team_repos.poll_invitations` every 15 minutes for open
    invitations. "Resend" (leader or event manager for anyone, or a member for their own
@@ -59,6 +73,15 @@ write access (GIT-01 … GIT-06, D-14, ADR-004).
    access and its wiring is forgotten (the part's teardown); the repository stays for the close
    policy (E13). If the team is approved again, **Create repository** re-uses it and wires the
    new namespace.
+   **Deploy credential (F-03)**: a leave, removal or account change (or a withdrawal or
+   rejection once the event has started, when the namespace stays) also marks the deploy
+   credential for replacement. Once no removal is still in flight, the sync recreates the
+   namespace's `deploy` ServiceAccount, which invalidates every token minted for it, and
+   writes a fresh `PC_KUBECONFIG` (`team_repository.deploy_credential_rotated`). A
+   `removal_failed` row doesn't hold it up: the rotation is also audited as
+   `team_repository.rotated_with_access_left` and logged as a warning, and the removal, once
+   it succeeds, asks for another rotation. It can't stop a workflow someone committed before
+   leaving from reading each fresh copy (threat model F-03, residual).
 6. Credentials: `team_repos.renew_credentials` (every 10 minutes) re-issues `PC_KUBECONFIG`
    when less than 24 h remain and rewrites `ghcr-pull` before its hour is up, while the team
    is Ready or Active, until the event's end plus 24 h.

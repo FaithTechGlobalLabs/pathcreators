@@ -188,6 +188,33 @@ def test_cluster_policies() -> None:
         assert binding["validationActions"] == ["Deny"]
 
 
+def test_pods_policy_refuses_projected_api_tokens() -> None:
+    """F-09: the pods policy also refuses a projected serviceAccountToken volume (proven on the
+    cluster in tests/db/k8s_hardening)."""
+    pods = cluster()[("ValidatingAdmissionPolicy", "pathcreators-team-pods")]["spec"]
+    exprs = [v["expression"] for v in pods["validations"]]
+    assert any("v.projected.sources.all(src, !has(src.serviceAccountToken))" in e for e in exprs)
+
+
+def test_scope_policy_pins_restricted_and_rolebinding_subjects() -> None:
+    """F-06: the orchestrator can't relax Pod Security on a team namespace or bind a role to
+    anyone but the namespace's deploy ServiceAccount (deploy role) or itself (admin role)."""
+    scope = cluster()[("ValidatingAdmissionPolicy", "pathcreators-team-orchestrator-scope")]
+    exprs = " ".join(v["expression"] for v in scope["spec"]["validations"])
+    assert "labels['pod-security.kubernetes.io/enforce'] == 'restricted'" in exprs
+    assert "labels['pod-security.kubernetes.io/enforce-version'] == 'latest'" in exprs
+    assert (
+        "object.roleRef.name == 'pathcreators-team-deploy' && object.subjects.all(sub, "
+        "sub.kind == 'ServiceAccount' && sub.name == 'deploy' && has(sub.namespace) && "
+        "sub.namespace == request.namespace)"
+    ) in exprs
+    assert (
+        "object.roleRef.name == 'pathcreators-team-admin' && object.subjects.all(sub, "
+        "sub.kind == 'ServiceAccount' && sub.name == 'pathcreators-worker' && "
+        "has(sub.namespace) && sub.namespace == 'pathcreators-system')"
+    ) in exprs
+
+
 def test_db_secret_uses_verify_full_and_carries_the_ca() -> None:
     secret = render_db_secret(
         namespace=NS,

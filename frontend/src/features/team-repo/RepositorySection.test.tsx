@@ -199,10 +199,12 @@ describe('repository section', () => {
     expect(callTo(mock, `${REPO_URL}/members/user-1/resend`).count).toBe(1)
   })
 
-  it('flags a gone GitHub account and, for managers, an orphaned repository', async () => {
+  it('flags a gone GitHub account and, for managers, an orphaned repository and a repo-wide deploy secret', async () => {
     const view = {
       ...READY,
       orphaned_repository: 'faithtech-builds/old-attempt',
+      deploy_secret_warning:
+        "The GitHub org's plan has no deployment environments for private repositories.",
       members: [
         invite({
           status: 'account_gone',
@@ -217,6 +219,8 @@ describe('repository section', () => {
     expect(screen.getByText(/That GitHub account no longer exists/)).toBeVisible()
     expect(screen.queryByRole('button', { name: /Resend invitation/ })).toBeNull()
     expect(screen.getByText('An earlier attempt left a repository behind.')).toBeVisible()
+    expect(screen.getByText("Any branch can read this team's deploy credential.")).toBeVisible()
+    expect(screen.getByText(/has no deployment environments/)).toBeVisible()
     expect(await axePage(container)).toHaveNoViolations()
   })
 

@@ -3,7 +3,8 @@
 Supports what the template's ``deploy.yml`` uses, and refuses anything else so the stand-in
 can't silently diverge from the file:
 
-* one job; ``env`` at job and step level; ``permissions`` (``id-token: write`` decides whether
+* one job; ``environment`` (the caller passes the secrets that environment gives a run on
+  ``main``); ``env`` at job and step level; ``permissions`` (``id-token: write`` decides whether
   the run gets ``ACTIONS_ID_TOKEN_REQUEST_*``, as on GitHub);
 * ``uses: actions/checkout@…`` (the working copy *is* the checkout); no other action;
 * ``run:`` with ``bash --noprofile --norc -eo pipefail`` (GitHub's default shell);

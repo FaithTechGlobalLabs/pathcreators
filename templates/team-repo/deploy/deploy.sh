@@ -3,7 +3,7 @@
 # need to run it yourself.
 #
 # It reads (PathCreators sets these when it creates the repository; nothing is committed):
-#   PC_KUBECONFIG   Actions secret: access to your team's own namespace only, nothing else
+#   PC_KUBECONFIG   secret of the "live" environment (main only): your team's own namespace, nothing else
 #   PC_IMAGE        Actions variable: where the image is pushed, e.g. ghcr.io/<org>/<repo>
 #   PC_IMAGE_PULL   Actions variable: the same image as the cluster names it (often the same)
 #   PC_TEAM         Actions variable: your team's short name

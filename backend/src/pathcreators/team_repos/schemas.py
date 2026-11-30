@@ -88,6 +88,9 @@ class TeamRepositoryOut(BaseModel):
     resends_per_day: int
     orphaned_repository: str | None = None
     """Managers only: a repository an earlier attempt made under another name, to tidy up."""
+    deploy_secret_warning: str | None = None
+    """Managers only: the deploy credential is repository-wide because the GitHub org's plan
+    has no private-repo environments (F-03); what that means and how to change it."""
 
 
 class CreateRepositoryIn(BaseModel):

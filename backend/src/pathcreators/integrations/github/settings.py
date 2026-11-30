@@ -20,6 +20,15 @@ Environment variable                         Meaning
 ``PATHCREATORS_GITHUB_TEMPLATE_REPO``        The starter template repository in the org
                                              (``templates/team-repo``, "Template repository"
                                              ticked). Default ``pathcreators-template``
+``PATHCREATORS_GITHUB_ENVIRONMENTS``         Where team repos keep ``PC_KUBECONFIG`` (F-03).
+                                             ``off`` (default, matching ADR-004's GitHub Free
+                                             org): a repository-wide Actions secret, replaced
+                                             whenever someone leaves; any branch's workflow can
+                                             read it. ``required``: a secret of the main-only
+                                             ``live`` environment (needs GitHub Team or
+                                             Enterprise and the App's Environments permission);
+                                             if GitHub refuses, the repository part fails with
+                                             a setup error instead of falling back
 ``PATHCREATORS_GITHUB_FAKE_USERS``           Fake mode: comma-separated usernames that exist
 ``PATHCREATORS_GITHUB_TIMEOUT_SECONDS``      Per-request timeout (default 10)
 ``PATHCREATORS_GITHUB_MAX_RATE_LIMIT_WAIT_SECONDS``
@@ -52,6 +61,9 @@ class GitHubSettings(ModuleSettings):
     github_api_url: str = GITHUB_API_URL
     github_org: str | None = None
     github_template_repo: str = "pathcreators-template"
+    github_environments: Literal["required", "off"] = "off"
+    """Main-only deploy environment for ``PC_KUBECONFIG``: decided by this setting, never
+    guessed from GitHub's answers (see the table above)."""
     github_fake_users: str = "octocat"
     github_timeout_seconds: float = 10.0
     github_max_rate_limit_wait_seconds: float = 2.0

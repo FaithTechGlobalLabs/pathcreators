@@ -45,6 +45,9 @@ APP_PERMISSIONS = {
     "members": "read",
     # E10.S2: a failed deploy's jobs and log (GIT-09). GO-LIVE: add to the GitHub App.
     "actions": "read",
+    # F-03: PC_KUBECONFIG is an environment secret of the main-only "live" environment.
+    # GO-LIVE: add to the GitHub App.
+    "environments": "write",
 }
 APP_EVENTS = ["member", "organization"]
 

@@ -6,13 +6,16 @@
 
 Applying stores the object as given (labels, spec...), like server-side apply with one
 manager. ``resource_version`` counts writes per object so tests can prove a re-run is a no-op
-in effect (same content) while still being an apply.
+in effect (same content) while still being an apply. A created object gets a ``uid`` that later
+applies keep, and a token is bound to its ServiceAccount's uid, as on a real cluster:
+``token_valid`` is False once that account was deleted (even if re-created under its name).
 """
 
 from __future__ import annotations
 
 import copy
 import itertools
+import uuid
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -46,6 +49,8 @@ class FakeKubernetesApi:
     objects: dict[Key, Manifest] = field(default_factory=dict)
     calls: list[tuple[str, str]] = field(default_factory=list)
     tokens: list[tuple[str, str, int]] = field(default_factory=list)
+    _token_owners: dict[str, tuple[Key, str]] = field(default_factory=dict)
+    """token -> (its ServiceAccount, that account's uid when it was minted)."""
     _failures: list[_Failure] = field(default_factory=list)
     _rv: itertools.count[int] = field(default_factory=lambda: itertools.count(1))
 
@@ -94,7 +99,10 @@ class FakeKubernetesApi:
             if ns not in self.objects:
                 raise KubernetesError(404, "NotFound", f'namespaces "{ref.namespace}" not found')
         stored = copy.deepcopy(manifest)
-        stored.setdefault("metadata", {})["resourceVersion"] = str(next(self._rv))
+        meta = stored.setdefault("metadata", {})
+        meta["resourceVersion"] = str(next(self._rv))
+        existing = self.objects.get(self._key(ref))
+        meta["uid"] = existing["metadata"]["uid"] if existing else str(uuid.uuid4())
         self.objects[self._key(ref)] = stored
         return copy.deepcopy(stored)
 
@@ -147,17 +155,29 @@ class FakeKubernetesApi:
         self, namespace: str, service_account: str, *, seconds: int, audiences: list[str] | None
     ) -> str:
         self._maybe_fail("create_token", "TokenRequest", namespace)
-        if not self.objects.get(
-            self._key(ObjectRef("v1", "ServiceAccount", service_account, namespace))
-        ):
+        key = self._key(ObjectRef("v1", "ServiceAccount", service_account, namespace))
+        account = self.objects.get(key)
+        if not account:
             raise KubernetesError(404, "NotFound", "serviceaccount not found")
         self.tokens.append((namespace, service_account, seconds))
-        return f"fake-token-{namespace}-{service_account}-{len(self.tokens)}"
+        token = f"fake-token-{namespace}-{service_account}-{len(self.tokens)}"
+        self._token_owners[token] = (key, account["metadata"]["uid"])
+        return token
 
     async def server(self) -> tuple[str, str | None]:
         return "https://kubernetes.fake:6443", None
 
     # --- test helpers -------------------------------------------------------------------
+
+    def token_valid(self, token: str) -> bool:
+        """Whether the API server would still accept ``token`` (its account, same uid, exists;
+        expiry isn't modelled)."""
+        owner = self._token_owners.get(token)
+        if owner is None:
+            return False
+        key, uid = owner
+        account = self.objects.get(key)
+        return account is not None and account["metadata"]["uid"] == uid
 
     def kinds_in(self, namespace: str) -> dict[str, list[str]]:
         out: dict[str, list[str]] = {}

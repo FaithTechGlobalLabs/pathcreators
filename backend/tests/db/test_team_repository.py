@@ -22,7 +22,7 @@ from collections.abc import AsyncIterator, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 import pytest
@@ -44,7 +44,7 @@ from pathcreators.orchestrator.state.models import TeamEnvironment
 from pathcreators.settings import get_settings
 from pathcreators.team_repos.models import TeamRepoCollaborator, TeamRepository
 from pathcreators.team_repos.settings import TeamRepoSettings
-from pathcreators.team_repos.sync import VARIABLES, RepositoryWorker
+from pathcreators.team_repos.sync import ENVIRONMENT_VARIABLE, VARIABLES, RepositoryWorker
 from tests.db._auth_support import AuthHarness
 from tests.db._orchestrator_support import Clock, RecordingRunner, Scripted
 from tests.db.test_intake_api import (  # noqa: F401 - pytest fixtures
@@ -167,6 +167,7 @@ async def make_world(
     *,
     verified: tuple[str, ...] = (LEADER, MAYA),
     max_attempts: int = 5,
+    environments: Literal["required", "off"] = "required",
 ) -> AsyncIterator[World]:
     """Lena leads, Maya is a participant, Daniel a builder. The verified ones gave their GitHub
     username in the intake; the team is approved and its environment is at AwaitingRepo."""
@@ -192,7 +193,9 @@ async def make_world(
     settings = TeamRepoSettings(
         team_repo_apps_domain="apps.e07s2.localtest.me", team_repo_populate_timeout_seconds=10
     )
-    worker = RepositoryWorker(github, k8s, settings, org=gh.org, template=TEMPLATE)
+    worker = RepositoryWorker(
+        github, k8s, settings, org=gh.org, template=TEMPLATE, environments=environments
+    )
     repo_part = RepositoryReconciler(worker=worker, settings=settings)
     namespace = NamespaceReconciler(
         api=k8s, settings=TeamNamespaceSettings(team_namespace_manage_cluster_policies=True)
@@ -339,16 +342,28 @@ async def test_demo_leader_creates_the_repository_and_everyone_is_invited(
         assert (dest / path).is_file(), path
     assert (dest / ".github/workflows/deploy.yml").is_file()
 
-    # The deploy workflow is wired: the namespace's deploy kubeconfig as a secret, the rest as
-    # variables (what a workflow run would receive).
+    # The deploy workflow is wired: the namespace's deploy kubeconfig as a secret of the
+    # main-only "live" environment, the rest as variables (what a workflow run would receive).
     with gh.control() as c:
-        run_env = c.get(f"/_fake/repos/{gh.org}/{name}/actions").json()
+        run_env = c.get(
+            f"/_fake/repos/{gh.org}/{name}/actions", params={"environment": "live"}
+        ).json()
+        # F-03: a run on any other branch gets nothing (GitHub refuses the job), and a job
+        # outside the environment gets no PC_KUBECONFIG.
+        other = c.get(
+            f"/_fake/repos/{gh.org}/{name}/actions",
+            params={"environment": "live", "ref": "refs/heads/steal"},
+        )
+        assert other.status_code == 409
+        assert c.get(f"/_fake/repos/{gh.org}/{name}/actions").json()["secrets"] == {}
     assert set(run_env["secrets"]) == {"PC_KUBECONFIG"}
     kubeconfig = yaml.safe_load(run_env["secrets"]["PC_KUBECONFIG"])
     assert kubeconfig["contexts"][0]["context"]["namespace"] == env.namespace
     assert kubeconfig["users"][0]["user"]["token"].startswith(f"fake-token-{env.namespace}-deploy")
     assert w.k8s.tokens == [(env.namespace, "deploy", 72 * 3600)]
-    assert set(run_env["variables"]) == set(VARIABLES)
+    # Plus the environment the template's job runs in (mode required).
+    assert set(run_env["variables"]) == {*VARIABLES, ENVIRONMENT_VARIABLE}
+    assert run_env["variables"][ENVIRONMENT_VARIABLE] == "live"
     assert run_env["variables"]["PC_IMAGE"] == f"ghcr.io/{gh.org}/{name}"
     assert run_env["variables"]["PC_NAMESPACE"] == env.namespace
     assert run_env["variables"]["PC_APP_HOST"].endswith(".apps.e07s2.localtest.me")
@@ -798,8 +813,13 @@ async def test_a_failed_delivery_is_processed_when_redelivered(
 
 
 async def kubeconfig_token(w: World, name: str) -> str:
+    """The deploy token a run on main gets, in the environment the template's job names
+    (``vars.PC_DEPLOY_ENVIRONMENT``: ``live``, or none when the variable is unset)."""
     with w.gh.control() as c:
-        run_env = c.get(f"/_fake/repos/{w.gh.org}/{name}/actions").json()
+        path = f"/_fake/repos/{w.gh.org}/{name}/actions"
+        environment = c.get(path).json()["variables"].get("PC_DEPLOY_ENVIRONMENT")
+        params = {"environment": environment} if environment else {}
+        run_env = c.get(path, params=params).json()
     token: str = yaml.safe_load(run_env["secrets"]["PC_KUBECONFIG"])["users"][0]["user"]["token"]
     return token
 

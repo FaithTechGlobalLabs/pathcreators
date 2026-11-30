@@ -109,3 +109,29 @@ def test_the_api_process_never_runs_the_orchestrator_in_clusters(
             check_api_placement(settings, core)
     else:
         check_api_placement(settings, core)
+
+
+async def test_the_fake_binds_tokens_to_their_service_account() -> None:
+    """As on a real cluster (proven in tests/db/k8s_hardening): a token dies with the account it
+    was minted for, even if an account of the same name is created again (F-03)."""
+    from pathcreators.integrations.kubernetes.fake import FakeKubernetesApi
+
+    fake = FakeKubernetesApi()
+    await fake.apply({"apiVersion": "v1", "kind": "Namespace", "metadata": {"name": "t"}})
+    account = {
+        "apiVersion": "v1",
+        "kind": "ServiceAccount",
+        "metadata": {"name": "deploy", "namespace": "t"},
+    }
+    await fake.apply(account)
+    uid = fake.find("ServiceAccount", "deploy", "t")["metadata"]["uid"]
+    token = await fake.create_token("t", "deploy", seconds=600, audiences=None)
+    await fake.apply(account)  # an update keeps the account (and its uid)
+    assert fake.find("ServiceAccount", "deploy", "t")["metadata"]["uid"] == uid
+    assert fake.token_valid(token)
+    await fake.delete(ObjectRef("v1", "ServiceAccount", "deploy", "t"))
+    await fake.apply(account)
+    assert fake.find("ServiceAccount", "deploy", "t")["metadata"]["uid"] != uid
+    assert not fake.token_valid(token)
+    assert fake.token_valid(await fake.create_token("t", "deploy", seconds=600, audiences=None))
+    assert not fake.token_valid("made-up")

@@ -46,6 +46,8 @@ from pathcreators.team_repos.registry import (
 )
 from pathcreators.team_repos.settings import TeamRepoSettings
 from pathcreators.team_repos.sync import (
+    DEPLOY_BRANCH,
+    ENVIRONMENT_VARIABLE,
     SECRET_KUBECONFIG,
     VARIABLES,
     RepositoryWorker,
@@ -246,7 +248,12 @@ def test_the_template_has_the_promised_files() -> None:
 def test_the_workflow_reads_exactly_what_the_platform_writes() -> None:
     text = (TEMPLATE / ".github/workflows/deploy.yml").read_text()
     workflow = yaml.safe_load(text)
-    assert workflow[True]["push"]["branches"] == ["main"]  # "on:" parses as True
+    assert workflow[True]["push"]["branches"] == [DEPLOY_BRANCH]  # "on:" parses as True
+    # F-03: the one job runs in the main-only environment that holds PC_KUBECONFIG.
+    assert list(workflow["jobs"]) == ["deploy"]
+    # F-03: the one job runs in the environment PC_DEPLOY_ENVIRONMENT names: "live" in mode
+    # required, unset (no environment at all) in mode off.
+    assert workflow["jobs"]["deploy"]["environment"] == f"${{{{ vars.{ENVIRONMENT_VARIABLE} }}}}"
     assert workflow["permissions"] == {"contents": "read"}
     # Only the deploy job may push its package and ask for an identity token (the deploy-status
     # report proves which repository it is, E07.S4, ADR-014).
@@ -258,7 +265,8 @@ def test_the_workflow_reads_exactly_what_the_platform_writes() -> None:
     secrets = set(re.findall(r"secrets\.([A-Z_]+)", text)) - {"GITHUB_TOKEN"}
     variables = set(re.findall(r"vars\.([A-Z_]+)", text))
     assert secrets == {SECRET_KUBECONFIG}
-    assert variables == set(VARIABLES) - {"PC_NAMESPACE"}  # the namespace is in the kubeconfig
+    # The namespace is in the kubeconfig; the environment's name is written with the secret.
+    assert variables == set(VARIABLES) - {"PC_NAMESPACE"} | {ENVIRONMENT_VARIABLE}
     deploy = (TEMPLATE / "deploy/deploy.sh").read_text()
     for name in ("PC_KUBECONFIG", "PC_IMAGE", "PC_IMAGE_PULL", "PC_TEAM"):
         assert name in deploy

@@ -11,7 +11,8 @@ rejected before the event) removes every collaborator and invitation; the reposi
 Two periodic jobs keep the repository in step afterwards (``team_repos.sync``):
 
 * ``team_repos.sync_members`` (``team_repo_sync_interval_seconds``, 60 s): invite members
-  whose username was verified later, remove those who left (GIT-02, GIT-04);
+  whose username was verified later, remove those who left (GIT-02, GIT-04), then replace the
+  deploy credential they could have copied (F-03);
 * ``team_repos.poll_invitations`` (``team_repo_poll_interval_seconds``, 15 min): re-check open
   invitations in case a webhook was missed (GIT-05, ADR-004);
 * ``team_repos.renew_credentials`` (``team_repo_credential_check_interval_seconds``, 10 min):
@@ -104,6 +105,16 @@ class RepositoryReconciler:
                 self.settings,
                 org=github_settings.github_org or str(getattr(client, "org", "faithtech-local")),
                 template=github_settings.github_template_repo,
+                environments=github_settings.github_environments,
+            )
+            log.info(
+                "team_repos.deploy_secret_mode",
+                environments=github_settings.github_environments,
+                where=(
+                    "main-only environment"
+                    if github_settings.github_environments == "required"
+                    else "repository-wide"
+                ),
             )
         return self._worker
 
@@ -131,7 +142,7 @@ class RepositoryReconciler:
         await for_each_team(
             teams,
             orchestrator.team_lock,
-            lambda team_id: self.worker.sync_members(database, team_id),
+            lambda team_id: self.worker.sync_and_rotate(database, team_id),
             job="team_repos.sync_members",
         )
 

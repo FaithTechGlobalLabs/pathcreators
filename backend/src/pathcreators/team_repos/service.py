@@ -44,6 +44,8 @@ from pathcreators.orchestrator.framework.service import EnvironmentRequestError
 from pathcreators.orchestrator.state.machine import EnvState, PartState
 from pathcreators.orchestrator.state.models import TeamEnvironment, TeamEnvironmentPart
 from pathcreators.team_repos.models import (
+    ENVIRONMENTS_UNAVAILABLE,
+    SCOPE_REPOSITORY,
     CollaboratorStatus,
     TeamRepoCollaborator,
     TeamRepository,
@@ -257,6 +259,11 @@ async def overview(
         members=out_members,
         resends_per_day=limit,
         orphaned_repository=repo.orphaned_full_name if repo and who.manager else None,
+        deploy_secret_warning=(
+            ENVIRONMENTS_UNAVAILABLE
+            if repo and who.manager and repo.deploy_secret_scope == SCOPE_REPOSITORY
+            else None
+        ),
     )
 
 

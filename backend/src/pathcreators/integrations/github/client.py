@@ -101,6 +101,10 @@ class RepoRef:
     """Archived: read-only for everyone (the close policy, E13.S2)."""
     owner_id: int | None = None
     """The owning account's stable id (an org, or a person after a transfer)."""
+    created_at: datetime | None = None
+    """When GitHub created it."""
+    description: str | None = None
+    """F-07: our creation attempt's nonce is in it, which tells our own repository apart."""
 
     @property
     def full_name(self) -> str:
@@ -199,6 +203,36 @@ class GitHubClient(Protocol):
 
     async def set_actions_variable(self, repo: str, name: str, value: str) -> None:
         """Create or update a plain-text Actions variable (non-secret deploy settings)."""
+        ...
+
+    async def delete_actions_secret(self, repo: str, name: str) -> None:
+        """Delete a repository-wide Actions secret. Already gone is fine. Needs Secrets
+        (write)."""
+        ...
+
+    async def delete_actions_variable(self, repo: str, name: str) -> None:
+        """Delete an Actions variable. Already gone is fine. Needs Variables (write)."""
+        ...
+
+    async def ensure_environment(self, repo: str, name: str, *, branch: str) -> None:
+        """Create or update the deployment environment ``name`` so that only runs on
+        ``branch`` may use it (a custom deployment branch policy with exactly that branch;
+        any other policy is removed). Needs Administration (write) (F-03). On GitHub Free,
+        private repositories have no environments: GitHub refuses (403/404/422), which the
+        caller reports as a setup failure (``PATHCREATORS_GITHUB_ENVIRONMENTS``)."""
+        ...
+
+    async def set_environment_secret(
+        self, repo: str, environment: str, name: str, value: str
+    ) -> None:
+        """Encrypt ``value`` with the environment's public key and store it as an environment
+        secret: only jobs that run in that environment receive it. Needs Environments (write)
+        (F-03)."""
+        ...
+
+    async def list_collaborators(self, repo: str) -> list[GitHubUser]:
+        """Every direct collaborator of the repository (outside collaborators and org members
+        added to it; not owners or teams), all pages (F-07). Needs Metadata (read)."""
         ...
 
     async def invite_collaborator(
@@ -566,6 +600,94 @@ class GitHubAppClient:
                 )
             )
 
+    async def delete_actions_secret(self, repo: str, name: str) -> None:
+        await self._run(
+            lambda gh: gh.rest.actions.async_delete_repo_secret(self.org, repo, name),
+            missing_ok=True,
+        )
+
+    async def delete_actions_variable(self, repo: str, name: str) -> None:
+        await self._run(
+            lambda gh: gh.rest.actions.async_delete_repo_variable(self.org, repo, name),
+            missing_ok=True,
+        )
+
+    async def ensure_environment(self, repo: str, name: str, *, branch: str) -> None:
+        await self._must(
+            lambda gh: gh.rest.repos.async_create_or_update_environment(
+                self.org,
+                repo,
+                name,
+                deployment_branch_policy={
+                    "protected_branches": False,
+                    "custom_branch_policies": True,
+                },
+            ),
+        )
+        listed = await self._must(
+            lambda gh: gh.rest.repos.async_list_deployment_branch_policies(
+                self.org, repo, name, per_page=100
+            ),
+        )
+        found = False
+        for policy in listed.parsed_data.branch_policies:
+            if policy.name == branch and policy.type != "tag" and not found:
+                found = True
+                continue
+            if isinstance(policy.id, int):  # someone else's rule: only ``branch`` deploys
+                await self._delete_branch_policy(repo, name, policy.id)
+        if not found:
+            await self._must(
+                lambda gh: gh.rest.repos.async_create_deployment_branch_policy(
+                    self.org, repo, name, name=branch, type="branch"
+                ),
+            )
+
+    async def _delete_branch_policy(self, repo: str, environment: str, policy_id: int) -> None:
+        await self._run(
+            lambda gh: gh.rest.repos.async_delete_deployment_branch_policy(
+                self.org, repo, environment, policy_id
+            ),
+            missing_ok=True,
+        )
+
+    async def set_environment_secret(
+        self, repo: str, environment: str, name: str, value: str
+    ) -> None:
+        key = (
+            await self._must(
+                lambda gh: gh.rest.actions.async_get_environment_public_key(
+                    self.org, repo, environment
+                ),
+            )
+        ).parsed_data
+        sealed = SealedBox(PublicKey(base64.b64decode(key.key))).encrypt(value.encode())
+        await self._must(
+            lambda gh: gh.rest.actions.async_create_or_update_environment_secret(
+                self.org,
+                repo,
+                environment,
+                name,
+                encrypted_value=base64.b64encode(sealed).decode(),
+                key_id=key.key_id,
+            ),
+        )
+
+    async def list_collaborators(self, repo: str) -> list[GitHubUser]:
+        async def collect(gh: GitHub[Any]) -> list[GitHubUser]:
+            out: list[GitHubUser] = []
+            async for person in gh.rest.paginate(
+                gh.rest.repos.async_list_collaborators,
+                owner=self.org,
+                repo=repo,
+                affiliation="direct",
+                per_page=100,
+            ):
+                out.append(GitHubUser(login=person.login, id=person.id))
+            return out
+
+        return await self._must(collect)
+
     # --- collaborators (GIT-03 to GIT-06) ------------------------------------------------
 
     async def invite_collaborator(
@@ -755,6 +877,8 @@ def _repo(r: Any, *, created: bool) -> RepoRef:
         created=created,
         archived=getattr(r, "archived", False) is True,
         owner_id=getattr(r.owner, "id", None),
+        created_at=getattr(r, "created_at", None),
+        description=getattr(r, "description", None) or None,
     )
 
 

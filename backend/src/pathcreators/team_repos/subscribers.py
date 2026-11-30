@@ -5,7 +5,10 @@ Database only, as the outbox asks: each records what changed and asks the sync j
 then invites or removes on GitHub within the minute.
 
 * ``team.member_left`` / ``team.member_removed``: the member's accounts are marked ``removing``
-  at once, so the team page shows it and a late webhook knows it was us.
+  at once, so the team page shows it and a late webhook knows it was us, and the deploy
+  credential is marked for replacement (F-03): once their access is gone, the sync job
+  recreates the namespace's ``deploy`` ServiceAccount and writes a fresh ``PC_KUBECONFIG``, so
+  a copy they took stops working.
 * ``intake.github_verified`` / ``intake.github_unverified`` (E07.S6): a member verified a GitHub
   account, or replaced their verified one. The new account is invited; the old one, unless it
   is the member's current account again, is marked ``removing``.
@@ -86,6 +89,8 @@ async def member_left(db: AsyncSession, event: DomainEvent) -> None:
         )
         .values(status=CollaboratorStatus.REMOVING.value)
     )
+    if repo.wired_at is not None:
+        repo.deploy_rotation_requested_at = clock()
     request_sync(db, repo)
 
 

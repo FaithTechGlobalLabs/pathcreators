@@ -199,15 +199,18 @@ async def test_team_a_cant_drive_team_b_repository_through_pathcreators(two: Two
 
 
 async def test_credentials_written_for_each_team_name_only_that_team(two: Two) -> None:
-    """The deploy kubeconfig (Actions secret) and the image pull secret (namespace) each
-    reach one team: a workflow in A's repository holds nothing that opens B's namespace."""
+    """The deploy kubeconfig (a secret of the repository's main-only ``live`` environment,
+    F-03) and the image pull secret (namespace) each reach one team: a workflow in A's
+    repository holds nothing that opens B's namespace."""
     hub = two.a.gh
     namespaces = {}
     for w, repo in ((two.a, two.a_repo), (two.b, two.b_repo)):
         env = await w.env()
         namespaces[w.team_id] = env.namespace
         with hub.control() as c:
-            actions = c.get(f"/_fake/repos/{hub.org}/{repo.name}/actions").json()
+            actions = c.get(
+                f"/_fake/repos/{hub.org}/{repo.name}/actions", params={"environment": "live"}
+            ).json()
         kubeconfig = yaml.safe_load(actions["secrets"]["PC_KUBECONFIG"])
         assert {ctx["context"]["namespace"] for ctx in kubeconfig["contexts"]} == {env.namespace}
         pull = w.k8s.find("Secret", "ghcr-pull", env.namespace)

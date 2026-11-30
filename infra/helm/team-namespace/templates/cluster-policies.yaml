@@ -5,7 +5,7 @@
 {{- $listeners := printf "%sorchestrator-listeners" .Values.policies.prefix }}
 {{- $sel := .Values.policies.namespaceSelector }}
 # Team workloads run on the tainted teams node pool, never next to the platform, and get no
-# Kubernetes API token.
+# Kubernetes API token (neither automounted nor through a projected volume).
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
@@ -36,6 +36,10 @@ spec:
       reason: Forbidden
     - expression: "!has(variables.podSpec.automountServiceAccountToken) || !variables.podSpec.automountServiceAccountToken"
       message: "Team apps get no Kubernetes API token: remove \"automountServiceAccountToken: true\"."
+      reason: Forbidden
+    {{- /* F-09: nor through a projected volume. Must match NO_PROJECTED_SA_VOLUME in code. */}}
+    - expression: "!has(variables.podSpec.volumes) || variables.podSpec.volumes.all(v, !has(v.projected) || !has(v.projected.sources) || v.projected.sources.all(src, !has(src.serviceAccountToken)))"
+      message: "Team apps get no Kubernetes API token: remove the projected serviceAccountToken volume."
       reason: Forbidden
 ---
 apiVersion: admissionregistration.k8s.io/v1
@@ -90,7 +94,9 @@ spec:
 # The orchestrator's ServiceAccount writes only in team namespaces, plus each event's
 # ListenerSet and Certificate in the shared Gateway's namespace. It may create a namespace
 # only with the team labels, never relabel another namespace into one, and may create
-# RoleBindings (its only namespaced write outside its team-admin binding) nowhere else.
+# RoleBindings (its only namespaced write outside its team-admin binding) nowhere else. A team
+# namespace keeps Pod Security restricted, and a RoleBinding binds team-deploy only to that
+# namespace's deploy ServiceAccount and team-admin only to the orchestrator (F-06).
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
@@ -114,6 +120,18 @@ spec:
     {{- $eventListeners := printf "(request.namespace == '%s' && ((request.resource.group == 'gateway.networking.k8s.io' && request.resource.resource == 'listenersets') || (request.resource.group == 'cert-manager.io' && request.resource.resource == 'certificates')))" .Values.listeners.namespace }}
     - expression: {{ printf "request.resource.resource == 'namespaces' ? ((request.operation == 'CREATE' || %s) && (request.operation == 'DELETE' || %s)) : (namespaceObject != null && (%s || %s))" (include "team.labelsMatch" (dict "var" "oldObject" "labels" $sel)) (include "team.labelsMatch" (dict "var" "object" "labels" $sel)) (include "team.labelsMatch" (dict "var" "namespaceObject" "labels" $sel)) $eventListeners | quote }}
       message: "The orchestrator may only change team namespaces."
+      reason: Forbidden
+    {{- /* F-06: a team namespace keeps Pod Security restricted. Must match _restricted(). */}}
+    - expression: "request.resource.resource != 'namespaces' || request.operation == 'DELETE' || (has(object.metadata.labels) && 'pod-security.kubernetes.io/enforce' in object.metadata.labels && object.metadata.labels['pod-security.kubernetes.io/enforce'] == 'restricted' && (!('pod-security.kubernetes.io/enforce-version' in object.metadata.labels) || object.metadata.labels['pod-security.kubernetes.io/enforce-version'] == 'latest'))"
+      message: "A team namespace keeps Pod Security enforce=restricted (enforce-version latest)."
+      reason: Forbidden
+    {{- /* F-06: RoleBinding subjects. Must match _rolebinding_subjects(). */}}
+    {{- $deployRole := printf "%steam-deploy" .Values.rbac.prefix }}
+    {{- $adminRole := printf "%steam-admin" .Values.rbac.prefix }}
+    {{- $deploySubjects := "object.subjects.all(sub, sub.kind == 'ServiceAccount' && sub.name == 'deploy' && has(sub.namespace) && sub.namespace == request.namespace)" }}
+    {{- $adminSubjects := printf "object.subjects.all(sub, sub.kind == 'ServiceAccount' && sub.name == '%s' && has(sub.namespace) && sub.namespace == '%s')" .Values.orchestrator.serviceAccount .Values.orchestrator.namespace }}
+    - expression: {{ printf "request.resource.resource != 'rolebindings' || request.operation == 'DELETE' || (object.roleRef.kind == 'ClusterRole' && has(object.subjects) && size(object.subjects) > 0 && ((object.roleRef.name == '%s' && %s) || (object.roleRef.name == '%s' && %s)))" $deployRole $deploySubjects $adminRole $adminSubjects | quote }}
+      message: "The orchestrator may only bind the deploy role to the namespace's own deploy ServiceAccount, and the team-admin role to itself."
       reason: Forbidden
 ---
 apiVersion: admissionregistration.k8s.io/v1

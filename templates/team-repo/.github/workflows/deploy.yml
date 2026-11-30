@@ -3,6 +3,12 @@
 # and variables when it created this repository; nobody commits credentials (GIT-08). You
 # don't need to change this file.
 #
+# The deploy job runs in the "live" environment. PC_KUBECONFIG is a secret of that environment
+# and GitHub only gives it to runs on main, so a workflow on any other branch can't read it.
+# (If your organisation's GitHub plan has no environments for private repositories,
+# PathCreators stores PC_KUBECONFIG for the whole repository instead and leaves the
+# PC_DEPLOY_ENVIRONMENT variable unset, so the job names no environment.)
+#
 # "Run workflow" (the Actions tab) deploys main again as it is now, for example after a
 # failure that wasn't the code's fault. Every run checks the commits since the last check and
 # the current files for secrets, and your team page shows it like any other deploy.
@@ -25,6 +31,8 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # "live": holds PC_KUBECONFIG, and only main may deploy to it (PathCreators sets this up).
+    environment: ${{ vars.PC_DEPLOY_ENVIRONMENT }}
     permissions:
       contents: read
       # Push the image to GitHub's container registry with this run's own short-lived token,

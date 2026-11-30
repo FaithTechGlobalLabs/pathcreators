@@ -27,6 +27,7 @@ from pathcreators.integrations.github import (
     UnconfiguredGitHubClient,
 )
 from tests.fakes.github import FakeGitHub, Limits, running_fake_github
+from tests.fakes.github.testing import APP_PERMISSIONS
 
 TEMPLATE_DIR = Path(__file__).resolve().parents[3] / "templates" / "team-repo"
 TEMPLATE = "pathcreators-template"
@@ -160,6 +161,85 @@ async def test_secrets_and_variables_reach_the_workflow(gh: FakeGitHub) -> None:
     assert seen["variables"] == {"PC_IMAGE": "ghcr.io/x/wired-2"}
 
 
+async def test_an_environment_secret_reaches_only_runs_on_its_branch(gh: FakeGitHub) -> None:
+    """F-03: PC_KUBECONFIG lives in a main-only environment, and the repository-wide copy goes."""
+    client = client_for(gh)
+    await client.create_repo_from_template("envs", template=TEMPLATE)
+    await client.set_actions_secret("envs", "PC_KUBECONFIG", "old-repo-wide")
+    # Someone added another branch rule by hand: ensure_environment takes it back to main only.
+    await client.ensure_environment("envs", "live", branch="main")
+    env = gh.state.get_repo(gh.org, "envs").environments["live"]
+    env.branch_policies[999] = ("*", "branch")
+    await client.ensure_environment("envs", "live", branch="main")
+    await client.ensure_environment("envs", "live", branch="main")  # idempotent
+    assert list(env.branch_policies.values()) == [("main", "branch")]
+    assert env.custom_branch_policies
+    await client.set_environment_secret("envs", "live", "PC_KUBECONFIG", "first")
+    await client.set_environment_secret("envs", "live", "PC_KUBECONFIG", "second")
+    await client.delete_actions_secret("envs", "PC_KUBECONFIG")
+    await client.delete_actions_secret("envs", "PC_KUBECONFIG")  # already gone: fine
+
+    path = f"/_fake/repos/{gh.org}/envs/actions"
+    with gh.control() as c:
+        main = c.get(path, params={"environment": "live", "ref": "refs/heads/main"}).json()
+        other = c.get(path, params={"environment": "live", "ref": "refs/heads/exfiltrate"})
+        outside = c.get(path).json()
+    assert main["secrets"] == {"PC_KUBECONFIG": "second"}
+    assert other.status_code == 409  # GitHub refuses the job
+    assert outside["secrets"] == {}  # a job outside the environment gets nothing
+
+
+async def test_environments_need_their_own_permission(tmp_path: Path) -> None:
+    perms = {k: v for k, v in APP_PERMISSIONS.items() if k != "environments"}
+    with running_fake_github(tmp_path, template_dir=TEMPLATE_DIR, permissions=perms) as fake:
+        client = client_for(fake)
+        await client.create_repo_from_template("envs", template=TEMPLATE)
+        await client.ensure_environment("envs", "live", branch="main")  # Administration
+        with pytest.raises(PermissionMissingError):
+            await client.set_environment_secret("envs", "live", "PC_KUBECONFIG", "x")
+
+
+async def test_a_free_org_has_no_environments_on_private_repos(tmp_path: Path) -> None:
+    """ADR-004's org is on GitHub Free: a private repository's environment calls are refused.
+    The client doesn't guess why from the text (R-08): it is a GitHub error with the status, and
+    PATHCREATORS_GITHUB_ENVIRONMENTS decides what the worker does. A public repository still
+    gets environments."""
+    limits = Limits(environments_on_private_repos=False)
+    with running_fake_github(tmp_path, template_dir=TEMPLATE_DIR, limits=limits) as fake:
+        client = client_for(fake)
+        await client.create_repo_from_template("free", template=TEMPLATE, private=True)
+        with pytest.raises(GitHubError) as refused:
+            await client.ensure_environment("free", "live", branch="main")
+        assert refused.value.status == 403
+        with pytest.raises(GitHubError):
+            await client.set_environment_secret("free", "live", "PC_KUBECONFIG", "x")
+        await client.create_repo_from_template("open", template=TEMPLATE, private=False)
+        await client.ensure_environment("open", "live", branch="main")
+        # A job naming a missing environment still runs with the repository's secrets.
+        await client.set_actions_secret("free", "PC_KUBECONFIG", "repo-wide")
+        with fake.control() as c:
+            seen = c.get(
+                f"/_fake/repos/{fake.org}/free/actions", params={"environment": "live"}
+            ).json()
+        assert seen["secrets"] == {"PC_KUBECONFIG": "repo-wide"}
+    perms = {k: v for k, v in APP_PERMISSIONS.items() if k != "administration"}
+    with running_fake_github(tmp_path / "p", template_dir=TEMPLATE_DIR, permissions=perms) as fake:
+        fake.state.add_repo(fake.org, "noperm", private=True)
+        with pytest.raises(PermissionMissingError):
+            await client_for(fake).ensure_environment("noperm", "live", branch="main")
+
+
+async def test_direct_collaborators_are_listed(gh: FakeGitHub) -> None:
+    """F-07: who is on a repository, whoever added them."""
+    client = client_for(gh)
+    alice = gh.add_user("alice")
+    await client.create_repo_from_template("listed", template=TEMPLATE)
+    assert await client.list_collaborators("listed") == []
+    gh.state.get_repo(gh.org, "listed").collaborators["alice"] = "admin"
+    [person] = await client.list_collaborators("listed")
+    assert (person.login, person.id) == ("alice", alice.id)
+
+
 async def test_invite_accept_and_access(gh: FakeGitHub, tmp_path: Path) -> None:
     client = client_for(gh)
     alice, mallory = gh.add_user("alice"), gh.add_user("mallory")
@@ -287,3 +367,27 @@ async def test_a_repo_scoped_token_for_pulling_the_teams_package(gh: FakeGitHub)
     assert scoped.token not in repr(scoped)
     with pytest.raises(GitHubError, match="422"):  # more than the App was granted
         await client.repo_token("pull-me", {"packages": "write"})
+
+
+async def test_in_memory_client_keeps_environments_and_collaborators() -> None:
+    client = InMemoryGitHubClient(["alice"], org="faithtech-local")
+    first = await client.create_repo_from_template("mem", template=TEMPLATE)
+    again = await client.create_repo_from_template("mem", template=TEMPLATE)
+    assert (first.created, again.created) == (True, False)
+    assert again.created_at == first.created_at
+    with pytest.raises(GitHubError):  # no such environment yet
+        await client.set_environment_secret("mem", "live", "PC_KUBECONFIG", "x")
+    await client.ensure_environment("mem", "live", branch="main")
+    await client.set_environment_secret("mem", "live", "PC_KUBECONFIG", "x")
+    await client.set_actions_secret("mem", "PC_KUBECONFIG", "old")
+    await client.delete_actions_secret("mem", "PC_KUBECONFIG")
+    repo = client.repos["mem"]
+    assert repo.environments == {"live": ["main"]}
+    assert repo.environment_secrets == {"live": {"PC_KUBECONFIG": "x"}}
+    assert repo.secrets == {}
+    await client.invite_collaborator("mem", "alice")
+    client.accept("mem", "alice")
+    assert [u.login for u in await client.list_collaborators("mem")] == ["alice"]
+    client.environments_available = False  # a GitHub Free org
+    with pytest.raises(GitHubError):
+        await client.ensure_environment("mem", "live", branch="main")

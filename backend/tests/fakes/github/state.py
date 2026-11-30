@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fnmatch
 import secrets
 import time
 from dataclasses import dataclass, field
@@ -112,6 +113,35 @@ class FakeJob:
 
 
 @dataclass
+class FakeEnvironment:
+    """A deployment environment (F-03): its branch rules and its own secrets, which only a job
+    running in it receives."""
+
+    id: int
+    name: str
+    created_at: datetime = field(default_factory=now)
+    protected_branches: bool = False
+    custom_branch_policies: bool = False
+    branch_policies: dict[int, tuple[str, str]] = field(default_factory=dict)
+    """policy id -> (name pattern, ``branch`` or ``tag``)."""
+    key: PrivateKey = field(default_factory=PrivateKey.generate)
+    key_id: str = field(default_factory=lambda: str(secrets.randbelow(10**18)))
+    secrets: dict[str, tuple[str, datetime]] = field(default_factory=dict)
+
+    def allows(self, ref: str) -> bool:
+        """Whether a run on ``ref`` may use this environment (GitHub refuses the job if not)."""
+        if not (self.protected_branches or self.custom_branch_policies):
+            return True
+        if self.protected_branches or not ref.startswith("refs/heads/"):
+            return False  # branch protection isn't modelled: no branch counts as protected
+        branch = ref.removeprefix("refs/heads/")
+        return any(
+            kind == "branch" and fnmatch.fnmatchcase(branch, pattern)
+            for pattern, kind in self.branch_policies.values()
+        )
+
+
+@dataclass
 class Repo:
     id: int
     owner: str
@@ -135,6 +165,7 @@ class Repo:
     actions_variables: dict[str, tuple[str, datetime, datetime]] = field(
         default_factory=dict
     )  # name -> (value, created, updated); plain text, unlike secrets
+    environments: dict[str, FakeEnvironment] = field(default_factory=dict)
     invitation_times: list[float] = field(default_factory=list)  # for the 50 / 24 h limit
     runs: dict[tuple[int, int], list[FakeJob]] = field(default_factory=dict)
     """(run id, attempt) -> the run's jobs (E10.S2)."""
@@ -181,6 +212,13 @@ class Limits:
     # transfer between personal accounts; whether an org-to-person transfer waits for them is
     # undocumented (confirm at go-live). True: a transfer waits for ``accept_transfer``.
     transfer_needs_acceptance: bool = False
+    # Deployment environments, their branch rules and secrets on private repositories need
+    # GitHub Pro, Team or Enterprise; ADR-004 puts team repos in a Free org (F-03). False: the
+    # org is on Free and those calls answer 403 "Upgrade to GitHub Pro or make this repository
+    # public to enable this feature." (the branch-protection wording; confirm at go-live). A
+    # workflow job that names a missing environment still runs and gets the repository's
+    # secrets (GitHub creates the environment, with no rules).
+    environments_on_private_repos: bool = True
 
 
 @dataclass

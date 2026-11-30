@@ -46,6 +46,20 @@ REPO_NAME_MAX_LENGTH = 60
 GITHUB_LOGIN_MAX_LENGTH = 39
 
 
+SCOPE_ENVIRONMENT = "environment"
+SCOPE_REPOSITORY = "repository"
+ENVIRONMENTS_UNAVAILABLE = (
+    "PathCreators keeps this team's deploy credential (PC_KUBECONFIG) as a repository-wide "
+    "secret (PATHCREATORS_GITHUB_ENVIRONMENTS=off, for a GitHub Free org, where private "
+    "repositories have no deployment environments), so a workflow on any branch can read it. "
+    "It is replaced whenever someone leaves the team, which stops any copy they took, but not "
+    "a workflow they added before leaving, which could send out each new one: after someone "
+    "leaves, check .github/workflows on every branch. On GitHub Team (free for nonprofits), "
+    "set the mode to required to limit it to runs on main."
+)
+"""The warning for managers and the logs when ``deploy_secret_scope`` is ``repository``."""
+
+
 class CollaboratorStatus(StrEnum):
     PENDING = "pending"
     ACCEPTED = "accepted"
@@ -91,10 +105,21 @@ class TeamRepository(UUIDPrimaryKey, Timestamps, Base):
     last_attempted_name: Mapped[str | None] = mapped_column(String(REPO_NAME_MAX_LENGTH))
     """The name the last creation attempt asked GitHub for (to find an orphan if the leader
     renames after an attempt that created it but didn't record it)."""
+    last_attempt_nonce: Mapped[str | None] = mapped_column(String(32))
+    """A random value the creation attempt for ``last_attempted_name`` put in the repository's
+    description (F-07). An existing copy of the template is adopted only if it carries it:
+    otherwise someone else made it, and it may carry collaborators of theirs."""
     orphaned_full_name: Mapped[str | None] = mapped_column(String(160))
     """A repository an earlier attempt made under another name, reported to managers."""
     sync_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     """Someone joined, left or changed: the sync job looks at this team next."""
+    deploy_secret_scope: Mapped[str | None] = mapped_column(String(20))
+    """Where ``PC_KUBECONFIG`` was last written: ``environment`` (main-only ``live``) or
+    ``repository`` (repository-wide: the org's GitHub plan has no private-repo environments)."""
+    deploy_rotation_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    """Someone left, was removed or changed account (F-03): once their repository access is
+    gone, the sync job recreates the namespace's ``deploy`` ServiceAccount, which invalidates
+    every token minted for it, and writes a fresh ``PC_KUBECONFIG``."""
     synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     polled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_error: Mapped[str | None] = mapped_column(Text)

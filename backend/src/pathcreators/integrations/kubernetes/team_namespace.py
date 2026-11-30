@@ -27,13 +27,18 @@ Per team (``render_team_namespace``):
 
 Cluster-wide, once per cluster (``render_cluster_policies``, ``render_cluster_rbac``):
 
-* ValidatingAdmissionPolicy ``…pods``: team workloads must select the teams node pool and may
-  not turn ``automountServiceAccountToken`` on;
+* ValidatingAdmissionPolicy ``…pods``: team workloads must select the teams node pool, may
+  not turn ``automountServiceAccountToken`` on, and may not mount a ``serviceAccountToken``
+  through a projected volume (F-09): no pod in a team namespace holds a Kubernetes API token;
 * ValidatingAdmissionPolicy ``…services``: no ``ExternalName`` Services and no
   ``externalIPs`` in team namespaces (they would lead out of the namespace, CVE-2020-8554);
 * ValidatingAdmissionPolicy ``…orchestrator-scope``: the orchestrator's ServiceAccount may
   write only in team namespaces, may only create namespaces labelled as one, and may never
-  relabel another namespace into one. Admission applies even where RBAC would allow;
+  relabel another namespace into one. A namespace it writes must keep Pod Security
+  ``enforce=restricted`` (version ``latest``), and a RoleBinding it writes may only bind
+  ``…team-deploy`` to that namespace's own ``deploy`` ServiceAccount or ``…team-admin`` to the
+  orchestrator itself (F-06: a compromised worker can't relabel a namespace ``privileged`` or
+  bind a role to itself). Admission applies even where RBAC would allow;
 * least-privilege RBAC for the orchestrator. Cluster-wide it may only manage namespaces,
   create RoleBindings, and ``bind`` exactly the two ClusterRoles above. Everything else it
   does in a team namespace comes from the ``team-admin`` binding it creates there (including
@@ -74,6 +79,8 @@ DB_SECRET_NAME = "team-db"  # noqa: S105  (the Secret's name, not a value)
 DB_CA_MOUNT = "/etc/team-db/ca.crt"
 TEAM_KIND_LABEL = "pathcreators.io/kind"
 NS_NAME_LABEL = "kubernetes.io/metadata.name"
+PSS_ENFORCE = "pod-security.kubernetes.io/enforce"
+PSS_ENFORCE_VERSION = "pod-security.kubernetes.io/enforce-version"
 
 # What the orchestrator owns inside a team namespace, for pruning objects a newer template no
 # longer renders. (Secret ``team-db`` belongs to the database part, not the template.)
@@ -208,8 +215,8 @@ def namespace_labels(
             "pathcreators.io/event": str(event_id),
             "pathcreators.io/team": str(team_id),
             "pathcreators.io/team-routes": "allowed",
-            "pod-security.kubernetes.io/enforce": "restricted",
-            "pod-security.kubernetes.io/enforce-version": "latest",
+            PSS_ENFORCE: "restricted",
+            PSS_ENFORCE_VERSION: "latest",
             **s.team_namespace_extra_labels,
         }
     )
@@ -465,6 +472,54 @@ def _labels_match(var: str, labels: dict[str, str]) -> str:
     return "(" + " && ".join(checks) + ")"
 
 
+NO_PROJECTED_SA_VOLUME = (
+    "!has(variables.podSpec.volumes) || variables.podSpec.volumes.all(v, "
+    "!has(v.projected) || !has(v.projected.sources) || "
+    "v.projected.sources.all(src, !has(src.serviceAccountToken)))"
+)
+"""CEL (F-09): no projected ``serviceAccountToken`` volume. With ``automountServiceAccountToken``
+off on every team ServiceAccount and refused on the pod, this was the remaining way for a team
+pod to hold an API token. (The platform mints ``deploy`` tokens from the worker with
+TokenRequest, never inside a pod, so E10.S2's log reader is unaffected.)"""
+
+
+def _restricted(var: str) -> str:
+    """CEL (F-06): ``var`` is a namespace with Pod Security ``enforce=restricted`` and no
+    pinned older version (``enforce-version`` absent or ``latest``)."""
+    labels = f"{var}.metadata.labels"
+    return (
+        f"(has({labels}) && '{PSS_ENFORCE}' in {labels} && "
+        f"{labels}['{PSS_ENFORCE}'] == 'restricted' && "
+        f"(!('{PSS_ENFORCE_VERSION}' in {labels}) || "
+        f"{labels}['{PSS_ENFORCE_VERSION}'] == 'latest'))"
+    )
+
+
+def _rolebinding_subjects(s: TeamNamespaceSettings) -> str:
+    """CEL (F-06): a RoleBinding the orchestrator writes binds ``…team-deploy`` only to the
+    namespace's own ``deploy`` ServiceAccount, and ``…team-admin`` only to the orchestrator."""
+    names = rbac_names(s)
+
+    def only(name: str, namespace: str) -> str:
+        return (
+            "object.subjects.all(sub, sub.kind == 'ServiceAccount' && "
+            f"sub.name == '{name}' && has(sub.namespace) && sub.namespace == {namespace})"
+        )
+
+    deploy = only("deploy", "request.namespace")
+    admin = only(
+        s.team_namespace_orchestrator_service_account,
+        f"'{s.team_namespace_orchestrator_namespace}'",
+    )
+    return (
+        "request.resource.resource != 'rolebindings' || request.operation == 'DELETE' || ("
+        "object.roleRef.kind == 'ClusterRole' && has(object.subjects) && "
+        "size(object.subjects) > 0 && ("
+        f"(object.roleRef.name == '{names.deploy}' && {deploy}) || "
+        f"(object.roleRef.name == '{names.admin}' && {admin})))"
+    )
+
+
 def _vap(name: str, spec: dict[str, Any]) -> list[Manifest]:
     return [
         {
@@ -558,6 +613,14 @@ def render_cluster_policies(s: TeamNamespaceSettings) -> list[Manifest]:
                         ),
                         "reason": "Forbidden",
                     },
+                    {
+                        "expression": NO_PROJECTED_SA_VOLUME,
+                        "message": (
+                            "Team apps get no Kubernetes API token: remove the projected "
+                            "serviceAccountToken volume."
+                        ),
+                        "reason": "Forbidden",
+                    },
                 ],
             },
         ),
@@ -630,7 +693,26 @@ def render_cluster_policies(s: TeamNamespaceSettings) -> list[Manifest]:
                         ),
                         "message": "The orchestrator may only change team namespaces.",
                         "reason": "Forbidden",
-                    }
+                    },
+                    {
+                        "expression": (
+                            "request.resource.resource != 'namespaces' || "
+                            "request.operation == 'DELETE' || " + _restricted("object")
+                        ),
+                        "message": (
+                            "A team namespace keeps Pod Security enforce=restricted "
+                            "(enforce-version latest)."
+                        ),
+                        "reason": "Forbidden",
+                    },
+                    {
+                        "expression": _rolebinding_subjects(s),
+                        "message": (
+                            "The orchestrator may only bind the deploy role to the namespace's "
+                            "own deploy ServiceAccount, and the team-admin role to itself."
+                        ),
+                        "reason": "Forbidden",
+                    },
                 ],
             },
         ),

@@ -71,6 +71,9 @@ class MemoryRepo:
     """invitation id -> (user id, created)."""
     secrets: dict[str, str] = field(default_factory=dict)
     variables: dict[str, str] = field(default_factory=dict)
+    environments: dict[str, list[str]] = field(default_factory=dict)
+    """environment -> the branches allowed to deploy to it."""
+    environment_secrets: dict[str, dict[str, str]] = field(default_factory=dict)
     runs: dict[tuple[int, int], list[WorkflowJob]] = field(default_factory=dict)
     """(run id, attempt) -> its jobs (``add_run``)."""
     job_logs: dict[int, str] = field(default_factory=dict)
@@ -90,6 +93,8 @@ class InMemoryGitHubClient:
         self.pending_transfers: dict[int, str] = {}
         """repository id -> the login it is being moved to."""
         self._ids = itertools.count(1)
+        self.environments_available = True
+        """False: the org is on GitHub Free, private repositories have no environments."""
         self.outage: Outage | None = None
         """Set to make every call fail as if GitHub were down or rate-limiting us."""
         for login in usernames:
@@ -168,7 +173,7 @@ class InMemoryGitHubClient:
         if existing is not None:
             if (existing.ref.template_full_name or "").lower() != template_full.lower():
                 raise RepoNameTakenError("a repository with that name exists")
-            return existing.ref
+            return replace(existing.ref, created=False)
         url = f"https://github.local/{self.org}/{name}"
         ref = RepoRef(
             owner=self.org,
@@ -179,6 +184,8 @@ class InMemoryGitHubClient:
             html_url=url,
             template_full_name=template_full,
             created=True,
+            created_at=datetime.now(UTC),
+            description=description or None,
         )
         self.repos[name.lower()] = MemoryRepo(ref)
         return ref
@@ -197,6 +204,39 @@ class InMemoryGitHubClient:
     async def set_actions_variable(self, repo: str, name: str, value: str) -> None:
         self._check_outage()
         self._repo(repo).variables[name.upper()] = value
+
+    async def delete_actions_secret(self, repo: str, name: str) -> None:
+        self._check_outage()
+        self._repo(repo).secrets.pop(name.upper(), None)
+
+    async def delete_actions_variable(self, repo: str, name: str) -> None:
+        self._check_outage()
+        self._repo(repo).variables.pop(name.upper(), None)
+
+    async def ensure_environment(self, repo: str, name: str, *, branch: str) -> None:
+        self._check_outage()
+        r = self._repo(repo)
+        if not self.environments_available and r.ref.private:
+            refused = GitHubError("GitHub answered 403 (no environments on this plan)")
+            refused.status = 403
+            raise refused
+        r.environments[name] = [branch]
+
+    async def set_environment_secret(
+        self, repo: str, environment: str, name: str, value: str
+    ) -> None:
+        self._check_outage()
+        r = self._repo(repo)
+        if environment not in r.environments:
+            raise GitHubError("GitHub answered 404")
+        r.environment_secrets.setdefault(environment, {})[name.upper()] = value
+
+    async def list_collaborators(self, repo: str) -> list[GitHubUser]:
+        self._check_outage()
+        return [
+            self._by_id.get(uid) or GitHubUser(login=f"ghost-{uid}", id=uid)
+            for uid in self._repo(repo).collaborators
+        ]
 
     async def invite_collaborator(
         self, repo: str, username: str, *, permission: str = "push"
@@ -366,6 +406,23 @@ class UnconfiguredGitHubClient:
         raise _not_set_up()
 
     async def set_actions_variable(self, repo: str, name: str, value: str) -> None:
+        raise _not_set_up()
+
+    async def delete_actions_secret(self, repo: str, name: str) -> None:
+        raise _not_set_up()
+
+    async def delete_actions_variable(self, repo: str, name: str) -> None:
+        raise _not_set_up()
+
+    async def ensure_environment(self, repo: str, name: str, *, branch: str) -> None:
+        raise _not_set_up()
+
+    async def set_environment_secret(
+        self, repo: str, environment: str, name: str, value: str
+    ) -> None:
+        raise _not_set_up()
+
+    async def list_collaborators(self, repo: str) -> list[GitHubUser]:
         raise _not_set_up()
 
     async def invite_collaborator(

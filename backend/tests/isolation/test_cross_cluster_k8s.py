@@ -506,19 +506,8 @@ async def test_the_database_server_isnt_reachable_from_outside_team_namespaces(
     assert code != 0, out
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "E14.S1 finding F-09 (low; fix in security batch 2): the team pods policy refuses "
-        "automountServiceAccountToken "
-        "but not a projected serviceAccountToken volume "
-        "(integrations/kubernetes/team_namespace.py:550), so a team pod can still hold an API "
-        "token. Harmless on local staging (the API is a private address), but on DigitalOcean "
-        "the public API endpoint is reachable until go-live G-9 adds its /32 to the egress "
-        "deny list. Fix: refuse projected serviceAccountToken sources in the pods policy."
-    ),
-)
 async def test_a_team_pod_cant_mount_an_api_token_by_projection(teams: Teams) -> None:
+    """F-09 (fixed): the pods policy refuses a projected serviceAccountToken volume."""
     pod = probe_pod(teams.a, "projected", with_db_secret=False)
     pod["spec"]["volumes"] = [
         {

@@ -25,6 +25,7 @@ from tests.fakes.github.hooks import WebhookSender
 from tests.fakes.github.shapes import Shapes, error_body
 from tests.fakes.github.state import (
     App,
+    FakeEnvironment,
     FakeError,
     FakeGitHubState,
     FakeJob,
@@ -574,6 +575,156 @@ def create_app(state: FakeGitHubState, store: GitStore, root_url: str) -> FastAP
         r.actions_secrets[name.upper()] = (body["encrypted_value"], now())
         return Response(status_code=204 if existed else 201)
 
+    @app.delete("/api/v3/repos/{owner}/{repo}/actions/secrets/{name}", status_code=204)
+    async def delete_actions_secret(owner: str, repo: str, name: str, request: Request) -> Response:
+        need_installation(principal(request), owner, "secrets", "write")
+        r = state.get_repo(owner, repo)
+        if r.actions_secrets.pop(name.upper(), None) is None:
+            raise FakeError(404, "Not Found")
+        return Response(status_code=204)
+
+    # --- deployment environments (F-03: PC_KUBECONFIG only for runs on main) ---------------
+
+    def _plan_allows_environments(r: Any) -> None:
+        if r.private and not state.limits.environments_on_private_repos:
+            raise FakeError(
+                403, "Upgrade to GitHub Pro or make this repository public to enable this feature."
+            )
+
+    def _environment(r: Any, name: str) -> FakeEnvironment:
+        _plan_allows_environments(r)
+        env: FakeEnvironment | None = r.environments.get(name.lower())
+        if env is None:
+            raise FakeError(404, "Not Found")
+        return env
+
+    def _environment_shape(r: Any, env: FakeEnvironment) -> dict[str, Any]:
+        policy = (
+            {
+                "protected_branches": env.protected_branches,
+                "custom_branch_policies": env.custom_branch_policies,
+            }
+            if env.protected_branches or env.custom_branch_policies
+            else None
+        )
+        return {
+            "id": env.id,
+            "node_id": f"EN_{env.id}",
+            "name": env.name,
+            "url": f"{root_url}/api/v3/repos/{r.full_name}/environments/{env.name}",
+            "html_url": f"{root_url}/{r.full_name}/deployments/activity_log?environments_filter="
+            f"{env.name}",
+            "created_at": iso(env.created_at),
+            "updated_at": iso(env.created_at),
+            "protection_rules": [],
+            "deployment_branch_policy": policy,
+        }
+
+    def _policy_shape(policy_id: int, pattern: str, kind: str) -> dict[str, Any]:
+        return {"id": policy_id, "node_id": f"DBP_{policy_id}", "name": pattern, "type": kind}
+
+    @app.put("/api/v3/repos/{owner}/{repo}/environments/{name}")
+    async def put_environment(owner: str, repo: str, name: str, request: Request) -> Any:
+        need_installation(principal(request), owner, "administration", "write")
+        r = state.get_repo(owner, repo)
+        _plan_allows_environments(r)
+        raw = await request.body()
+        body = await request.json() if raw else {}
+        env = r.environments.get(name.lower())
+        if env is None:
+            env = r.environments[name.lower()] = FakeEnvironment(state.next_id(), name)
+        if "deployment_branch_policy" in body:
+            policy = body["deployment_branch_policy"] or {}
+            protected = bool(policy.get("protected_branches"))
+            custom = bool(policy.get("custom_branch_policies"))
+            if policy and protected == custom:
+                raise FakeError(
+                    422,
+                    "Validation Failed",
+                    [
+                        {
+                            "resource": "Environment",
+                            "code": "invalid",
+                            "field": "deployment_branch_policy",
+                        }
+                    ],
+                )
+            env.protected_branches, env.custom_branch_policies = protected, custom
+            if not custom:
+                env.branch_policies.clear()
+        return _environment_shape(r, env)
+
+    @app.get("/api/v3/repos/{owner}/{repo}/environments/{name}")
+    async def get_environment(owner: str, repo: str, name: str, request: Request) -> Any:
+        need_installation(principal(request), owner, "metadata", "read")
+        r = state.get_repo(owner, repo)
+        return _environment_shape(r, _environment(r, name))
+
+    @app.get("/api/v3/repos/{owner}/{repo}/environments/{name}/deployment-branch-policies")
+    async def list_branch_policies(owner: str, repo: str, name: str, request: Request) -> Any:
+        need_installation(principal(request), owner, "metadata", "read")
+        env = _environment(state.get_repo(owner, repo), name)
+        items = [_policy_shape(i, n, k) for i, (n, k) in env.branch_policies.items()]
+        return {"total_count": len(items), "branch_policies": items}
+
+    @app.post("/api/v3/repos/{owner}/{repo}/environments/{name}/deployment-branch-policies")
+    async def create_branch_policy(owner: str, repo: str, name: str, request: Request) -> Any:
+        need_installation(principal(request), owner, "administration", "write")
+        env = _environment(state.get_repo(owner, repo), name)
+        if not env.custom_branch_policies:
+            raise FakeError(404, "Not Found")
+        body = await request.json()
+        pattern, kind = str(body.get("name", "")), str(body.get("type") or "branch")
+        if not pattern or kind not in ("branch", "tag"):
+            raise FakeError(422, "Validation Failed")
+        policy_id = state.next_id()
+        env.branch_policies[policy_id] = (pattern, kind)
+        return _policy_shape(policy_id, pattern, kind)
+
+    @app.delete(
+        "/api/v3/repos/{owner}/{repo}/environments/{name}/deployment-branch-policies/{policy_id}",
+        status_code=204,
+    )
+    async def delete_branch_policy(
+        owner: str, repo: str, name: str, policy_id: int, request: Request
+    ) -> Response:
+        need_installation(principal(request), owner, "administration", "write")
+        env = _environment(state.get_repo(owner, repo), name)
+        if env.branch_policies.pop(policy_id, None) is None:
+            raise FakeError(404, "Not Found")
+        return Response(status_code=204)
+
+    @app.get("/api/v3/repos/{owner}/{repo}/environments/{name}/secrets/public-key")
+    async def environment_public_key(owner: str, repo: str, name: str, request: Request) -> Any:
+        need_installation(principal(request), owner, "environments", "read")
+        env = _environment(state.get_repo(owner, repo), name)
+        return {"key_id": env.key_id, "key": base64.b64encode(bytes(env.key.public_key)).decode()}
+
+    @app.put("/api/v3/repos/{owner}/{repo}/environments/{name}/secrets/{secret}")
+    async def put_environment_secret(
+        owner: str, repo: str, name: str, secret: str, request: Request
+    ) -> Response:
+        need_installation(principal(request), owner, "environments", "write")
+        env = _environment(state.get_repo(owner, repo), name)
+        body = await request.json()
+        if body.get("key_id") != env.key_id:
+            raise FakeError(
+                422,
+                "Validation Failed",
+                [{"resource": "Secret", "code": "invalid", "field": "key_id"}],
+            )
+        try:
+            SealedBox(env.key).decrypt(base64.b64decode(body["encrypted_value"]))
+        except Exception as exc:
+            raise FakeError(
+                422,
+                "Validation Failed",
+                [{"resource": "Secret", "code": "invalid", "field": "encrypted_value"}],
+            ) from exc
+        existed = secret.upper() in env.secrets
+        env.secrets[secret.upper()] = (body["encrypted_value"], now())
+        return Response(status_code=204 if existed else 201)
+
     # --- Actions runs: a deploy's jobs and logs (why it failed, E10.S2, GIT-09) ---------------
 
     log_links: dict[str, tuple[str, float]] = {}  # download token -> (log, expires)
@@ -713,6 +864,17 @@ def create_app(state: FakeGitHubState, store: GitStore, root_url: str) -> FastAP
         body = await request.json()
         _, created, _ = r.actions_variables[key]
         r.actions_variables[key] = (str(body.get("value", "")), created, now())
+        return Response(status_code=204)
+
+    @app.delete("/api/v3/repos/{owner}/{repo}/actions/variables/{name}", status_code=204)
+    async def delete_actions_variable(
+        owner: str, repo: str, name: str, request: Request
+    ) -> Response:
+        need_installation(principal(request), owner, "actions_variables", "write")
+        r = state.get_repo(owner, repo)
+        key = _variable_name(name)
+        if r.actions_variables.pop(key, None) is None:
+            raise FakeError(404, "Not Found")
         return Response(status_code=204)
 
     @app.get("/api/v3/repos/{owner}/{repo}/actions/variables/{name}")
@@ -862,17 +1024,36 @@ def create_app(state: FakeGitHubState, store: GitStore, root_url: str) -> FastAP
         return Response(status_code=204)
 
     @app.get("/_fake/repos/{owner}/{repo}/actions")
-    async def fake_actions_env(owner: str, repo: str) -> Any:
+    async def fake_actions_env(
+        owner: str, repo: str, environment: str | None = None, ref: str = "refs/heads/main"
+    ) -> Any:
         """What a workflow run in this repo receives: the decrypted Actions secrets, and the
-        variables."""
+        variables. A job that names an ``environment`` also gets that environment's secrets,
+        if the run's ``ref`` may deploy to it; otherwise GitHub fails the job (409 here)."""
         r = state.get_repo(owner, repo)
         box = SealedBox(r.actions_key)
+        found = {
+            k: box.decrypt(base64.b64decode(v)).decode() for k, (v, _) in r.actions_secrets.items()
+        }
+        updated = {k: iso(t) for k, (_, t) in r.actions_secrets.items()}
+        if environment is not None:
+            env = r.environments.get(environment.lower())
+            if env is not None and not env.allows(ref):
+                return JSONResponse(
+                    {
+                        "message": f"{ref} is not allowed to deploy to {environment} due to "
+                        "environment protection rules."
+                    },
+                    status_code=409,
+                )
+            if env is not None:
+                env_box = SealedBox(env.key)
+                for k, (v, t) in env.secrets.items():
+                    found[k] = env_box.decrypt(base64.b64decode(v)).decode()
+                    updated[k] = iso(t)
         return {
-            "secrets": {
-                k: box.decrypt(base64.b64decode(v)).decode()
-                for k, (v, _) in r.actions_secrets.items()
-            },
-            "updated": {k: iso(t) for k, (_, t) in r.actions_secrets.items()},
+            "secrets": found,
+            "updated": updated,
             "variables": {k: v for k, (v, _, _) in r.actions_variables.items()},
         }
 

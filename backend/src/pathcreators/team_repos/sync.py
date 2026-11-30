@@ -18,6 +18,25 @@ while GitHub or Kubernetes is asked.
   audited with ``reason: account_changed``. A rename of the same id changes nothing.
 * ``poll``: the fallback for missed webhooks (GIT-05): one ``GET .../invitations`` per
   repository with open invitations, then a collaborator check for the ones that disappeared.
+* ``rotate_deploy_credential`` (F-03): after someone left, was removed or changed account (or
+  the team was withdrawn or rejected during its event), and once no removal is still in
+  flight, recreate the namespace's ``deploy`` ServiceAccount (a bound token dies with the
+  account it was minted for, so every copy of the old ``PC_KUBECONFIG`` stops working) and
+  write a fresh one. A removal GitHub refused doesn't hold it up (it is warned and audited, and
+  rotates again once it succeeds). The sync job runs it. It can't stop a workflow the person
+  committed before leaving from reading each fresh copy: that is the residual of F-03.
+* ``PC_KUBECONFIG`` is an **environment** secret of the repository's ``live`` environment,
+  which only runs on ``main`` may use (F-03): a workflow pushed to another branch never gets it.
+  The template's job takes its environment from the ``PC_DEPLOY_ENVIRONMENT`` variable, which
+  is ``live`` here. That is ``PATHCREATORS_GITHUB_ENVIRONMENTS=required``; the default ``off``
+  (ADR-004's GitHub Free org, where private repositories have no environments) keeps it
+  repository-wide, deletes the variable (the job then names no environment), warns once per
+  org and shows managers why (``deploy_secret_scope``).
+* Adopting an existing repository (F-07): a copy of the template that GitHub already has under
+  the name is used only if it is ours, i.e. its description carries the random nonce our own
+  earlier attempt for that name sent. Anyone else's copy is refused
+  with a message for the manager. On adoption, every direct collaborator and invitation that
+  isn't one of the team's verified members is removed.
 * ``renew_credentials``: re-issue ``PC_KUBECONFIG`` when less than
   ``team_repo_deploy_renew_before_hours`` remain, and rewrite the namespace's ``ghcr-pull``
   Secret before its hour is up, while the team is Ready or Active and until the event's end plus
@@ -32,12 +51,13 @@ Usernames are never logged (GitHub ids are).
 
 from __future__ import annotations
 
+import secrets
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 
 import structlog
 from sqlalchemy import select
@@ -59,6 +79,7 @@ from pathcreators.integrations.github import (
 from pathcreators.integrations.kubernetes import (
     KubernetesApi,
     KubernetesError,
+    ObjectRef,
     get_kubernetes_api,
 )
 from pathcreators.integrations.kubernetes.team_namespace import (
@@ -72,6 +93,9 @@ from pathcreators.orchestrator.state.models import TeamEnvironment
 from pathcreators.orchestrator.state.names import slug
 from pathcreators.settings import get_settings
 from pathcreators.team_repos.models import (
+    ENVIRONMENTS_UNAVAILABLE,
+    SCOPE_ENVIRONMENT,
+    SCOPE_REPOSITORY,
     CollaboratorStatus,
     TeamRepoCollaborator,
     TeamRepository,
@@ -97,6 +121,18 @@ log = structlog.get_logger(__name__)
 ACTOR = audit.Actor.system("team-repos")
 DEPLOY_SERVICE_ACCOUNT = "deploy"
 SECRET_KUBECONFIG = "PC_KUBECONFIG"  # noqa: S105  (the secret's name, not a value)
+DEPLOY_ENVIRONMENT = "live"
+"""The repository's deployment environment holding ``PC_KUBECONFIG`` (F-03). The template's
+workflow names it (checked by a test against the file)."""
+DEPLOY_BRANCH = "main"
+"""The only branch whose runs may use ``DEPLOY_ENVIRONMENT``: the workflow's trigger."""
+ENVIRONMENT_VARIABLE = "PC_DEPLOY_ENVIRONMENT"
+"""The Actions variable the template's job takes its ``environment`` from: ``live`` in
+``required`` mode, absent in ``off`` mode, so a job on a plan without private-repository
+environments names none (an unset variable reads as an empty string)."""
+_ORGS_WARNED: set[str] = set()
+"""Orgs already warned about a repository-wide deploy secret (once per org and process)."""
+EnvironmentsMode = Literal["required", "off"]
 VARIABLES = ("PC_IMAGE", "PC_IMAGE_PULL", "PC_TEAM", "PC_NAMESPACE", "PC_APP_HOST", "PC_API_URL")
 """The Actions variables the template's workflow reads (checked by a test against it)."""
 MAX_NAME_TRIES = 9
@@ -199,6 +235,7 @@ class RepositoryWorker:
         clock: Callable[[], datetime] = utcnow,
         pull: PullCredentials | None = None,
         namespace_settings: TeamNamespaceSettings | None = None,
+        environments: EnvironmentsMode = "off",
     ) -> None:
         self.github = github
         self._kubernetes = kubernetes
@@ -208,6 +245,8 @@ class RepositoryWorker:
         self.clock = clock
         self.pull = pull or pull_credentials(settings, github)
         self._namespace_settings = namespace_settings
+        self.environments = environments
+        """``PATHCREATORS_GITHUB_ENVIRONMENTS``: where ``PC_KUBECONFIG`` goes (F-03)."""
 
     @property
     def kubernetes(self) -> KubernetesApi:
@@ -253,7 +292,8 @@ class RepositoryWorker:
         async with database.session() as s:
             repo = await s.get(TeamRepository, repo_id, populate_existing=True)
             assert repo is not None  # noqa: S101 - just read
-            base, known_id, attempted = repo.name, repo.github_id, repo.last_attempted_name
+            base, known_id = repo.name, repo.github_id
+            attempted, attempted_nonce = repo.last_attempted_name, repo.last_attempt_nonce
         if known_id is not None:
             try:
                 ref = await self.github.get_repo(base)
@@ -276,12 +316,17 @@ class RepositoryWorker:
                 if not await self._rename(database, repo_id, candidate):
                     continue  # another team has that name here
                 name = candidate
-            await self._mark_attempt(database, repo_id, name)
+            # The nonce an earlier attempt for this very name sent (None: never asked).
+            earlier = attempted_nonce if attempted == name else None
+            nonce = await self._mark_attempt(database, repo_id, name)
             try:
                 ref = await self.github.create_repo_from_template(
                     name,
                     template=self.template,
-                    description=f"{spec.team_name} at {spec.event_name}, made with PathCreators",
+                    description=(
+                        f"{spec.team_name} at {spec.event_name}, made with PathCreators "
+                        f"(ref {nonce})"
+                    ),
                     private=True,
                 )
             except RepoNameTakenError:
@@ -302,6 +347,8 @@ class RepositoryWorker:
                     "FaithTech admin needs to make it private or delete it.",
                     retryable=False,
                 )
+            if not ref.created:
+                await self._adopt(database, spec, repo_id, ref, nonce=earlier)
             if await self._record_created(database, spec, repo_id, ref):
                 return ref
         raise ReconcileError(
@@ -321,12 +368,93 @@ class RepositoryWorker:
                 return False
         return True
 
-    async def _mark_attempt(self, database: Database, repo_id: uuid.UUID, name: str) -> None:
+    async def _mark_attempt(self, database: Database, repo_id: uuid.UUID, name: str) -> str:
+        """Record that we are about to ask GitHub for ``name``, with a random nonce that goes
+        into the new repository's description (F-07). A retry for the same name keeps the
+        nonce, so the repository a lost reply made carries it. Returns the nonce."""
         async with database.session() as s:
             repo = await s.get(TeamRepository, repo_id, populate_existing=True)
             assert repo is not None  # noqa: S101
+            if repo.last_attempted_name != name or repo.last_attempt_nonce is None:
+                repo.last_attempt_nonce = secrets.token_hex(8)
             repo.last_attempted_name = name
+            nonce = repo.last_attempt_nonce
             await s.commit()
+        return nonce
+
+    async def _adopt(
+        self,
+        database: Database,
+        spec: EnvironmentSpec,
+        repo_id: uuid.UUID,
+        ref: RepoRef,
+        *,
+        nonce: str | None,
+    ) -> None:
+        """GitHub already has a private copy of the template under the name (F-07). Use it
+        only if it is the one our own earlier attempt made (that attempt's reply was lost):
+        its description carries that attempt's random ``nonce``, which nobody else could know
+        before GitHub had the repository. Then remove every direct collaborator and invitation
+        that isn't one of the team's verified members. Otherwise refuse: someone else made it,
+        and their people would keep its access."""
+        ours = nonce is not None and f"(ref {nonce})" in (ref.description or "")
+        async with database.session() as s:
+            repo = await s.get(TeamRepository, repo_id)
+            assert repo is not None  # noqa: S101
+            team = await s.get(Team, spec.team_id)
+            approved = team is not None and team.status == TeamStatus.APPROVED.value
+            members = await member_accounts(s, spec.team_id) if approved else []
+            if not ours:
+                await audit.record(
+                    s,
+                    actor=ACTOR,
+                    action="team_repository.adoption_refused",
+                    target_type="team_repository",
+                    target_id=repo.id,
+                    event_id=repo.event_id,
+                    team_id=repo.team_id,
+                    details={"repository": ref.full_name, "github_id": ref.id},
+                )
+                await s.commit()
+        if not ours:
+            log.warning("team_repos.adoption_refused", github_id=ref.id)
+            raise ReconcileError(
+                f"GitHub already has a repository {ref.full_name} made from the starter "
+                "template, but PathCreators didn't create it for this team, so it won't use "
+                "it: whoever is on it would keep their access to the team's code and deploy "
+                "settings. A FaithTech admin needs to delete or rename it on GitHub, or the "
+                "leader can choose another name.",
+                retryable=False,
+            )
+        wanted = {m.github_user_id for m in members if m.invitable and m.github_user_id}
+        removed: list[int] = []
+        try:
+            for person in await self.github.list_collaborators(ref.name):
+                if person.id not in wanted:
+                    await self.github.remove_collaborator(ref.name, person.login)
+                    removed.append(person.id)
+            for inv in await self.github.list_invitations(ref.name):
+                if inv.invitee_id not in wanted:
+                    await self.github.cancel_invitation(ref.name, inv.id)
+                    if inv.invitee_id is not None:
+                        removed.append(inv.invitee_id)
+        except GitHubError as exc:
+            raise github_failure("remove people who aren't on the team", exc) from None
+        async with database.session() as s:
+            repo = await s.get(TeamRepository, repo_id)
+            assert repo is not None  # noqa: S101
+            await audit.record(
+                s,
+                actor=ACTOR,
+                action="team_repository.adopted",
+                target_type="team_repository",
+                target_id=repo.id,
+                event_id=repo.event_id,
+                team_id=repo.team_id,
+                details={"repository": ref.full_name, "github_id": ref.id, "removed": removed},
+            )
+            await s.commit()
+        log.info("team_repos.adopted", github_id=ref.id, removed=len(removed))
 
     async def _note_orphan(self, database: Database, repo_id: uuid.UUID, name: str) -> None:
         """An earlier attempt asked GitHub for ``name`` and the leader has since renamed: if
@@ -429,12 +557,8 @@ class RepositoryWorker:
         until = min(now + timedelta(hours=self.settings.team_repo_deploy_token_hours), limit)
         return max(int((until - now).total_seconds()), 3600)
 
-    def _default_service_account(self, spec: EnvironmentSpec) -> dict[str, Any]:
-        """The namespace's ``default`` ServiceAccount as the namespace template renders it,
-        plus ``imagePullSecrets: [ghcr-pull]``, so any pod there can pull the team's image. The
-        namespace reconciler applies the same object without that field; the renewal job puts
-        it back within ``team_repo_credential_check_interval_seconds`` (the template's own
-        Deployment names the Secret itself, so it never depends on this)."""
+    def _template_account(self, spec: EnvironmentSpec, name: str) -> dict[str, Any]:
+        """The namespace's ServiceAccount ``name`` as the namespace template renders it."""
         settings = self._namespace_settings or get_settings(TeamNamespaceSettings)
         objects = render_team_namespace(
             settings,
@@ -443,11 +567,17 @@ class RepositoryWorker:
             event_id=spec.event_id,
             database_name=spec.database_name,
         )
-        account = next(
-            o
-            for o in objects
-            if o["kind"] == "ServiceAccount" and o["metadata"]["name"] == "default"
+        return next(
+            o for o in objects if o["kind"] == "ServiceAccount" and o["metadata"]["name"] == name
         )
+
+    def _default_service_account(self, spec: EnvironmentSpec) -> dict[str, Any]:
+        """The namespace's ``default`` ServiceAccount as the namespace template renders it,
+        plus ``imagePullSecrets: [ghcr-pull]``, so any pod there can pull the team's image. The
+        namespace reconciler applies the same object without that field; the renewal job puts
+        it back within ``team_repo_credential_check_interval_seconds`` (the template's own
+        Deployment names the Secret itself, so it never depends on this)."""
+        account = self._template_account(spec, "default")
         return {**account, "imagePullSecrets": [{"name": PULL_SECRET_NAME}]}
 
     async def _wire(
@@ -460,9 +590,12 @@ class RepositoryWorker:
         variables: bool,
         deploy: bool = True,
         pull: bool = True,
+        action: str | None = None,
     ) -> None:
-        """Write ``PC_KUBECONFIG`` (the namespace's deploy identity, ADR-005), the Actions
-        variables, and the namespace's ``ghcr-pull`` Secret. Only what is asked for."""
+        """Write ``PC_KUBECONFIG`` (the namespace's deploy identity, ADR-005) as a secret of
+        the main-only ``live`` environment (F-03, removing any repository-wide copy), the
+        Actions variables, and the namespace's ``ghcr-pull`` Secret. Only what is asked for.
+        ``action``: the audit action (default: wired, or renewed without variables)."""
         async with database.session() as s:
             event = await s.get(Event, spec.event_id)
             assert event is not None  # noqa: S101 - foreign key
@@ -473,6 +606,7 @@ class RepositoryWorker:
         now = self.clock()
         deploy_expires: datetime | None = None
         pull_expires: datetime | None = None
+        scope: str | None = None
         written: list[str] = []
         names: dict[str, str] = {}
         try:
@@ -488,7 +622,7 @@ class RepositoryWorker:
                     namespace=spec.namespace,
                     token=token,
                 )
-                await self.github.set_actions_secret(repo_name, SECRET_KUBECONFIG, kubeconfig)
+                scope = await self._store_kubeconfig(repo_name, kubeconfig)
                 del kubeconfig, token
                 deploy_expires = now + timedelta(seconds=seconds)
                 written.append(SECRET_KUBECONFIG)
@@ -520,12 +654,15 @@ class RepositoryWorker:
                 repo.wired_at = now
             if deploy_expires is not None:
                 repo.deploy_token_expires_at = deploy_expires
+            if scope is not None:
+                repo.deploy_secret_scope = scope
             if pull_expires is not None:
                 repo.pull_secret_expires_at = pull_expires
             await audit.record(
                 s,
                 actor=ACTOR,
-                action="team_repository.wired" if variables else "team_repository.renewed",
+                action=action
+                or ("team_repository.wired" if variables else "team_repository.renewed"),
                 target_type="team_repository",
                 target_id=repo.id,
                 event_id=repo.event_id,
@@ -534,11 +671,63 @@ class RepositoryWorker:
                     "written": written,
                     "variables": sorted(names),
                     "namespace": spec.namespace,
+                    "deploy_secret_scope": scope,
                     "deploy_expires_at": deploy_expires,
                     "pull_expires_at": pull_expires,
                 },
             )
             await s.commit()
+
+    async def _store_kubeconfig(self, repo_name: str, kubeconfig: str) -> str:
+        """Write ``PC_KUBECONFIG`` where ``PATHCREATORS_GITHUB_ENVIRONMENTS`` says (F-03). The
+        mode is a setting, never guessed from GitHub's answers. Returns where it went
+        (``deploy_secret_scope``).
+
+        * ``required``: a secret of the main-only ``live`` environment, deleting any
+          repository-wide copy. If GitHub refuses (no environments on the org's plan, or the
+          App lacks Environments), the part fails with a setup error a manager sees; nothing
+          falls back.
+        * ``off`` (ADR-004's GitHub Free org): a repository-wide secret, replaced whenever
+          someone leaves. Warned once per org; managers see it on the repository section. The
+          ``PC_DEPLOY_ENVIRONMENT`` variable is deleted, so the template's job names no
+          environment at all and GitHub has nothing to refuse on that plan.
+
+        The variable is written after the environment's secret and before the repository-wide
+        copy is deleted, so a run between two steps still finds ``PC_KUBECONFIG``."""
+        if self.environments == "off":
+            if self.org.lower() not in _ORGS_WARNED:
+                _ORGS_WARNED.add(self.org.lower())
+                log.warning(
+                    "team_repos.deploy_secret_repository_wide",
+                    org=self.org,
+                    detail=ENVIRONMENTS_UNAVAILABLE,
+                )
+            await self.github.set_actions_secret(repo_name, SECRET_KUBECONFIG, kubeconfig)
+            await self.github.delete_actions_variable(repo_name, ENVIRONMENT_VARIABLE)
+            return SCOPE_REPOSITORY
+        try:
+            await self.github.ensure_environment(
+                repo_name, DEPLOY_ENVIRONMENT, branch=DEPLOY_BRANCH
+            )
+            await self.github.set_environment_secret(
+                repo_name, DEPLOY_ENVIRONMENT, SECRET_KUBECONFIG, kubeconfig
+            )
+        except (GitHubUnavailableError, PermissionMissingError):
+            raise  # retried, or reported as the App's missing permission
+        except GitHubError as exc:
+            raise ReconcileError(
+                f"GitHub refused the repository's main-only deploy environment ({exc.status}). "
+                "PathCreators is set to require one (PATHCREATORS_GITHUB_ENVIRONMENTS=required): "
+                "the GitHub org needs GitHub Team or Enterprise for environments on private "
+                "repositories, and the App needs the Environments (write) permission. A "
+                "FaithTech admin needs to fix that, or set the mode to off (see the go-live "
+                "notes).",
+                retryable=False,
+            ) from None
+        await self.github.set_actions_variable(repo_name, ENVIRONMENT_VARIABLE, DEPLOY_ENVIRONMENT)
+        # A repository-wide copy (written before F-03, or in ``off`` mode) reaches every branch.
+        await self.github.delete_actions_secret(repo_name, SECRET_KUBECONFIG)
+        return SCOPE_ENVIRONMENT
 
     async def renew_credentials(self, database: Database, team_id: uuid.UUID) -> bool:
         """Renew whatever is close to expiring (see the module docstring). True if it did."""
@@ -572,6 +761,125 @@ class RepositoryWorker:
         await self._wire(database, spec, repo_id, name, variables=False, deploy=deploy, pull=pull)
         log.info("team_repos.credentials_renewed", team_id=str(team_id), deploy=deploy, pull=pull)
         return True
+
+    async def rotate_deploy_credential(self, database: Database, team_id: uuid.UUID) -> bool:
+        """F-03: someone left, was removed or changed account, or the team was withdrawn or
+        rejected after its event started (its namespace stays for the close policy). Once no
+        removal is still in flight (``removing``: they could read the new secret), recreate the
+        namespace's ``deploy`` ServiceAccount, which invalidates every token minted for it (old
+        ``PC_KUBECONFIG`` copies, wherever they went), and write a fresh ``PC_KUBECONFIG``. True
+        if it rotated. E10.S2's log reader mints its own tokens for the new account (a cached
+        one gets a 401 once and is replaced).
+
+        A removal GitHub refused (``removal_failed``, retried with backoff) doesn't hold the
+        rotation up: everyone else's copies die now, the warning and audit say who still has
+        access, and that removal, once it succeeds, asks for another rotation.
+
+        A team withdrawn or rejected before its event loses its namespace, and the deploy
+        identity with it, to the environment's removal: nothing to rotate (likewise after the
+        close, which is the close policy's)."""
+        started = self.clock()
+        async with database.session() as s:
+            repo = await repository_of(s, team_id)
+            if repo is None or repo.deploy_rotation_requested_at is None:
+                return False
+            env = (
+                await s.scalars(select(TeamEnvironment).where(TeamEnvironment.team_id == team_id))
+            ).one_or_none()
+            if repo.github_id is None or repo.wired_at is None or env is None:
+                # Nothing was handed out (or it died with the namespace): the next wiring
+                # mints a fresh credential anyway.
+                repo.deploy_rotation_requested_at = None
+                await s.commit()
+                return False
+            team = await s.get(Team, team_id)
+            event = await s.get(Event, env.event_id)
+            assert team is not None  # noqa: S101
+            assert event is not None  # noqa: S101
+            if team.status != TeamStatus.APPROVED.value and env.state != EnvState.ACTIVE.value:
+                # Withdrawn or rejected before the event (the namespace goes with the
+                # environment), or after the close (the close policy's job).
+                repo.deploy_rotation_requested_at = None
+                await s.commit()
+                return False
+            rows = await collaborators_of(s, repo.id)
+            if any(r.status == CollaboratorStatus.REMOVING.value for r in rows):
+                return False  # the next sync, once their access is gone
+            still_in = sorted(
+                r.github_user_id
+                for r in rows
+                if r.status == CollaboratorStatus.REMOVAL_FAILED.value
+            )
+            spec = EnvironmentSpec(
+                environment_id=env.id,
+                team_id=team_id,
+                event_id=env.event_id,
+                team_name=team.name,
+                event_name=event.name,
+                namespace=env.namespace,
+                database_name=env.database_name,
+            )
+            repo_id, name = repo.id, repo.name
+        await self._recreate_deploy_account(spec)
+        await self._wire(
+            database,
+            spec,
+            repo_id,
+            name,
+            variables=False,
+            deploy=True,
+            pull=False,
+            action="team_repository.deploy_credential_rotated",
+        )
+        async with database.session() as s:
+            repo = await s.get(TeamRepository, repo_id, populate_existing=True)
+            requested = repo.deploy_rotation_requested_at if repo else None
+            if repo is not None and requested is not None and requested <= started:
+                repo.deploy_rotation_requested_at = None  # a later request waits for the next run
+            if repo is not None and still_in:
+                await audit.record(
+                    s,
+                    actor=ACTOR,
+                    action="team_repository.rotated_with_access_left",
+                    target_type="team_repository",
+                    target_id=repo.id,
+                    event_id=repo.event_id,
+                    team_id=repo.team_id,
+                    details={"removal_failed_github_ids": still_in},
+                )
+            await s.commit()
+        if still_in:
+            # They can still reach the repository, so possibly the new secret: an admin needs
+            # to remove them by hand if GitHub keeps refusing (the team page shows them).
+            log.warning(
+                "team_repos.deploy_credential_rotated_with_access_left",
+                team_id=str(team_id),
+                github_user_ids=still_in,
+            )
+        log.info("team_repos.deploy_credential_rotated", team_id=str(team_id))
+        return True
+
+    async def _recreate_deploy_account(self, spec: EnvironmentSpec) -> None:
+        """Delete and re-create ServiceAccount ``deploy`` (same name, new UID). Its RoleBinding
+        names it, so the new account has the same rights; tokens of the old one are refused."""
+        ref = ObjectRef("v1", "ServiceAccount", DEPLOY_SERVICE_ACCOUNT, spec.namespace)
+        try:
+            before = await self.kubernetes.get(ref)
+            await self.kubernetes.delete(ref)
+            after = await self.kubernetes.apply(
+                self._template_account(spec, DEPLOY_SERVICE_ACCOUNT)
+            )
+        except KubernetesError as exc:
+            raise ReconcileError(
+                f"The cluster refused to replace the team's deploy identity in {spec.namespace} "
+                f"({exc.status} {exc.reason}).",
+                retryable=exc.retryable,
+            ) from None
+        old_uid = (before or {}).get("metadata", {}).get("uid")
+        if old_uid is not None and after.get("metadata", {}).get("uid") == old_uid:
+            raise ReconcileError(
+                f"The team's deploy identity in {spec.namespace} wasn't replaced yet. Trying again."
+            )
 
     def renewal_due(
         self, repo: TeamRepository, event_end: datetime, now: datetime
@@ -656,6 +964,11 @@ class RepositoryWorker:
                 elif row.status == CollaboratorStatus.ACCEPTED.value:
                     report.accepted += 1
         return report
+
+    async def sync_and_rotate(self, database: Database, team_id: uuid.UUID) -> None:
+        """The sync job's work for one team: access first, then the deploy credential (F-03)."""
+        await self.sync_members(database, team_id)
+        await self.rotate_deploy_credential(database, team_id)
 
     @staticmethod
     def _should_invite(row: TeamRepoCollaborator | None, *, retry_failed: bool) -> bool:
@@ -787,6 +1100,11 @@ class RepositoryWorker:
             repo = await s.get(TeamRepository, repo_id)
             if current is not None:
                 await s.delete(current)
+            if repo is not None and repo.wired_at is not None:
+                # They could have read PC_KUBECONFIG: replace it (F-03). For a team withdrawn
+                # or rejected before its event, the rotation finds the namespace going away
+                # with the environment and only clears the request.
+                repo.deploy_rotation_requested_at = self.clock()
             if repo is not None:
                 await audit.record(
                     s,
@@ -941,6 +1259,7 @@ class RepositoryWorker:
                 repo.wired_at = None
                 repo.deploy_token_expires_at = None
                 repo.pull_secret_expires_at = None
+                repo.deploy_rotation_requested_at = None
                 await s.commit()
 
 
@@ -1000,6 +1319,11 @@ async def teams_to_sync(database: Database) -> list[uuid.UUID]:
             live = state in LIVE_STATES
             collaborators = await collaborators_of(s, repo.id)
             if repo.sync_requested_at is not None and (live or collaborators):
+                due.append(repo.team_id)
+                continue
+            if repo.deploy_rotation_requested_at is not None and repo.wired_at is not None:
+                # F-03: the deploy credential is to be replaced (a failed removal doesn't hold
+                # it up; see ``rotate_deploy_credential``).
                 due.append(repo.team_id)
                 continue
             if team_status == TeamStatus.APPROVED.value:
@@ -1083,7 +1407,10 @@ async def for_each_team(
 
 
 __all__ = [
+    "DEPLOY_BRANCH",
+    "DEPLOY_ENVIRONMENT",
     "DEPLOY_SERVICE_ACCOUNT",
+    "ENVIRONMENT_VARIABLE",
     "SECRET_KUBECONFIG",
     "VARIABLES",
     "RepositoryWorker",

@@ -78,3 +78,5 @@ Rules the platform enforces (a deploy that breaks them fails):
 - Remove `id-token: write` from the workflow: it is how the deploy tells PathCreators which
   repository it is, without any stored password.
 - Print `PC_KUBECONFIG` or `DATABASE_URL` in logs.
+- Remove or change the job's `environment:` line in the workflow: without the `live`
+  environment the deploy gets no `PC_KUBECONFIG` (only runs on `main` in it receive it).
