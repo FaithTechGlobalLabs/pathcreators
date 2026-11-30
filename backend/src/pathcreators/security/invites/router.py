@@ -220,6 +220,8 @@ async def create_invites(
             days=body.days,
             count=body.count,
             created_by=principal.user_id,
+            # Event managers never learn which addresses have accounts (no enumeration).
+            reveal_existing_accounts=_is_admin(principal),
         )
     except InviteError as error:
         await db.rollback()

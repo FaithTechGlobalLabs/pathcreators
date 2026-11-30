@@ -1040,3 +1040,30 @@ async def test_a_password_checked_just_before_a_reclaim_no_longer_signs_in(
         assert (await squatter.client.get("/api/auth/me")).status_code == 401
     finally:
         await auth.app.state.test_squatter_cm.__aexit__(None, None, None)
+
+
+async def test_event_managers_cant_tell_which_addresses_have_accounts(auth: AuthHarness) -> None:
+    """A locked link for an address with an account gets the same answer as for one without;
+    using it is still refused. Admins keep the helpful 409."""
+    event = await _event(auth)
+    async with auth.from_ip("192.0.2.160") as existing:
+        await existing.sign_in(MAYA)
+    async with auth.from_ip("192.0.2.161") as admin:
+        await admin.sign_in(ADMIN)
+        await _grant(auth, ADMIN, Role.ADMIN)
+        told = await admin.post("/api/invites", {"event_id": str(event), "email": MAYA})
+        assert told.status_code == 409
+        assert told.json()["detail"]["code"] == "account_exists"
+
+    await auth.sign_in("sam@example.org")
+    await _grant(auth, "sam@example.org", Role.EVENT_MANAGER, event)
+    taken = await auth.post("/api/invites", {"event_id": str(event), "email": MAYA})
+    free = await auth.post("/api/invites", {"event_id": str(event), "email": "nobody@example.org"})
+    assert taken.status_code == free.status_code == 201
+    assert set(taken.json()["links"][0]) == set(free.json()["links"][0])
+    assert taken.json()["links"][0]["status"] == free.json()["links"][0]["status"] == "open"
+
+    async with auth.from_ip("192.0.2.162") as holder:
+        refused = await _accept(holder, _token(taken.json()["links"][0]["url"]), email=None)
+        assert refused.status_code == 409
+        assert "Sign in instead" in refused.json()["detail"]["message"]

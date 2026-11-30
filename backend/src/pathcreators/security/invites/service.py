@@ -199,13 +199,19 @@ async def make_setup_links(
     days: int = SETUP_DEFAULT_DAYS,
     count: int = 1,
     created_by: uuid.UUID | None,
+    reveal_existing_accounts: bool = True,
     now: datetime | None = None,
 ) -> list[MadeLink]:
-    """Make ``count`` setup links. Raises ``InviteError`` subclasses."""
+    """Make ``count`` setup links. Raises ``InviteError`` subclasses.
+
+    ``reveal_existing_accounts``: refuse (409) a link locked to an address that already has an
+    account. Only for admins and the admin command; for an event manager the link is made
+    anyway, so the answer never says which addresses have accounts, and using it is refused
+    ("sign in instead") by ``check_accept``."""
     chosen, address = check_setup_request(role, email=email, days=days, count=count)
     if event_id is not None and await db.get(Event, event_id) is None:
         raise NoSuchEventError("We can't find that event.", field="event_id")
-    if address and await identity_for_email(db, address) is not None:
+    if reveal_existing_accounts and address and await identity_for_email(db, address) is not None:
         raise InviteAccountExistsError(
             "That address already has an account. Make a password reset link for them "
             "instead, or ask them to sign in.",
