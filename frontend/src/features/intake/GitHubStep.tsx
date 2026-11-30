@@ -204,7 +204,7 @@ function SavedAccount({
             onClick={() => {
               onConfirm(candidate)
             }}
-            disabled={pending}
+            busy={pending}
           >
             {pending ? 'Checking…' : 'Yes, that’s me'}
           </Button>
@@ -231,13 +231,7 @@ function SavedAccount({
       <AlertDescription>
         <p>It’s saved, so you can carry on. Check it again when you have a moment.</p>
         <div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onCheckAgain}
-            disabled={pending}
-          >
+          <Button type="button" variant="outline" size="sm" onClick={onCheckAgain} busy={pending}>
             {pending ? 'Checking…' : 'Check again'}
           </Button>
         </div>

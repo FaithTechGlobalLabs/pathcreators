@@ -64,6 +64,46 @@ describe('<Button>', () => {
     expect(onClick).not.toHaveBeenCalled()
   })
 
+  it('while busy, ignores presses and keeps focus (a disabled button would drop it)', async () => {
+    const user = userEvent.setup()
+    const onClick = vi.fn()
+    const onSubmit = vi.fn((e: { preventDefault: () => void }) => {
+      e.preventDefault()
+    })
+    const view = (busy: boolean) => (
+      <form onSubmit={onSubmit}>
+        <input aria-label="Name" />
+        <Button type="submit" busy={busy} onClick={onClick}>
+          {busy ? 'Saving…' : 'Save'}
+        </Button>
+      </form>
+    )
+    const { rerender } = render(view(false))
+    const button = screen.getByRole('button', { name: 'Save' })
+    button.focus()
+    rerender(view(true))
+    expect(button).toHaveFocus()
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).toBeEnabled()
+    await user.keyboard('{Enter}')
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Maya{Enter}')
+    expect(onClick).not.toHaveBeenCalled()
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    rerender(view(false))
+    await user.keyboard('{Enter}')
+    expect(onSubmit).toHaveBeenCalledOnce()
+    expect(onClick).toHaveBeenCalledOnce()
+  })
+
+  it('keeps black text readable on the red button when hovered in the dark theme', () => {
+    render(<Button variant="destructive">Remove</Button>)
+    expect(screen.getByRole('button')).toHaveClass(
+      'dark:hover:bg-destructive',
+      'dark:hover:brightness-110',
+    )
+  })
+
   it('has no axe violations, including an icon-only button with a label', async () => {
     const { container } = render(
       <div>

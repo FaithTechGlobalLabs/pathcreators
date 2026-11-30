@@ -108,7 +108,8 @@ describe('intake wizard', () => {
     expect(callTo(mock, '/api/intake/teams/team-1/me', 2).body).toEqual({
       roles: ['design', 'content'],
     })
-    await user.click(screen.getByRole('radio', { name: /Mac with macOS 13/ }))
+    // The list of laptops loads after the step's heading.
+    await user.click(await screen.findByRole('radio', { name: /Mac with macOS 13/ }))
     expect(screen.getByTestId('docker-note')).toHaveTextContent('install Docker')
     expect((await axePage(container)).violations).toEqual([]) // with the Docker note showing
     expect(screen.getByRole('link', { name: 'Get Docker' })).toHaveAttribute(

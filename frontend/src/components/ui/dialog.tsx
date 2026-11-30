@@ -64,11 +64,15 @@ export function DialogHeader({ className, ...props }: ComponentProps<'div'>) {
   )
 }
 
+/**
+ * The dialog's buttons: Cancel first, then the action. Stacked in that same order on phones, so
+ * what you see matches the order Tab takes (WCAG 2.4.3, 1.3.2).
+ */
 export function DialogFooter({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="dialog-footer"
-      className={cn('flex flex-col-reverse gap-2 sm:flex-row sm:justify-end', className)}
+      className={cn('flex flex-col gap-2 sm:flex-row sm:justify-end', className)}
       {...props}
     />
   )

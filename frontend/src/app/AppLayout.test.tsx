@@ -1,5 +1,5 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -9,6 +9,31 @@ import { THEME_STORAGE_KEY } from '../theme/theme'
 import { AppLayout, MAIN_CONTENT_ID, PATHFINDER_URL } from './AppLayout'
 import { UNTIL_SIGN_OUT_PREFIX } from './auth/session'
 import { callTo, CSRF, signedIn, signedOut, stubApi } from './auth/testing'
+
+/** Like a team page: a loading heading while its (slow, 2 s) request runs, then the team. */
+function LoadsThenNamesItself() {
+  const team = useQuery({
+    queryKey: ['slow-team'],
+    queryFn: () =>
+      new Promise<string>((resolve) => {
+        setTimeout(() => {
+          resolve('Lamplight')
+        }, 2000)
+      }),
+  })
+  return <h1>{team.data ?? 'Your team page'}</h1>
+}
+
+/** Every non-empty text the route announcer says, in order. */
+function recordAnnouncements(): string[] {
+  const said: string[] = []
+  const announcer = screen.getByTestId('route-announcer')
+  new MutationObserver(() => {
+    const text = announcer.textContent
+    if (text) said.push(text)
+  }).observe(announcer, { childList: true, characterData: true, subtree: true })
+  return said
+}
 
 function renderShell(path = '/', client?: QueryClient) {
   const router = createMemoryRouter(
@@ -26,8 +51,10 @@ function renderShell(path = '/', client?: QueryClient) {
         children: [
           { index: true, element: <h1>Home page</h1> },
           { path: 'events', element: <h1>Events page</h1> },
+          { path: 'events/archive', element: <h1>Events page</h1> },
           { path: 'account', element: <h1>Account page</h1> },
           { path: 'sign-in', element: <h1>Sign-in page</h1> },
+          { path: 'teams/lamplight', element: <LoadsThenNamesItself /> },
         ],
       },
     ],
@@ -82,10 +109,19 @@ describe('<AppLayout> (the shell)', () => {
   it('toggles between dark and light and remembers the choice', async () => {
     renderShell()
     expect(document.documentElement).toHaveClass('dark')
-    await userEvent.click(screen.getByRole('button', { name: 'Switch to light theme' }))
+    // One switch for phones (beside the menu button) and one for wider screens (after the
+    // navigation); CSS shows one of them. They share the theme.
+    const [phoneSwitch, wideSwitch] = screen.getAllByRole('button', {
+      name: 'Switch to light theme',
+    })
+    expect(wideSwitch).toBeDefined()
+    await userEvent.click(phoneSwitch as HTMLElement)
     expect(document.documentElement).toHaveClass('light')
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('light')
-    await userEvent.click(screen.getByRole('button', { name: 'Switch to dark theme' }))
+    expect(screen.getAllByRole('button', { name: 'Switch to dark theme' })).toHaveLength(2)
+    await userEvent.click(
+      screen.getAllByRole('button', { name: 'Switch to dark theme' })[1] as HTMLElement,
+    )
     expect(document.documentElement).toHaveClass('dark')
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
   })
@@ -183,6 +219,98 @@ describe('<AppLayout> (the shell)', () => {
     expect(await axePage(container)).toHaveNoViolations()
     await act(() => router.navigate('/'))
     expect(screen.queryByText(/You switched accounts/)).not.toBeInTheDocument()
+  })
+
+  it('puts the phone menu right after its button, so Tab goes into it', () => {
+    renderShell()
+    const menu = screen.getByRole('button', { name: 'Menu' })
+    const region = document.getElementById('site-menu')
+    expect(region).not.toBeNull()
+    expect(menu.compareDocumentPosition(region as HTMLElement)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+  })
+
+  it('names the tab after the page, and keeps it current as the page loads', async () => {
+    const { router } = renderShell('/events')
+    await waitFor(() => {
+      expect(document.title).toBe('Events page · PathCreators')
+    })
+    await act(() => router.navigate('/'))
+    await waitFor(() => {
+      expect(document.title).toBe('Home page · PathCreators')
+    })
+  })
+
+  it('after the person moves to another page, focuses it, says its name once, then empties', async () => {
+    const user = userEvent.setup()
+    const { router } = renderShell('/')
+    const announcer = screen.getByTestId('route-announcer')
+    expect(announcer).toHaveAttribute('aria-live', 'polite')
+    // Outside main, so reading the page doesn't repeat the name.
+    expect(screen.getByRole('main')).not.toContainElement(announcer)
+    // Arriving is not announced: the browser already does that for a page load.
+    expect(announcer).toBeEmptyDOMElement()
+    const said = recordAnnouncements()
+    const events = screen.getByRole('link', { name: 'Events' })
+    await user.click(events)
+    await waitFor(() => {
+      expect(said).toEqual(['Events page'])
+    })
+    expect(screen.getByRole('main')).toHaveFocus()
+    await waitFor(
+      () => {
+        expect(announcer).toBeEmptyDOMElement()
+      },
+      { timeout: 3000 },
+    )
+    // Only the query changing (an intake step) is left to the page.
+    events.focus()
+    await act(() => router.navigate('/events?step=2'))
+    expect(events).toHaveFocus()
+  })
+
+  it('says the name again for a page with the same heading', async () => {
+    const user = userEvent.setup()
+    const { router } = renderShell('/')
+    const said = recordAnnouncements()
+    await user.click(screen.getByRole('link', { name: 'Events' }))
+    await waitFor(() => {
+      expect(said).toEqual(['Events page'])
+    })
+    await act(() => router.navigate('/events/archive'))
+    await waitFor(() => {
+      expect(said).toEqual(['Events page', 'Events page'])
+    })
+  })
+
+  it('waits for a slow page to load, and says its name, not its loading heading', async () => {
+    const user = userEvent.setup()
+    const { router } = renderShell('/')
+    const said = recordAnnouncements()
+    await user.keyboard('{Shift}')
+    await act(() => router.navigate('/teams/lamplight'))
+    await waitFor(
+      () => {
+        expect(said).toEqual(['Lamplight'])
+      },
+      { timeout: 6000 },
+    )
+    expect(document.title).toBe('Lamplight · PathCreators')
+  }, 10_000)
+
+  it('treats a redirect before the person has done anything as part of arriving', async () => {
+    const { router } = renderShell('/')
+    const said = recordAnnouncements()
+    // A signed-out link to a protected page sends you to sign-in as the app opens.
+    await act(() => router.navigate('/sign-in', { replace: true }))
+    await waitFor(() => {
+      expect(document.title).toBe('Sign-in page · PathCreators')
+    })
+    await new Promise((done) => setTimeout(done, 700))
+    expect(said).toEqual([])
+    expect(screen.getByRole('main')).not.toHaveFocus()
+    expect(document.body).toHaveFocus()
   })
 
   it('has no axe violations when signed in', async () => {

@@ -332,8 +332,8 @@ describe('the console overview: teams at a glance', () => {
     expect(
       within(pending).getByRole('link', { name: /1 missing, 1 not confirmed/ }),
     ).toHaveAttribute('href', '#panel-intake-summary')
-    // Design usage arrives with the design gateway (E10).
-    expect(within(pending).getAllByText('Not available yet')).toHaveLength(1)
+    // No design gateway has registered a provider yet: nothing to measure.
+    expect(within(pending).getAllByText('Not measured')).toHaveLength(1)
     expect(within(pending).getByText('Not set up')).toBeVisible()
 
     const healthy = within(grid).getByRole('row', { name: /Beacon 02/ })
@@ -341,6 +341,39 @@ describe('the console overview: teams at a glance', () => {
     expect(within(healthy).getByText('$10.00')).toBeVisible()
     expect(within(healthy).getByText('20 min ago')).toBeVisible()
     expect(within(healthy).getByText('40 MB')).toBeVisible()
+  })
+
+  it('shows design usage once the design gateway measures it, and sorts by it', () => {
+    const design = (status: 'ok' | 'reached' | 'not_set_up', percent_used: number) => ({
+      ...team(0).ai,
+      status,
+      percent_used,
+    })
+    const teams = [
+      team(1, { design: design('ok', 40) }),
+      team(2, { design: design('reached', 100) }),
+      team(3, { design: design('not_set_up', 0) }),
+      team(4),
+    ]
+    render(
+      <MemoryRouter>
+        <OverviewView overview={overview(teams)} />
+      </MemoryRouter>,
+    )
+    const row = (name: RegExp) => screen.getByRole('row', { name })
+    expect(within(row(/Beacon 02/)).getByText('of searches')).toBeVisible()
+    expect(
+      within(row(/Beacon 02/)).getByRole('progressbar', { name: 'Beacon 02 design usage: 40%' }),
+    ).toBeVisible()
+    expect(within(row(/Harbour 03/)).getByText('searches paused')).toBeVisible()
+    expect(within(row(/Cedar 04/)).getAllByText('Not set up')).toHaveLength(1)
+    expect(within(row(/Olive 05/)).getByText('Not measured')).toBeInTheDocument()
+
+    // Unmeasured and not-set-up teams sort below every measured one.
+    const order = applySort(teams, { key: 'design', direction: 'descending' }).map(
+      (t) => t.team_name,
+    )
+    expect(order.slice(0, 2)).toEqual(['Harbour 03', 'Beacon 02'])
   })
 
   it('ranks reasons in the same order as the API', () => {

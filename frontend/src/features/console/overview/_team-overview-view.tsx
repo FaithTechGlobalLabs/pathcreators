@@ -438,12 +438,32 @@ const COLUMNS: Column[] = [
   {
     id: 'design',
     label: 'Design usage',
-    cell: () => (
-      <span>
-        <span aria-hidden="true">—</span>
-        <SrOnly>Not available yet</SrOnly>
-      </span>
-    ),
+    sort: 'design',
+    cell: (t) =>
+      !t.design ? (
+        <span>
+          <span aria-hidden="true" className="text-muted-foreground">
+            —
+          </span>
+          <SrOnly>Not measured</SrOnly>
+        </span>
+      ) : t.design.status === 'not_set_up' ? (
+        <span className="text-muted-foreground">Not set up</span>
+      ) : (
+        <div className="min-w-24 space-y-1">
+          <span>
+            {t.design.percent_used}%{' '}
+            <span className="text-xs text-muted-foreground">
+              {t.design.status === 'reached' ? 'searches paused' : 'of searches'}
+            </span>
+          </span>
+          <Progress
+            value={t.design.percent_used}
+            className="h-1.5"
+            aria-label={`${t.team_name} design usage: ${String(t.design.percent_used)}%`}
+          />
+        </div>
+      ),
   },
   {
     id: 'deploy',

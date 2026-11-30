@@ -60,6 +60,26 @@ describe('<FormField> (forms)', () => {
     expect(screen.getByText('(required)')).toBeInTheDocument()
   })
 
+  it('announces an error when it appears, even with focus already in the field', () => {
+    const field = (error?: string) => (
+      <FormField label="Email address" error={error}>
+        <Input />
+      </FormField>
+    )
+    const { rerender } = render(field())
+    const input = screen.getByRole('textbox', { name: 'Email address' })
+    input.focus()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(input).not.toHaveAttribute('aria-describedby')
+
+    rerender(field('Enter your email address, like maya@example.org.'))
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Enter your email address, like maya@example.org.',
+    )
+    expect(input).toHaveFocus()
+    expect(input).toHaveAccessibleDescription('Enter your email address, like maya@example.org.')
+  })
+
   it('keeps a child id, so the label still points at the control', () => {
     render(
       <FormField label="Team name" description="Help.">

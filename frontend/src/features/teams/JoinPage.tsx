@@ -226,7 +226,7 @@ function InviteCard({
             Checking that you're signed in…
           </p>
         ) : signedIn ? (
-          <Button onClick={onJoin} disabled={pending || invite.full}>
+          <Button onClick={onJoin} busy={pending} disabled={invite.full}>
             {pending ? 'Joining…' : 'Join team'}
           </Button>
         ) : (

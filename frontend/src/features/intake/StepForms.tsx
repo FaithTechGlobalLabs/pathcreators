@@ -84,13 +84,16 @@ export function StepFrame({
           </AlertDescription>
         </Alert>
       )}
-      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center">
+      {/* Back, then continue: stacked in the same order on phones as Tab takes them. While
+          saving, the buttons are busy rather than disabled, so focus stays on the one pressed
+          (and comes back to it with the reason if the save fails). */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         {onBack && (
-          <Button type="button" variant="outline" onClick={onBack} disabled={pending}>
+          <Button type="button" variant="outline" onClick={onBack} busy={pending}>
             Back
           </Button>
         )}
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" busy={pending}>
           {pending ? 'Saving…' : submitLabel}
         </Button>
       </div>

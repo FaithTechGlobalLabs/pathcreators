@@ -116,7 +116,8 @@ function ConfirmContent({
         </DialogClose>
         <Button
           variant={destructive ? 'destructive' : 'default'}
-          disabled={pending || !canConfirm}
+          busy={pending}
+          disabled={!canConfirm}
           onClick={() => void confirm()}
         >
           {pending ? pendingLabel : confirmLabel}

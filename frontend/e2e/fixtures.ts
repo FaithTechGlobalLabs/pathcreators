@@ -69,7 +69,26 @@ export async function gotoReady(page: Page, path: string, theme: Theme) {
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
 }
 
+/**
+ * Run axe once the page is still: a dialog fading in (or a colour easing to its hover shade)
+ * is part-transparent for a moment, and axe would judge that frame's colours, which nobody
+ * reads. Endless animations (a spinner) don't count.
+ */
 export async function scan(page: Page) {
+  await page
+    .waitForFunction(
+      () =>
+        document
+          .getAnimations()
+          .every(
+            (animation) =>
+              animation.playState !== 'running' ||
+              animation.effect?.getTiming().iterations === Infinity,
+          ),
+      undefined,
+      { timeout: 5000 },
+    )
+    .catch(() => undefined)
   const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze()
   return results
 }

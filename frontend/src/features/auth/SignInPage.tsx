@@ -134,7 +134,7 @@ function EmailStep({ next, onSent }: { next: string | null; onSent: (email: stri
             }}
           />
         </FormField>
-        <Button type="submit" disabled={start.isPending}>
+        <Button type="submit" busy={start.isPending}>
           {start.isPending ? 'Sending…' : 'Email me a code'}
         </Button>
       </form>
@@ -232,13 +232,13 @@ function CodeStep({
           />
         </FormField>
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={verify.isPending}>
+          <Button type="submit" busy={verify.isPending}>
             {verify.isPending ? 'Signing in…' : 'Sign in'}
           </Button>
           <Button
             type="button"
             variant="outline"
-            disabled={resend.isPending}
+            busy={resend.isPending}
             onClick={() => {
               resend.mutate()
             }}
@@ -295,7 +295,7 @@ function DevLogin({ onDone }: { onDone: (result: SignedIn) => void }) {
               }}
             />
           </FormField>
-          <Button type="submit" variant="outline" disabled={login.isPending}>
+          <Button type="submit" variant="outline" busy={login.isPending}>
             Sign in without email
           </Button>
         </form>

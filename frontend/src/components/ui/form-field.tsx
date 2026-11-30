@@ -28,7 +28,8 @@ interface ControlProps {
 
 /**
  * A labelled form control with its help text and error, wired up for screen readers: the label
- * points at the control, and the control is described by the help text and the error.
+ * points at the control, the control is described by the help text and the error, and the
+ * error is announced when it appears (`role="alert"`, WCAG 3.3.1 and 4.1.3).
  */
 export function FormField({
   label,
@@ -74,8 +75,10 @@ export function FormField({
           {description}
         </p>
       )}
+      {/* An alert, so screen readers say the error the moment it appears, even when focus is
+          already in the field (typing, then Enter) and nothing else would read it out. */}
       {invalid && (
-        <p id={errorId} className="text-sm font-medium text-destructive">
+        <p id={errorId} role="alert" className="text-sm font-medium text-destructive">
           {error}
         </p>
       )}

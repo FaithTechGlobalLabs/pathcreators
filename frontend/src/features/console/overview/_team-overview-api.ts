@@ -186,6 +186,7 @@ export type SortKey =
   | 'invites'
   | 'onboarded'
   | 'ai'
+  | 'design'
   | 'deploy'
   | 'spend'
   | 'help'
@@ -212,6 +213,8 @@ const SORT_VALUE: Record<SortKey, (t: TeamOverview) => number | string> = {
   invites: (t) => t.invites.failed * 1000 + t.invites.pending_over_24h * 10 + t.invites.pending,
   onboarded: (t) => ratio(t.onboarding.onboarded, t.onboarding.builders),
   ai: (t) => t.ai.percent_used,
+  // Teams with no design count yet sort below every measured one.
+  design: (t) => (t.design && t.design.status !== 'not_set_up' ? t.design.percent_used : -1),
   deploy: (t) => (t.last_deploy ? Date.parse(t.last_deploy.started_at) : 0),
   spend: (t) => t.ai.used_usd,
   help: (t) => t.help.open + t.help.in_progress,

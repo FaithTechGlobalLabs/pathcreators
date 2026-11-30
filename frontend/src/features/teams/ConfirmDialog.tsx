@@ -85,7 +85,7 @@ export function ConfirmDialog({
           </DialogClose>
           <Button
             variant={destructive ? 'destructive' : 'default'}
-            disabled={pending}
+            busy={pending}
             onClick={() => void confirm()}
           >
             {pending ? pendingLabel : confirmLabel}

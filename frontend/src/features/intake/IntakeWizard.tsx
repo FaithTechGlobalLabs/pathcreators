@@ -307,7 +307,7 @@ function Review({
           </div>
         ))}
       </dl>
-      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         {onBack && (
           <Button type="button" variant="outline" onClick={onBack}>
             Back

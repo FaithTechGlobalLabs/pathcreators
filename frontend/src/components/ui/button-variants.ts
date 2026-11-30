@@ -14,7 +14,9 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         default: 'bg-accent text-accent-foreground hover:bg-accent/90',
-        destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90',
+        // Dark theme: black text on red, so hover lightens (darkening it fell to 4.2:1).
+        destructive:
+          'bg-destructive text-destructive-foreground hover:bg-destructive/90 dark:hover:bg-destructive dark:hover:brightness-110',
         // Always pair hover:bg-accent with hover:text-accent-foreground (white on yellow fails).
         outline:
           'border border-input bg-background text-foreground hover:bg-accent hover:text-accent-foreground',

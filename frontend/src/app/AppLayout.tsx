@@ -12,6 +12,7 @@ import { visibleTo } from './auth/roles'
 import { createQueryClient, useCurrentUser } from './auth/session'
 import { UserMenu } from './auth/UserMenu'
 import { navItems, type NavItem } from './nav'
+import { RouteAnnouncer } from './RouteAnnouncer'
 import { ThemeToggle } from './ThemeToggle'
 import { Wordmark } from './Wordmark'
 
@@ -35,8 +36,9 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
 
 /**
  * The app shell: theme, skip link, header with navigation and the signed-in person, and the
- * page in <main>. Nav items with `roles` are shown only to people with one of those roles
- * (the router also closes their pages, see `auth/guards.tsx`).
+ * page in <main>, whose title, focus and announcement follow the route (`RouteAnnouncer`).
+ * Nav items with `roles` are shown only to people with one of those roles (the router also
+ * closes their pages, see `auth/guards.tsx`).
  */
 export function AppLayout({ items = navItems }: { items?: NavItem[] }) {
   return (
@@ -102,10 +104,30 @@ function Shell({ items: allItems }: { items: NavItem[] }) {
         <div className="mx-auto flex w-full max-w-page flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-(--page-padding)">
           <Wordmark />
 
+          {/* On phones the theme switch and the menu button sit beside the wordmark, and the
+              menu opens below them: they come before it in the page too, so Tab goes from the
+              menu button straight into the open menu (WCAG 2.4.3). */}
+          <div className="ml-auto flex items-center gap-1 md:hidden">
+            <ThemeToggle />
+            <Button
+              ref={menuButton}
+              variant="ghost"
+              size="icon"
+              aria-expanded={menuOpen}
+              aria-controls="site-menu"
+              aria-label="Menu"
+              onClick={() => {
+                setMenuOpen((open) => !open)
+              }}
+            >
+              {menuOpen ? <XIcon aria-hidden="true" /> : <MenuIcon aria-hidden="true" />}
+            </Button>
+          </div>
+
           <div
             id="site-menu"
             className={cn(
-              'order-last w-full md:order-none md:flex md:w-auto md:flex-1 md:items-center md:gap-4',
+              'w-full md:flex md:w-auto md:flex-1 md:items-center md:gap-4',
               menuOpen ? 'flex flex-col gap-1 border-t pt-2' : 'hidden',
               'md:border-t-0 md:pt-0',
             )}
@@ -141,24 +163,14 @@ function Shell({ items: allItems }: { items: NavItem[] }) {
             </div>
           </div>
 
-          <div className="ml-auto flex items-center gap-1 md:ml-0">
+          {/* On wider screens the theme switch comes last, after the navigation. */}
+          <div className="hidden items-center md:flex">
             <ThemeToggle />
-            <Button
-              ref={menuButton}
-              variant="ghost"
-              size="icon"
-              className="md:hidden"
-              aria-expanded={menuOpen}
-              aria-controls="site-menu"
-              aria-label="Menu"
-              onClick={() => {
-                setMenuOpen((open) => !open)
-              }}
-            >
-              {menuOpen ? <XIcon aria-hidden="true" /> : <MenuIcon aria-hidden="true" />}
-            </Button>
           </div>
         </div>
+        {/* Says the new page's name after a move (outside main, so reading the page doesn't
+            repeat it). */}
+        <RouteAnnouncer mainId={MAIN_CONTENT_ID} />
       </header>
 
       <main
