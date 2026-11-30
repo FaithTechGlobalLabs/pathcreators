@@ -272,8 +272,8 @@ flowchart LR
   classDef done fill:#2a9d8f,stroke:#1d6b62,color:#fff
   classDef run fill:#9ad1ff,stroke:#2c6ea3,color:#0f1b2d
   class E01_S1,E03_S1,E03_S2,E04_S1,E04_S2,E04_S3,E05_S4,E06_S1,E06_S2,E06_S3,E06_S6,E09_S1,E09_S2,E15_S2,E15_S3 crit
-  class E01_S1,E01_S2,E02_S1,E02_S2,E02_S3,E02_S4,E02_S5,E03_S1,E03_S2,E04_S1,E04_S2,E04_S3,E05_S1,E05_S2,E05_S3,E05_S4,E06_S1,E06_S2,E06_S3,E06_S4,E06_S5,E06_S6,E06_S7,E07_S1,E07_S2,E07_S3,E07_S4,E07_S5,E07_S6,E08_S1,E09_S1,E09_S2,E10_S1,E10_S2,E10_S3,E10_S4,E11_S1,E11_S2,E11_S3,E12_S1,E12_S2,E12_S3,E12_S4,E13_S1,E13_S2,E13_S3,E14_S1,E14_S2,E14_S3,E14_S4,E14_S5,E14_S6,E15_S1 done
-  class E15_S2,E15_S3 run
+  class E01_S1,E01_S2,E02_S1,E02_S2,E02_S3,E02_S4,E02_S5,E03_S1,E03_S2,E04_S1,E04_S2,E04_S3,E05_S1,E05_S2,E05_S3,E05_S4,E06_S1,E06_S2,E06_S3,E06_S4,E06_S5,E06_S6,E06_S7,E07_S1,E07_S2,E07_S3,E07_S4,E07_S5,E07_S6,E08_S1,E09_S1,E09_S2,E10_S1,E10_S2,E10_S3,E10_S4,E11_S1,E11_S2,E11_S3,E12_S1,E12_S2,E12_S3,E12_S4,E13_S1,E13_S2,E13_S3,E14_S1,E14_S2,E14_S3,E14_S4,E14_S5,E14_S6,E15_S1,E15_S2 done
+  class E15_S3 run
 ```
 
 ### Epic dependency overview
@@ -492,7 +492,7 @@ These pairs are independent by dependency, so they *could* be dispatched togethe
 | [E10.S3](./epics/E10-design-and-context-in-claude.md) Participants browse inspiration on the… | S7 | 13 | E10.S1, E11.S1 | — | 2 | 2 | done |
 | [E15.S1](./epics/E15-pilot-and-launch.md) Event staff can run an event from the r… | S6 | 14 | E12.S3, E13.S2 | docs-runbook | 2 | 8.5 | done |
 | [E14.S6](./epics/E14-safe-at-event-scale.md) Pre-pilot adversarial review | S6 | 14 | E14.S1, E14.S2, E14.S3, E14.S4, E14.S5 | — | 1 | 7.5 | done |
-| [E15.S2](./epics/E15-pilot-and-launch.md) A real team completes the full journey | S7 | 15 | E09.S2, E12.S4 | — | 5.5 | 6.5 | running |
+| [E15.S2](./epics/E15-pilot-and-launch.md) A real team completes the full journey | S7 | 15 | E09.S2, E12.S4 | — | 5.5 | 6.5 | done |
 | [E15.S3](./epics/E15-pilot-and-launch.md) We launch | S7 | 16 | E15.S2 | — | 1 | 1 | running |
 
 <!-- dag:end -->
