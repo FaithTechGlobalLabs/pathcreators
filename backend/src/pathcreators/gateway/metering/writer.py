@@ -6,7 +6,10 @@ when a full batch (500) is waiting, in **one transaction per batch**:
 
 * the rows go into ``ai_usage_records`` (one multi-row ``INSERT``);
 * each team's totals in ``team_quotas`` go up by that batch's sums (one ``UPDATE`` per team),
-  so the team page and the console read one row.
+  so the team page and the console read one row;
+* what each upstream served each team, per served model, goes up in
+  ``ai_usage_upstream_totals`` (one multi-row upsert), so the console's routing panel never
+  groups the event's records (E14.S6 R-43).
 
 If the database is unreachable the batch goes back in front of the buffer and is retried on
 the next tick; the buffer is bounded (``metering_max_buffer``) and drops its oldest records
@@ -36,7 +39,11 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from pathcreators.gateway.metering.models import MODEL_MAX_LENGTH, AIUsageRecord
+from pathcreators.gateway.metering.models import (
+    MODEL_MAX_LENGTH,
+    AIUsageRecord,
+    AIUsageUpstreamTotal,
+)
 from pathcreators.gateway.proxy.usage import UsageRecord
 from pathcreators.gateway.quota.models import AI, TeamQuota
 from pathcreators.gateway.quota.service import counts_as_request, quota_tokens
@@ -99,6 +106,57 @@ def team_sums(rows: list[dict[str, Any]]) -> dict[Any, _TeamSum]:
         if s.last is None or row["occurred_at"] > s.last:
             s.last = row["occurred_at"]
     return sums
+
+
+_UPSTREAM_SUMS = (
+    "input_tokens",
+    "output_tokens",
+    "cache_creation_input_tokens",
+    "cache_read_input_tokens",
+    "cost_micros",
+)
+
+
+def upstream_sums(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Per team, upstream and served model: the batch's requests, tokens and cost, in key
+    order (so two replicas lock the same rows in the same order). Rows no upstream served
+    are left out, as the routing panel leaves them out."""
+    sums: dict[tuple[str, str, str], dict[str, Any]] = {}
+    for row in rows:
+        if not row["upstream"]:
+            continue
+        key = (str(row["team_id"]), row["upstream"], row["served_model"])
+        total = sums.get(key)
+        if total is None:
+            total = sums[key] = {
+                "team_id": row["team_id"],
+                "upstream": row["upstream"],
+                "served_model": row["served_model"],
+                "event_id": row["event_id"],
+                "requests": 0,
+                **dict.fromkeys(_UPSTREAM_SUMS, 0),
+            }
+        total["requests"] += 1
+        for name in _UPSTREAM_SUMS:
+            total[name] += row[name]
+    return [sums[key] for key in sorted(sums)]
+
+
+async def add_upstream_totals(db: AsyncSession, rows: list[dict[str, Any]]) -> None:
+    """Add ``rows`` (already written usage records) to ``ai_usage_upstream_totals``."""
+    sums = upstream_sums(rows)
+    if not sums:
+        return
+    stmt = insert(AIUsageUpstreamTotal).values(sums)
+    table = AIUsageUpstreamTotal.__table__
+    await db.execute(
+        stmt.on_conflict_do_update(
+            index_elements=["team_id", "upstream", "served_model"],
+            set_={
+                name: table.c[name] + stmt.excluded[name] for name in ("requests", *_UPSTREAM_SUMS)
+            },
+        )
+    )
 
 
 class BufferedUsageWriter:
@@ -241,6 +299,7 @@ class BufferedUsageWriter:
                         ),
                     )
                 )
+            await add_upstream_totals(db, new_rows)
             await db.commit()
 
     async def _write_one_by_one(self, rows: list[dict[str, Any]]) -> bool:

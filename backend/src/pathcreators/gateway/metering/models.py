@@ -84,6 +84,34 @@ class AIUsageRecord(Base):
     """Upstream attempts, e.g. ``["key-a:5xx", "key-b:ok"]`` (names and reasons only)."""
 
 
+class AIUsageUpstreamTotal(Base):
+    """What each upstream served one team, per served model: requests, tokens and cost,
+    kept up to date by the metering writer in the same transaction as the rows
+    (``writer.py``). The console's routing panel reads an event's totals from here, a few
+    hundred rows, instead of grouping every usage record of the event on each poll (E14.S6
+    R-43). Only rows that an upstream served (``upstream`` not empty) are counted, as the
+    panel shows.
+
+    Rows go with their team or event (``ON DELETE CASCADE``), as the usage records do. They
+    stay when the retention policy deletes old records: per-event usage is kept."""
+
+    __tablename__ = "ai_usage_upstream_totals"
+    __table_args__ = (Index("ix_ai_usage_upstream_totals_event_id", "event_id"),)
+
+    team_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("teams.id", ondelete="CASCADE"), primary_key=True
+    )
+    upstream: Mapped[str] = mapped_column(String(64), primary_key=True)
+    served_model: Mapped[str] = mapped_column(String(MODEL_MAX_LENGTH), primary_key=True)
+    event_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"))
+    requests: Mapped[int] = mapped_column(BigInteger)
+    input_tokens: Mapped[int] = mapped_column(BigInteger)
+    output_tokens: Mapped[int] = mapped_column(BigInteger)
+    cache_creation_input_tokens: Mapped[int] = mapped_column(BigInteger)
+    cache_read_input_tokens: Mapped[int] = mapped_column(BigInteger)
+    cost_micros: Mapped[int] = mapped_column(BigInteger)
+
+
 class DesignUsage(UUIDPrimaryKey, Base):
     """Design gateway usage (E10.S1, DES-04): **counts only**, one row per team, builder and
     tool. No query, no result and no image is ever stored (DES-07, Mobbin terms cl. 3.2);

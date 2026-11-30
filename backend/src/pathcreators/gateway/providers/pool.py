@@ -56,6 +56,7 @@ from pathcreators.domain.upstreams.spec import UpstreamSpec, UpstreamType
 from pathcreators.gateway.providers.base import (
     AdapterContext,
     AdapterUnavailableError,
+    CredentialStoreUnavailableError,
     ProviderAdapter,
     UpstreamRequest,
     UpstreamResponse,
@@ -349,6 +350,11 @@ class Pool:
                             continue  # no budget left: next request uses the new key
                         left -= 1
                         response = await adapter.send(request)
+            except CredentialStoreUnavailableError:
+                # Our database, not the upstream: never open its circuit (R-24). Counted as
+                # "unavailable", which never reached the upstream.
+                attempts.append(Attempt(spec.name, "error", "unavailable"))
+                continue
             except AdapterUnavailableError as error:
                 attempts.append(Attempt(spec.name, "error", "unavailable"))
                 await self.mark_failure(spec.name, f"unavailable: {error}")

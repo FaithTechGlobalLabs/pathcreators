@@ -53,6 +53,11 @@ def configure_logging(level: str = "INFO", *, json: bool = False) -> None:
     root.handlers[:] = [handler]
     root.setLevel(level.upper())
 
+    # HTTP client libraries log every request's full URL at INFO, and some URLs are secrets
+    # (a chat webhook's key is its path, E14.S6 R-38): keep only their warnings.
+    for name in ("httpx", "httpx2", "httpcore", "urllib3"):
+        logging.getLogger(name).setLevel(max(logging.WARNING, root.level))
+
     # uvicorn's own access log is replaced by RequestContextMiddleware's line.
     for name in ("uvicorn", "uvicorn.error"):
         logging.getLogger(name).handlers.clear()

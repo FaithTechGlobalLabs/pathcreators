@@ -11,6 +11,7 @@ Everything else is an environment variable ``PATHCREATORS_<FIELD>``.
 
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 from pathlib import Path
 
@@ -19,6 +20,8 @@ from pydantic import Field, SecretStr
 from pathcreators.settings import Environment, ModuleSettings, find_repo_root
 
 MIN_PEPPER_LENGTH = 32
+RELEASE_NUMBER = re.compile(r"v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?")
+"""A Creator release number ("1.4.0", "v1.4.0-rc.1"), the form Creator can order (F-18)."""
 PEPPER_SECRET = "builder_token_pepper"  # noqa: S105 - a file name
 
 
@@ -41,12 +44,15 @@ class DeviceAuthSettings(ModuleSettings):
     device_poll_interval_seconds: int = Field(default=5, ge=1, le=60)
     """How often Creator may ask whether the request was approved (RFC 8628 ``interval``).
     Polling faster gets ``slow_down`` and 5 more seconds."""
-    device_start_limit_per_ip: int = Field(default=300, ge=1)
-    """`creator login` requests per IP per hour. Generous: a build night shares one network."""
+    device_start_limit_per_ip: int = Field(default=1000, ge=1)
+    """`creator login` requests per IP per hour. A ceiling against bulk abuse only: a whole
+    venue signs in from one NAT address (E14.S6 R-14), like the web sign-in limits."""
     device_verify_limit_per_user: int = Field(default=30, ge=1)
     """Codes one signed-in person may look up per hour (wrong ones included)."""
-    device_verify_limit_per_ip: int = Field(default=300, ge=1)
-    """Code look-ups per IP per hour."""
+    device_verify_limit_per_ip: int = Field(default=3000, ge=1)
+    """Approval-page hits per IP per hour (each `creator login` makes two: look up, then
+    approve). A ceiling for one venue NAT; guessing is capped per person
+    (``device_verify_limit_per_user``)."""
 
     builder_token_grace_seconds: int = Field(default=3600, ge=0, le=7 * 24 * 3600)
     """A builder token stops working this long after the event's AI window closes. The
@@ -80,7 +86,9 @@ class DeviceAuthSettings(ModuleSettings):
     creator_release_version: str | None = None
     """The Creator version the install scripts must get. Unset: the version ``channel.json``
     points at (storage root) or the one signed into the folder's ``SHA256SUMS``. With a storage
-    root it picks that version's folder; with a plain folder, any other version is refused."""
+    root it picks that version's folder; with a plain folder, any other version is refused.
+    Required in production, as a release number (E14.S6 F-18): unpinned, whatever older signed
+    release lands in the folder or the channel is what fresh installs get."""
 
     def pepper(self) -> bytes | None:
         """The pepper as bytes, or ``None`` if it is missing or too short to use."""
@@ -102,10 +110,22 @@ class DeviceAuthSettings(ModuleSettings):
 
 
 def check_device_config(environment: Environment, settings: DeviceAuthSettings) -> None:
-    """Staging and production refuse to start without a usable pepper."""
+    """Staging and production refuse to start without a usable pepper; production also
+    without a pinned Creator release number (F-18), and a pin anywhere must be one."""
     deployed = environment in (Environment.STAGING, Environment.PRODUCTION)
     if deployed and settings.pepper() is None:
         raise DeviceAuthConfigError(
             f"secret {PEPPER_SECRET!r} is missing or shorter than {MIN_PEPPER_LENGTH} "
             f"characters: builder tokens can't be issued or checked in {environment.value}"
+        )
+    pinned = (settings.creator_release_version or "").strip()
+    if environment is Environment.PRODUCTION and not pinned:
+        raise DeviceAuthConfigError(
+            "PATHCREATORS_CREATOR_RELEASE_VERSION is not set: production pins the Creator "
+            "release the install scripts serve (for example 1.4.0)"
+        )
+    if deployed and pinned and RELEASE_NUMBER.fullmatch(pinned) is None:
+        raise DeviceAuthConfigError(
+            f"PATHCREATORS_CREATOR_RELEASE_VERSION {pinned!r} is not a release number "
+            "(for example 1.4.0): Creator couldn't tell an older release from it"
         )

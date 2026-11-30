@@ -11,6 +11,7 @@
 //  4. The new program, written next to the old one, must run and report that version.
 //
 // A served version older than this one is refused unless the builder passes --allow-downgrade.
+// A release build also refuses a served version that isn't a release number at all.
 // Then it is renamed over the old program: one atomic rename on macOS and Linux, so a crash
 // leaves the old or the new program, never half of one. Windows can't replace a running
 // program, so there the old one is first renamed aside (creator.exe.old, removed on the next
@@ -47,6 +48,16 @@ func (p Plan) UpToDate() bool { return !p.Available || p.Version == p.Current }
 
 // Downgrade reports whether the served version is older than this one.
 func (p Plan) Downgrade() bool { return p.Available && release.Older(p.Version, p.Current) }
+
+// Unversioned reports whether a release build is offered a version that isn't a release
+// number (a git hash, say). Such a version can't be compared with this one, so a downgrade
+// to an older signed release couldn't be told apart (F-18). Development builds take any.
+func (p Plan) Unversioned() bool {
+	return p.Available && !release.IsDevVersion(p.Current) && !release.Valid(p.Version)
+}
+
+// ErrNotAVersion means the server serves a Creator whose version isn't a release number.
+var ErrNotAVersion = errors.New("PathCreators serves a Creator whose version isn't a release number, so Creator can't tell whether it is older than yours; nothing was changed (ask an organiser)")
 
 // ErrDowngrade means the server serves an older Creator and the builder didn't allow it.
 var ErrDowngrade = errors.New("PathCreators serves an older Creator than this one; nothing was changed (to go back anyway: creator update --allow-downgrade)")
@@ -106,6 +117,9 @@ func BinaryName(goos, goarch string) string {
 
 // Apply downloads, checks and installs plan.Version.
 func (u *Updater) Apply(ctx context.Context, plan Plan) error {
+	if plan.Unversioned() { // --allow-downgrade doesn't cover it: no release has such a version
+		return ErrNotAVersion
+	}
 	if plan.Downgrade() && !u.AllowDowngrade {
 		return ErrDowngrade
 	}

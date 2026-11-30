@@ -14,7 +14,8 @@
 #   5. runs "creator login" so you can approve this computer.
 # A tampered, damaged or out-of-date download fails the check and nothing is installed.
 #
-# Undo: "creator logout", delete the folder above, and remove it from your user PATH
+# Undo: "creator uninstall" (ends the sign-in, undoes what setup changed, and removes
+# Creator's folders), then delete the folder above and remove it from your user PATH
 # (Settings > System > About > Advanced system settings > Environment Variables).
 #
 # Settings: $env:CREATOR_INSTALL_DIR, $env:PATHCREATORS_NO_LOGIN = '1' (skip step 5).

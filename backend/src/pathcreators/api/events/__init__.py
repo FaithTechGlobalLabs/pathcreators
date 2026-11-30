@@ -43,6 +43,7 @@ from pathcreators.domain.events.schemas import (
 from pathcreators.domain.events.service import (
     EventLockedError,
     EventValidationError,
+    SpendCapRaiseError,
     capacity_of,
     capacity_of_events,
     create_event,
@@ -183,9 +184,26 @@ async def change_event(
     _check_miro_mode(user, body.miro_mode, event.miro_mode)
     now = _now()
     try:
-        await update_event(db, event, body.changes(), actor_id=user.user_id, now=now)
+        await update_event(
+            db,
+            event,
+            body.changes(),
+            actor_id=user.user_id,
+            now=now,
+            actor_is_admin=user.has_role(Role.ADMIN),
+        )
     except EventLockedError as error:
         raise _locked(error) from None
+    except SpendCapRaiseError:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "spend_cap_admin_only",
+                "message": "AI access for this event has opened, so only an admin can raise "
+                "the spend cap. You can still lower it.",
+                "fields": {"spend_cap_usd": "Only an admin can raise this now."},
+            },
+        ) from None
     except EventValidationError as error:
         raise _invalid(error) from None
     capacity = await capacity_of(db, event)

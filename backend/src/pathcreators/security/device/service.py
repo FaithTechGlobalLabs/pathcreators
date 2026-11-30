@@ -20,7 +20,7 @@ from enum import StrEnum
 from typing import Literal
 
 import structlog
-from sqlalchemy import delete, select, update
+from sqlalchemy import and_, delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from pathcreators.domain import audit
@@ -28,6 +28,7 @@ from pathcreators.domain.events.models import Event
 from pathcreators.domain.teams.models import Membership, Team, TeamStatus
 from pathcreators.domain.users.models import User
 from pathcreators.gateway.access import revocations
+from pathcreators.gateway.access.models import AccessSuspension
 from pathcreators.security.device.models import (
     DEVICE_NAME_MAX_LENGTH,
     AuthorizationStatus,
@@ -69,7 +70,7 @@ class DeviceError(StrEnum):
     INVALID_CLIENT = "invalid_client"
 
 
-BlockedReason = Literal["not_builder", "team_pending", "team_rejected", "event_over"]
+BlockedReason = Literal["not_builder", "team_pending", "team_rejected", "event_over", "suspended"]
 
 
 @dataclass(frozen=True)
@@ -193,6 +194,32 @@ async def start_authorization(
 # --- who may approve -----------------------------------------------------------------------
 
 
+async def _suspended_teams(
+    db: AsyncSession, user_id: uuid.UUID, teams: list[tuple[Team, Event]]
+) -> set[uuid.UUID]:
+    """The teams in ``teams`` where ``user_id`` may not get a token now: the team is suspended,
+    or this person is suspended for the team's event."""
+    if not teams:
+        return set()
+    team_ids = [team.id for team, _ in teams]
+    event_ids = [event.id for _, event in teams]
+    rows = await db.execute(
+        select(AccessSuspension.team_id, AccessSuspension.event_id, AccessSuspension.user_id).where(
+            or_(
+                and_(AccessSuspension.team_id.in_(team_ids), AccessSuspension.user_id.is_(None)),
+                and_(AccessSuspension.event_id.in_(event_ids), AccessSuspension.user_id == user_id),
+            )
+        )
+    )
+    whole_teams, events = set(), set()
+    for team_id, event_id, suspended_user in rows:
+        if suspended_user is None:
+            whole_teams.add(team_id)
+        else:
+            events.add(event_id)
+    return {team.id for team, event in teams if team.id in whole_teams or event.id in events}
+
+
 async def builder_options(
     db: AsyncSession,
     user_id: uuid.UUID,
@@ -203,7 +230,7 @@ async def builder_options(
 ) -> tuple[list[TeamChoice], list[Blocked]]:
     """The teams ``user_id`` may sign a computer in for, and the ones they can't (with why).
     Withdrawn teams have no members, so they never show up; a disabled account gets nothing."""
-    rows = await db.execute(
+    result = await db.execute(
         select(Membership.is_builder, Team, Event)
         .join(Team, Team.id == Membership.team_id)
         .join(Event, Event.id == Team.event_id)
@@ -211,6 +238,8 @@ async def builder_options(
         .where(Membership.user_id == user_id, User.disabled_at.is_(None))
         .order_by(Event.window_opens_at, Team.name)
     )
+    rows = result.all()
+    suspended = await _suspended_teams(db, user_id, [(team, event) for _, team, event in rows])
     choices: list[TeamChoice] = []
     blocked: list[Blocked] = []
     for is_builder, team, event in rows:
@@ -222,6 +251,11 @@ async def builder_options(
             reason = "team_pending"
         elif not is_builder:
             reason = "not_builder"
+        elif team.id in suspended:
+            # An event manager suspended the team or this builder (E12): no new computer may
+            # sign in until it is lifted, or the suspension would end at the next sign-in
+            # (E14.S6 R-15).
+            reason = "suspended"
         elif event.window_closes_at <= now:
             # Once AI access has closed, no new sign-ins (E13.S1). Tokens already issued keep
             # their grace (`creator whoami`, clock skew); an extension opens sign-in again.

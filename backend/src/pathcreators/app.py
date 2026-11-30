@@ -31,7 +31,9 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        database = Database.from_settings(database_settings or get_settings(DatabaseSettings))
+        database = Database.from_settings(
+            database_settings or get_settings(DatabaseSettings), serving=True
+        )
         app.state.database = database
         log.info(
             "api.start",

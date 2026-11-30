@@ -88,6 +88,18 @@ spec:
       name: {{ .Release.Name }}-gateway
   requestBuffer:
     limit: {{ .Values.routes.gatewayMaxRequestBody }}
+  {{- with .Values.routes.gatewayRateLimitPerIP }}
+  {{- $perIP := . }}
+  # Each client address gets its own bucket (E14.S6 R-26), IPv4 and IPv6 alike.
+  rateLimit:
+    local:
+      rules:
+        {{- range list "0.0.0.0/0" "::/0" }}
+        - clientSelectors:
+            - sourceCIDR: { type: Distinct, value: {{ . | quote }} }
+          limit: { requests: {{ $perIP }}, unit: Minute }
+        {{- end }}
+  {{- end }}
   # Idle connections to gateway pods close on Envoy's side first (gateway.keepAliveSeconds
   # is longer), so no request is sent on a connection the pod is closing.
   timeout:

@@ -220,6 +220,14 @@ and fail, so the token is projected here instead, at the path client libraries r
   value: "0.0.0.0"
 - name: PATHCREATORS_JOBS_SHUTDOWN_GRACE_SECONDS
   value: {{ .Values.worker.shutdownGraceSeconds | quote }}
+{{- with .Values.worker.jobsPoolSize }}
+- name: PATHCREATORS_JOBS_POOL_SIZE
+  value: {{ . | quote }}
+{{- end }}
+{{- with .Values.worker.jobsConcurrency }}
+- name: PATHCREATORS_JOBS_CONCURRENCY
+  value: {{ . | quote }}
+{{- end }}
 - name: PATHCREATORS_ORCHESTRATOR_ENABLED
   value: {{ .Values.worker.orchestrator.enabled | quote }}
 {{- with .Values.worker.orchestrator.teamsDatabaseCaFile }}
@@ -258,6 +266,10 @@ and fail, so the token is projected here instead, at the path client libraries r
 {{- with $g.databasePoolSize }}
 - name: PATHCREATORS_DATABASE_POOL_SIZE
   value: {{ . | quote }}
+{{- end }}
+{{- if not (kindIs "invalid" $g.databaseMaxOverflow) }}
+- name: PATHCREATORS_DATABASE_MAX_OVERFLOW
+  value: {{ $g.databaseMaxOverflow | quote }}
 {{- end }}
 - name: PATHCREATORS_GATEWAY_UPSTREAM_MAX_CONNECTIONS
   value: {{ $g.upstream.maxConnections | quote }}

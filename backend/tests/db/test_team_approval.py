@@ -346,18 +346,21 @@ async def test_auto_approve_up_to_max_teams(
     team = await register(await people(LEADER), event_id)
     assert team["status"] == "approved"
     assert team["decided_at"] is not None
-    # The event is now full (2 teams), so a third registration is refused.
-    third = await send(
-        await people(GRACE), "POST", "/api/teams", {"event_id": event_id, "name": "Third"}
+    # Only approved teams fill the event (E14.S6 R-13): the early pending one doesn't, so a
+    # third team is approved too, and then the event is full.
+    third = await register(await people(GRACE), event_id, "Third")
+    assert third["status"] == "approved"
+    fourth = await send(
+        await people(DANIEL), "POST", "/api/teams", {"event_id": event_id, "name": "Fourth"}
     )
-    problem(third, 409, "event_full")
+    problem(fourth, 409, "event_full")
 
     listing = await ok(sam, "GET", f"/api/teams/events/{event_id}")
     by_id = {t["id"]: t for t in listing["teams"]}
     assert by_id[early]["status"] == "pending"
     assert by_id[team["id"]]["auto_approved"] is True
     assert by_id[team["id"]]["decided_by_name"] is None
-    assert (listing["approved"], listing["pending"]) == (1, 1)
+    assert (listing["approved"], listing["pending"]) == (2, 1)
 
     [row] = await outbox_rows(auth, team["id"])
     assert row.type == "team.approved"

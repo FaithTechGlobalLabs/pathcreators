@@ -109,6 +109,18 @@ class TokenUsage:
         )
 
 
+WEB_SEARCH_MICROS = 10_000
+"""Anthropic's web search fee: $10 per 1,000 searches, the same on every model (pricing page,
+read 2026-11-30; re-check under G-27). Charged per ``usage.server_tool_use.web_search_requests``
+on top of the tokens (E14.S6 F-11): Claude Code's WebSearch is a server tool, so without this
+ordinary use cost the team nothing."""
+
+
+def server_tool_micros(web_search_requests: int) -> int:
+    """What server-side tools cost beyond their tokens, in micro-dollars."""
+    return max(web_search_requests, 0) * WEB_SEARCH_MICROS
+
+
 def cost_micros(usage: TokenUsage, price: ModelPrice) -> int:
     """What ``usage`` costs at ``price``, in micro-dollars, rounded up."""
     exact = (

@@ -77,7 +77,9 @@ def test_user_codes() -> None:
 def test_pepper_is_required_outside_local() -> None:
     missing = DeviceAuthSettings(builder_token_pepper=None)
     short = DeviceAuthSettings(builder_token_pepper=SecretStr("short"))
-    good = DeviceAuthSettings(builder_token_pepper=SecretStr(secrets.token_urlsafe(32)))
+    good = DeviceAuthSettings(
+        builder_token_pepper=SecretStr(secrets.token_urlsafe(32)), creator_release_version="1.4.0"
+    )
     for env in (Environment.STAGING, Environment.PRODUCTION):
         for settings in (missing, short):
             with pytest.raises(DeviceAuthConfigError, match="builder_token_pepper"):
@@ -88,6 +90,26 @@ def test_pepper_is_required_outside_local() -> None:
     assert short.pepper() is None
     assert good.pepper() is not None
     assert "short" not in repr(short)
+
+
+def test_production_pins_a_creator_release_number() -> None:
+    """F-18: unpinned, fresh installs get whatever signed release the folder or channel holds,
+    older ones included; a pin that isn't a release number defeats Creator's downgrade check."""
+    pepper = SecretStr(secrets.token_urlsafe(32))
+    unpinned = DeviceAuthSettings(builder_token_pepper=pepper)
+    with pytest.raises(DeviceAuthConfigError, match="CREATOR_RELEASE_VERSION is not set"):
+        check_device_config(Environment.PRODUCTION, unpinned)
+    check_device_config(Environment.STAGING, unpinned)  # staging may follow channel.json
+    for env in (Environment.STAGING, Environment.PRODUCTION):
+        for bad in ("abc1234", "latest", "1.4"):
+            settings = DeviceAuthSettings(builder_token_pepper=pepper, creator_release_version=bad)
+            with pytest.raises(DeviceAuthConfigError, match="not a release number"):
+                check_device_config(env, settings)
+        for ok in ("1.4.0", "v1.4.0-rc.1", " 1.4.0+build.7 "):
+            check_device_config(
+                env, DeviceAuthSettings(builder_token_pepper=pepper, creator_release_version=ok)
+            )
+    check_device_config(Environment.LOCAL, DeviceAuthSettings(creator_release_version="abc1234"))
 
 
 def release(tmp_path: Path, *, sums: str | None = None) -> Path:

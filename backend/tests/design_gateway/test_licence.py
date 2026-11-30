@@ -75,6 +75,9 @@ async def test_nothing_about_a_search_is_kept(
     marker = "zebra-" + secrets.token_hex(4)
     try:
         async with design_gateway() as h:
+            # The platform keeps the HTTP client's request log at WARNING (E14.S6 R-38); turn
+            # it back on here so the host-only rewrite of result URLs is still checked.
+            caplog.set_level(logging.DEBUG, logger="httpx2")
             result = await h.call("search_screens", {"query": f"checkout {marker}"})
             assert not result.isError
             title = text_of(result).splitlines()[1].split(". ", 1)[1].split(" — ")[0]

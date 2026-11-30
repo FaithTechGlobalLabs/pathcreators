@@ -44,14 +44,16 @@ class AuthSettings(ModuleSettings):
     """Sign-in emails per address from one IP per window."""
     auth_start_limit_per_email: int = Field(default=20, ge=1)
     """Sign-in emails per address per window from anywhere: caps inbox flooding."""
-    auth_start_limit_per_ip: int = Field(default=60, ge=1)
-    """Sign-in requests per IP per window. Generous: a build night shares one network."""
+    auth_start_limit_per_ip: int = Field(default=1000, ge=1)
+    """Sign-in requests per IP per window. A ceiling against bulk abuse only: a whole venue
+    signs in from one NAT address (E14.S6 R-14), so the targeted limits are per address."""
     auth_code_limit_per_email_ip: int = Field(default=5, ge=1)
     """Code attempts per address from one IP per window, across sign-in emails."""
     auth_code_limit_per_email: int = Field(default=20, ge=1)
     """Code attempts per address per window from anywhere, across sign-in emails."""
-    auth_verify_limit_per_ip: int = Field(default=100, ge=1)
-    """Code and link attempts per IP per window."""
+    auth_verify_limit_per_ip: int = Field(default=3000, ge=1)
+    """Code and link attempts per IP per window (a link preview and its use count twice). A
+    ceiling for one venue NAT; code guessing is capped per address (``auth_code_limit_*``)."""
 
     auth_session_idle_seconds: int = Field(default=7 * 24 * 3600, ge=300)
     auth_session_absolute_seconds: int = Field(default=30 * 24 * 3600, ge=300)

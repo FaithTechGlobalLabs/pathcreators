@@ -117,3 +117,14 @@ def test_cd_syncs_exactly_the_app_secrets_in_the_manifest() -> None:
     for name in wanted:
         assert step["env"][name] == f"${{{{ secrets.PC_{name.upper()} }}}}"
         assert re.search(rf"\b{name}\b", step["run"]), f"{name} is not written to a file"
+
+
+def test_creator_tests_run_on_linux_and_macos() -> None:
+    """E14.S6 R-56: most builders bring a Mac, so `just ci-cli` runs there as well."""
+    job = workflow("ci.yml")["jobs"]["cli"]
+    assert job["runs-on"] == "${{ matrix.os }}"
+    assert job["strategy"]["fail-fast"] is False
+    systems = job["strategy"]["matrix"]["os"]
+    assert any(os.startswith("ubuntu-") for os in systems)
+    assert any(os.startswith("macos-") for os in systems)
+    assert run_lines(job) == ["just ci-cli"]

@@ -14,7 +14,8 @@
 #   5. if you are at a terminal, runs "creator login" so you can approve this computer.
 # A tampered, damaged or out-of-date download fails the check and nothing is installed.
 #
-# Undo: "creator logout", then delete the creator file (the installer prints its path).
+# Undo: "creator uninstall" (ends the sign-in, undoes what setup changed, and removes
+# Creator's folders and the creator file).
 #
 # Settings (environment variables): CREATOR_INSTALL_DIR, PATHCREATORS_NO_LOGIN=1 (skip step 5).
 # The PathCreators server fills in the address, the version and the key when it serves this file.

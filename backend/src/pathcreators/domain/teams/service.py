@@ -34,7 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from pathcreators.domain import audit
 from pathcreators.domain.events.models import Event
-from pathcreators.domain.teams.decisions import auto_approve, emit_team_event
+from pathcreators.domain.teams.decisions import approved_count, auto_approve, emit_team_event
 from pathcreators.domain.teams.models import (
     TEAM_NAME_MAX_LENGTH,
     InviteKind,
@@ -45,12 +45,14 @@ from pathcreators.domain.teams.models import (
     TeamStatus,
 )
 from pathcreators.domain.users.identity import InvalidEmailError, normalise_email
-from pathcreators.domain.users.models import User
+from pathcreators.domain.users.models import User, UserIdentity
 from pathcreators.security.auth.email_provider import mask_email
 
 TOKEN_PURPOSE = b"pathcreators-team-invite\x00"
 LIVE_STATUSES = (TeamStatus.PENDING.value, TeamStatus.APPROVED.value)
-"""Teams that count towards ``max_teams`` at registration. Rejected and withdrawn ones don't."""
+"""Teams registered and still in the running (not rejected or withdrawn). Only *approved* teams
+count towards ``max_teams`` (E14.S6 R-13): pending registrations must not fill an event before
+a manager has looked at them, and approval checks the limit again."""
 
 
 class TeamError(Exception):
@@ -155,6 +157,8 @@ class OpenEvent:
     teams: int
     """Teams registered (not withdrawn)."""
     my_team_id: uuid.UUID | None
+    approved: int = 0
+    """Approved teams: the event is full when these reach ``max_teams``."""
 
 
 async def get_team(
@@ -237,7 +241,11 @@ async def open_events(db: AsyncSession, user_id: uuid.UUID, now: datetime) -> li
     """Events still open for registration (not started), soonest first, with how many teams
     each has and the person's own team there, if any."""
     teams = (
-        select(Team.event_id, func.count().label("teams"))
+        select(
+            Team.event_id,
+            func.count().label("teams"),
+            func.count().filter(Team.status == TeamStatus.APPROVED.value).label("approved"),
+        )
         .where(Team.status.in_(LIVE_STATUSES))
         .group_by(Team.event_id)
         .subquery()
@@ -248,15 +256,20 @@ async def open_events(db: AsyncSession, user_id: uuid.UUID, now: datetime) -> li
         .subquery()
     )
     rows = await db.execute(
-        select(Event, func.coalesce(teams.c.teams, 0), mine.c.team_id)
+        select(
+            Event,
+            func.coalesce(teams.c.teams, 0),
+            mine.c.team_id,
+            func.coalesce(teams.c.approved, 0),
+        )
         .outerjoin(teams, teams.c.event_id == Event.id)
         .outerjoin(mine, mine.c.event_id == Event.id)
         .where(Event.starts_at > now)
         .order_by(Event.starts_at, Event.name)
     )
     return [
-        OpenEvent(event=event, teams=int(count), my_team_id=team_id)
-        for event, count, team_id in rows.all()
+        OpenEvent(event=event, teams=int(count), my_team_id=team_id, approved=int(approved))
+        for event, count, team_id, approved in rows.all()
     ]
 
 
@@ -302,6 +315,23 @@ async def _already_on_team(db: AsyncSession, event: Event, user_id: uuid.UUID) -
 # --- registering (REG-01, REG-04) ----------------------------------------------------------
 
 
+async def _require_confirmed_email(db: AsyncSession, user_id: uuid.UUID) -> None:
+    """Only someone who has proved they own an email address registers a team (E14.S6 R-13).
+    Every email sign-in proves it; an account an admin created ahead of the first sign-in
+    hasn't yet."""
+    confirmed = await db.scalar(
+        select(func.count())
+        .select_from(UserIdentity)
+        .where(UserIdentity.user_id == user_id, UserIdentity.email_verified.is_(True))
+    )
+    if not confirmed:
+        raise TeamError(
+            "email_unconfirmed",
+            "Confirm your email address first: sign in with the link or code we email you, "
+            "then register your team.",
+        )
+
+
 async def register_team(
     db: AsyncSession,
     *,
@@ -330,8 +360,9 @@ async def register_team(
             "registration_closed",
             f"Registration for {event.name} has closed because the event has started.",
         )
+    await _require_confirmed_email(db, user_id)
     await _already_on_team(db, event, user_id)
-    if await live_team_count(db, event.id) >= event.max_teams:
+    if await approved_count(db, event.id) >= event.max_teams:
         raise TeamError(
             "event_full",
             f"{event.name} already has as many teams as it can take ({event.max_teams}). "

@@ -7,7 +7,7 @@ from typing import Any
 
 from sqlalchemy import inspect
 
-from pathcreators.domain.pricing.prices import DEFAULT_PRICE_BOOK, PriceBook
+from pathcreators.domain.pricing.prices import DEFAULT_PRICE_BOOK, WEB_SEARCH_MICROS, PriceBook
 from pathcreators.domain.pricing.service import StaticPriceSource
 from pathcreators.gateway.metering.models import AIUsageRecord
 from pathcreators.gateway.metering.sink import MeteringSink
@@ -311,19 +311,49 @@ async def test_settling_never_waits_on_the_database() -> None:
     assert writer.pending == 1
 
 
-async def test_an_estimated_output_is_capped_by_the_reservation() -> None:
+async def test_an_estimated_output_is_charged_in_full_up_to_max_tokens() -> None:
+    """E14.S6 R-21: a script that reads the text and hangs up before the final usage used to
+    be charged no more than its reservation (4,096 output tokens at most), so 60k tokens of
+    Opus output cost about a tenth of their price. The estimate is now capped only by what the
+    model could have produced: the request's ``max_tokens``."""
     sink = MeteringSink(prices=StaticPriceSource(DEFAULT_PRICE_BOOK), downstream=Recorder())
-    cut = record(input_tokens=100, output_tokens=50_000, output_estimated=True,
-                 quota_reserved_micros=20_000)  # fmt: skip
+    cut = record(input_tokens=100, output_tokens=60_000, output_estimated=True,
+                 quota_reserved_micros=20_000, max_output_tokens=64_000)  # fmt: skip
     await sink.record(cut)
-    assert cut.cost_micros == 20_000
-    known_only = record(input_tokens=10_000, output_tokens=50_000, output_estimated=True,
-                        quota_reserved_micros=1_000)  # fmt: skip
-    await sink.record(known_only)
-    assert known_only.cost_micros == 10_000 * 4, "the exactly known input is always charged"
-    exact = record(output_tokens=50_000, quota_reserved_micros=1_000)
+    assert cut.cost_micros == 100 * 4 + 60_000 * 20, "not the 20,000 reserved"
+    over = record(input_tokens=100, output_tokens=70_000, output_estimated=True,
+                  quota_reserved_micros=20_000, max_output_tokens=64_000)  # fmt: skip
+    await sink.record(over)
+    assert over.output_tokens == 64_000, "an estimate never exceeds max_tokens"
+    assert over.cost_micros == 100 * 4 + 64_000 * 20
+    exact = record(output_tokens=50_000, quota_reserved_micros=1_000, max_output_tokens=10)
     await sink.record(exact)
     assert exact.cost_micros == 1000 * 4 + 50_000 * 20, "real usage is never capped"
+
+
+async def test_web_searches_are_charged_on_top_of_tokens() -> None:
+    """E14.S6 F-11: Claude Code's WebSearch is a server tool, billed per search."""
+    sink = MeteringSink(prices=StaticPriceSource(DEFAULT_PRICE_BOOK), downstream=Recorder())
+    searched = record(web_search_requests=3)
+    await sink.record(searched)
+    assert searched.cost_micros == 1000 * 4 + 100 * 20 + 3 * WEB_SEARCH_MICROS
+    assert WEB_SEARCH_MICROS == 10_000, "$10 per 1,000 searches"
+
+
+async def test_an_abandoned_request_is_charged_its_reservation() -> None:
+    """F-11: Esc before the first byte reached the builder used to cost $0, though the
+    upstream had read the whole prompt."""
+    sink = MeteringSink(prices=StaticPriceSource(DEFAULT_PRICE_BOOK), downstream=Recorder())
+    gone = record(input_tokens=0, output_tokens=0, abandoned=True, quota_reserved_micros=7_500,
+                  outcome="client_disconnected")  # fmt: skip
+    await sink.record(gone)
+    assert (gone.cost_micros, gone.price_ref) == (7_500, "reservation")
+    measured = record(abandoned=True, quota_reserved_micros=7_500)
+    await sink.record(measured)
+    assert measured.cost_micros == 1000 * 4 + 100 * 20, "known usage wins over the reservation"
+    refused = record(input_tokens=0, output_tokens=0, quota_reserved_micros=7_500)
+    await sink.record(refused)
+    assert refused.cost_micros == 0, "only an abandoned request is charged without usage"
 
 
 def test_count_tokens_and_unserved_requests_do_not_count_as_requests() -> None:

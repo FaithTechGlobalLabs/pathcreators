@@ -104,8 +104,13 @@ jobs:
       - run: just ci-frontend
 
   cli:
-    name: CLI (lint, tests, govulncheck)
-    runs-on: ubuntu-24.04
+    # Most builders bring a Mac, so Creator's tests run on macOS too (E14.S6 R-56).
+    name: CLI (lint, tests, govulncheck) on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

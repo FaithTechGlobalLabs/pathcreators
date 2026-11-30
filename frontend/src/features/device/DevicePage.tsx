@@ -185,6 +185,8 @@ function blockedText(b: Blocked): string {
       return `You're not marked as a builder on ${b.team_name} (${b.event_name}). Builders are the people who use Claude Code; your team page shows who they are.`
     case 'event_over':
       return `${b.event_name} is over, so its AI access has ended.`
+    case 'suspended':
+      return `An event manager has paused AI access for you on ${b.team_name} (${b.event_name}), so you can't connect a computer right now. Ask them if you think this is a mistake.`
   }
 }
 

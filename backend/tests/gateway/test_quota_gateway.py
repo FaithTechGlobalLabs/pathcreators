@@ -16,7 +16,12 @@ import httpx2 as httpx
 import pytest
 from prometheus_client import REGISTRY
 
-from pathcreators.domain.pricing.prices import DEFAULT_PRICE_BOOK, TokenUsage, cost_micros
+from pathcreators.domain.pricing.prices import (
+    DEFAULT_PRICE_BOOK,
+    WEB_SEARCH_MICROS,
+    TokenUsage,
+    cost_micros,
+)
 from pathcreators.gateway.access.stub import StubAccess
 from pathcreators.gateway.providers.sse import sse_event
 from pathcreators.gateway.proxy.usage import UsageRecord
@@ -367,7 +372,176 @@ async def test_a_long_stream_renews_its_lease(monkeypatch: pytest.MonkeyPatch) -
         get_settings.cache_clear()
 
 
-async def test_an_esc_mid_stream_is_charged_on_an_estimate_capped_by_the_reservation() -> None:
+def _slow_message(delay: float) -> dict[str, httpx.AsyncBaseTransport]:
+    """A non-streaming answer that takes ``delay`` seconds to arrive (a long think)."""
+
+    async def reply(request: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(delay)
+        message = {
+            "id": "msg_slow", "type": "message", "role": "assistant", "model": "claude-opus-5-5",
+            "content": [{"type": "text", "text": "done"}], "stop_reason": "end_turn",
+            "usage": {"input_tokens": 100, "output_tokens": 5},
+        }  # fmt: skip
+        return httpx.Response(200, json=message)
+
+    return {"http://key-a.test": httpx.MockTransport(reply),
+            "http://key-b.test": httpx.MockTransport(reply)}  # fmt: skip
+
+
+async def test_a_slow_non_streaming_request_renews_its_lease(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """E14.S6 R-22: only streams renewed their lease, so a non-streaming request that
+    outlived it (120 s) lost its concurrency slot and reservation before it settled, and a
+    second request got in past ``max_concurrent``. Renewal now runs while the answer is
+    awaited, whatever kind of request it is."""
+    renewals: list[str] = []
+
+    class Counting(MemoryQuotaStore):
+        async def renew(self, team_id: Any, lease: str, lease_seconds: int) -> bool:
+            renewals.append(lease)
+            return await super().renew(team_id, lease, lease_seconds)
+
+    monkeypatch.setenv("PATHCREATORS_QUOTA_LEASE_RENEW_SECONDS", "1")
+    get_settings.cache_clear()
+    store = Counting()
+    try:
+        async with gateway(
+            quotas=quotas(), quota_store=store, extra_mounts=_slow_message(2.5)
+        ) as h:
+            r = await h.post("/v1/messages", msg_body("think hard", stream=False))
+            assert r.status_code == 200
+            record = h.usage.records[-1]
+            assert len(renewals) >= 2, "the request took 2.5 s and renewed every second"
+            assert set(renewals) == {record.quota_lease}
+            live = await store.usage(only_team(h.stub))
+            assert live is not None
+            assert live.in_flight == 0, "the renewer stops once the request settles"
+            await asyncio.sleep(1.2)
+            count = len(renewals)
+            await asyncio.sleep(1.2)
+            assert len(renewals) == count, "no renewal outlives its request"
+    finally:
+        get_settings.cache_clear()
+
+
+async def test_web_searches_in_a_stream_are_charged() -> None:
+    """F-11: the final ``message_delta`` reports ``server_tool_use.web_search_requests``."""
+    events = [
+        *_answer("found it", final=False),
+        sse_event(
+            "message_delta",
+            {"type": "message_delta", "usage": {"output_tokens": 9,
+                                                 "server_tool_use": {"web_search_requests": 2}}},
+        ),
+        sse_event("message_stop", {"type": "message_stop"}),
+    ]  # fmt: skip
+    store = MemoryQuotaStore()
+    async with gateway(
+        quotas=quotas(), quota_store=store, extra_mounts=_slow_upstream(events, 0)
+    ) as h:
+        assert (
+            await h.post("/v1/messages", msg_body("search", model="claude-opus-5-5"))
+        ).status_code == 200
+        record = h.usage.records[-1]
+        assert record.web_search_requests == 2
+        price = DEFAULT_PRICE_BOOK.price_for("claude-opus-5-5")
+        assert record.cost_micros == cost_micros(TokenUsage(100, 9), price) + 2 * WEB_SEARCH_MICROS
+        live = await store.usage(only_team(h.stub))
+        assert live is not None
+        assert live.used_micros == record.cost_micros
+
+
+class _StartThenWait(httpx.AsyncByteStream):
+    """``message_start``, then an answer still being generated."""
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        yield sse_event("message_start", {"type": "message_start", "message": {"usage": {}}})
+        await asyncio.sleep(30)
+
+
+async def test_a_request_abandoned_before_its_first_byte_is_charged_its_reservation() -> None:
+    """F-11: the builder presses Esc while the answer is still being prepared. The upstream
+    has read the whole prompt, but no usage ever reaches us: charge the reservation."""
+
+    def reply(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200, headers={"content-type": "text/event-stream"}, stream=_StartThenWait()
+        )
+
+    store = MemoryQuotaStore()
+    mounts = {"http://key-a.test": httpx.MockTransport(reply)}
+    async with gateway(quotas=quotas(), quota_store=store, extra_mounts=mounts) as h:
+        body = json.dumps(msg_body("hello", model="claude-opus-5-5")).encode()
+        messages: list[dict[str, Any]] = [
+            {"type": "http.request", "body": body, "more_body": False},
+            {"type": "http.disconnect"},
+        ]
+
+        async def receive() -> dict[str, Any]:
+            return messages.pop(0) if len(messages) > 1 else messages[0]
+
+        async def send(message: MutableMapping[str, Any]) -> None:
+            if message["type"] == "http.response.start":
+                await asyncio.sleep(0.05)  # the disconnect is seen before the stream starts
+
+        scope = {
+            "type": "http", "asgi": {"version": "3.0", "spec_version": "2.3"},
+            "http_version": "1.1", "method": "POST", "scheme": "http",
+            "path": "/v1/messages", "raw_path": b"/v1/messages", "query_string": b"",
+            "root_path": "", "client": ("127.0.0.1", 5000), "server": ("gateway.test", 80),
+            "state": {},
+            "headers": [
+                (b"authorization", f"Bearer {h.token}".encode()),
+                (b"content-type", b"application/json"),
+                (b"content-length", str(len(body)).encode()),
+            ],
+        }  # fmt: skip
+        await asyncio.wait_for(h.app(scope, receive, send), timeout=10)
+        record = h.usage.records[-1]
+        assert record.outcome == "client_disconnected"
+        assert record.abandoned is True
+        assert record.quota_reserved_micros > 0
+        assert record.cost_micros == record.quota_reserved_micros
+        live = await store.usage(only_team(h.stub))
+        assert live is not None
+        assert (live.used_micros, live.in_flight) == (record.cost_micros, 0)
+
+
+async def test_a_stream_cut_before_its_final_usage_is_charged_far_past_the_reservation() -> None:
+    """E14.S6 R-21: the answer streams 20,000 tokens of text, then ends without its final
+    usage. The reservation assumed at most 4,096 output tokens; the charge is the estimate
+    (capped only by ``max_tokens``), so cutting a stream short is no discount."""
+    store = MemoryQuotaStore()
+    text = "z" * 80_000  # about 20,000 tokens
+    async with gateway(
+        quotas=quotas(),
+        quota_store=store,
+        extra_mounts=_slow_upstream(_answer(text, final=False), 0),
+    ) as h:
+        body = msg_body("hello", model="claude-opus-5-5")
+        body["max_tokens"] = 64_000
+        r = await h.post("/v1/messages", body)
+        assert r.status_code == 200
+        record = h.usage.records[-1]
+        assert record.outcome == "truncated"
+        assert record.output_estimated is True
+        assert record.output_tokens == 20_000
+        price = DEFAULT_PRICE_BOOK.price_for("claude-opus-5-5")
+        assert record.cost_micros == cost_micros(TokenUsage(100, 20_000), price)
+        assert record.cost_micros > 4 * record.quota_reserved_micros
+        live = await store.usage(only_team(h.stub))
+        assert live is not None
+        assert (live.used_micros, live.in_flight) == (record.cost_micros, 0)
+
+        body["max_tokens"] = 5_000  # the estimate can't exceed what the model may produce
+        await h.post("/v1/messages", body)
+        capped = h.usage.records[-1]
+        assert capped.output_tokens == 5_000
+        assert capped.cost_micros == cost_micros(TokenUsage(100, 5_000), price)
+
+
+async def test_an_esc_mid_stream_is_charged_on_an_estimate_capped_by_max_tokens() -> None:
     """The builder presses Esc while the answer streams: no final usage ever arrives, so the
     output is estimated from the streamed text (about 4 characters a token), charged, and
     marked as an estimate; the lease is released."""
@@ -412,7 +586,6 @@ async def test_an_esc_mid_stream_is_charged_on_an_estimate_capped_by_the_reserva
         assert record.output_tokens == 100
         price = DEFAULT_PRICE_BOOK.price_for("claude-opus-5-5")
         assert record.cost_micros == cost_micros(TokenUsage(100, 100), price)
-        assert record.cost_micros <= max(record.quota_reserved_micros, 400)
         live = await store.usage(only_team(h.stub))
         assert live is not None
         assert (live.used_micros, live.in_flight) == (record.cost_micros, 0)

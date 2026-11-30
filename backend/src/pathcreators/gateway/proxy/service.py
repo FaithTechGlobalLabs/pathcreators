@@ -20,11 +20,13 @@ Code CLI through this path: streaming, tool use, a 286 s session, mid-stream fai
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import TypeVar
 
 import anyio
 import httpx2 as httpx
@@ -53,7 +55,7 @@ from pathcreators.gateway.proxy.body import (
     BodyNotJson,
     BodyTooLarge,
     extract_token,
-    parse_object,
+    parse_object_off_loop,
     read_limited,
     safe_model_name,
 )
@@ -79,6 +81,7 @@ CLOSE_TIMEOUT_SECONDS = 5.0
 CLEANUP_TIMEOUT_SECONDS = 15.0
 CHARS_PER_TOKEN = 4
 HOOK_TIMEOUT_SECONDS = 2.0
+_T = TypeVar("_T")
 
 
 class GatewayInternalError(RuntimeError):
@@ -94,6 +97,13 @@ def report_internal(error: BaseException, where: str) -> None:
     sentry_sdk.capture_exception(clean)
 
 
+def web_searches(usage: dict[str, object]) -> int:
+    """``usage.server_tool_use.web_search_requests``, or 0 (F-11)."""
+    tools = usage.get("server_tool_use")
+    value = tools.get("web_search_requests") if isinstance(tools, dict) else None
+    return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else 0
+
+
 @dataclass
 class StreamTally:
     """Usage and completeness from the SSE events (a passive tap: nothing is changed). The
@@ -106,6 +116,7 @@ class StreamTally:
     cache_read_input_tokens: int = 0
     complete: bool = False
     upstream_error: bool = False
+    web_search_requests: int = 0
     final_usage: bool = False
     """A ``message_delta`` with usage arrived (the API's final count)."""
     streamed_chars: int = 0
@@ -163,6 +174,7 @@ class StreamTally:
             self.cache_creation_input_tokens = max(self.cache_creation_input_tokens, value)
         if (value := number("cache_read_input_tokens")) is not None:
             self.cache_read_input_tokens = max(self.cache_read_input_tokens, value)
+        self.web_search_requests = max(self.web_search_requests, web_searches(usage))
 
 
 class ProxyService:
@@ -196,6 +208,27 @@ class ProxyService:
                 await call
         except Exception as error:
             report_internal(error, f"quota {what}")
+
+    async def _renewing(self, usage: UsageRecord, work: Awaitable[_T]) -> _T:
+        """Await ``work`` while keeping the request's quota lease alive (E14.S6 R-22).
+
+        A stream renews its lease as its chunks pass, but nothing else did: a non-streaming
+        request (or a slow first byte) that outlived the lease lost its concurrency slot and
+        its reservation before it settled, so both checks stopped holding."""
+        hooks = self.quota_hooks
+        if hooks is None or usage.quota_lease is None:
+            return await work
+
+        async def renew_forever() -> None:
+            while True:
+                await asyncio.sleep(self.lease_renew_seconds)
+                await self._hook(hooks.renew(usage), "renew")
+
+        renewer = asyncio.ensure_future(renew_forever())
+        try:
+            return await work
+        finally:
+            renewer.cancel()  # not awaited: that could swallow a cancellation of our own
 
     async def handle(self, request: Request, route: str) -> Response:
         started = time.perf_counter()
@@ -257,7 +290,7 @@ class ProxyService:
 
         try:
             raw = await read_limited(request, self.max_request_bytes)
-            body = parse_object(raw)
+            body = await parse_object_off_loop(raw)
         except BodyTooLarge:
             usage.outcome = "refused:too_large"
             limit_mib = self.max_request_bytes // (1024 * 1024)
@@ -295,8 +328,10 @@ class ProxyService:
         if decision.model != requested:
             body = {**body, "model": decision.model}
             raw = json.dumps(body, separators=(",", ":")).encode()
+        max_tokens = body.get("max_tokens")
+        if isinstance(max_tokens, int) and not isinstance(max_tokens, bool) and max_tokens > 0:
+            usage.max_output_tokens = max_tokens
         if self.quota_hooks is not None and usage.quota_lease is not None:
-            max_tokens = body.get("max_tokens")
             await self._hook(
                 self.quota_hooks.top_up(
                     usage,
@@ -312,7 +347,9 @@ class ProxyService:
         )
         pool = await self.upstreams.pool()
         try:
-            result, attempts, retry_after = await self._dispatch(pool, upstream_request, policy)
+            result, attempts, retry_after = await self._renewing(
+                usage, self._dispatch(pool, upstream_request, policy)
+            )
         except RequestTooLargeError:
             # Waiting won't help: say so plainly instead of "capacity busy" (400, no retry).
             usage.outcome = "refused:too_large_for_models"
@@ -346,6 +383,7 @@ class ProxyService:
             if not state.started:
                 await result.response.close()
                 usage.outcome = "client_disconnected"
+                usage.abandoned = True  # nothing streamed, so nothing measured (F-11)
                 usage.status = response.status
                 usage.duration_s = round(time.perf_counter() - started, 3)
                 await self._record(usage)
@@ -436,7 +474,7 @@ class ProxyService:
         started: float,
     ) -> Response:
         response = result.response
-        data = await response.read_all()
+        data = await self._renewing(usage, response.read_all())
         usage.response_bytes = len(data)
         if response.status < 400:
             usage.outcome, usage.complete = "ok", True
@@ -475,6 +513,7 @@ class ProxyService:
                 value = found.get(key)
                 if isinstance(value, int) and value >= 0:
                     setattr(usage, key, value)
+            usage.web_search_requests = web_searches(found)
 
     async def _passthrough(
         self,
@@ -562,6 +601,7 @@ class ProxyService:
                 usage.output_estimated = True  # a translated provider reported no usage
             usage.cache_creation_input_tokens = tally.cache_creation_input_tokens
             usage.cache_read_input_tokens = tally.cache_read_input_tokens
+            usage.web_search_requests = tally.web_search_requests
             self._count_tokens(usage)
             usage.status = result.response.status
             usage.duration_s = round(time.perf_counter() - started, 3)

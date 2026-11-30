@@ -264,7 +264,9 @@ def create_app(
             yield
 
     async def _started(app: FastAPI, stack: AsyncExitStack) -> None:
-        database = Database.from_settings(database_settings or get_settings(DatabaseSettings))
+        database = Database.from_settings(
+            database_settings or get_settings(DatabaseSettings), serving=True
+        )
         if database is not None:
             stack.push_async_callback(database.dispose)
         client = http_client() if http_client else _http_client(provider)

@@ -139,6 +139,12 @@ describe('device approval page', () => {
                 reason: 'team_pending',
               },
               { team_id: 't2', team_name: 'Orbit', event_name: 'Old Night', reason: 'not_builder' },
+              {
+                team_id: 't3',
+                team_name: 'Beacon',
+                event_name: 'Spring Night',
+                reason: 'suspended',
+              },
             ],
           }),
         }),
@@ -150,6 +156,7 @@ describe('device approval page', () => {
     ).toBeVisible()
     expect(screen.getByText(/Lamplight \(Build Night\) isn't approved yet/)).toBeVisible()
     expect(screen.getByText(/You're not marked as a builder on Orbit/)).toBeVisible()
+    expect(screen.getByText(/paused AI access for you on Beacon \(Spring Night\)/)).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Deny this sign-in' })).toBeVisible()
     expect((await axePage(container)).violations).toEqual([])

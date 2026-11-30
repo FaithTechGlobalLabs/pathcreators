@@ -43,6 +43,7 @@ from pathcreators.domain.events.models import Event
 from pathcreators.domain.teams import roles as _roles  # noqa: F401  (registers the role source)
 from pathcreators.domain.teams.approval import Decision, decide, event_teams
 from pathcreators.domain.teams.decisions import approved_count
+from pathcreators.domain.teams.manager_removal import remove_member_as_manager
 from pathcreators.domain.teams.models import InviteKind, MemberRole, Team, TeamStatus
 from pathcreators.domain.teams.notify import (
     join_url,
@@ -62,6 +63,8 @@ from pathcreators.domain.teams.schemas import (
     InvitesOut,
     JoinLinkOut,
     LeaderIn,
+    ManagerRemovalIn,
+    ManagerRemovalOut,
     MemberOut,
     MemberPatch,
     MemberRemovedOut,
@@ -117,6 +120,7 @@ Databases = Annotated[Database, Depends(get_database)]
 STATUS_OF: dict[str, int] = {
     "not_found": status.HTTP_404_NOT_FOUND,
     "forbidden": status.HTTP_403_FORBIDDEN,
+    "email_unconfirmed": status.HTTP_403_FORBIDDEN,
     "invite_wrong_account": status.HTTP_403_FORBIDDEN,
     "invalid_team_name": status.HTTP_422_UNPROCESSABLE_CONTENT,
     "invalid_email": status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -551,6 +555,38 @@ async def remove(
             url=join_url(auth.config.public_base_url, token),
         )
     return MemberRemovedOut(team_id=team_id, user_id=user_id, join_link=link)
+
+
+@router.post(
+    "/{team_id}/members/{user_id}/manager-removal",
+    summary="Take someone off a team at any time, with a reason (event managers)",
+    response_model=ManagerRemovalOut,
+)
+async def remove_as_manager(
+    team_id: uuid.UUID,
+    user_id: uuid.UUID,
+    body: ManagerRemovalIn,
+    user: CurrentUser,
+    db: Db,
+    database: Databases,
+    background: BackgroundTasks,
+) -> ManagerRemovalOut:
+    """Works after the event has started, unlike a leader's removal (E14.S6 R-15). Emits
+    ``team.member_removed``, which revokes the person's builder tokens and repository access."""
+    try:
+        was_builder = await remove_member_as_manager(
+            db,
+            team_id,
+            target_user_id=user_id,
+            principal=user,
+            reason=body.reason,
+            now=_now(),
+        )
+    except TeamError as problem:
+        raise _http(problem) from None
+    await db.commit()
+    background.add_task(outbox.after_commit, database)  # team.member_removed
+    return ManagerRemovalOut(team_id=team_id, user_id=user_id, was_builder=was_builder)
 
 
 @router.post(

@@ -217,6 +217,7 @@ async def test_the_key_never_reaches_logs_over_real_http(
     """Real sockets, real HTTP client logging at DEBUG, a fake that echoes the Authorization
     header back in its error body: the key appears nowhere."""
     caplog.set_level(logging.DEBUG)
+    caplog.set_level(logging.DEBUG, logger="httpx2")  # the platform keeps it at WARNING (R-38)
     with running_fake_mobbin() as fake:
         fake.state.mode = mode
         async with httpx.AsyncClient(timeout=10) as http:

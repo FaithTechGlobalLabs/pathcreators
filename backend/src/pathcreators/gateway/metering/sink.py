@@ -10,7 +10,9 @@ so they are metered the same way.
 Each step is guarded: a pricing, quota or buffering failure is logged and the next step
 still runs, so the request is never held up and the log line is always written. A stream cut
 before its final usage (Esc, a dropped upstream) is charged on an estimate of its output
-(``UsageRecord.output_estimated``), capped by what the request reserved.
+(``UsageRecord.output_estimated``), capped by the request's own ``max_tokens``: never by what
+it reserved, which assumes a few thousand output tokens, or reading the text and hanging up
+before the final usage would buy output at a fraction of its price (E14.S6 R-21).
 """
 
 from __future__ import annotations
@@ -21,7 +23,12 @@ from typing import Protocol
 
 import structlog
 
-from pathcreators.domain.pricing.prices import PriceBook, TokenUsage, cost_micros
+from pathcreators.domain.pricing.prices import (
+    PriceBook,
+    TokenUsage,
+    cost_micros,
+    server_tool_micros,
+)
 from pathcreators.gateway.metering.writer import BufferedUsageWriter
 from pathcreators.gateway.proxy.usage import UsageRecord, UsageSink
 from pathcreators.gateway.quota.service import QuotaSettler
@@ -78,7 +85,12 @@ class MeteringSink:
 
     async def _price(self, usage: UsageRecord) -> None:
         tokens = token_usage(usage)
-        if tokens.total == 0:
+        if tokens.total == 0 and usage.web_search_requests == 0:
+            if usage.abandoned and usage.quota_reserved_micros > 0:
+                # Gone before any usage arrived: the upstream still read the prompt and may
+                # have started answering. Charge the reservation, not $0 (F-11).
+                usage.cost_micros = usage.quota_reserved_micros
+                usage.price_ref = "reservation"
             return
         book = await self.prices.book()
         # The model actually served, by its canonical id (``price_for``). Without one (it was
@@ -86,15 +98,14 @@ class MeteringSink:
         when = datetime.fromtimestamp(usage.started_at, UTC)
         model = usage.served_model
         price = book.price_for(model, usage.upstream, when) if model else book.most_expensive(when)
-        cost = cost_micros(tokens, price)
-        if usage.output_estimated:
-            # A cut stream's output is an estimate: charge it, but no more than the request
-            # reserved (unless the exactly known input alone costs more).
-            known = cost_micros(replace(tokens, output_tokens=0), price)
-            cap = max(known, usage.quota_reserved_micros)
-            if usage.quota_reserved_micros > 0:
-                cost = min(cost, cap)
-        usage.cost_micros = cost
+        if usage.output_estimated and usage.max_output_tokens > 0:
+            # A cut stream's output is an estimate (about 4 characters a token): charge it,
+            # but never more than the model could have produced.
+            usage.output_tokens = min(usage.output_tokens, usage.max_output_tokens)
+            tokens = replace(tokens, output_tokens=usage.output_tokens)
+        usage.cost_micros = cost_micros(tokens, price) + server_tool_micros(
+            usage.web_search_requests
+        )
         usage.price_ref = price.ref or "default"
         if book.is_fallback(price):
             log.warning("pricing.unpriced_model", model=model, upstream=usage.upstream)

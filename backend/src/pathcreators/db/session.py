@@ -8,6 +8,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import Any
 
 import structlog
 from fastapi import HTTPException, Request
@@ -38,6 +39,29 @@ class DatabaseStatus:
     latency_ms: float | None = None
 
 
+def _millis(seconds: float) -> str:
+    return str(round(seconds * 1000))
+
+
+def connect_args(settings: DatabaseSettings, *, serving: bool) -> dict[str, Any]:
+    """asyncpg connection arguments: the connect timeout, and the session's
+    ``statement_timeout`` and ``idle_in_transaction_session_timeout`` (E14.S6 R-44), sent as
+    startup parameters so every pooled connection has them from its first statement."""
+    if serving:
+        statement = settings.database_statement_timeout_seconds
+        idle = settings.database_idle_in_transaction_timeout_seconds
+    else:
+        statement = settings.database_job_statement_timeout_seconds
+        idle = settings.database_job_idle_in_transaction_timeout_seconds
+    return {
+        "timeout": settings.database_connect_timeout_seconds,
+        "server_settings": {
+            "statement_timeout": _millis(statement),
+            "idle_in_transaction_session_timeout": _millis(idle),
+        },
+    }
+
+
 class Database:
     """Owns the async engine for one process. Created in the app lifespan."""
 
@@ -47,16 +71,20 @@ class Database:
         self._probe_timeout = probe_timeout_seconds
 
     @classmethod
-    def from_settings(cls, settings: DatabaseSettings) -> Database | None:
+    def from_settings(cls, settings: DatabaseSettings, *, serving: bool = False) -> Database | None:
+        """The engine for one process. ``serving`` is for the processes that answer requests
+        (the API and the gateways): their statements and open transactions get the short
+        limits; everything else (the worker, operator commands) gets the job limits."""
         if settings.database_url is None:
             return None
         engine = create_async_engine(
             settings.database_url.get_secret_value(),
             pool_size=settings.database_pool_size,
+            max_overflow=settings.database_max_overflow,
             pool_pre_ping=True,
             echo=settings.database_echo,
             hide_parameters=True,
-            connect_args={"timeout": settings.database_connect_timeout_seconds},
+            connect_args=connect_args(settings, serving=serving),
         )
         return cls(engine, probe_timeout_seconds=settings.database_connect_timeout_seconds)
 

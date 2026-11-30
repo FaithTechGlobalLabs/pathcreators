@@ -263,3 +263,31 @@ func TestUpdateRefusesWithoutABuiltInKeyFromARemoteServer(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// F-18: a release build can't tell whether a version that isn't a release number is older,
+// so it refuses it, even with --allow-downgrade. A development build takes it.
+func TestReleaseBuildRefusesAVersionThatIsntAReleaseNumber(t *testing.T) {
+	s := newServer(t, "abc1234")
+	u, exe := newUpdater(t, s)
+	plan, err := u.Check(context.Background())
+	if err != nil || plan.Version != "abc1234" || !plan.Unversioned() {
+		t.Fatalf("%+v %v", plan, err)
+	}
+	u.AllowDowngrade = true
+	if err := u.Apply(context.Background(), plan); !errors.Is(err, ErrNotAVersion) {
+		t.Fatalf("release build, unversioned target: %v", err)
+	}
+	if got := contents(t, exe); got != "old creator" {
+		t.Fatal(got)
+	}
+	u.Current, plan.Current = "0.0.0-dev", "0.0.0-dev"
+	if plan.Unversioned() {
+		t.Fatal("a development build may take any version")
+	}
+	if err := u.Apply(context.Background(), plan); err != nil {
+		t.Fatal(err)
+	}
+	if got := contents(t, exe); got != "new creator abc1234" {
+		t.Fatal(got)
+	}
+}

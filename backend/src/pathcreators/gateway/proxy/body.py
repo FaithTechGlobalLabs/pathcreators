@@ -7,7 +7,14 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
+import anyio
+import anyio.to_thread
 from starlette.requests import Request
+
+OFF_LOOP_BYTES = 1024 * 1024
+"""Bodies bigger than this are parsed in a worker thread (E14.S6 R-25)."""
+_PARSERS = anyio.CapacityLimiter(4)
+"""At most this many big bodies parse at once per process; the rest wait their turn."""
 
 
 class BodyTooLarge(Exception):  # noqa: N818
@@ -64,11 +71,25 @@ def parse_object(raw: bytes) -> dict[str, Any]:
         value = json.loads(raw, object_pairs_hook=_no_duplicates, parse_constant=_no_constants)
     except BodyAmbiguous:
         raise
-    except (ValueError, UnicodeDecodeError):
+    except (ValueError, UnicodeDecodeError, RecursionError):
+        # RecursionError: nesting deeper than the interpreter allows (R-28), not a 500.
         raise BodyNotJson from None
     if not isinstance(value, dict):
         raise BodyNotJson
     return value
+
+
+async def parse_object_off_loop(raw: bytes) -> dict[str, Any]:
+    """``parse_object``, in a worker thread when ``raw`` is big.
+
+    The duplicate-key check runs a Python hook for every object, so a 32 MiB body of
+    millions of small objects takes over a second to parse: done on the event loop, that
+    stalls every stream on the replica (R-25). In a thread the loop keeps getting its turn
+    (the interpreter switches threads every few milliseconds), and the limiter keeps a burst
+    of big bodies from taking every core."""
+    if len(raw) <= OFF_LOOP_BYTES:
+        return parse_object(raw)
+    return await anyio.to_thread.run_sync(parse_object, raw, limiter=_PARSERS)
 
 
 _MODEL_NAME = re.compile(r"^[A-Za-z0-9._:@/\[\]\-]{1,128}$")

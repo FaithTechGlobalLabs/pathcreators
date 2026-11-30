@@ -335,6 +335,29 @@ async def test_an_over_cap_event_still_takes_edits_that_dont_make_it_worse(
     assert fixed["spend"]["within_cap"] is True
 
 
+async def test_only_an_admin_raises_the_cap_once_ai_access_opens(
+    auth: AuthHarness, people: People
+) -> None:
+    """E14.S6 R-20: before AI access opens a manager sets the cap freely; after, they may only
+    lower it (that can only save money). Raising it again is an admin's call."""
+    admin = await granted(auth, people, ADMIN, Role.ADMIN)
+    night = await ok(admin, "POST", "/api/events", weekend(spend_cap_usd=200))
+    url = f"/api/events/{night['id']}"
+    sam = await granted(auth, people, MANAGER, Role.EVENT_MANAGER, night["id"])
+    await ok(sam, "PATCH", url, {"spend_cap_usd": 300})  # not open yet: fine
+
+    await open_now(auth, night["id"])
+    raised = await send(sam, "PATCH", url, {"spend_cap_usd": 100_000})
+    problem(raised, 403, "spend_cap_admin_only")
+    assert set(raised.json()["detail"]["fields"]) == {"spend_cap_usd"}
+    assert (await ok(sam, "GET", url))["spend_cap_usd"] == 300
+    lowered = await ok(sam, "PATCH", url, {"spend_cap_usd": 250})
+    assert lowered["spend_cap_usd"] == 250
+    assert (await ok(admin, "PATCH", url, {"spend_cap_usd": 400}))["spend_cap_usd"] == 400
+    # Other open-event edits stay with the manager.
+    assert (await ok(sam, "PATCH", url, {"max_teams": 12}))["max_teams"] == 12
+
+
 async def test_extending_ai_access_must_still_fit_in_the_cap(
     auth: AuthHarness, people: People
 ) -> None:

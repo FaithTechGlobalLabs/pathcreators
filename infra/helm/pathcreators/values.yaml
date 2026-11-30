@@ -141,6 +141,12 @@ routes:
     maxPendingRequests: 20000
   # Largest request body the AI gateway accepts (bigger requests get 413 at the edge).
   gatewayMaxRequestBody: 32Mi
+  # Requests per client IP per minute to the AI gateway, counted by each Envoy replica
+  # (E14.S6 R-26): forged builder tokens from the internet each cost a database lookup, and
+  # this caps what one address can send. A venue is one address behind its NAT, so it sits
+  # well above a whole event's traffic (150 builders at about 10 requests a minute is 1,500).
+  # null turns it off.
+  gatewayRateLimitPerIP: 6000
   hsts: max-age=31536000; includeSubDomains
 
 # Metrics and error reporting (E14.S3, docs/engineering/observability.md).
@@ -280,11 +286,24 @@ gateway:
   # the hot path: p95 added latency 109-117 ms and the Postgres stand-in OOM-killed with 8
   # replicas; longer caches brought it down (E14.S2, docs/engineering/gateway-load-test.md).
   accessCacheSeconds: 45
-  # Database connections each replica keeps (PATHCREATORS_DATABASE_POOL_SIZE; SQLAlchemy may
-  # open 10 more under a burst). null = the app default (5). Replicas x (pool + 10) must fit
-  # the database's connection limit, twice over during a rolling restart (E14.S2: 6 replicas
-  # at 5 OOM-killed the 512 MiB Postgres stand-in).
+  # Database connections each replica keeps (PATHCREATORS_DATABASE_POOL_SIZE) and may open
+  # beyond that under a burst (PATHCREATORS_DATABASE_MAX_OVERFLOW). null = the app defaults
+  # (5 and 3). E14.S2: 6 replicas at 5 OOM-killed the 512 MiB Postgres stand-in.
+  #
+  # Connection budget (E14.S6 R-44). Every backend pod's ceiling, times its replicas, must
+  # stay within about 75 % of the platform database's connection limit (about 97 on
+  # DigitalOcean's db-s-2vcpu-4gb), and within the limit itself while a rollout surges one
+  # extra pod of each Deployment. Per pod:
+  #   gateway  databasePoolSize + databaseMaxOverflow
+  #   api      5 + 3 (app defaults) + 2 (its job queue client, api/jobs.py)
+  #   worker   5 + 3 (app defaults) + worker.jobsPoolSize
+  # values-production.yaml: 6 x (3+2) + 2 x 10 + 1 x 13 = 63 (65 %); a rollout adds 5 + 10 +
+  # 13 = 91. scripts/tests/test_chart_db_budget.py checks both. Behind DigitalOcean's
+  # PgBouncer (go-live G-33) the API and gateways need statement_cache_size=0 and the startup
+  # timeouts moved to the role (ALTER ROLE ... SET); the worker stays on a direct connection
+  # (LISTEN/NOTIFY, search_path).
   databasePoolSize: null
+  databaseMaxOverflow: null
   # Idle keep-alive of connections from Envoy; longer than routes.gatewayIdleTimeout so the
   # proxy closes idle connections first (no request races a close).
   keepAliveSeconds: 75
@@ -327,6 +346,16 @@ worker:
   # anyway (OOM, a lost node) is freed by jobs.retry_stalled within about a minute.
   shutdownGraceSeconds: 20
   terminationGracePeriodSeconds: 45
+  # Postgres connections its job queue client may hold, one of them listening for new jobs
+  # (PATHCREATORS_JOBS_POOL_SIZE; null = the app default, 10). Counts towards the connection
+  # budget above (gateway.databasePoolSize).
+  jobsPoolSize: 5
+  # Jobs one worker runs at once (PATHCREATORS_JOBS_CONCURRENCY; the app default is 8). Each
+  # running job may hold a database connection, and the worker's background loops (outbox,
+  # metrics) take more, so it stays below the worker's pool (5 + 3) less those loops, and the
+  # queue pool keeps one connection for listening (E14.S6 R-44,
+  # scripts/tests/test_chart_db_budget.py).
+  jobsConcurrency: 4
   # Its own ServiceAccount, the only pod with a token: the orchestrator manages team
   # namespaces with it. The team-namespace chart's cluster mode binds this name
   # (orchestrator.serviceAccount there).

@@ -43,6 +43,7 @@ from pathcreators.gateway.access.cache import VersionedCache
 from pathcreators.gateway.access.invalidation import Invalidation
 from pathcreators.gateway.access.pipeline import ExpiredToken, SignedOutAtClose, TokenClaims
 from pathcreators.gateway.window.models import ClosedBuilderToken
+from pathcreators.security.device.lookup import GATE, LookupGate
 from pathcreators.security.device.models import BuilderToken
 from pathcreators.security.device.settings import DeviceAuthSettings
 from pathcreators.security.device.tokens import looks_like_builder_token, token_digest
@@ -73,9 +74,11 @@ class DbClosedTokens:
         pepper: Callable[[], bytes | None] = _configured_pepper,
         ttl_seconds: float = 10.0,
         clock: Callable[[], float] = time.monotonic,
+        gate: LookupGate | None = None,
     ) -> None:
         self._session = session
         self._pepper = pepper
+        self._gate = gate or GATE
         self._cache: VersionedCache[bytes, _Closed] = VersionedCache(ttl_seconds, clock)
 
     def __repr__(self) -> str:  # never show the pepper
@@ -106,7 +109,9 @@ class DbClosedTokens:
         return SignedOutAtClose(claims=closed.claims, event_name=closed.event_name)
 
     async def _lookup(self, digest: bytes) -> _Closed | None:
-        async with self._session() as db:
+        if self._gate.is_unknown(digest):
+            return None  # the verifier just found no such token: no second query (R-26)
+        async with self._gate.slots, self._session() as db:
             row = (
                 await db.execute(
                     select(BuilderToken, Event.name, Event.window_closes_at)

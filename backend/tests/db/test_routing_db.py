@@ -23,7 +23,7 @@ from typing import Any
 
 import pytest
 from httpx2 import Response
-from sqlalchemy import insert, select, text
+from sqlalchemy import select, text
 
 from pathcreators.db.session import Database
 from pathcreators.domain import audit
@@ -34,8 +34,7 @@ from pathcreators.domain.upstreams.service import get_upstream
 from pathcreators.domain.users.identity import EMAIL_ISSUER, VerifiedIdentity
 from pathcreators.domain.users.roles import Role
 from pathcreators.domain.users.service import find_user_by_email, get_or_create_user, grant_role
-from pathcreators.gateway.metering.models import AIUsageRecord
-from pathcreators.gateway.metering.writer import row_of
+from pathcreators.gateway.metering.writer import BufferedUsageWriter
 from pathcreators.gateway.providers.policy import RoutingPolicy
 from pathcreators.gateway.providers.routing import DbPolicySource, MemoryRoutingVersion
 from pathcreators.gateway.proxy.usage import UsageRecord
@@ -371,38 +370,38 @@ async def test_the_console_shows_which_upstream_served_each_request(auth: AuthHa
         manager = await find_user_by_email(db, "manager@example.org")
         assert manager is not None
         await grant_role(db, manager.id, Role.EVENT_MANAGER, event_id=event_id)
-        started = time.time()
-        rows = []
-        for i, (upstream, served, attempts) in enumerate(
-            [
-                ("anthropic-1", "claude-sonnet-4-5", ["anthropic-1:ok"]),
-                ("anthropic-1", "claude-sonnet-4-5", ["anthropic-1:ok"]),
-                (
-                    "bedrock-1",
-                    "us.anthropic.claude-sonnet-4-5-20250929-v1:0",
-                    ["anthropic-1:5xx", "bedrock-1:ok"],
-                ),
-            ]
-        ):
-            record = UsageRecord(
-                route="/v1/messages",
-                started_at=started + i,
-                team_id=team_id,
-                event_id=event_id,
-                status=200,
-                outcome="ok",
-                requested_model="claude-sonnet-4-5",
-                served_model=served,
-                upstream=upstream,
-                input_tokens=100,
-                output_tokens=20,
-                cost_micros=700,
-                attempts=attempts,
-                complete=True,
-            )
-            rows.append(row_of(record))
-        await db.execute(insert(AIUsageRecord).values(rows))
         await db.commit()
+    started = time.time()
+    writer = BufferedUsageWriter(database.session)  # the gateway's own write path
+    for i, (upstream, served, attempts) in enumerate(
+        [
+            ("anthropic-1", "claude-sonnet-4-5", ["anthropic-1:ok"]),
+            ("anthropic-1", "claude-sonnet-4-5", ["anthropic-1:ok"]),
+            (
+                "bedrock-1",
+                "us.anthropic.claude-sonnet-4-5-20250929-v1:0",
+                ["anthropic-1:5xx", "bedrock-1:ok"],
+            ),
+        ]
+    ):
+        record = UsageRecord(
+            route="/v1/messages",
+            started_at=started + i,
+            team_id=team_id,
+            event_id=event_id,
+            status=200,
+            outcome="ok",
+            requested_model="claude-sonnet-4-5",
+            served_model=served,
+            upstream=upstream,
+            input_tokens=100,
+            output_tokens=20,
+            cost_micros=700,
+            attempts=attempts,
+            complete=True,
+        )
+        writer.add(record)
+    await writer.flush()
     r = await _send(auth, "GET", f"{URL}/events/{event_id}/usage?limit=10")
     assert r.status_code == 200, r.text
     body = r.json()

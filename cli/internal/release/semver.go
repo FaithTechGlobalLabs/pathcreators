@@ -30,6 +30,12 @@ func Compare(a, b string) (order int, ok bool) {
 	return comparePre(pa.pre, pb.pre), true
 }
 
+// Valid reports whether v is a version Compare can order ("1.2.3", "v1.2.3-rc.1").
+func Valid(v string) bool {
+	_, ok := parseVersion(v)
+	return ok
+}
+
 // Older reports whether target is older than current (false when either isn't a version).
 func Older(target, current string) bool {
 	order, ok := Compare(target, current)

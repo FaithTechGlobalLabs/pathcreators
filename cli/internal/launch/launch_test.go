@@ -647,6 +647,10 @@ func TestPluginsNeverGoBackUnlessTheEventPins(t *testing.T) {
 		{"1.0.0", "1.1.0", false, true},
 		{"1.1.0", "1.0.0", false, false},
 		{"1.1.0", "1.0.0", true, true},
+		// F-18: a version that isn't a release number might be an older one.
+		{"1.1.0", "abc1234", false, false},
+		{"1.1.0", "abc1234", true, true},
+		{"abc1234", "1.1.0", false, true},
 	} {
 		if got := WantsPlugin(c.have, PluginRef{Version: c.want, EventPinned: c.pinned}); got != c.install {
 			t.Errorf("have %q, want %q (pinned %v): %v", c.have, c.want, c.pinned, got)

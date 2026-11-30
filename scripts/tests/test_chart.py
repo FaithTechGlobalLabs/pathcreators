@@ -103,6 +103,17 @@ def test_the_ai_gateway_route_accepts_32_mb_bodies() -> None:
     assert policy["spec"]["requestBuffer"]["limit"] == "32Mi"
 
 
+def test_the_ai_gateway_route_limits_each_client_address() -> None:
+    """E14.S6 R-26: one address can't flood the gateway (and its database) with forged
+    tokens; the limit is far above a whole venue behind one NAT."""
+    policy = by_kind(render_chart("staging", *TAG), "BackendTrafficPolicy")["pathcreators-gateway"]
+    rules = policy["spec"]["rateLimit"]["local"]["rules"]
+    assert [r["clientSelectors"] for r in rules] == [
+        [{"sourceCIDR": {"type": "Distinct", "value": cidr}}] for cidr in ("0.0.0.0/0", "::/0")
+    ]
+    assert {(r["limit"]["requests"], r["limit"]["unit"]) for r in rules} == {(6000, "Minute")}
+
+
 @pytest.mark.parametrize(
     ("env", "cidr"), [("local-staging", "10.42.0.0/16"), ("staging", "10.244.0.0/16")]
 )

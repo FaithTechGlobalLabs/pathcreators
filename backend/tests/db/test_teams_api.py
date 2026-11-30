@@ -157,6 +157,16 @@ def problem(response: Response, status: int, code: str) -> str:
     return message
 
 
+async def approve_directly(auth: AuthHarness, team_id: str) -> None:
+    """Mark a team approved without the approval flow (no provisioning side effects)."""
+    async with (await _db(auth)).session() as db:
+        await db.execute(
+            text("UPDATE teams SET status = 'approved', decided_at = now() WHERE id = :t"),
+            {"t": uuid.UUID(team_id)},
+        )
+        await db.commit()
+
+
 async def register(client: AuthHarness, event_id: str, name: str = "Lamplight") -> dict[str, Any]:
     team: dict[str, Any] = await ok(
         client, "POST", "/api/teams", {"event_id": event_id, "name": name}
@@ -324,11 +334,20 @@ async def test_register_respects_max_teams_and_the_event_start(
     auth: AuthHarness, people: People
 ) -> None:
     event_id = await make_event(auth, max_teams=1)
-    await register(await people(LEADER), event_id)
+    first = await register(await people(LEADER), event_id)
     maya = await people(MAYA)
-    full = await send(maya, "POST", "/api/teams", {"event_id": event_id, "name": "Too late"})
-    problem(full, 409, "event_full")
+    # A pending registration doesn't fill the event (E14.S6 R-13): only approved teams count,
+    # so a burst of throwaway registrations can't lock real teams out.
     rows = await ok(maya, "GET", "/api/teams/open-events")
+    listed = next(e for e in rows if e["event"]["id"] == event_id)
+    assert (listed["teams"], listed["full"]) == (1, False)
+    second = await register(maya, event_id, "Also waiting")
+    assert second["status"] == "pending"
+    await approve_directly(auth, first["id"])
+    grace = await people(GRACE)
+    full = await send(grace, "POST", "/api/teams", {"event_id": event_id, "name": "Too late"})
+    problem(full, 409, "event_full")
+    rows = await ok(grace, "GET", "/api/teams/open-events")
     assert next(e for e in rows if e["event"]["id"] == event_id)["full"] is True
 
     started = await make_event(auth)
@@ -348,7 +367,15 @@ async def test_register_respects_max_teams_and_the_event_start(
 async def test_max_teams_holds_when_teams_register_at_once(
     auth: AuthHarness, people: People
 ) -> None:
+    """With auto-approve on, teams registering at once never push the approved count past
+    ``max_teams``: once it is reached the event is full (only approved teams fill it, R-13)."""
     event_id = await make_event(auth, max_teams=2)
+    async with (await _db(auth)).session() as db:
+        await db.execute(
+            text("UPDATE events SET auto_approve_teams = true WHERE id = :id"),
+            {"id": uuid.UUID(event_id)},
+        )
+        await db.commit()
     clients = [await people(f"leader{i}@example.org") for i in range(5)]
     results = await asyncio.gather(
         *(
@@ -357,6 +384,7 @@ async def test_max_teams_holds_when_teams_register_at_once(
         )
     )
     assert sorted(r.status_code for r in results) == [201, 201, 409, 409, 409]
+    assert [r.json()["status"] for r in results if r.status_code == 201] == ["approved"] * 2
 
 
 async def test_signed_out_people_can_only_preview(auth: AuthHarness, people: People) -> None:
@@ -583,6 +611,27 @@ async def test_too_many_invites_are_refused(auth: AuthHarness, people: People) -
 
 
 # --- max team size under concurrency -------------------------------------------------------
+
+
+async def test_registering_needs_a_confirmed_email(auth: AuthHarness, people: People) -> None:
+    """An account an admin created ahead of its first sign-in has an unconfirmed address; it
+    can't register a team until the person proves they own it (E14.S6 R-13)."""
+    event_id = await make_event(auth)
+    maya = await people(MAYA)
+    async with (await _db(auth)).session() as db:
+        await db.execute(
+            text(
+                "UPDATE user_identities SET email_verified = false"
+                " WHERE user_id = (SELECT user_id FROM user_identities WHERE email = :e)"
+            ),
+            {"e": MAYA},
+        )
+        await db.commit()
+    refused = await send(maya, "POST", "/api/teams", {"event_id": event_id, "name": "Unproven"})
+    assert "Confirm your email" in problem(refused, 403, "email_unconfirmed")
+    # Signing in again proves the address.
+    await maya.sign_in(MAYA)
+    assert (await register(maya, event_id, "Proven"))["status"] == "pending"
 
 
 async def test_a_full_team_refuses_more_members(auth: AuthHarness, people: People) -> None:

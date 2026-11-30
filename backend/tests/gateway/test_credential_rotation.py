@@ -19,6 +19,8 @@ revoked at the provider" is real here.
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import os
 import secrets
 import uuid
@@ -35,6 +37,7 @@ from pathcreators.domain.upstreams import StaticUpstreamSource
 from pathcreators.gateway.access.pipeline import standard_pipeline
 from pathcreators.gateway.access.stub import StubAccess
 from pathcreators.gateway.app import create_app
+from pathcreators.gateway.providers.base import AdapterUnavailableError
 from pathcreators.gateway.providers.credentials import StoreCredentialResolver
 from pathcreators.gateway.providers.health import MemoryHealthStore
 from pathcreators.gateway.providers.policy import RoutingPolicy, StaticPolicySource
@@ -94,7 +97,7 @@ class Rig:
 
 
 @asynccontextmanager
-async def rig() -> AsyncIterator[Rig]:
+async def rig(*, refresh_seconds: float = 30.0) -> AsyncIterator[Rig]:
     world = make_world()
     spec = world.specs["key-a"]
     fallback = replace(world.specs["key-b"], tier=2, enabled=True)
@@ -109,7 +112,10 @@ async def rig() -> AsyncIterator[Rig]:
     version = MemoryRoutingVersion()
     health = MemoryHealthStore()
     usage = MemoryUsageSink()
-    os.environ["PATHCREATORS_GATEWAY_ROUTING_CHECK_SECONDS"] = "0.001"
+    # Check the routing version on every request: with a 1 ms window, a request sent right
+    # after a bump could land inside it and miss the bump (the setting must be above 0).
+    os.environ["PATHCREATORS_GATEWAY_ROUTING_CHECK_SECONDS"] = "1e-9"
+    os.environ["PATHCREATORS_GATEWAY_UPSTREAM_REFRESH_SECONDS"] = str(refresh_seconds)
     os.environ["PATHCREATORS_GATEWAY_HEALTH_PROBE_SECONDS"] = "0"
     get_settings.cache_clear()
     try:
@@ -125,6 +131,7 @@ async def rig() -> AsyncIterator[Rig]:
         )
     finally:
         del os.environ["PATHCREATORS_GATEWAY_ROUTING_CHECK_SECONDS"]
+        del os.environ["PATHCREATORS_GATEWAY_UPSTREAM_REFRESH_SECONDS"]
         del os.environ["PATHCREATORS_GATEWAY_HEALTH_PROBE_SECONDS"]
     async with LifespanManager(app) as manager:
         transport = httpx.ASGITransport(app=manager.app)
@@ -238,3 +245,70 @@ async def test_a_store_failure_opening_a_key_is_never_a_500() -> None:
         answer = await r.ask()
         assert answer.status_code != 500, answer.text
         assert r.usage.records[-1].outcome != "internal_error"
+
+
+async def test_a_store_outage_with_nothing_cached_never_opens_a_circuit() -> None:
+    """E14.S6 R-24: a database blink used to count as a failure of every upstream, and the
+    shared cooldown escalated to minutes on every replica. It is our failure, not theirs."""
+    async with rig() as r:
+        r.store.down = True
+        for _ in range(3):
+            answer = await r.ask()
+            assert answer.status_code != 500, answer.text
+        assert r.usage.records[-1].attempts == ["key-a:unavailable", "key-b:unavailable"]
+        states = await r.health.states(["key-a", "key-b"])
+        assert (states["key-a"].failures, states["key-b"].failures) == (0, 0)
+        r.store.down = False
+        assert (await r.ask()).status_code == 200, "AI is back the moment Postgres is"
+
+
+async def test_a_store_outage_keeps_serving_the_last_good_key() -> None:
+    async with rig() as r:
+        assert (await r.ask()).status_code == 200
+        r.resolver.forget_all()  # as a version bump does: the cache is empty
+        r.store.down = True
+        answer = await r.ask()
+        assert answer.status_code == 200, answer.text
+        assert r.usage.records[-1].attempts == ["key-a:ok"]
+        assert _keys_seen(r.fake)[-1] == fingerprint(r.fake.key)
+
+
+async def test_a_periodic_reload_keeps_the_credential_cache() -> None:
+    """Only a version bump (a rotation) clears the cache; the timed reload doesn't, so a blip
+    right after it finds the keys still in memory."""
+    async with rig(refresh_seconds=0.05) as r:
+        assert (await r.ask()).status_code == 200
+        reveals = r.store.reveals
+        await asyncio.sleep(0.1)  # past the refresh interval: the pool reloads
+        r.store.down = True
+        assert (await r.ask()).status_code == 200
+        assert r.store.reveals == reveals, "served from the cache, no store read"
+        await r.version.bump()
+        r.store.down = False
+        assert (await r.ask()).status_code == 200
+        assert r.store.reveals > reveals, "a bump still re-opens every key"
+
+
+async def test_a_store_outage_logs_one_error_a_minute_not_one_per_request(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Every request on every key fails the same way during an outage; only the first in a
+    minute is an error (and so a Sentry event), the rest are warnings."""
+    now = [0.0]
+    store = FakeStore({uuid.uuid4(): "x", uuid.uuid4(): "y"})
+    store.down = True
+    resolver = StoreCredentialResolver(store, _no_session, clock=lambda: now[0])  # type: ignore[arg-type]
+    caplog.set_level(logging.WARNING, logger="pathcreators.gateway.providers.credentials")
+    for _ in range(5):
+        for credential_id in store.values:
+            with pytest.raises(AdapterUnavailableError):
+                await resolver.secret_for(credential_id)
+    now[0] = 61
+    with pytest.raises(AdapterUnavailableError):
+        await resolver.secret_for(next(iter(store.values)))
+    levels = [
+        r.levelname.lower()
+        for r in caplog.records
+        if "gateway.credential_store_failed" in r.getMessage()
+    ]
+    assert levels == ["error"] + ["warning"] * 9 + ["error"]

@@ -5,7 +5,8 @@ request", E06.S7 T5).
   upstream that served it and the attempts before it, outcome, tokens and cost. No builder
   id and no content (the rows have none).
 * ``usage_by_upstream``: per upstream (and served model), the requests, tokens and cost of an
-  event, so an admin sees what each upstream served and cost.
+  event, so an admin sees what each upstream served and cost. Read from the running totals
+  the metering writer keeps (``ai_usage_upstream_totals``), never by grouping the records.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from pathcreators.domain.pricing.prices import MICROS_PER_USD
 from pathcreators.domain.teams.models import Team
-from pathcreators.gateway.metering.models import AIUsageRecord
+from pathcreators.gateway.metering.models import AIUsageRecord, AIUsageUpstreamTotal
 
 MAX_RECENT = 200
 
@@ -96,20 +97,25 @@ async def recent_requests(
 
 
 async def usage_by_upstream(db: AsyncSession, event_id: uuid.UUID) -> list[UpstreamUsageOut]:
+    """Read from ``ai_usage_upstream_totals`` (one row per team, upstream and model), not
+    from the usage records: the panel polls this, and grouping a whole event's records on
+    each poll read gigabytes by day 2 (E14.S6 R-43)."""
+    total = AIUsageUpstreamTotal
+    cost = func.sum(total.cost_micros)
     rows = await db.execute(
         select(
-            AIUsageRecord.upstream,
-            AIUsageRecord.served_model,
-            func.count().label("requests"),
-            func.sum(AIUsageRecord.input_tokens).label("input_tokens"),
-            func.sum(AIUsageRecord.output_tokens).label("output_tokens"),
-            func.sum(AIUsageRecord.cache_read_input_tokens).label("cache_read"),
-            func.sum(AIUsageRecord.cache_creation_input_tokens).label("cache_write"),
-            func.sum(AIUsageRecord.cost_micros).label("cost"),
+            total.upstream,
+            total.served_model,
+            func.sum(total.requests).label("requests"),
+            func.sum(total.input_tokens).label("input_tokens"),
+            func.sum(total.output_tokens).label("output_tokens"),
+            func.sum(total.cache_read_input_tokens).label("cache_read"),
+            func.sum(total.cache_creation_input_tokens).label("cache_write"),
+            cost.label("cost"),
         )
-        .where(AIUsageRecord.event_id == event_id, AIUsageRecord.upstream != "")
-        .group_by(AIUsageRecord.upstream, AIUsageRecord.served_model)
-        .order_by(func.sum(AIUsageRecord.cost_micros).desc(), AIUsageRecord.upstream)
+        .where(total.event_id == event_id, total.upstream != "")
+        .group_by(total.upstream, total.served_model)
+        .order_by(cost.desc(), total.upstream)
     )
     return [
         UpstreamUsageOut(

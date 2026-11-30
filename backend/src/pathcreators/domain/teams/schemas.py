@@ -58,7 +58,7 @@ class OpenEventOut(BaseModel):
             event=EventBriefOut.of(row.event),
             max_teams=row.event.max_teams,
             teams=row.teams,
-            full=row.teams >= row.event.max_teams,
+            full=row.approved >= row.event.max_teams,
             my_team_id=row.my_team_id,
         )
 
@@ -199,6 +199,24 @@ class InvitePreviewOut(BaseModel):
 class AcceptOut(BaseModel):
     team_id: uuid.UUID
     joined: bool = Field(description="False if you were already on the team")
+
+
+class ManagerRemovalIn(BaseModel):
+    """An event manager takes someone off a team (E14.S6 R-15). The reason goes in the audit
+    log."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str = Field(max_length=DECISION_REASON_MAX_LENGTH * 2)
+
+
+class ManagerRemovalOut(BaseModel):
+    team_id: uuid.UUID
+    user_id: uuid.UUID
+    was_builder: bool = Field(
+        description="Their builder tokens for this team are being revoked, and their "
+        "repository access removed, by the outbox (seconds)"
+    )
 
 
 class MemberRemovedOut(BaseModel):

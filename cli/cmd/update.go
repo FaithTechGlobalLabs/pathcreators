@@ -60,6 +60,11 @@ Anthropic's own channel; Creator doesn't touch it.
 				fmt.Fprintln(out, "This PathCreators server doesn't offer Creator updates yet. Your Creator keeps working.")
 			case plan.UpToDate():
 				fmt.Fprintf(out, "✓ Creator is up to date (%s).\n", plan.Current)
+			case plan.Unversioned():
+				fmt.Fprintf(errOut, "! PathCreators serves Creator %q, which isn't a release number, so it can't be checked against yours (%s). Nothing was changed; ask an organiser.\n", plan.Version, plan.Current)
+				if !check {
+					return exitError{code: 1}
+				}
 			case plan.Downgrade() && !allowDowngrade:
 				fmt.Fprintf(errOut, "! PathCreators serves Creator %s, which is older than yours (%s). Nothing was changed.\n  To go back anyway:\n  › creator update --allow-downgrade\n", plan.Version, plan.Current)
 				if !check {

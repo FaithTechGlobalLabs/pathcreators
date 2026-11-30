@@ -175,7 +175,9 @@ func InstalledPluginVersion(dir string) (string, error) {
 }
 
 // WantsPlugin reports whether ref should replace the installed version have. Creator never
-// goes back to an older plugin, unless the event explicitly pins that older version.
+// goes back to an older plugin, unless the event explicitly pins that older version. A version
+// that isn't a release number can't be compared, so it could be an older one: it replaces a
+// versioned plugin only when the event pins it (F-18).
 func WantsPlugin(have string, ref PluginRef) bool {
 	switch {
 	case ref.Version == "" || have == ref.Version:
@@ -183,6 +185,8 @@ func WantsPlugin(have string, ref PluginRef) bool {
 	case have == "":
 		return true
 	case release.Older(ref.Version, have) && !ref.EventPinned:
+		return false
+	case !release.Valid(ref.Version) && release.Valid(have) && !ref.EventPinned:
 		return false
 	}
 	return true

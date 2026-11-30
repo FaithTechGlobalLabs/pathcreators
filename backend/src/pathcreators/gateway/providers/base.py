@@ -23,6 +23,11 @@ class AdapterUnavailableError(RuntimeError):
     on to the next upstream. Messages name things, never secrets."""
 
 
+class CredentialStoreUnavailableError(AdapterUnavailableError):
+    """The credential store (Postgres) couldn't be read, and no earlier value is known: a
+    problem on our side, not the upstream's, so no circuit opens (E14.S6 R-24)."""
+
+
 class UpstreamStreamError(Exception):
     """The upstream stream was malformed or ended before the response was complete."""
 

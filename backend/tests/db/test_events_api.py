@@ -233,9 +233,10 @@ async def test_after_ai_access_opens_only_some_fields_can_change(auth: AuthHarne
         "miro_mode",
     }
 
-    # Name, team limits and spend cap still change, although AI access opened in the past:
-    # "opens in the future" is checked only when the opening time itself changes.
-    allowed = {"name": "Renamed", "max_teams": 12, "max_team_size": 5, "spend_cap_usd": 60}
+    # Name and team limits still change, although AI access opened in the past: "opens in the
+    # future" is checked only when the opening time itself changes. The spend cap still changes
+    # too, but a manager may only lower it now (E14.S6 R-20, test_spend).
+    allowed = {"name": "Renamed", "max_teams": 12, "max_team_size": 5}
     response = await _send(auth, "PATCH", url, allowed)
     assert response.status_code == 200, response.text
     assert response.json()["name"] == "Renamed"

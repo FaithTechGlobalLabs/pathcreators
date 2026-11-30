@@ -48,7 +48,16 @@ class UsageRecord:
     quota_lease: str | None = None
     """The quota step's lease (E06.S3): the metering sink settles it with the real cost."""
     quota_reserved_micros: int = 0
-    """What the lease reserved: the cap on an estimated charge."""
+    """What the lease reserved (and what an abandoned request is charged, F-11)."""
+    max_output_tokens: int = 0
+    """The request's ``max_tokens``: the most output it could have produced, so the cap on an
+    estimated charge (E14.S6 R-21). 0 when the request named none."""
+    web_search_requests: int = 0
+    """Server-side web searches the model ran (``usage.server_tool_use``), charged per search
+    on top of tokens (E14.S6 F-11). Web fetch has no fee of its own: its tokens are counted."""
+    abandoned: bool = False
+    """The builder went away before any of the answer reached them, so no usage is known: the
+    request is charged what it reserved, not $0 (F-11)."""
     output_estimated: bool = False
     """The stream was cut before the API's final usage arrived, so ``output_tokens`` is an
     estimate from the streamed text (about 4 characters per token)."""

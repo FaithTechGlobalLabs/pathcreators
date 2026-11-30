@@ -2066,6 +2066,27 @@ export interface paths {
         patch: operations["change_member_api_teams__team_id__members__user_id__patch"];
         trace?: never;
     };
+    "/api/teams/{team_id}/members/{user_id}/manager-removal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take someone off a team at any time, with a reason (event managers)
+         * @description Works after the event has started, unlike a leader's removal (E14.S6 R-15). Emits
+         *     ``team.member_removed``, which revokes the person's builder tokens and repository access.
+         */
+        post: operations["remove_as_manager_api_teams__team_id__members__user_id__manager_removal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/teams/{team_id}/reject": {
         parameters: {
             query?: never;
@@ -2354,7 +2375,7 @@ export interface components {
              * Reason
              * @enum {string}
              */
-            reason: "not_builder" | "team_pending" | "team_rejected" | "event_over";
+            reason: "not_builder" | "team_pending" | "team_rejected" | "event_over" | "suspended";
             /**
              * Team Id
              * Format: uuid
@@ -4412,6 +4433,33 @@ export interface components {
              * @enum {string}
              */
             action: "cleanup" | "compact" | "end" | "check";
+        };
+        /**
+         * ManagerRemovalIn
+         * @description An event manager takes someone off a team (E14.S6 R-15). The reason goes in the audit
+         *     log.
+         */
+        ManagerRemovalIn: {
+            /** Reason */
+            reason: string;
+        };
+        /** ManagerRemovalOut */
+        ManagerRemovalOut: {
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /**
+             * Was Builder
+             * @description Their builder tokens for this team are being revoked, and their repository access removed, by the outbox (seconds)
+             */
+            was_builder: boolean;
         };
         /**
          * Measure
@@ -11318,6 +11366,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TeamOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_as_manager_api_teams__team_id__members__user_id__manager_removal_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManagerRemovalIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerRemovalOut"];
                 };
             };
             /** @description Validation Error */

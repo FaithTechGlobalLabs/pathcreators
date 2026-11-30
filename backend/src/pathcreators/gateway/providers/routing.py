@@ -127,12 +127,16 @@ class VersionWatch:
         current = await self._version.current()
         return current is not None and self._seen is not None and current != self._seen
 
-    async def loaded(self) -> None:
-        """Call right before reading the data: a change made during the load is not lost."""
+    async def loaded(self) -> bool:
+        """Call right before reading the data: a change made during the load is not lost.
+        True when the version moved since the last load (or can't be told: no version)."""
         self.loaded_at = self._clock()
         self._checked_at = self.loaded_at
-        if self._version is not None:
-            self._seen = await self._version.current()
+        if self._version is None:
+            return True
+        before = self._seen
+        self._seen = await self._version.current()
+        return before is None or self._seen is None or self._seen != before
 
     def retry_soon(self) -> None:
         self.loaded_at = self._clock() - self._refresh + RETRY_AFTER_FAILURE_SECONDS

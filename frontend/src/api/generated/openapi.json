@@ -560,7 +560,8 @@
               "not_builder",
               "team_pending",
               "team_rejected",
-              "event_over"
+              "event_over",
+              "suspended"
             ],
             "title": "Reason",
             "type": "string"
@@ -5360,6 +5361,48 @@
           "action"
         ],
         "title": "MaintenanceIn",
+        "type": "object"
+      },
+      "ManagerRemovalIn": {
+        "additionalProperties": false,
+        "description": "An event manager takes someone off a team (E14.S6 R-15). The reason goes in the audit\nlog.",
+        "properties": {
+          "reason": {
+            "maxLength": 1000,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "ManagerRemovalIn",
+        "type": "object"
+      },
+      "ManagerRemovalOut": {
+        "properties": {
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          },
+          "was_builder": {
+            "description": "Their builder tokens for this team are being revoked, and their repository access removed, by the outbox (seconds)",
+            "title": "Was Builder",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "team_id",
+          "user_id",
+          "was_builder"
+        ],
+        "title": "ManagerRemovalOut",
         "type": "object"
       },
       "Measure": {
@@ -17366,6 +17409,70 @@
           }
         },
         "summary": "Mark a member as builder or participant (yourself, or anyone as leader)",
+        "tags": [
+          "teams"
+        ]
+      }
+    },
+    "/api/teams/{team_id}/members/{user_id}/manager-removal": {
+      "post": {
+        "description": "Works after the event has started, unlike a leader's removal (E14.S6 R-15). Emits\n``team.member_removed``, which revokes the person's builder tokens and repository access.",
+        "operationId": "remove_as_manager_api_teams__team_id__members__user_id__manager_removal_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManagerRemovalIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagerRemovalOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Take someone off a team at any time, with a reason (event managers)",
         "tags": [
           "teams"
         ]

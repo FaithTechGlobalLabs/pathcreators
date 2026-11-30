@@ -27,6 +27,12 @@ How a token is checked:
   are never cached, so a flood of bad tokens can't fill the cache. ``forget_access`` drops one
   event's answers when its window changes (E06.S4's Redis invalidation), and an answer looked
   up before such a drop is never cached.
+* Forged tokens from the internet cost the database as little as possible (E14.S6 R-26): a
+  digest no row has is remembered for a minute (``LookupGate``), so neither a repeat nor the
+  closed-window check (``gateway/window/closed.py``) queries for it again, and every lookup
+  that does reach the database takes one of a few slots per process, so a flood can never hold
+  the whole pool that quotas and usage writes also need. Envoy limits each client address in
+  front of this (``routes.gatewayRateLimitPerIP``).
 """
 
 from __future__ import annotations
@@ -39,6 +45,7 @@ from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
+import anyio
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -57,6 +64,50 @@ from pathcreators.settings import get_settings
 
 SessionFactory = Callable[[], AbstractAsyncContextManager[AsyncSession]]
 MAX_CACHE_ENTRIES = 10_000
+LOOKUP_SLOTS = 3
+"""Token lookups one process runs against the database at once (its pool is 3 + 2, R-44)."""
+UNKNOWN_SECONDS = 60.0
+MAX_UNKNOWN = 50_000
+
+
+class LookupGate:
+    """What unauthenticated traffic may cost the database, shared by every token lookup in a
+    process: a bounded memory of digests no row has, and a few lookup slots (R-26).
+
+    A digest that matched no row can't start matching later: tokens are random, and the
+    device flow commits a token before it hands it out."""
+
+    def __init__(
+        self,
+        *,
+        slots: int = LOOKUP_SLOTS,
+        unknown_seconds: float = UNKNOWN_SECONDS,
+        max_unknown: int = MAX_UNKNOWN,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self.slots = anyio.CapacityLimiter(slots)
+        self._unknown: dict[bytes, float] = {}
+        self._seconds = unknown_seconds
+        self._max = max_unknown
+        self._clock = clock
+
+    def is_unknown(self, digest: bytes) -> bool:
+        until = self._unknown.get(digest)
+        if until is None:
+            return False
+        if self._clock() < until:
+            return True
+        self._unknown.pop(digest, None)
+        return False
+
+    def remember_unknown(self, digest: bytes) -> None:
+        if len(self._unknown) >= self._max:
+            self._unknown.clear()  # bounded: a flood of random tokens only resets it
+        self._unknown[digest] = self._clock() + self._seconds
+
+
+GATE = LookupGate()
+"""The process's gate: the verifier and the closed-window lookup share it."""
 
 
 def utcnow() -> datetime:
@@ -72,7 +123,13 @@ class LiveToken:
 
 
 async def check_token(
-    db: AsyncSession, pepper: bytes, token: str, *, now: datetime, grace: timedelta
+    db: AsyncSession,
+    pepper: bytes,
+    token: str,
+    *,
+    now: datetime,
+    grace: timedelta,
+    unknown: Callable[[bytes], None] | None = None,
 ) -> LiveToken | ExpiredToken | None:
     """A live token; ``ExpiredToken`` if it is real and unrevoked but its event's *current*
     window closed more than ``grace`` ago; else ``None``: malformed, unknown, revoked, its
@@ -89,6 +146,8 @@ async def check_token(
         )
     ).one_or_none()
     if found is None:
+        if unknown is not None:
+            unknown(digest)  # no such token at all (``LookupGate``)
         return None
     row, window_closes_at, disabled_at, event_name = found
     if not hmac.compare_digest(row.token_hash, digest):
@@ -130,6 +189,7 @@ class BuilderTokenVerifier:
         ttl_seconds: float = 10.0,
         clock: Callable[[], float] = time.monotonic,
         now: Callable[[], datetime] = utcnow,
+        gate: LookupGate | None = None,
     ) -> None:
         if not pepper:
             raise DeviceAuthConfigError(f"secret {PEPPER_SECRET!r} is missing")
@@ -139,6 +199,7 @@ class BuilderTokenVerifier:
         self._ttl = ttl_seconds
         self._clock = clock
         self._now = now
+        self._gate = gate or GATE
         self._cache: dict[bytes, tuple[float, datetime, TokenClaims]] = {}
         self._generation = 0
 
@@ -155,9 +216,18 @@ class BuilderTokenVerifier:
             if self._clock() < fresh_until and self._now() < ends_at:
                 return claims
             self._cache.pop(digest, None)
+        if self._gate.is_unknown(digest):
+            return None  # looked up a moment ago and no such token exists
         generation = self._generation
-        async with self._session() as db:
-            live = await check_token(db, self._pepper, token, now=self._now(), grace=self._grace)
+        async with self._gate.slots, self._session() as db:
+            live = await check_token(
+                db,
+                self._pepper,
+                token,
+                now=self._now(),
+                grace=self._grace,
+                unknown=self._gate.remember_unknown,
+            )
         if not isinstance(live, LiveToken):
             return live  # never cached
         claims = claims_of(live.row)

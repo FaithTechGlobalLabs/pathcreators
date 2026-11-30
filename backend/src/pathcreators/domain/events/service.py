@@ -74,6 +74,10 @@ class EventValidationError(ValueError):
         self.problems = dict(problems)
 
 
+class SpendCapRaiseError(PermissionError):
+    """Only an admin may raise the spend cap once AI access has opened (E14.S6 R-20)."""
+
+
 class EventLockedError(RuntimeError):
     """AI access has opened, so these fields can no longer change."""
 
@@ -224,6 +228,7 @@ async def update_event(
     *,
     actor_id: uuid.UUID,
     now: datetime,
+    actor_is_admin: bool = False,
 ) -> dict[str, dict[str, Any]]:
     """Apply ``changes`` (draft field names) to ``event`` and audit what changed.
 
@@ -232,8 +237,9 @@ async def update_event(
 
     Returns ``{api_field: {"from": old, "to": new}}``; empty if nothing changed, in which case
     nothing is written. Raises ``EventLockedError`` for a field that is locked because AI
-    access has opened, and ``EventValidationError`` if the result breaks a rule. Does not
-    commit.
+    access has opened, ``SpendCapRaiseError`` when someone other than an admin raises the spend
+    cap after that (lowering it is always allowed: it can only save money), and
+    ``EventValidationError`` if the result breaks a rule. Does not commit.
     """
     unknown = set(changes) - set(DRAFT_FIELDS)
     if unknown:
@@ -251,6 +257,13 @@ async def update_event(
     locked = [name for name in changed if name in locked_fields(event, now)]
     if locked:
         raise EventLockedError(locked)
+    if (
+        "spend_cap_usd" in changed
+        and merged.spend_cap_usd > current.spend_cap_usd
+        and now >= event.window_opens_at
+        and not actor_is_admin
+    ):
+        raise SpendCapRaiseError("only an admin may raise the spend cap once AI access opens")
     problems = validate(merged, now, previous=current)
     if not problems and SPEND_FIELDS.intersection(changed):
         await _check_spend(db, merged, problems, event_id=event.id, previous=current)

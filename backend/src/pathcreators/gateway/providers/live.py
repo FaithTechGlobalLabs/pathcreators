@@ -68,9 +68,11 @@ class LivePool:
         async with self._lock:
             if self._pool is not None and self._watch.loaded_at != seen:
                 return self._pool  # another request reloaded it while we waited
-            await self._watch.loaded()
+            moved = await self._watch.loaded()
             forget_all = getattr(self._ctx.credentials, "forget_all", None)
-            if forget_all is not None:
+            if forget_all is not None and moved:
+                # Only when the version moved (a rotation bumps it): a periodic reload keeps
+                # the cache, so a database blink right after it can't strand every key (R-24).
                 forget_all()
             try:
                 specs = await self._source.load()
