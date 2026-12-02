@@ -16,7 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/ta
 import { Timeline, type TimelineItem } from '../../components/ui/timeline'
 import { toast } from '../../components/ui/toast'
 import { useTabParam } from '../../components/ui/use-tab-param'
-import { errorMessage, useEvent, useEventTeams, type EventItem } from './api'
+import { errorMessage, useEvent, type EventItem } from './api'
 import { CapacityNotice, CapacityTable } from './CapacityNotice'
 import { EventPhaseBadge } from './EventPhaseBadge'
 import { EventTeams } from './EventTeams'
@@ -86,8 +86,7 @@ function EventDetails({ event, breadcrumbs }: { event: EventItem; breadcrumbs: R
   const now = useNow()
   const phase = eventPhase(event, now)
   const [tab, setTab] = useTabParam('teams', TABS)
-  const teams = useEventTeams(event.id)
-  const pending = teams.data?.pending ?? 0
+  const pending = event.counts.teams.pending
   const warning = event.capacity.status === 'warning'
 
   return (
@@ -197,39 +196,21 @@ function AccessLine({ event }: { event: EventItem }) {
 const STAT = 'max-sm:gap-1 max-sm:p-3 max-sm:[&_p.text-3xl]:text-2xl'
 
 function StatStrip({ event, onReview }: { event: EventItem; onReview: () => void }) {
-  const teams = useEventTeams(event.id)
-  const data = teams.data
-  const members = data?.teams.reduce(
-    (sum, t) => (t.status === 'approved' || t.status === 'pending' ? sum + t.members : sum),
-    0,
-  )
-  const builders = data?.teams.reduce(
-    (sum, t) => (t.status === 'approved' || t.status === 'pending' ? sum + t.builders : sum),
-    0,
-  )
-  const value = (n: number | undefined) =>
-    n === undefined ? (
-      <span
-        aria-hidden="true"
-        className="inline-block h-8 w-12 animate-pulse rounded-md bg-muted"
-      />
-    ) : (
-      formatNumber(n)
-    )
+  const { teams, members, builders } = event.counts
   return (
     <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4" data-testid="event-stats">
       <Stat
         className={STAT}
         label="Teams approved"
-        value={value(data?.approved)}
+        value={formatNumber(teams.approved)}
         hint={`of ${formatNumber(event.max_teams)} places`}
       />
       <Stat
         className={STAT}
         label="Waiting for approval"
-        value={value(data?.pending)}
+        value={formatNumber(teams.pending)}
         hint={
-          data && data.pending > 0 ? (
+          teams.pending > 0 ? (
             <button
               type="button"
               onClick={onReview}
@@ -248,10 +229,8 @@ function StatStrip({ event, onReview }: { event: EventItem; onReview: () => void
       <Stat
         className={STAT}
         label="People"
-        value={value(members)}
-        hint={
-          builders === undefined ? undefined : `${formatNumber(builders)} building with Claude Code`
-        }
+        value={formatNumber(members)}
+        hint={`${formatNumber(builders)} building with Claude Code`}
       />
       <Stat
         className={STAT}

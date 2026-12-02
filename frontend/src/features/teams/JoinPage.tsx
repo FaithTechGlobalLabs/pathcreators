@@ -30,7 +30,6 @@ import {
   savePendingInvite,
 } from './pendingInvite'
 import { TeamStatusBadge } from './TeamStatusBadge'
-import { inviteAvatars, inviteTeamStatus } from './upcoming'
 
 function tokenFromHash(hash: string): string | null {
   const token = new URLSearchParams(hash.replace(/^#/, '')).get('token')
@@ -197,15 +196,18 @@ function InviteCard({
   onDismiss: () => void
 }) {
   const { event } = invite
-  const status = inviteTeamStatus(invite)
-  const faces = inviteAvatars(invite)
-  // TODO(api): `member_avatars` arrives with ux/backend-apis; until then, the leader alone.
-  const people =
-    faces.length > 0
-      ? faces.map((f) => ({ name: f.initials }))
+  const status = invite.team_status
+  // Initials only: someone not yet on the team doesn't see members' names or photos. The
+  // leader is named on the invite already, so the faces are read as "Lina Haddad and 2 others".
+  const people = invite.member_avatars.map((f) => ({
+    name: f.is_leader && invite.leader_name ? invite.leader_name : f.initials,
+  }))
+  const others = invite.member_avatars.filter((f) => !f.is_leader).length
+  const facesLabel = invite.leader_name
+    ? others > 0
+      ? `${invite.leader_name} and ${String(others)} ${others === 1 ? 'other' : 'others'}`
       : invite.leader_name
-        ? [{ name: invite.leader_name }]
-        : []
+    : `${String(people.length)} ${people.length === 1 ? 'member' : 'members'}`
   return (
     <section
       aria-labelledby="invite-title"
@@ -236,11 +238,13 @@ function InviteCard({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3 border-t pt-3">
-          {people.length > 0 && <AvatarGroup people={people} size="sm" max={6} />}
+          {people.length > 0 && (
+            <AvatarGroup people={people} size="sm" max={6} label={facesLabel} />
+          )}
           <p className="text-sm">
             {invite.members} of {event.max_team_size} places taken.
           </p>
-          {status && status !== 'approved' && <TeamStatusBadge status={status} />}
+          {status !== 'approved' && <TeamStatusBadge status={status} />}
         </div>
       </div>
 

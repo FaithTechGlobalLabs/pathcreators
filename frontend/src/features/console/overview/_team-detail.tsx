@@ -28,6 +28,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../components/ui
 import { useTabParam } from '../../../components/ui/use-tab-param'
 import { useEventAccess, type TeamAccess } from '../../events/api'
 import { useTeamRepository, type InviteStatus, type TeamRepository } from '../../team-repo/api'
+import { useTeam } from '../../teams/api'
 import { sectionHref } from '../layout/console-event'
 import { RowMenu } from '../layout/_row-menu'
 import {
@@ -550,6 +551,9 @@ function Members({
   const ctx = useActionContext()
   const openAction = useOpenAction()
   const invites = new Map(repo?.members.map((m) => [m.user_id, m]))
+  // GitHub photos come with the team itself (cached with its page); initials until then.
+  const detail = useTeam(team.id)
+  const photos = new Map(detail.data?.members.map((m) => [m.user_id, m.avatar_url]))
   if (access.members.length === 0) {
     return <p className="text-sm text-muted-foreground">Nobody has joined {team.name} yet.</p>
   }
@@ -572,8 +576,7 @@ function Members({
         }
         return (
           <li key={m.user_id} className="flex items-start gap-3 px-3 py-3">
-            {/* TODO(api): the member's GitHub avatar comes with ux/backend-apis. */}
-            <Avatar name={m.display_name} size="sm" />
+            <Avatar name={m.display_name} src={photos.get(m.user_id)} size="sm" />
             <div className="grid min-w-0 flex-1 gap-0.5 text-sm">
               <p className="font-medium break-words text-foreground">
                 {m.display_name}

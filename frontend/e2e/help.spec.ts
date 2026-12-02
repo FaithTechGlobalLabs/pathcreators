@@ -165,6 +165,32 @@ const team = {
   withdrawn_at: null,
 }
 
+/** Daniel's resolved request from Creator, and a teammate's still open (its words stay theirs). */
+const RESOLVED = {
+  id: REQUEST,
+  status: 'resolved',
+  source: 'creator',
+  message: "Claude Code says it can't reach the gateway.",
+  created_at: '2030-03-10T18:05:00Z',
+  updated_at: '2030-03-10T18:20:00Z',
+  resolved_at: '2030-03-10T18:20:00Z',
+  handled_by: { user_id: 'u-ruth', display_name: 'Ruth Manager' },
+  note: 'The gateway was down for 5 minutes. Try again now.',
+}
+const TEAMMATES = {
+  id: 'r-lina',
+  status: 'open',
+  source: 'web',
+  raised_by: { user_id: 'u-lina', display_name: 'Lina Haddad' },
+  mine: false,
+  message: null,
+  created_at: '2030-03-10T18:30:00Z',
+  updated_at: '2030-03-10T18:30:00Z',
+  resolved_at: null,
+  handled_by: null,
+  note: null,
+}
+
 async function mockTeamPage(page: Page) {
   await page.route('**/api/teams/team-1', (route) => route.fulfill({ json: team }))
   await page.route('**/api/help/teams/team-1/mine', (route) =>
@@ -173,23 +199,30 @@ async function mockTeamPage(page: Page) {
         team_id: 'team-1',
         can_ask: true,
         retry_after_seconds: null,
-        requests: [
-          {
-            id: REQUEST,
-            status: 'resolved',
-            source: 'creator',
-            message: "Claude Code says it can't reach the gateway.",
-            created_at: '2030-03-10T18:05:00Z',
-            updated_at: '2030-03-10T18:20:00Z',
-            resolved_at: '2030-03-10T18:20:00Z',
-            handled_by: { user_id: 'u-ruth', display_name: 'Ruth Manager' },
-            note: 'The gateway was down for 5 minutes. Try again now.',
-            has_doctor_report: true,
-            redactions: 1,
-          },
-        ],
+        requests: [{ ...RESOLVED, has_doctor_report: true, redactions: 1 }],
       },
     }),
+  )
+  await page.route(
+    (url) => url.pathname === '/api/help/teams/team-1',
+    (route) =>
+      route.fulfill({
+        json: {
+          team_id: 'team-1',
+          counts: { open: 1, in_progress: 0, resolved: 1 },
+          requests: [
+            TEAMMATES,
+            {
+              ...RESOLVED,
+              raised_by: { user_id: ME, display_name: 'Daniel Saad' },
+              mine: true,
+            },
+          ],
+        },
+      }),
+  )
+  await page.route('**/api/help/teams/team-1/count', (route) =>
+    route.fulfill({ json: { team_id: 'team-1', open: 1, in_progress: 0, unresolved: 1 } }),
   )
 }
 
@@ -226,14 +259,19 @@ for (const theme of THEMES) {
         has: page.getByRole('heading', { name: 'Get help', level: 2 }),
       })
       await expect(help.getByText('Ruth Manager marked it as resolved.')).toBeVisible()
+      // The team's requests: a teammate's too, by name, without their words.
+      await expect(help.getByText(/Lina Haddad asked/)).toBeVisible()
       await expect(help.getByLabel(/What's wrong/)).toBeVisible()
       await expect(
-        help.getByRole('list', { name: 'What happened to this request' }).getByRole('listitem'),
+        help
+          .getByRole('list', { name: 'What happened to this request' })
+          .last()
+          .getByRole('listitem'),
       ).toHaveCount(3)
       expect((await scan(page)).violations).toEqual([])
 
       // The same, one press away from anywhere: the header's Get help drawer.
-      await page.getByRole('button', { name: 'Get help' }).click()
+      await page.getByRole('button', { name: 'Get help 1 open' }).click()
       const drawer = page.getByRole('dialog', { name: 'Get help' })
       await expect(drawer.getByText('Ruth Manager marked it as resolved.')).toBeVisible()
       expect((await scan(page)).violations).toEqual([])

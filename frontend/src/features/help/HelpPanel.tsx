@@ -18,11 +18,14 @@ import {
   MESSAGE_MAX,
   STATUS,
   statusSentence,
-  type MyHelpRequest,
+  useMyHelpRequests,
 } from './api'
-import { sortRequests, useTeamHelpRequests } from './team'
+import { sortRequests, useTeamHelpRequests, type TeamHelpRequest } from './team'
 
-const STATUS_DOT: Record<MyHelpRequest['status'], Status> = {
+/** A request on the team's list; for your own, what was removed from your message. */
+type ListedRequest = TeamHelpRequest & { redactions: number }
+
+const STATUS_DOT: Record<TeamHelpRequest['status'], Status> = {
   open: 'warning',
   in_progress: 'running',
   resolved: 'success',
@@ -30,7 +33,8 @@ const STATUS_DOT: Record<MyHelpRequest['status'], Status> = {
 
 /**
  * **Get help** (E11.S2, TBX-04): a member asks the event's organizers for help, and follows
- * each request. Used in the team page's help drawer (from the header) and its Help tab. The
+ * the team's requests (audit T-06): their own in full, a teammate's by who asked and where it
+ * is. Used in the team page's help drawer (from the header) and its Help tab. The
  * server adds the team's setup (hosting space, repository, app) to the request; `creator
  * doctor --send` adds the computer's check results.
  */
@@ -45,13 +49,15 @@ export function HelpPanel({
   onSent?: () => void
 }) {
   const requests = useTeamHelpRequests(teamId, true)
+  // Your own requests: whether you can ask again now, and what was removed from your words.
+  const mine = useMyHelpRequests(teamId, true)
   const client = useQueryClient()
   const [message, setMessage] = useState('')
   const [sending, setSending] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [sent, setSent] = useState(false)
 
-  const canAsk = requests.data?.can_ask ?? true
+  const canAsk = mine.data?.can_ask ?? true
   const tooLong = message.length > MESSAGE_MAX
 
   const submit = async (event: SyntheticEvent) => {
@@ -73,7 +79,13 @@ export function HelpPanel({
     }
   }
 
-  const list = requests.data ? sortRequests(requests.data.requests) : []
+  const redacted = new Map((mine.data?.requests ?? []).map((r) => [r.id, r.redactions]))
+  const list: ListedRequest[] = requests.data
+    ? sortRequests(requests.data.requests).map((r) => ({
+        ...r,
+        redactions: r.mine ? (redacted.get(r.id) ?? 0) : 0,
+      }))
+    : []
 
   return (
     <div className="grid gap-6">
@@ -148,28 +160,28 @@ export function HelpPanel({
       </div>
 
       <div className="grid gap-3">
-        <h3 className="type-h4">Your requests</h3>
+        <h3 className="type-h4">Your team's requests</h3>
         {requests.isPending && (
           <div aria-busy="true" className="grid gap-2">
             <span className="sr-only" role="status">
-              Loading your help requests…
+              Loading your team's help requests…
             </span>
             <SkeletonText lines={2} />
           </div>
         )}
         {requests.isError && (
           <p role="alert" className="text-sm font-medium text-destructive-subtle-foreground">
-            We couldn't load your help requests. {errorMessage(requests.error)}
+            We couldn't load your team's help requests. {errorMessage(requests.error)}
           </p>
         )}
         {requests.data && list.length === 0 && (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <InboxIcon aria-hidden="true" className="size-4" />
-            No requests yet. What you send shows here, with who is looking at it.
+            No requests yet. What your team sends shows here, with who is looking at it.
           </p>
         )}
         {list.length > 0 && (
-          <ul aria-label="Your help requests" className="grid gap-3">
+          <ul aria-label="Your team's help requests" className="grid gap-3">
             {list.map((request) => (
               <RequestItem key={request.id} request={request} timeZone={timeZone} />
             ))}
@@ -180,7 +192,7 @@ export function HelpPanel({
   )
 }
 
-function progress(request: MyHelpRequest, timeZone: string): TimelineItem[] {
+function progress(request: ListedRequest, timeZone: string): TimelineItem[] {
   const who = request.handled_by?.display_name
   const items: TimelineItem[] = [
     {
@@ -212,15 +224,18 @@ function progress(request: MyHelpRequest, timeZone: string): TimelineItem[] {
   return items
 }
 
-function RequestItem({ request, timeZone }: { request: MyHelpRequest; timeZone: string }) {
+function RequestItem({ request, timeZone }: { request: ListedRequest; timeZone: string }) {
   const status = STATUS[request.status]
+  const asker = request.mine ? 'You' : (request.raised_by?.display_name ?? 'A teammate')
   return (
     <li className="grid gap-3 rounded-lg border bg-card p-4 text-sm">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <LiveStatus status={STATUS_DOT[request.status]}>{status.label}</LiveStatus>
         <span className="text-muted-foreground">
-          Sent {formatWhen(request.created_at, timeZone)}
-          {request.source === 'creator' ? ' from Creator, with your check results' : ''}
+          {asker} asked {formatWhen(request.created_at, timeZone)}
+          {request.source === 'creator'
+            ? ` from Creator, with ${request.mine ? 'your' : 'their'} check results`
+            : ''}
         </span>
       </div>
       <p aria-live="polite" className="font-medium">

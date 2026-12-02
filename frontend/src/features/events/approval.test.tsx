@@ -73,6 +73,17 @@ function makeEvent(overrides: Partial<EventItem> = {}): EventItem {
       checks: [],
     },
     spend: okSpend,
+    counts: {
+      teams: { pending: 0, approved: 0, rejected: 0, withdrawn: 0 },
+      members: 0,
+      builders: 0,
+      attention: {
+        pending_approvals: 0,
+        open_help_requests: 0,
+        unassigned_help_requests: 0,
+        total: 0,
+      },
+    },
     created_at: '2030-01-01T00:00:00Z',
     updated_at: '2030-01-01T00:00:00Z',
     ...overrides,
@@ -169,6 +180,31 @@ describe('API contract', () => {
 })
 
 describe("the event's teams", () => {
+  it('shows the event’s own counts in the stats and on the Teams tab', async () => {
+    const counts = {
+      teams: { pending: 2, approved: 5, rejected: 1, withdrawn: 0 },
+      members: 23,
+      builders: 9,
+      attention: {
+        pending_approvals: 2,
+        open_help_requests: 1,
+        unassigned_help_requests: 1,
+        total: 3,
+      },
+    }
+    renderAt('/events/ev-1', manager, {
+      'GET /api/events/ev-1': () => ({ body: makeEvent({ counts }) }),
+      'GET /api/teams/events/ev-1': () => ({ body: makeTeams([makeTeam()]) }),
+    })
+    const stats = within(await screen.findByTestId('event-stats'))
+    expect(stats.getByText('5')).toBeVisible()
+    expect(stats.getByText('2')).toBeVisible()
+    expect(stats.getByText('23')).toBeVisible()
+    expect(stats.getByText('9 building with Claude Code')).toBeVisible()
+    expect(stats.getByRole('button', { name: 'Review teams' })).toBeVisible()
+    expect(screen.getByRole('tab', { name: /Teams/ })).toHaveTextContent('Teams2 waiting')
+  })
+
   it('lists teams with their status, waiting ones first, with no axe violations', async () => {
     const { container } = renderAt('/events/ev-1', manager, {
       'GET /api/events/ev-1': () => ({ body: makeEvent() }),

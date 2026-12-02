@@ -16,6 +16,7 @@ from pathcreators.domain.events.capacity import (
     Measure,
     Service,
 )
+from pathcreators.domain.events.counts import EventCounts
 from pathcreators.domain.events.models import NAME_MAX_LENGTH, TIMEZONE_MAX_LENGTH, Event
 from pathcreators.domain.events.service import EventStatus, locked_fields, status_of
 from pathcreators.domain.events.settings import EventSettings
@@ -207,6 +208,55 @@ class CapacityOut(BaseModel):
         )
 
 
+class TeamCountsOut(BaseModel):
+    """Teams registered for the event, per status."""
+
+    pending: int
+    approved: int
+    rejected: int
+    withdrawn: int
+
+
+class AttentionCountsOut(BaseModel):
+    """What needs a manager now: the "Needs you" chips on the events list and event page."""
+
+    pending_approvals: int = Field(description="Teams waiting for a manager's decision")
+    open_help_requests: int = Field(
+        description="Help requests not resolved yet (open plus in progress)"
+    )
+    unassigned_help_requests: int = Field(description="Of those, the ones nobody picked up yet")
+    total: int = Field(description="pending_approvals + open_help_requests")
+
+
+class EventCountsOut(BaseModel):
+    """Team and people counts for the event's managers (X-10). Participants never see these."""
+
+    teams: TeamCountsOut
+    members: int = Field(description="People on a pending or approved team")
+    builders: int = Field(description="Of those, the ones who build with Claude Code")
+    attention: AttentionCountsOut
+
+    @classmethod
+    def of(cls, counts: EventCounts) -> EventCountsOut:
+        pending = counts.teams.get("pending", 0)
+        return cls(
+            teams=TeamCountsOut(
+                pending=pending,
+                approved=counts.teams.get("approved", 0),
+                rejected=counts.teams.get("rejected", 0),
+                withdrawn=counts.teams.get("withdrawn", 0),
+            ),
+            members=counts.members,
+            builders=counts.builders,
+            attention=AttentionCountsOut(
+                pending_approvals=pending,
+                open_help_requests=counts.help_open + counts.help_in_progress,
+                unassigned_help_requests=counts.help_open,
+                total=pending + counts.help_open + counts.help_in_progress,
+            ),
+        )
+
+
 class EventOut(BaseModel):
     id: uuid.UUID
     name: str
@@ -245,6 +295,9 @@ class EventOut(BaseModel):
         description="COST-01: a team's fixed costs for the AI access window (estimates) and "
         "the AI budget the spend cap leaves"
     )
+    counts: EventCountsOut = Field(
+        description="Teams per status, people taking part and what needs a manager now (X-10)"
+    )
     created_at: datetime
     updated_at: datetime
 
@@ -256,6 +309,7 @@ class EventOut(BaseModel):
         now: datetime,
         capacity: CapacityEstimate,
         spend: EventSpendSummaryOut,
+        counts: EventCounts,
     ) -> EventOut:
         return cls(
             id=event.id,
@@ -284,6 +338,7 @@ class EventOut(BaseModel):
             locked_fields=[api_field(f) for f in locked_fields(event, now)],
             capacity=CapacityOut.of(capacity),
             spend=spend,
+            counts=EventCountsOut.of(counts),
             created_at=event.created_at,
             updated_at=event.updated_at,
         )

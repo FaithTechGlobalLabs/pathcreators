@@ -115,6 +115,17 @@ function makeEvent(overrides: Partial<EventItem> = {}): EventItem {
     locked_fields: [],
     capacity: okCapacity,
     spend: okSpend,
+    counts: {
+      teams: { pending: 0, approved: 0, rejected: 0, withdrawn: 0 },
+      members: 0,
+      builders: 0,
+      attention: {
+        pending_approvals: 0,
+        open_help_requests: 0,
+        unassigned_help_requests: 0,
+        total: 0,
+      },
+    },
     created_at: '2030-01-01T00:00:00Z',
     updated_at: '2030-01-01T00:00:00Z',
     ...overrides,
@@ -183,7 +194,22 @@ describe('events list', () => {
       'GET /api/events': () => ({
         body: [
           makeEvent(),
-          makeEvent({ id: 'ev-2', name: 'Build Night Amman', capacity: overCapacity }),
+          makeEvent({
+            id: 'ev-2',
+            name: 'Build Night Amman',
+            capacity: overCapacity,
+            counts: {
+              teams: { pending: 2, approved: 3, rejected: 0, withdrawn: 1 },
+              members: 17,
+              builders: 6,
+              attention: {
+                pending_approvals: 2,
+                open_help_requests: 1,
+                unassigned_help_requests: 0,
+                total: 3,
+              },
+            },
+          }),
         ],
       }),
     })
@@ -197,6 +223,11 @@ describe('events list', () => {
     // Capacity is only mentioned when it is a problem.
     expect(within(first).queryByText(/capacity/i)).toBeNull()
     expect(within(second).getByText('Over capacity')).toBeVisible()
+    // What needs the manager, and how full it is, from the event's counts.
+    expect(within(first).queryByText(/waiting for approval/)).toBeNull()
+    expect(within(second).getByText('2 waiting for approval')).toBeVisible()
+    expect(within(second).getByText('1 open help request')).toBeVisible()
+    expect(within(second).getByText('17 people')).toBeInTheDocument()
     // Grouped: both are upcoming, and that group is shown.
     expect(screen.getByRole('radio', { name: /Upcoming/ })).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByRole('link', { name: 'New event' })).toHaveAttribute('href', '/events/new')

@@ -322,8 +322,12 @@ function Bar({ percent, tone }: { percent: number; tone: 'ok' | 'warn' | 'danger
   )
 }
 
+/**
+ * The team's people as faces with initials. The event's access list has no GitHub photos
+ * (`MemberAccessOut`); only the team read does, so photos show in the team's drawer rather than
+ * costing one read per row here.
+ */
 function members(access: TeamAccess | undefined) {
-  // TODO(api): member photos (GitHub avatars) arrive with ux/backend-apis; names for now.
   return (access?.members ?? []).map((m) => ({ name: m.display_name }))
 }
 

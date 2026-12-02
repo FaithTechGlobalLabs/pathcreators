@@ -368,6 +368,39 @@
         "title": "Attention",
         "type": "string"
       },
+      "AttentionCountsOut": {
+        "description": "What needs a manager now: the \"Needs you\" chips on the events list and event page.",
+        "properties": {
+          "open_help_requests": {
+            "description": "Help requests not resolved yet (open plus in progress)",
+            "title": "Open Help Requests",
+            "type": "integer"
+          },
+          "pending_approvals": {
+            "description": "Teams waiting for a manager's decision",
+            "title": "Pending Approvals",
+            "type": "integer"
+          },
+          "total": {
+            "description": "pending_approvals + open_help_requests",
+            "title": "Total",
+            "type": "integer"
+          },
+          "unassigned_help_requests": {
+            "description": "Of those, the ones nobody picked up yet",
+            "title": "Unassigned Help Requests",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pending_approvals",
+          "open_help_requests",
+          "unassigned_help_requests",
+          "total"
+        ],
+        "title": "AttentionCountsOut",
+        "type": "object"
+      },
       "AuditActorOut": {
         "properties": {
           "name": {
@@ -2848,6 +2881,35 @@
         "title": "EventBriefOut",
         "type": "object"
       },
+      "EventCountsOut": {
+        "description": "Team and people counts for the event's managers (X-10). Participants never see these.",
+        "properties": {
+          "attention": {
+            "$ref": "#/components/schemas/AttentionCountsOut"
+          },
+          "builders": {
+            "description": "Of those, the ones who build with Claude Code",
+            "title": "Builders",
+            "type": "integer"
+          },
+          "members": {
+            "description": "People on a pending or approved team",
+            "title": "Members",
+            "type": "integer"
+          },
+          "teams": {
+            "$ref": "#/components/schemas/TeamCountsOut"
+          }
+        },
+        "required": [
+          "teams",
+          "members",
+          "builders",
+          "attention"
+        ],
+        "title": "EventCountsOut",
+        "type": "object"
+      },
       "EventDefaultsOut": {
         "description": "What a new event starts with.",
         "properties": {
@@ -3059,6 +3121,10 @@
           "capacity": {
             "$ref": "#/components/schemas/CapacityOut"
           },
+          "counts": {
+            "$ref": "#/components/schemas/EventCountsOut",
+            "description": "Teams per status, people taking part and what needs a manager now (X-10)"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -3194,6 +3260,7 @@
           "locked_fields",
           "capacity",
           "spend",
+          "counts",
           "created_at",
           "updated_at"
         ],
@@ -3421,6 +3488,15 @@
         },
         "title": "EventPatch",
         "type": "object"
+      },
+      "EventPhase": {
+        "enum": [
+          "upcoming",
+          "live",
+          "past"
+        ],
+        "title": "EventPhase",
+        "type": "string"
       },
       "EventRoleOut": {
         "properties": {
@@ -4052,6 +4128,33 @@
         "title": "HealthResponse",
         "type": "object"
       },
+      "HelpCountsOut": {
+        "description": "The team's help requests by status, for a badge.",
+        "properties": {
+          "in_progress": {
+            "description": "An organiser is on these",
+            "title": "In Progress",
+            "type": "integer"
+          },
+          "open": {
+            "description": "Nobody has picked these up yet",
+            "title": "Open",
+            "type": "integer"
+          },
+          "unresolved": {
+            "description": "open + in_progress: the number on the badge",
+            "title": "Unresolved",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "open",
+          "in_progress",
+          "unresolved"
+        ],
+        "title": "HelpCountsOut",
+        "type": "object"
+      },
       "HelpRequestCreatedOut": {
         "properties": {
           "created_at": {
@@ -4396,6 +4499,427 @@
           }
         },
         "title": "HelpRequestUpdateIn",
+        "type": "object"
+      },
+      "HomeAIOut": {
+        "properties": {
+          "budget_percent_used": {
+            "description": "Share of the AI budget used",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Budget Percent Used",
+            "type": "integer"
+          },
+          "limiting": {
+            "anyOf": [
+              {
+                "enum": [
+                  "budget",
+                  "spend_cap",
+                  "tokens",
+                  "requests"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The limit that binds: budget, spend_cap, tokens or requests",
+            "title": "Limiting"
+          },
+          "limiting_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "That limit in plain words",
+            "title": "Limiting Label"
+          },
+          "message": {
+            "description": "One plain sentence, as on the team page",
+            "title": "Message",
+            "type": "string"
+          },
+          "percent_used": {
+            "description": "Share of the binding limit used",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Percent Used",
+            "type": "integer"
+          },
+          "status": {
+            "description": "ok, near_limit (80 % or more), reached, not_set_up",
+            "enum": [
+              "ok",
+              "near_limit",
+              "reached",
+              "not_set_up"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "percent_used",
+          "limiting",
+          "limiting_label",
+          "budget_percent_used",
+          "message"
+        ],
+        "title": "HomeAIOut",
+        "type": "object"
+      },
+      "HomeDeployOut": {
+        "properties": {
+          "app_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The team's web address, once it has one",
+            "title": "App Url"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the latest deploy finished",
+            "title": "Finished At"
+          },
+          "state": {
+            "enum": [
+              "live",
+              "deploying",
+              "failed",
+              "never_deployed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "app_url",
+          "finished_at"
+        ],
+        "title": "HomeDeployOut",
+        "type": "object"
+      },
+      "HomeEnvironmentOut": {
+        "properties": {
+          "ready": {
+            "description": "The hosting space and database are ready to use",
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "state": {
+            "description": "not_approved, waiting, setting_up, ready, problem, closed (as the team page's checklist says)",
+            "enum": [
+              "not_approved",
+              "waiting",
+              "setting_up",
+              "ready",
+              "problem",
+              "closed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "ready"
+        ],
+        "title": "HomeEnvironmentOut",
+        "type": "object"
+      },
+      "HomeEventBriefOut": {
+        "properties": {
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "window_closes_at": {
+            "format": "date-time",
+            "title": "Window Closes At",
+            "type": "string"
+          },
+          "window_opens_at": {
+            "format": "date-time",
+            "title": "Window Opens At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "timezone",
+          "starts_at",
+          "ends_at",
+          "window_opens_at",
+          "window_closes_at"
+        ],
+        "title": "HomeEventBriefOut",
+        "type": "object"
+      },
+      "HomeManagedEventOut": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/EventCountsOut"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "href": {
+            "description": "The event's page in the web app",
+            "title": "Href",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phase": {
+            "$ref": "#/components/schemas/EventPhase"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/EventStatus",
+            "description": "Where AI access is: upcoming, open, ended"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "window_closes_at": {
+            "format": "date-time",
+            "title": "Window Closes At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "timezone",
+          "starts_at",
+          "ends_at",
+          "window_closes_at",
+          "phase",
+          "status",
+          "counts",
+          "href"
+        ],
+        "title": "HomeManagedEventOut",
+        "type": "object"
+      },
+      "HomeOut": {
+        "properties": {
+          "managed_events": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/HomeManagedEventOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Events you manage, live first, then upcoming, then the latest past (at most 20); null unless you manage events or are an admin",
+            "title": "Managed Events"
+          },
+          "other_teams": {
+            "description": "Teams you're on besides the current one",
+            "title": "Other Teams",
+            "type": "integer"
+          },
+          "role": {
+            "description": "What the page leads with: admin or manager (events), leader or builder or participant (the current team), newcomer (no team, nothing to manage)",
+            "enum": [
+              "admin",
+              "manager",
+              "leader",
+              "builder",
+              "participant",
+              "newcomer"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HomeTeamOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "role",
+          "team",
+          "other_teams",
+          "managed_events"
+        ],
+        "title": "HomeOut",
+        "type": "object"
+      },
+      "HomeStatusOut": {
+        "properties": {
+          "ai": {
+            "$ref": "#/components/schemas/HomeAIOut"
+          },
+          "deploy": {
+            "$ref": "#/components/schemas/HomeDeployOut"
+          },
+          "environment": {
+            "$ref": "#/components/schemas/HomeEnvironmentOut"
+          },
+          "window": {
+            "$ref": "#/components/schemas/HomeWindowOut"
+          }
+        },
+        "required": [
+          "deploy",
+          "environment",
+          "ai",
+          "window"
+        ],
+        "title": "HomeStatusOut",
+        "type": "object"
+      },
+      "HomeTeamOut": {
+        "description": "Your current team: on a live event first, else the next upcoming, else the latest past.",
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/HomeEventBriefOut"
+          },
+          "event_phase": {
+            "$ref": "#/components/schemas/EventPhase"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_builder": {
+            "title": "Is Builder",
+            "type": "boolean"
+          },
+          "my_intake": {
+            "$ref": "#/components/schemas/IntakeProgressOut"
+          },
+          "my_role": {
+            "$ref": "#/components/schemas/MemberRole"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "next_action": {
+            "$ref": "#/components/schemas/NextActionOut"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TeamStatus"
+          },
+          "status_strip": {
+            "$ref": "#/components/schemas/HomeStatusOut"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "my_role",
+          "is_builder",
+          "event",
+          "event_phase",
+          "my_intake",
+          "next_action",
+          "status_strip"
+        ],
+        "title": "HomeTeamOut",
+        "type": "object"
+      },
+      "HomeWindowOut": {
+        "description": "When AI access is open. The page counts down to ``closes_at`` itself, so this answer\nonly changes when something real does (cache-friendly).",
+        "properties": {
+          "closes_at": {
+            "description": "The countdown's end",
+            "format": "date-time",
+            "title": "Closes At",
+            "type": "string"
+          },
+          "opens_at": {
+            "format": "date-time",
+            "title": "Opens At",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "not_open",
+              "open",
+              "closed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "opens_at",
+          "closes_at"
+        ],
+        "title": "HomeWindowOut",
         "type": "object"
       },
       "InboxItemOut": {
@@ -4989,6 +5513,50 @@
         "title": "IntakePatch",
         "type": "object"
       },
+      "IntakeProgressOut": {
+        "description": "Your own intake on this team: \"step N of M\" through the answers you must give.",
+        "properties": {
+          "editable": {
+            "description": "Answers can still change (the event hasn't started, the team isn't withdrawn)",
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "next_field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first required answer still missing (skill_level, roles, device_os, github_username), or null",
+            "title": "Next Field"
+          },
+          "status": {
+            "$ref": "#/components/schemas/IntakeStatus"
+          },
+          "step": {
+            "description": "The required answer you're on, from 1 (= steps once complete)",
+            "title": "Step",
+            "type": "integer"
+          },
+          "steps": {
+            "description": "How many required answers you have: 2, or 4 for a builder (device and GitHub username too). Optional steps (support needs, project) don't count",
+            "title": "Steps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status",
+          "step",
+          "steps",
+          "next_field",
+          "editable"
+        ],
+        "title": "IntakeProgressOut",
+        "type": "object"
+      },
       "IntakeRole": {
         "description": "INT-01: what someone would like to work on. Several may apply.",
         "enum": [
@@ -5483,6 +6051,7 @@
             "type": "string"
           },
           "full": {
+            "description": "The team has max_team_size people: joining would be refused",
             "title": "Full",
             "type": "boolean"
           },
@@ -5492,6 +6061,14 @@
           "leader_name": {
             "title": "Leader Name",
             "type": "string"
+          },
+          "member_avatars": {
+            "description": "Everyone on the team, leader first, as initials",
+            "items": {
+              "$ref": "#/components/schemas/MemberInitialsOut"
+            },
+            "title": "Member Avatars",
+            "type": "array"
           },
           "members": {
             "title": "Members",
@@ -5512,15 +6089,21 @@
           "team_name": {
             "title": "Team Name",
             "type": "string"
+          },
+          "team_status": {
+            "$ref": "#/components/schemas/TeamStatus",
+            "description": "pending (waiting for the event manager's approval) or approved; a rejected or withdrawn team's invite doesn't preview"
           }
         },
         "required": [
           "kind",
           "team_name",
+          "team_status",
           "leader_name",
           "event",
           "members",
           "full",
+          "member_avatars",
           "sent_to",
           "expires_at"
         ],
@@ -6020,6 +6603,25 @@
         "title": "MemberAccessOut",
         "type": "object"
       },
+      "MemberInitialsOut": {
+        "description": "A member as the join page's avatar stack shows them: initials only, no name.",
+        "properties": {
+          "initials": {
+            "title": "Initials",
+            "type": "string"
+          },
+          "is_leader": {
+            "title": "Is Leader",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "initials",
+          "is_leader"
+        ],
+        "title": "MemberInitialsOut",
+        "type": "object"
+      },
       "MemberIntakeOut": {
         "properties": {
           "answers": {
@@ -6187,8 +6789,37 @@
       },
       "MemberOut": {
         "properties": {
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "https://github.com/<username>.png for a verified username; null otherwise, so the page shows the initials",
+            "title": "Avatar Url"
+          },
           "display_name": {
             "title": "Display Name",
+            "type": "string"
+          },
+          "github_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The member's GitHub username, only once GitHub verified it (null otherwise)",
+            "title": "Github Username"
+          },
+          "initials": {
+            "description": "One or two letters for an avatar without a picture",
+            "title": "Initials",
             "type": "string"
           },
           "is_builder": {
@@ -6212,6 +6843,7 @@
         "required": [
           "user_id",
           "display_name",
+          "initials",
           "role",
           "is_builder",
           "joined_at"
@@ -6553,6 +7185,43 @@
           "answers"
         ],
         "title": "MyIntakeOut",
+        "type": "object"
+      },
+      "NextActionOut": {
+        "description": "The one thing to do next for this team: the card's primary button.",
+        "properties": {
+          "href": {
+            "description": "Where it goes in the web app (a path, maybe with a #section)",
+            "title": "Href",
+            "type": "string"
+          },
+          "kind": {
+            "description": "start_intake, continue_intake, await_approval (not clickable work: show it as a status), see_decision (rejected, leader), connect_creator (live, builder not signed in with Creator), open_team (live), get_ready (upcoming), view_team (past or withdrawn)",
+            "enum": [
+              "start_intake",
+              "continue_intake",
+              "await_approval",
+              "see_decision",
+              "connect_creator",
+              "open_team",
+              "get_ready",
+              "view_team"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "description": "Plain words for the button",
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "href"
+        ],
+        "title": "NextActionOut",
         "type": "object"
       },
       "NoticeOut": {
@@ -8687,6 +9356,106 @@
         "title": "SessionWindowOut",
         "type": "object"
       },
+      "SignInOut": {
+        "description": "One of your Creator sign-ins (a computer with a builder token), for the account page.",
+        "properties": {
+          "access_ends_at": {
+            "description": "When it stops working as the event stands now (window close + grace)",
+            "format": "date-time",
+            "title": "Access Ends At",
+            "type": "string"
+          },
+          "active": {
+            "description": "It works now (false once the event's access has ended)",
+            "title": "Active",
+            "type": "boolean"
+          },
+          "client_name": {
+            "description": "What Creator said it was, e.g. Creator 0.3.0 on macOS",
+            "title": "Client Name",
+            "type": "string"
+          },
+          "created_at": {
+            "description": "When you signed in on that computer",
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "device_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The computer's name as Creator reported it (plain characters only)",
+            "title": "Device Name"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "event_name": {
+            "title": "Event Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest AI or design request seen with it (null: none recorded)",
+            "title": "Last Used At"
+          },
+          "team": {
+            "$ref": "#/components/schemas/TeamBriefOut"
+          }
+        },
+        "required": [
+          "id",
+          "client_name",
+          "device_name",
+          "team",
+          "event_id",
+          "event_name",
+          "created_at",
+          "last_used_at",
+          "access_ends_at",
+          "active"
+        ],
+        "title": "SignInOut",
+        "type": "object"
+      },
+      "SignInsOut": {
+        "properties": {
+          "sign_ins": {
+            "description": "Newest first; revoked ones are not listed",
+            "items": {
+              "$ref": "#/components/schemas/SignInOut"
+            },
+            "title": "Sign Ins",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sign_ins"
+        ],
+        "title": "SignInsOut",
+        "type": "object"
+      },
       "SignedInOut": {
         "properties": {
           "authenticated": {
@@ -9628,6 +10397,35 @@
         "title": "TeamCloseOut",
         "type": "object"
       },
+      "TeamCountsOut": {
+        "description": "Teams registered for the event, per status.",
+        "properties": {
+          "approved": {
+            "title": "Approved",
+            "type": "integer"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          },
+          "rejected": {
+            "title": "Rejected",
+            "type": "integer"
+          },
+          "withdrawn": {
+            "title": "Withdrawn",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pending",
+          "approved",
+          "rejected",
+          "withdrawn"
+        ],
+        "title": "TeamCountsOut",
+        "type": "object"
+      },
       "TeamDeploymentsOut": {
         "properties": {
           "app_url": {
@@ -10028,6 +10826,179 @@
           "approved_without_environment"
         ],
         "title": "TeamEnvironmentsOut",
+        "type": "object"
+      },
+      "TeamHelpCountOut": {
+        "properties": {
+          "in_progress": {
+            "description": "An organiser is on these",
+            "title": "In Progress",
+            "type": "integer"
+          },
+          "open": {
+            "description": "Nobody has picked these up yet",
+            "title": "Open",
+            "type": "integer"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "unresolved": {
+            "description": "open + in_progress: the number on the badge",
+            "title": "Unresolved",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "open",
+          "in_progress",
+          "unresolved",
+          "team_id"
+        ],
+        "title": "TeamHelpCountOut",
+        "type": "object"
+      },
+      "TeamHelpRequestOut": {
+        "description": "A request on the team's list, as a member of the team sees it (X-10). The member's\nmessage and the organiser's note stay with the person who asked: for anyone else's\nrequest they are null (``mine`` false), and the doctor report is never here.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "handled_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The organiser on it, if anyone"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your own words; null for someone else's request",
+            "title": "Message"
+          },
+          "mine": {
+            "description": "You asked for this one",
+            "title": "Mine",
+            "type": "boolean"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The organiser's note to you; null for someone else's",
+            "title": "Note"
+          },
+          "raised_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "source": {
+            "enum": [
+              "web",
+              "creator"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "in_progress",
+              "resolved"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "source",
+          "raised_by",
+          "mine",
+          "created_at",
+          "updated_at",
+          "resolved_at",
+          "handled_by",
+          "message",
+          "note"
+        ],
+        "title": "TeamHelpRequestOut",
+        "type": "object"
+      },
+      "TeamHelpRequestsOut": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/HelpCountsOut"
+          },
+          "requests": {
+            "description": "Not resolved yet (or every request with include_resolved), open first, newest first within a status",
+            "items": {
+              "$ref": "#/components/schemas/TeamHelpRequestOut"
+            },
+            "title": "Requests",
+            "type": "array"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "counts",
+          "requests"
+        ],
+        "title": "TeamHelpRequestsOut",
         "type": "object"
       },
       "TeamIn": {
@@ -10915,10 +11886,21 @@
           "event": {
             "$ref": "#/components/schemas/EventBriefOut"
           },
+          "event_phase": {
+            "$ref": "#/components/schemas/EventPhase",
+            "description": "upcoming (not started), live (between start and end), past (ended)"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "is_builder": {
+            "title": "Is Builder",
+            "type": "boolean"
+          },
+          "my_intake": {
+            "$ref": "#/components/schemas/IntakeProgressOut"
           },
           "my_role": {
             "$ref": "#/components/schemas/MemberRole"
@@ -10926,6 +11908,9 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "next_action": {
+            "$ref": "#/components/schemas/NextActionOut"
           },
           "status": {
             "$ref": "#/components/schemas/TeamStatus"
@@ -10936,7 +11921,11 @@
           "name",
           "status",
           "event",
-          "my_role"
+          "event_phase",
+          "my_role",
+          "is_builder",
+          "my_intake",
+          "next_action"
         ],
         "title": "TeamSummaryOut",
         "type": "object"
@@ -14547,6 +15536,73 @@
         ]
       }
     },
+    "/api/creator/sign-ins": {
+      "get": {
+        "operationId": "read_sign_ins_api_creator_sign_ins_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Your Creator sign-ins: the computers connected with a builder token",
+        "tags": [
+          "creator"
+        ]
+      }
+    },
+    "/api/creator/sign-ins/{token_id}": {
+      "delete": {
+        "operationId": "revoke_sign_in_api_creator_sign_ins__token_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Token Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such sign-in of yours"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sign one of your computers out of Creator; answers the sign-ins left",
+        "tags": [
+          "creator"
+        ]
+      }
+    },
     "/api/creator/signing-key.pem": {
       "get": {
         "operationId": "signing_key_api_creator_signing_key_pem_get",
@@ -15696,6 +16752,60 @@
       }
     },
     "/api/help/teams/{team_id}": {
+      "get": {
+        "operationId": "team_help_requests_api_help_teams__team_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_resolved",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Resolved",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamHelpRequestsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such team, or you're not on it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Your team's help requests and where each one is (team members)",
+        "tags": [
+          "help"
+        ]
+      },
       "post": {
         "operationId": "ask_for_help_api_help_teams__team_id__post",
         "parameters": [
@@ -15752,6 +16862,52 @@
           }
         },
         "summary": "Ask your event's managers for help (team page)",
+        "tags": [
+          "help"
+        ]
+      }
+    },
+    "/api/help/teams/{team_id}/count": {
+      "get": {
+        "operationId": "team_help_count_api_help_teams__team_id__count_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamHelpCountOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such team, or you're not on it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "How many of your team's help requests are open, for a badge (team members)",
         "tags": [
           "help"
         ]
@@ -16437,6 +17593,30 @@
         "summary": "Stop an invite link working",
         "tags": [
           "invites"
+        ]
+      }
+    },
+    "/api/me/home": {
+      "get": {
+        "operationId": "read_home_api_me_home_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "304": {
+            "description": "Unchanged since the ETag you sent"
+          }
+        },
+        "summary": "Your home dashboard: your current team and next step, or the events you manage",
+        "tags": [
+          "me"
         ]
       }
     },
@@ -17812,7 +18992,7 @@
             "description": "Successful Response"
           }
         },
-        "summary": "The teams you're on",
+        "summary": "The teams you're on, live first, each with your intake and your next step",
         "tags": [
           "teams"
         ]

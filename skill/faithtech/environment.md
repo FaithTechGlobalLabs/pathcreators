@@ -109,7 +109,7 @@ Rules (the deploy checks the first two):
 
 Every push to `main` runs `.github/workflows/deploy.yml`, in order:
 
-1. tells PathCreators a deploy started (the team page shows **Deploying…**);
+1. tells PathCreators a deploy started (the team page shows **Deploying**);
 2. checks every commit since the last check, and the files, for passwords and keys
    (`deploy/check-secrets.sh`, gitleaks);
 3. builds the app from the `Dockerfile` (only `app/`, `migrations/` and `requirements.txt` go

@@ -1,6 +1,6 @@
 import { useQuery, type QueryClient } from '@tanstack/react-query'
 
-import type { Schemas } from '../../api/client'
+import { api, type Schemas } from '../../api/client'
 import { ApiError, sendJson } from '../../app/auth/session'
 
 /** A pending `creator login`, as the approval page shows it (E06.S1). */
@@ -113,47 +113,30 @@ export function takeRememberedCode(now = Date.now()): string | null {
   return null
 }
 
-/**
- * One of your Creator sign-ins: a computer connected with a builder token (account page, T-16).
- * TODO(api): replace with `Schemas['SignInOut']` once the regenerated client from
- * ux/backend-apis (GET/DELETE /api/creator/sign-ins) is on main.
- */
-export interface CreatorSignIn {
-  id: string
-  /** What Creator said it was, e.g. "Creator 0.3.0 on macOS". */
-  client_name: string
-  /** The computer's name as Creator reported it. */
-  device_name: string | null
-  team: { id: string; name: string; status: string }
-  event_id: string
-  event_name: string
-  created_at: string
-  /** The latest AI or design request seen with it (null: none recorded). */
-  last_used_at: string | null
-  /** When it stops working as the event stands now. */
-  access_ends_at: string
-  /** It works now (false once the event's access has ended). */
-  active: boolean
-}
+/** One of your Creator sign-ins: a computer connected with a builder token (account page, T-16). */
+export type CreatorSignIn = Schemas['SignInOut']
 
 export const SIGN_INS_KEY = ['creator', 'sign-ins'] as const
 
-/** Your Creator sign-ins, newest first. */
+/** Your Creator sign-ins, newest first (`GET /api/creator/sign-ins`). */
 export async function fetchSignIns(): Promise<CreatorSignIn[]> {
-  const response = await fetch('/api/creator/sign-ins', {
-    credentials: 'same-origin',
-    headers: { Accept: 'application/json' },
+  const { data, error, response } = await api.GET('/api/creator/sign-ins', {
+    // An absolute same-origin URL, and the current `fetch` (so tests' stubs are used too).
+    baseUrl: window.location.origin,
+    fetch: (request: Request) => fetch(request),
   })
-  // TODO(api): drop this once every server has the endpoint. Until then an API without the
-  // route answers a bare 404 ("Not Found"): there is nothing to list.
-  if (response.status === 404) return []
-  if (!response.ok) throw new ApiError(response.status, `http_${String(response.status)}`, '')
-  return ((await response.json()) as { sign_ins: CreatorSignIn[] }).sign_ins
+  if (data) return data.sign_ins
+  const detail = (error as { detail?: { code?: string; message?: string } } | undefined)?.detail
+  throw new ApiError(
+    response.status,
+    detail?.code ?? `http_${String(response.status)}`,
+    detail?.message ?? '',
+  )
 }
 
 /** Sign one computer out of Creator (every gateway drops its token at once). */
 export async function revokeSignIn(client: QueryClient, id: string): Promise<CreatorSignIn[]> {
-  const result = await sendJson<{ sign_ins: CreatorSignIn[] }>(
+  const result = await sendJson<Schemas['SignInsOut']>(
     client,
     'DELETE',
     `/api/creator/sign-ins/${encodeURIComponent(id)}`,

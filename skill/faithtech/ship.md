@@ -68,7 +68,7 @@ deploy until it is live. After the push:
    latest deploy, the commit that is live and, for a failure, the end of the run's log) and
    `app_logs` (what the running app printed, crashes included). Use them to explain a failure;
    keep `creator deploy-status --wait` for following a deploy. Without `creator`: the team page
-   shows **Deploying…**, then **Live**, and `/team-status` shows "your latest change is going
+   shows **Deploying**, then **Live**, and `/team-status` shows "your latest change is going
    live".
 
    Meanwhile, offer to start the next item from the plan. Push the next change once this one

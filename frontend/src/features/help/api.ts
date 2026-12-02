@@ -40,7 +40,7 @@ export function detailQueryKey(id: string) {
 
 const quiet = { updateSession: false } as const
 
-async function getJson<T>(url: string): Promise<T> {
+export async function getJson<T>(url: string): Promise<T> {
   const response = await fetch(url, {
     credentials: 'same-origin',
     headers: { Accept: 'application/json' },
@@ -64,7 +64,7 @@ async function getJson<T>(url: string): Promise<T> {
   return (await response.json()) as T
 }
 
-const noRetryOn4xx = (count: number, error: unknown) =>
+export const noRetryOn4xx = (count: number, error: unknown) =>
   !(error instanceof ApiError && error.status < 500) && count < 1
 
 /** Your requests for this team. Refreshes while one is still open or being worked on. */
@@ -91,7 +91,8 @@ export async function askForHelp(
     { message: message.trim() || null },
     quiet,
   )
-  void client.invalidateQueries({ queryKey: myHelpQueryKey(teamId) })
+  // Yours, the team's list and the team's count.
+  void client.invalidateQueries({ queryKey: ['help', 'team', teamId] })
   return created
 }
 
@@ -143,7 +144,7 @@ export const STATUS: Record<HelpStatus, { label: string; variant: BadgeVariant }
 }
 
 /** What the member sees about where their request is, in a sentence. */
-export function statusSentence(request: MyHelpRequest): string {
+export function statusSentence(request: Pick<MyHelpRequest, 'status' | 'handled_by'>): string {
   const who = request.handled_by?.display_name
   switch (request.status) {
     case 'open':

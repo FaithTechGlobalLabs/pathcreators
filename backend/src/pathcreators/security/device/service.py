@@ -578,8 +578,16 @@ async def revoke_tokens(
 
 
 async def revoke_token(
-    db: AsyncSession, row: BuilderToken, *, reason: RevokedReason, now: datetime, actor: audit.Actor
+    db: AsyncSession,
+    row: BuilderToken,
+    *,
+    reason: RevokedReason,
+    now: datetime,
+    actor: audit.Actor,
+    via: str | None = None,
 ) -> None:
+    """Revoke one token (idempotent). ``via`` says where it was signed out from (``web``: the
+    account page), recorded in the audit entry."""
     if row.revoked_at is not None:
         return
     row.revoked_at = now
@@ -593,5 +601,5 @@ async def revoke_token(
         target_id=row.id,
         event_id=row.event_id,
         team_id=row.team_id,
-        details={"reason": reason.value, "count": 1},
+        details={"reason": reason.value, "count": 1, **({"via": via} if via else {})},
     )

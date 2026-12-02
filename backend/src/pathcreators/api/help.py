@@ -5,6 +5,9 @@ Members (team page, signed in on the web):
 * ``POST /teams/{team_id}``: **Get help**, with an optional message. The server adds the team
   context (team, event, hosting space, repository, app).
 * ``GET  /teams/{team_id}/mine``: your requests for this team and where each one is.
+* ``GET  /teams/{team_id}``: the whole team's unresolved requests (``?include_resolved=true``
+  for all), with counts. Someone else's message and the organiser's note to them stay private.
+* ``GET  /teams/{team_id}/count``: the team's unresolved requests by status, for a badge.
 
 Creator (``Authorization: Bearer <builder token>``):
 
@@ -55,6 +58,8 @@ from pathcreators.help.schemas import (
     MyHelpRequestsOut,
     PersonOut,
     Status,
+    TeamHelpCountOut,
+    TeamHelpRequestsOut,
 )
 from pathcreators.help.service import HelpError
 from pathcreators.security.auth.dependencies import (
@@ -171,8 +176,7 @@ async def ask_for_help(
 async def my_help_requests(
     team_id: uuid.UUID, user: CurrentUser, db: Db, response: Response
 ) -> MyHelpRequestsOut:
-    if await membership_of(db, team_id, user.user_id) is None:
-        raise problem(404, "not_found", "We can't find that team.")
+    await _member_or_404(db, team_id, user)
     rate = await service.rate_state(db, user.user_id, utcnow())
     response.headers.update(NO_STORE)
     return MyHelpRequestsOut(
@@ -181,6 +185,50 @@ async def my_help_requests(
         can_ask=rate.allowed,
         retry_after_seconds=rate.retry_after,
     )
+
+
+async def _member_or_404(db: Db, team_id: uuid.UUID, user: Principal) -> None:
+    if await membership_of(db, team_id, user.user_id) is None:
+        raise problem(404, "not_found", "We can't find that team.")
+
+
+@router.get(
+    "/teams/{team_id}",
+    response_model=TeamHelpRequestsOut,
+    summary="Your team's help requests and where each one is (team members)",
+    responses={404: {"description": "No such team, or you're not on it"}},
+)
+async def team_help_requests(
+    team_id: uuid.UUID,
+    user: CurrentUser,
+    db: Db,
+    response: Response,
+    include_resolved: bool = False,
+) -> TeamHelpRequestsOut:
+    await _member_or_404(db, team_id, user)
+    response.headers.update(NO_STORE)
+    return TeamHelpRequestsOut(
+        team_id=team_id,
+        counts=await service.team_counts(db, team_id),
+        requests=await service.team_requests(
+            db, team_id, user.user_id, include_resolved=include_resolved
+        ),
+    )
+
+
+@router.get(
+    "/teams/{team_id}/count",
+    response_model=TeamHelpCountOut,
+    summary="How many of your team's help requests are open, for a badge (team members)",
+    responses={404: {"description": "No such team, or you're not on it"}},
+)
+async def team_help_count(
+    team_id: uuid.UUID, user: CurrentUser, db: Db, response: Response
+) -> TeamHelpCountOut:
+    await _member_or_404(db, team_id, user)
+    response.headers.update(NO_STORE)
+    counts = await service.team_counts(db, team_id)
+    return TeamHelpCountOut(team_id=team_id, **counts.model_dump())
 
 
 # --- Creator -------------------------------------------------------------------------------

@@ -9,7 +9,9 @@ from typing import Literal
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from pathcreators.domain.events.models import Event
+from pathcreators.domain.intake.service import IntakeStatus
 from pathcreators.domain.teams.approval import EventTeamRow
+from pathcreators.domain.teams.mine import ActionKind, EventPhase, MyTeam
 from pathcreators.domain.teams.models import (
     DECISION_REASON_MAX_LENGTH,
     TEAM_NAME_MAX_LENGTH,
@@ -18,7 +20,12 @@ from pathcreators.domain.teams.models import (
     TeamInvite,
     TeamStatus,
 )
-from pathcreators.domain.teams.service import MemberView, OpenEvent
+from pathcreators.domain.teams.service import (
+    MemberView,
+    OpenEvent,
+    github_avatar_url,
+    initials_of,
+)
 
 TOKEN_MAX_LENGTH = 128
 
@@ -77,18 +84,31 @@ class TeamIn(BaseModel):
 class MemberOut(BaseModel):
     user_id: uuid.UUID
     display_name: str
+    initials: str = Field(description="One or two letters for an avatar without a picture")
     role: MemberRole
     is_builder: bool
     joined_at: datetime
+    github_username: str | None = Field(
+        default=None,
+        description="The member's GitHub username, only once GitHub verified it (null otherwise)",
+    )
+    avatar_url: str | None = Field(
+        default=None,
+        description="https://github.com/<username>.png for a verified username; null otherwise, "
+        "so the page shows the initials",
+    )
 
     @classmethod
     def of(cls, member: MemberView) -> MemberOut:
         return cls(
             user_id=member.user_id,
             display_name=member.display_name,
+            initials=initials_of(member.display_name),
             role=member.role,
             is_builder=member.is_builder,
             joined_at=member.joined_at,
+            github_username=member.github_username,
+            avatar_url=github_avatar_url(member.github_username),
         )
 
 
@@ -125,6 +145,37 @@ class TeamOut(BaseModel):
     )
 
 
+class IntakeProgressOut(BaseModel):
+    """Your own intake on this team: "step N of M" through the answers you must give."""
+
+    status: IntakeStatus
+    step: int = Field(description="The required answer you're on, from 1 (= steps once complete)")
+    steps: int = Field(
+        description="How many required answers you have: 2, or 4 for a builder (device and "
+        "GitHub username too). Optional steps (support needs, project) don't count"
+    )
+    next_field: str | None = Field(
+        description="The first required answer still missing (skill_level, roles, device_os, "
+        "github_username), or null"
+    )
+    editable: bool = Field(
+        description="Answers can still change (the event hasn't started, the team isn't withdrawn)"
+    )
+
+
+class NextActionOut(BaseModel):
+    """The one thing to do next for this team: the card's primary button."""
+
+    kind: ActionKind = Field(
+        description="start_intake, continue_intake, await_approval (not clickable work: show "
+        "it as a status), see_decision (rejected, leader), connect_creator (live, builder not "
+        "signed in with Creator), open_team (live), get_ready (upcoming), view_team (past or "
+        "withdrawn)"
+    )
+    label: str = Field(description="Plain words for the button")
+    href: str = Field(description="Where it goes in the web app (a path, maybe with a #section)")
+
+
 class TeamSummaryOut(BaseModel):
     """A team you're on, for the list of your teams."""
 
@@ -132,7 +183,37 @@ class TeamSummaryOut(BaseModel):
     name: str
     status: TeamStatus
     event: EventBriefOut
+    event_phase: EventPhase = Field(
+        description="upcoming (not started), live (between start and end), past (ended)"
+    )
     my_role: MemberRole
+    is_builder: bool
+    my_intake: IntakeProgressOut
+    next_action: NextActionOut
+
+    @classmethod
+    def of(cls, item: MyTeam) -> TeamSummaryOut:
+        return cls(
+            id=item.team.id,
+            name=item.team.name,
+            status=TeamStatus(item.team.status),
+            event=EventBriefOut.of(item.event),
+            event_phase=item.phase,
+            my_role=item.role,
+            is_builder=item.is_builder,
+            my_intake=IntakeProgressOut(
+                status=item.intake.status,
+                step=item.intake.step,
+                steps=item.intake.steps,
+                next_field=item.intake.next_field,
+                editable=item.intake.editable,
+            ),
+            next_action=NextActionOut(
+                kind=item.next_action.kind,
+                label=item.next_action.label,
+                href=item.next_action.href,
+            ),
+        )
 
 
 class InviteIn(BaseModel):
@@ -181,15 +262,29 @@ class TokenIn(BaseModel):
     token: str = Field(min_length=16, max_length=TOKEN_MAX_LENGTH)
 
 
+class MemberInitialsOut(BaseModel):
+    """A member as the join page's avatar stack shows them: initials only, no name."""
+
+    initials: str
+    is_leader: bool
+
+
 class InvitePreviewOut(BaseModel):
     """What an invite is for. Shown on the join page, before and after sign-in."""
 
     kind: InviteKind
     team_name: str
+    team_status: TeamStatus = Field(
+        description="pending (waiting for the event manager's approval) or approved; a "
+        "rejected or withdrawn team's invite doesn't preview"
+    )
     leader_name: str
     event: EventBriefOut
     members: int
-    full: bool
+    full: bool = Field(description="The team has max_team_size people: joining would be refused")
+    member_avatars: list[MemberInitialsOut] = Field(
+        description="Everyone on the team, leader first, as initials"
+    )
     sent_to: str | None = Field(
         description="Email invites: the address it was sent to, masked (m***@example.org)"
     )

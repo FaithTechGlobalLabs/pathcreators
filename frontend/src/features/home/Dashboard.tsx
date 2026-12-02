@@ -278,19 +278,15 @@ function TeamCard({ team }: { team: HomeTeam }) {
   )
 }
 
-const DEPLOY: Record<
-  NonNullable<HomeStatusStrip['deploy']>['state'],
-  { status: Status; label: string }
-> = {
+const DEPLOY: Record<HomeStatusStrip['deploy']['state'], { status: Status; label: string }> = {
   live: { status: 'success', label: 'Live' },
   deploying: { status: 'running', label: 'Deploying' },
   failed: { status: 'failed', label: 'Last deploy failed' },
   never_deployed: { status: 'idle', label: 'Not deployed yet' },
-  no_address: { status: 'idle', label: 'No address yet' },
 }
 
 const ENVIRONMENT: Record<
-  NonNullable<HomeStatusStrip['environment']>['state'],
+  HomeStatusStrip['environment']['state'],
   { status: Status; label: string }
 > = {
   not_approved: { status: 'idle', label: 'After approval' },
@@ -321,16 +317,15 @@ function StripCell({ label, children }: { label: string; children: ReactNode }) 
 /** Deploy, hosting space, AI budget and AI access at a glance. */
 function StatusStrip({ strip, approved }: { strip: HomeStatusStrip; approved: boolean }) {
   const later = <span className="text-muted-foreground">After approval</span>
-  const unknown = <span className="text-muted-foreground">Not available</span>
-  const deploy = strip.deploy ? DEPLOY[strip.deploy.state] : null
-  const environment = strip.environment ? ENVIRONMENT[strip.environment.state] : null
+  const deploy = DEPLOY[strip.deploy.state]
+  const environment = ENVIRONMENT[strip.environment.state]
   return (
     <dl
       data-testid="status-strip"
       className="grid gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-2"
     >
       <StripCell label="Your app">
-        {deploy && strip.deploy ? (
+        {approved ? (
           <div className="grid gap-1.5">
             <LiveStatus status={deploy.status}>{deploy.label}</LiveStatus>
             {strip.deploy.app_url && (
@@ -346,23 +341,19 @@ function StatusStrip({ strip, approved }: { strip: HomeStatusStrip; approved: bo
               </a>
             )}
           </div>
-        ) : approved ? (
-          unknown
         ) : (
           later
         )}
       </StripCell>
       <StripCell label="Hosting space and database">
-        {!approved ? (
-          later
-        ) : environment ? (
+        {approved ? (
           <LiveStatus status={environment.status}>{environment.label}</LiveStatus>
         ) : (
-          unknown
+          later
         )}
       </StripCell>
       <StripCell label="AI budget">
-        {strip.ai && strip.ai.status !== 'not_set_up' ? (
+        {strip.ai.status !== 'not_set_up' ? (
           <Meter
             label={<span className="sr-only">AI budget used</span>}
             value={strip.ai.percent_used}
@@ -384,7 +375,6 @@ function StatusStrip({ strip, approved }: { strip: HomeStatusStrip; approved: bo
 }
 
 function WindowValue({ window }: { window: HomeStatusStrip['window'] }) {
-  if (!window) return <span className="text-muted-foreground">Not available</span>
   if (window.state === 'open') {
     return (
       <span className="grid gap-0.5">
@@ -393,7 +383,7 @@ function WindowValue({ window }: { window: HomeStatusStrip['window'] }) {
       </span>
     )
   }
-  if (window.state === 'upcoming') {
+  if (window.state === 'not_open') {
     return (
       <span className="grid gap-0.5">
         <span className="font-medium">Opens soon</span>

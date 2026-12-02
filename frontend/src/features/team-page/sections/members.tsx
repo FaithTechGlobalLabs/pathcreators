@@ -276,7 +276,7 @@ function MembersTable({
       cell: (row) =>
         row.kind === 'member' ? (
           <span className="flex min-w-0 items-center gap-3">
-            <Avatar name={row.member.display_name} size="sm" />
+            <Avatar name={row.member.display_name} src={row.member.avatar_url} size="sm" />
             <span className="min-w-0 truncate font-medium">
               {row.member.display_name}
               {row.member.user_id === team.my_user_id && (

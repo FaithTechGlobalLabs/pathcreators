@@ -31,10 +31,12 @@ from pathcreators.help.models import (
 from pathcreators.help.redaction import DoctorReportError, clean_doctor_report, scrub_and_cap
 from pathcreators.help.schemas import (
     DoctorSummaryOut,
+    HelpCountsOut,
     HelpRequestDetailOut,
     InboxItemOut,
     MyHelpRequestOut,
     PersonOut,
+    TeamHelpRequestOut,
 )
 from pathcreators.help.settings import HelpSettings
 from pathcreators.settings import get_settings
@@ -397,6 +399,65 @@ async def my_requests(
     )
     users = await _people(db, (r.handled_by_user_id for r in rows))
     return [my_view(r, users) for r in rows]
+
+
+TEAM_LIMIT = 100
+UNRESOLVED = (HelpStatus.OPEN.value, HelpStatus.IN_PROGRESS.value)
+
+
+async def team_counts(db: AsyncSession, team_id: uuid.UUID) -> HelpCountsOut:
+    """Unresolved requests of the team by status: one statement (the team_id index)."""
+    counts = dict.fromkeys(UNRESOLVED, 0)
+    for value, count in await db.execute(
+        select(HelpRequest.status, func.count(HelpRequest.id))
+        .where(HelpRequest.team_id == team_id, HelpRequest.status.in_(UNRESOLVED))
+        .group_by(HelpRequest.status)
+    ):
+        counts[value] = int(count)
+    open_, in_progress = counts[HelpStatus.OPEN.value], counts[HelpStatus.IN_PROGRESS.value]
+    return HelpCountsOut(open=open_, in_progress=in_progress, unresolved=open_ + in_progress)
+
+
+async def team_requests(
+    db: AsyncSession, team_id: uuid.UUID, viewer_id: uuid.UUID, *, include_resolved: bool
+) -> list[TeamHelpRequestOut]:
+    """The team's requests for one of its members: unresolved ones (or all), open first,
+    newest first within a status. Someone else's message and note are left out."""
+    query = select(HelpRequest).where(HelpRequest.team_id == team_id)
+    if not include_resolved:
+        query = query.where(HelpRequest.status.in_(UNRESOLVED))
+    rank = case(
+        (HelpRequest.status == HelpStatus.OPEN.value, 0),
+        (HelpRequest.status == HelpStatus.IN_PROGRESS.value, 1),
+        else_=2,
+    )
+    rows = list(
+        await db.scalars(
+            query.order_by(rank, HelpRequest.created_at.desc(), HelpRequest.id).limit(TEAM_LIMIT)
+        )
+    )
+    users = await _people(
+        db, [u for r in rows for u in (r.raised_by_user_id, r.handled_by_user_id)]
+    )
+    out: list[TeamHelpRequestOut] = []
+    for r in rows:
+        mine = r.raised_by_user_id == viewer_id
+        out.append(
+            TeamHelpRequestOut(
+                id=r.id,
+                status=r.status,
+                source=r.source,
+                raised_by=person(users, r.raised_by_user_id),
+                mine=mine,
+                created_at=r.created_at,
+                updated_at=r.updated_at,
+                resolved_at=r.resolved_at,
+                handled_by=person(users, r.handled_by_user_id),
+                message=r.message if mine else None,
+                note=r.note if mine else None,
+            )
+        )
+    return out
 
 
 def _inbox_fields(

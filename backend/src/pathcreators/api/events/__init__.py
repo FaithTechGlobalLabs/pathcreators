@@ -30,9 +30,10 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, s
 
 from pathcreators import outbox
 from pathcreators.api.events import _access, _window
-from pathcreators.api.events._common import Databases, Manager, _event_or_404, _now
+from pathcreators.api.events._common import Databases, Manager, _event_or_404, _now, event_out
 from pathcreators.domain.audit import list_entries
 from pathcreators.domain.audit.schemas import AuditPageOut, page_out
+from pathcreators.domain.events.counts import event_counts
 from pathcreators.domain.events.schemas import (
     EventDefaultsOut,
     EventIn,
@@ -44,7 +45,6 @@ from pathcreators.domain.events.service import (
     EventLockedError,
     EventValidationError,
     SpendCapRaiseError,
-    capacity_of,
     capacity_of_events,
     create_event,
     list_events,
@@ -59,7 +59,7 @@ from pathcreators.security.auth.dependencies import (
 )
 from pathcreators.security.auth.roles import Principal
 from pathcreators.settings import get_settings
-from pathcreators.spend.service import event_summaries, event_summary
+from pathcreators.spend.service import event_summaries
 
 router = APIRouter(prefix="/api/events", tags=["events"])
 
@@ -103,8 +103,12 @@ async def read_events(user: CurrentUser, db: Db) -> list[EventOut]:
     events = await list_events(db, within=managed_event_ids(user))
     capacity = await capacity_of_events(db, events)
     spend = await event_summaries(db, events)
+    counts = await event_counts(db, [e.id for e in events])
     now = _now()
-    return [EventOut.of(e, now=now, capacity=capacity[e.id], spend=spend[e.id]) for e in events]
+    return [
+        EventOut.of(e, now=now, capacity=capacity[e.id], spend=spend[e.id], counts=counts[e.id])
+        for e in events
+    ]
 
 
 @router.get("/defaults", summary="What a new event starts with", response_model=EventDefaultsOut)
@@ -154,21 +158,15 @@ async def create(body: EventIn, user: Creator, db: Db) -> EventOut:
         event = await create_event(db, body.draft(), actor_id=user.user_id, now=now)
     except EventValidationError as error:
         raise _invalid(error) from None
-    capacity = await capacity_of(db, event)
-    spend = await event_summary(db, event)
+    out = await event_out(db, event, now)
     await db.commit()
-    return EventOut.of(event, now=now, capacity=capacity, spend=spend)
+    return out
 
 
 @router.get("/{event_id}", summary="One event, with its capacity estimate", response_model=EventOut)
 async def read_event(event_id: uuid.UUID, user: Manager, db: Db) -> EventOut:
     event = await _event_or_404(db, event_id)
-    return EventOut.of(
-        event,
-        now=_now(),
-        capacity=await capacity_of(db, event),
-        spend=await event_summary(db, event),
-    )
+    return await event_out(db, event, _now())
 
 
 @router.patch("/{event_id}", summary="Change an event", response_model=EventOut)
@@ -206,11 +204,10 @@ async def change_event(
         ) from None
     except EventValidationError as error:
         raise _invalid(error) from None
-    capacity = await capacity_of(db, event)
-    spend = await event_summary(db, event)
+    out = await event_out(db, event, now)
     await db.commit()
     background.add_task(outbox.after_commit, database)  # event.updated (E06.S3 quotas)
-    return EventOut.of(event, now=now, capacity=capacity, spend=spend)
+    return out
 
 
 @router.get(

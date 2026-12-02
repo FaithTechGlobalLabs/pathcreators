@@ -145,3 +145,28 @@ class ReleaseOut(BaseModel):
     signature_url: str | None = None
     signing_key_url: str | None = None
     binaries: list[ReleaseBinaryOut] = Field(default_factory=list)
+
+
+class SignInOut(BaseModel):
+    """One of your Creator sign-ins (a computer with a builder token), for the account page."""
+
+    id: uuid.UUID
+    client_name: str = Field(description="What Creator said it was, e.g. Creator 0.3.0 on macOS")
+    device_name: str | None = Field(
+        description="The computer's name as Creator reported it (plain characters only)"
+    )
+    team: TeamBriefOut
+    event_id: uuid.UUID
+    event_name: str
+    created_at: datetime = Field(description="When you signed in on that computer")
+    last_used_at: datetime | None = Field(
+        description="The latest AI or design request seen with it (null: none recorded)"
+    )
+    access_ends_at: datetime = Field(
+        description="When it stops working as the event stands now (window close + grace)"
+    )
+    active: bool = Field(description="It works now (false once the event's access has ended)")
+
+
+class SignInsOut(BaseModel):
+    sign_ins: list[SignInOut] = Field(description="Newest first; revoked ones are not listed")

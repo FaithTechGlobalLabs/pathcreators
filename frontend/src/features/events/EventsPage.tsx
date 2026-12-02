@@ -17,7 +17,7 @@ import { DateBlock } from './DateBlock'
 import { EventPhaseBadge } from './EventPhaseBadge'
 import { formatNumber, formatShortRange, zoneLabel } from './format'
 import { canCreateEvents } from './helpers'
-import { eventCounts, eventPhase, useNow, type EventPhase } from './phase'
+import { eventPhase, useNow, type EventPhase } from './phase'
 
 const PHASES = ['live', 'upcoming', 'past'] as const
 
@@ -141,8 +141,9 @@ function EventGroups({ events, canCreate }: { events: EventItem[]; canCreate: bo
 
 /** One event: the whole row opens it (the name is the link; it covers the row). */
 function EventRow({ event, phase }: { event: EventItem; phase: EventPhase }) {
-  const counts = eventCounts(event)
-  const waiting = counts?.teams.pending ?? 0
+  const { counts } = event
+  const waiting = counts.teams.pending
+  const help = phase === 'past' ? 0 : counts.attention.open_help_requests
   return (
     <li className="group relative flex items-center gap-4 p-4 transition-colors hover:bg-hover">
       <DateBlock iso={event.starts_at} timeZone={event.timezone} muted={phase === 'past'} />
@@ -165,6 +166,11 @@ function EventRow({ event, phase }: { event: EventItem; phase: EventPhase }) {
           {waiting > 0 && (
             <Badge variant="warning">{formatNumber(waiting)} waiting for approval</Badge>
           )}
+          {help > 0 && (
+            <Badge variant="info">
+              {formatNumber(help)} open help {help === 1 ? 'request' : 'requests'}
+            </Badge>
+          )}
           {event.capacity.status === 'warning' && (
             <Badge variant="warning">
               <TriangleAlertIcon aria-hidden="true" />
@@ -174,17 +180,13 @@ function EventRow({ event, phase }: { event: EventItem; phase: EventPhase }) {
         </div>
       </div>
       <div className="hidden shrink-0 text-right text-sm sm:block">
-        {/* TODO(api): `counts` arrives with ux/backend-apis; until then, the limit. */}
-        {counts ? (
-          <p>
-            <span className="font-medium tabular-nums">{formatNumber(counts.teams.approved)}</span>{' '}
-            <span className="text-muted-foreground">of {formatNumber(event.max_teams)} teams</span>
-          </p>
-        ) : (
-          <p className="text-muted-foreground">
-            Up to {formatNumber(event.max_teams)} teams of {formatNumber(event.max_team_size)}
-          </p>
-        )}
+        <p>
+          <span className="font-medium tabular-nums">{formatNumber(counts.teams.approved)}</span>{' '}
+          <span className="text-muted-foreground">of {formatNumber(event.max_teams)} teams</span>
+        </p>
+        <p className="text-muted-foreground">
+          {formatNumber(counts.members)} {counts.members === 1 ? 'person' : 'people'}
+        </p>
       </div>
       <ChevronRightIcon
         aria-hidden="true"

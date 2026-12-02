@@ -73,6 +73,45 @@ class MyHelpRequestsOut(BaseModel):
     retry_after_seconds: int | None
 
 
+class TeamHelpRequestOut(BaseModel):
+    """A request on the team's list, as a member of the team sees it (X-10). The member's
+    message and the organiser's note stay with the person who asked: for anyone else's
+    request they are null (``mine`` false), and the doctor report is never here."""
+
+    id: uuid.UUID
+    status: Status
+    source: Source
+    raised_by: PersonOut | None
+    mine: bool = Field(description="You asked for this one")
+    created_at: datetime
+    updated_at: datetime
+    resolved_at: datetime | None
+    handled_by: PersonOut | None = Field(description="The organiser on it, if anyone")
+    message: str | None = Field(description="Your own words; null for someone else's request")
+    note: str | None = Field(description="The organiser's note to you; null for someone else's")
+
+
+class HelpCountsOut(BaseModel):
+    """The team's help requests by status, for a badge."""
+
+    open: int = Field(description="Nobody has picked these up yet")
+    in_progress: int = Field(description="An organiser is on these")
+    unresolved: int = Field(description="open + in_progress: the number on the badge")
+
+
+class TeamHelpRequestsOut(BaseModel):
+    team_id: uuid.UUID
+    counts: HelpCountsOut
+    requests: list[TeamHelpRequestOut] = Field(
+        description="Not resolved yet (or every request with include_resolved), open first, "
+        "newest first within a status"
+    )
+
+
+class TeamHelpCountOut(HelpCountsOut):
+    team_id: uuid.UUID
+
+
 class HelpRequestCreatedOut(MyHelpRequestOut):
     team_id: uuid.UUID
     team_page_url: str

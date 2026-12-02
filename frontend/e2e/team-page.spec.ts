@@ -15,6 +15,9 @@ import { eventManagerSession, gotoReady, preparePage, scan, THEMES } from './fix
 
 const EVENT = '11111111-1111-4111-8111-111111111111'
 const ME = eventManagerSession.user.id
+// A 1x1 picture, so the avatar renders without the network.
+const AVATAR =
+  'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxIDEiPjxyZWN0IHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM1YjZiN2EiLz48L3N2Zz4='
 
 type Role = 'leader' | 'builder' | 'participant'
 
@@ -36,15 +39,22 @@ function team(role: Role) {
       {
         user_id: role === 'leader' ? ME : 'u-lina',
         display_name: 'Lina Haddad',
+        initials: 'LH',
         role: 'leader',
         is_builder: false,
+        github_username: null,
+        avatar_url: null,
         joined_at: '2030-01-02T10:00:00Z',
       },
       {
         user_id: role === 'leader' ? 'u-daniel' : ME,
         display_name: 'Daniel Saad',
+        initials: 'DS',
         role: 'member',
         is_builder: role !== 'participant',
+        // A verified GitHub username: the photo, here a 1x1 picture so no network is needed.
+        github_username: 'daniel-saad',
+        avatar_url: AVATAR,
         joined_at: '2030-01-02T10:00:00Z',
       },
     ],
@@ -245,6 +255,20 @@ async function mockTeamPage(page: Page, role: Role, checklist: () => unknown) {
     route.fulfill({
       json: { team_id: 'team-1', can_ask: true, retry_after_seconds: null, requests: [] },
     }),
+  )
+  await page.route(
+    (url) => url.pathname === '/api/help/teams/team-1',
+    (route) =>
+      route.fulfill({
+        json: {
+          team_id: 'team-1',
+          counts: { open: 0, in_progress: 0, resolved: 0 },
+          requests: [],
+        },
+      }),
+  )
+  await page.route('**/api/help/teams/team-1/count', (route) =>
+    route.fulfill({ json: { team_id: 'team-1', open: 0, in_progress: 0, unresolved: 0 } }),
   )
   await page.route('**/api/creator/release', (route) =>
     route.fulfill({
@@ -450,11 +474,13 @@ test('screen readers: landmarks, one h1, tabs named, sections are named regions'
     return level
   }, 1)
   await main.getByRole('tab', { name: 'Team' }).click()
-  await expect(
-    main
-      .getByRole('table', { name: 'Team members' })
-      .or(main.getByRole('list', { name: 'Team members' })),
-  ).toBeVisible()
+  const members = main
+    .getByRole('table', { name: 'Team members' })
+    .or(main.getByRole('list', { name: 'Team members' }))
+  await expect(members).toBeVisible()
+  // Daniel's GitHub photo; Lina, with no verified username, keeps her initials.
+  await expect(members.locator(`img[src="${AVATAR}"]`)).toHaveCount(1)
+  await expect(members.locator('[data-initials="LH"]')).toBeVisible()
 })
 
 test('the checklist updates by itself when something changes', async ({ page }) => {

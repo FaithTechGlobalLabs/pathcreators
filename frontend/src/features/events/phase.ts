@@ -13,7 +13,8 @@ interface Timed {
 
 /**
  * Live from its start (or once AI access opens early for set-up) until its end; past after it.
- * The API adds its own `phase` to some answers (X-10); this is the same rule, worked out here.
+ * The API adds its own `phase` to some answers (X-10); this is the same rule, kept live here
+ * as the clock moves.
  */
 export function eventPhase(event: Timed, now = Date.now()): EventPhase {
   if (now >= Date.parse(event.ends_at)) return 'past'
@@ -25,21 +26,6 @@ export const PHASE_LABELS: Record<EventPhase, string> = {
   live: 'Live',
   upcoming: 'Upcoming',
   past: 'Past',
-}
-
-/**
- * The team numbers the API adds to an event (X-10, `EventOut.counts`).
- * TODO(api): once ux/backend-apis is merged, `EventItem` has `counts` and this reads it directly.
- */
-export interface EventCounts {
-  teams: { approved: number; pending: number; rejected: number; withdrawn: number }
-  members: number
-  builders: number
-}
-
-export function eventCounts(event: EventItem): EventCounts | null {
-  const counts = (event as EventItem & { counts?: EventCounts | null }).counts
-  return counts ?? null
 }
 
 /** "in 17 days", "in 3 hours", "tomorrow": how far off something is, in plain words. */

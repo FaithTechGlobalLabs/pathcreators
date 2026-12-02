@@ -80,6 +80,18 @@ const event = {
     prices_frozen: false,
     estimate: true,
   },
+  // Matches `teams` below: two waiting, one approved, nine people.
+  counts: {
+    teams: { pending: 2, approved: 1, rejected: 0, withdrawn: 0 },
+    members: 9,
+    builders: 6,
+    attention: {
+      pending_approvals: 2,
+      open_help_requests: 1,
+      unassigned_help_requests: 1,
+      total: 3,
+    },
+  },
   created_at: '2030-01-01T00:00:00Z',
   updated_at: '2030-01-01T00:00:00Z',
 }

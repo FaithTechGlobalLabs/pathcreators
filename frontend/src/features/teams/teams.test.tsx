@@ -17,7 +17,7 @@ import {
   savePendingInvite,
 } from './pendingInvite'
 import { routes } from './routes'
-import { EVENT, makePreview, makeTeam } from './testing'
+import { EVENT, makePreview, makeSummary, makeTeam } from './testing'
 
 const TOKEN = 'tok_ABCDEFGHIJKLMNOPQRSTUVWX'
 
@@ -85,7 +85,10 @@ describe('join page', () => {
       'POST /api/teams/invites/accept': () => ({ body: { team_id: 'team-1', joined: true } }),
       'GET /api/teams/team-1': () => ({ body: makeTeam() }),
     })
-    await user.click(await screen.findByRole('button', { name: 'Join team' }))
+    const join = await screen.findByRole('button', { name: 'Join team' })
+    // Who is on it already: the leader by name, the others only as initials.
+    expect(screen.getByRole('img', { name: 'Lina Haddad and 2 others' })).toBeVisible()
+    await user.click(join)
     expect(await screen.findByText('You’ve joined the team.')).toBeVisible()
     expect(router.state.location.pathname).toBe('/teams/team-1')
     expect(callTo(mock, '/api/teams/invites/accept').body).toEqual({ token: TOKEN })
@@ -198,13 +201,15 @@ describe('join page', () => {
 })
 
 describe('your teams', () => {
-  const summary = {
-    id: 'team-1',
-    name: 'Lamplight',
-    status: 'pending' as const,
-    event: EVENT,
-    my_role: 'leader' as const,
-  }
+  // Intake done, waiting for the event manager.
+  const summary = makeSummary({
+    my_intake: { status: 'complete', step: 4, steps: 4, next_field: null, editable: true },
+    next_action: {
+      kind: 'await_approval',
+      label: 'Waiting for approval',
+      href: '/teams/team-1#section-approval',
+    },
+  })
   const open = (overrides = {}) => ({
     event: { ...EVENT, id: 'ev-2', name: 'Build Night Amman' },
     max_teams: 10,
@@ -241,7 +246,7 @@ describe('your teams', () => {
     expect(within(next).getByText('Waiting for approval', { selector: 'span' })).toBeVisible()
     expect(within(next).getByRole('link', { name: /Open your team page/ })).toHaveAttribute(
       'href',
-      '/teams/team-1',
+      '/teams/team-1#section-approval',
     )
     const events = await screen.findByRole('list', { name: 'Events open for registration' })
     expect(
@@ -251,6 +256,37 @@ describe('your teams', () => {
     expect(within(events).queryByText('Build Night Beirut')).toBeNull()
     expect(within(events).getByText('Full')).toBeVisible()
     expect((await axePage(container)).violations).toEqual([])
+  })
+
+  it('leads with the intake the API says is next, and how much is left', async () => {
+    renderAt('/teams', signedIn(), {
+      'GET /api/teams/mine': () => ({
+        body: [
+          makeSummary({
+            my_intake: {
+              status: 'in_progress',
+              step: 3,
+              steps: 4,
+              next_field: 'device_os',
+              editable: true,
+            },
+            next_action: {
+              kind: 'continue_intake',
+              label: 'Finish your intake',
+              href: '/teams/team-1/intake',
+            },
+          }),
+        ],
+      }),
+      'GET /api/teams/open-events': () => ({ body: [] }),
+    })
+    const next = await screen.findByTestId('next-step')
+    expect(within(next).getByRole('heading', { name: 'Finish your intake' })).toBeVisible()
+    expect(within(next).getByText(/2 answers left/)).toBeVisible()
+    expect(within(next).getByRole('link', { name: /Finish your intake/ })).toHaveAttribute(
+      'href',
+      '/teams/team-1/intake',
+    )
   })
 
   it('says what to do when you have no team yet', async () => {

@@ -931,6 +931,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/creator/sign-ins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your Creator sign-ins: the computers connected with a builder token */
+        get: operations["read_sign_ins_api_creator_sign_ins_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/creator/sign-ins/{token_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Sign one of your computers out of Creator; answers the sign-ins left */
+        delete: operations["revoke_sign_in_api_creator_sign_ins__token_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/creator/signing-key.pem": {
         parameters: {
             query?: never;
@@ -1298,10 +1332,28 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Your team's help requests and where each one is (team members) */
+        get: operations["team_help_requests_api_help_teams__team_id__get"];
         put?: never;
         /** Ask your event's managers for help (team page) */
         post: operations["ask_for_help_api_help_teams__team_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/help/teams/{team_id}/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many of your team's help requests are open, for a badge (team members) */
+        get: operations["team_help_count_api_help_teams__team_id__count_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1509,6 +1561,23 @@ export interface paths {
         put?: never;
         /** Stop an invite link working */
         post: operations["revoke_invite_api_invites__link_id__revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your home dashboard: your current team and next step, or the events you manage */
+        get: operations["read_home_api_me_home_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2020,7 +2089,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The teams you're on */
+        /** The teams you're on, live first, each with your intake and your next step */
         get: operations["read_my_teams_api_teams_mine_get"];
         put?: never;
         post?: never;
@@ -2401,6 +2470,32 @@ export interface components {
          * @enum {string}
          */
         Attention: "provisioning_failed" | "repo_problem" | "budget_high" | "database_near_limit" | "help_open" | "awaiting_approval" | "usernames_missing" | "invites_failed" | "invites_pending" | "no_repo" | "builders_not_onboarded" | "no_deploy" | "deploy_failed";
+        /**
+         * AttentionCountsOut
+         * @description What needs a manager now: the "Needs you" chips on the events list and event page.
+         */
+        AttentionCountsOut: {
+            /**
+             * Open Help Requests
+             * @description Help requests not resolved yet (open plus in progress)
+             */
+            open_help_requests: number;
+            /**
+             * Pending Approvals
+             * @description Teams waiting for a manager's decision
+             */
+            pending_approvals: number;
+            /**
+             * Total
+             * @description pending_approvals + open_help_requests
+             */
+            total: number;
+            /**
+             * Unassigned Help Requests
+             * @description Of those, the ones nobody picked up yet
+             */
+            unassigned_help_requests: number;
+        };
         /** AuditActorOut */
         AuditActorOut: {
             /**
@@ -3418,6 +3513,24 @@ export interface components {
             timezone: string;
         };
         /**
+         * EventCountsOut
+         * @description Team and people counts for the event's managers (X-10). Participants never see these.
+         */
+        EventCountsOut: {
+            attention: components["schemas"]["AttentionCountsOut"];
+            /**
+             * Builders
+             * @description Of those, the ones who build with Claude Code
+             */
+            builders: number;
+            /**
+             * Members
+             * @description People on a pending or approved team
+             */
+            members: number;
+            teams: components["schemas"]["TeamCountsOut"];
+        };
+        /**
          * EventDefaultsOut
          * @description What a new event starts with.
          */
@@ -3550,6 +3663,8 @@ export interface components {
              */
             build_starts_at: string;
             capacity: components["schemas"]["CapacityOut"];
+            /** @description Teams per status, people taking part and what needs a manager now (X-10) */
+            counts: components["schemas"]["EventCountsOut"];
             /**
              * Created At
              * Format: date-time
@@ -3702,6 +3817,11 @@ export interface components {
             /** Window Opens At */
             window_opens_at?: string | null;
         };
+        /**
+         * EventPhase
+         * @enum {string}
+         */
+        EventPhase: "upcoming" | "live" | "past";
         /** EventRoleOut */
         EventRoleOut: {
             /**
@@ -4009,6 +4129,27 @@ export interface components {
             /** Version */
             version: string;
         };
+        /**
+         * HelpCountsOut
+         * @description The team's help requests by status, for a badge.
+         */
+        HelpCountsOut: {
+            /**
+             * In Progress
+             * @description An organiser is on these
+             */
+            in_progress: number;
+            /**
+             * Open
+             * @description Nobody has picked these up yet
+             */
+            open: number;
+            /**
+             * Unresolved
+             * @description open + in_progress: the number on the badge
+             */
+            unresolved: number;
+        };
         /** HelpRequestCreatedOut */
         HelpRequestCreatedOut: {
             /**
@@ -4135,6 +4276,212 @@ export interface components {
             note?: string | null;
             /** Status */
             status?: ("open" | "in_progress" | "resolved") | null;
+        };
+        /** HomeAIOut */
+        HomeAIOut: {
+            /**
+             * Budget Percent Used
+             * @description Share of the AI budget used
+             */
+            budget_percent_used: number;
+            /**
+             * Limiting
+             * @description The limit that binds: budget, spend_cap, tokens or requests
+             */
+            limiting: ("budget" | "spend_cap" | "tokens" | "requests") | null;
+            /**
+             * Limiting Label
+             * @description That limit in plain words
+             */
+            limiting_label: string | null;
+            /**
+             * Message
+             * @description One plain sentence, as on the team page
+             */
+            message: string;
+            /**
+             * Percent Used
+             * @description Share of the binding limit used
+             */
+            percent_used: number;
+            /**
+             * Status
+             * @description ok, near_limit (80 % or more), reached, not_set_up
+             * @enum {string}
+             */
+            status: "ok" | "near_limit" | "reached" | "not_set_up";
+        };
+        /** HomeDeployOut */
+        HomeDeployOut: {
+            /**
+             * App Url
+             * @description The team's web address, once it has one
+             */
+            app_url: string | null;
+            /**
+             * Finished At
+             * @description When the latest deploy finished
+             */
+            finished_at: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "live" | "deploying" | "failed" | "never_deployed";
+        };
+        /** HomeEnvironmentOut */
+        HomeEnvironmentOut: {
+            /**
+             * Ready
+             * @description The hosting space and database are ready to use
+             */
+            ready: boolean;
+            /**
+             * State
+             * @description not_approved, waiting, setting_up, ready, problem, closed (as the team page's checklist says)
+             * @enum {string}
+             */
+            state: "not_approved" | "waiting" | "setting_up" | "ready" | "problem" | "closed";
+        };
+        /** HomeEventBriefOut */
+        HomeEventBriefOut: {
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Timezone */
+            timezone: string;
+            /**
+             * Window Closes At
+             * Format: date-time
+             */
+            window_closes_at: string;
+            /**
+             * Window Opens At
+             * Format: date-time
+             */
+            window_opens_at: string;
+        };
+        /** HomeManagedEventOut */
+        HomeManagedEventOut: {
+            counts: components["schemas"]["EventCountsOut"];
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Href
+             * @description The event's page in the web app
+             */
+            href: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            phase: components["schemas"]["EventPhase"];
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** @description Where AI access is: upcoming, open, ended */
+            status: components["schemas"]["EventStatus"];
+            /** Timezone */
+            timezone: string;
+            /**
+             * Window Closes At
+             * Format: date-time
+             */
+            window_closes_at: string;
+        };
+        /** HomeOut */
+        HomeOut: {
+            /**
+             * Managed Events
+             * @description Events you manage, live first, then upcoming, then the latest past (at most 20); null unless you manage events or are an admin
+             */
+            managed_events: components["schemas"]["HomeManagedEventOut"][] | null;
+            /**
+             * Other Teams
+             * @description Teams you're on besides the current one
+             */
+            other_teams: number;
+            /**
+             * Role
+             * @description What the page leads with: admin or manager (events), leader or builder or participant (the current team), newcomer (no team, nothing to manage)
+             * @enum {string}
+             */
+            role: "admin" | "manager" | "leader" | "builder" | "participant" | "newcomer";
+            team: components["schemas"]["HomeTeamOut"] | null;
+        };
+        /** HomeStatusOut */
+        HomeStatusOut: {
+            ai: components["schemas"]["HomeAIOut"];
+            deploy: components["schemas"]["HomeDeployOut"];
+            environment: components["schemas"]["HomeEnvironmentOut"];
+            window: components["schemas"]["HomeWindowOut"];
+        };
+        /**
+         * HomeTeamOut
+         * @description Your current team: on a live event first, else the next upcoming, else the latest past.
+         */
+        HomeTeamOut: {
+            event: components["schemas"]["HomeEventBriefOut"];
+            event_phase: components["schemas"]["EventPhase"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Builder */
+            is_builder: boolean;
+            my_intake: components["schemas"]["IntakeProgressOut"];
+            my_role: components["schemas"]["MemberRole"];
+            /** Name */
+            name: string;
+            next_action: components["schemas"]["NextActionOut"];
+            status: components["schemas"]["TeamStatus"];
+            status_strip: components["schemas"]["HomeStatusOut"];
+        };
+        /**
+         * HomeWindowOut
+         * @description When AI access is open. The page counts down to ``closes_at`` itself, so this answer
+         *     only changes when something real does (cache-friendly).
+         */
+        HomeWindowOut: {
+            /**
+             * Closes At
+             * Format: date-time
+             * @description The countdown's end
+             */
+            closes_at: string;
+            /**
+             * Opens At
+             * Format: date-time
+             */
+            opens_at: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "not_open" | "open" | "closed";
         };
         /**
          * InboxItemOut
@@ -4362,6 +4709,33 @@ export interface components {
             skill_level?: components["schemas"]["SkillLevel"] | null;
         };
         /**
+         * IntakeProgressOut
+         * @description Your own intake on this team: "step N of M" through the answers you must give.
+         */
+        IntakeProgressOut: {
+            /**
+             * Editable
+             * @description Answers can still change (the event hasn't started, the team isn't withdrawn)
+             */
+            editable: boolean;
+            /**
+             * Next Field
+             * @description The first required answer still missing (skill_level, roles, device_os, github_username), or null
+             */
+            next_field: string | null;
+            status: components["schemas"]["IntakeStatus"];
+            /**
+             * Step
+             * @description The required answer you're on, from 1 (= steps once complete)
+             */
+            step: number;
+            /**
+             * Steps
+             * @description How many required answers you have: 2, or 4 for a builder (device and GitHub username too). Optional steps (support needs, project) don't count
+             */
+            steps: number;
+        };
+        /**
          * IntakeRole
          * @description INT-01: what someone would like to work on. Several may apply.
          * @enum {string}
@@ -4566,11 +4940,19 @@ export interface components {
              * @description When the invite stops working
              */
             expires_at: string;
-            /** Full */
+            /**
+             * Full
+             * @description The team has max_team_size people: joining would be refused
+             */
             full: boolean;
             kind: components["schemas"]["InviteKind"];
             /** Leader Name */
             leader_name: string;
+            /**
+             * Member Avatars
+             * @description Everyone on the team, leader first, as initials
+             */
+            member_avatars: components["schemas"]["MemberInitialsOut"][];
             /** Members */
             members: number;
             /**
@@ -4580,6 +4962,8 @@ export interface components {
             sent_to: string | null;
             /** Team Name */
             team_name: string;
+            /** @description pending (waiting for the event manager's approval) or approved; a rejected or withdrawn team's invite doesn't preview */
+            team_status: components["schemas"]["TeamStatus"];
         };
         /** InvitesOut */
         InvitesOut: {
@@ -4793,6 +5177,16 @@ export interface components {
              */
             user_id: string;
         };
+        /**
+         * MemberInitialsOut
+         * @description A member as the join page's avatar stack shows them: initials only, no name.
+         */
+        MemberInitialsOut: {
+            /** Initials */
+            initials: string;
+            /** Is Leader */
+            is_leader: boolean;
+        };
         /** MemberIntakeOut */
         MemberIntakeOut: {
             answers: components["schemas"]["AnswersOut"];
@@ -4845,8 +5239,23 @@ export interface components {
         };
         /** MemberOut */
         MemberOut: {
+            /**
+             * Avatar Url
+             * @description https://github.com/<username>.png for a verified username; null otherwise, so the page shows the initials
+             */
+            avatar_url?: string | null;
             /** Display Name */
             display_name: string;
+            /**
+             * Github Username
+             * @description The member's GitHub username, only once GitHub verified it (null otherwise)
+             */
+            github_username?: string | null;
+            /**
+             * Initials
+             * @description One or two letters for an avatar without a picture
+             */
+            initials: string;
             /** Is Builder */
             is_builder: boolean;
             /**
@@ -5008,6 +5417,28 @@ export interface components {
             team_name: string;
             /** @description `manager` if you also manage this event: you may see everyone's intake */
             viewer: components["schemas"]["Viewer"];
+        };
+        /**
+         * NextActionOut
+         * @description The one thing to do next for this team: the card's primary button.
+         */
+        NextActionOut: {
+            /**
+             * Href
+             * @description Where it goes in the web app (a path, maybe with a #section)
+             */
+            href: string;
+            /**
+             * Kind
+             * @description start_intake, continue_intake, await_approval (not clickable work: show it as a status), see_decision (rejected, leader), connect_creator (live, builder not signed in with Creator), open_team (live), get_ready (upcoming), view_team (past or withdrawn)
+             * @enum {string}
+             */
+            kind: "start_intake" | "continue_intake" | "await_approval" | "see_decision" | "connect_creator" | "open_team" | "get_ready" | "view_team";
+            /**
+             * Label
+             * @description Plain words for the button
+             */
+            label: string;
         };
         /**
          * NoticeOut
@@ -5820,6 +6251,65 @@ export interface components {
              */
             state: "not_open" | "open" | "closed";
         };
+        /**
+         * SignInOut
+         * @description One of your Creator sign-ins (a computer with a builder token), for the account page.
+         */
+        SignInOut: {
+            /**
+             * Access Ends At
+             * Format: date-time
+             * @description When it stops working as the event stands now (window close + grace)
+             */
+            access_ends_at: string;
+            /**
+             * Active
+             * @description It works now (false once the event's access has ended)
+             */
+            active: boolean;
+            /**
+             * Client Name
+             * @description What Creator said it was, e.g. Creator 0.3.0 on macOS
+             */
+            client_name: string;
+            /**
+             * Created At
+             * Format: date-time
+             * @description When you signed in on that computer
+             */
+            created_at: string;
+            /**
+             * Device Name
+             * @description The computer's name as Creator reported it (plain characters only)
+             */
+            device_name: string | null;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Event Name */
+            event_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Last Used At
+             * @description The latest AI or design request seen with it (null: none recorded)
+             */
+            last_used_at: string | null;
+            team: components["schemas"]["TeamBriefOut"];
+        };
+        /** SignInsOut */
+        SignInsOut: {
+            /**
+             * Sign Ins
+             * @description Newest first; revoked ones are not listed
+             */
+            sign_ins: components["schemas"]["SignInOut"][];
+        };
         /** SignedInOut */
         SignedInOut: {
             /** Authenticated */
@@ -6259,6 +6749,20 @@ export interface components {
              */
             team_id: string;
         };
+        /**
+         * TeamCountsOut
+         * @description Teams registered for the event, per status.
+         */
+        TeamCountsOut: {
+            /** Approved */
+            approved: number;
+            /** Pending */
+            pending: number;
+            /** Rejected */
+            rejected: number;
+            /** Withdrawn */
+            withdrawn: number;
+        };
         /** TeamDeploymentsOut */
         TeamDeploymentsOut: {
             /** App Url */
@@ -6404,6 +6908,96 @@ export interface components {
             event_id: string;
             /** Provisioning Enabled */
             provisioning_enabled: boolean;
+        };
+        /** TeamHelpCountOut */
+        TeamHelpCountOut: {
+            /**
+             * In Progress
+             * @description An organiser is on these
+             */
+            in_progress: number;
+            /**
+             * Open
+             * @description Nobody has picked these up yet
+             */
+            open: number;
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+            /**
+             * Unresolved
+             * @description open + in_progress: the number on the badge
+             */
+            unresolved: number;
+        };
+        /**
+         * TeamHelpRequestOut
+         * @description A request on the team's list, as a member of the team sees it (X-10). The member's
+         *     message and the organiser's note stay with the person who asked: for anyone else's
+         *     request they are null (``mine`` false), and the doctor report is never here.
+         */
+        TeamHelpRequestOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** @description The organiser on it, if anyone */
+            handled_by: components["schemas"]["PersonOut"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Message
+             * @description Your own words; null for someone else's request
+             */
+            message: string | null;
+            /**
+             * Mine
+             * @description You asked for this one
+             */
+            mine: boolean;
+            /**
+             * Note
+             * @description The organiser's note to you; null for someone else's
+             */
+            note: string | null;
+            raised_by: components["schemas"]["PersonOut"] | null;
+            /** Resolved At */
+            resolved_at: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "web" | "creator";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "in_progress" | "resolved";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** TeamHelpRequestsOut */
+        TeamHelpRequestsOut: {
+            counts: components["schemas"]["HelpCountsOut"];
+            /**
+             * Requests
+             * @description Not resolved yet (or every request with include_resolved), open first, newest first within a status
+             */
+            requests: components["schemas"]["TeamHelpRequestOut"][];
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
         };
         /** TeamIn */
         TeamIn: {
@@ -6790,14 +7384,20 @@ export interface components {
          */
         TeamSummaryOut: {
             event: components["schemas"]["EventBriefOut"];
+            /** @description upcoming (not started), live (between start and end), past (ended) */
+            event_phase: components["schemas"]["EventPhase"];
             /**
              * Id
              * Format: uuid
              */
             id: string;
+            /** Is Builder */
+            is_builder: boolean;
+            my_intake: components["schemas"]["IntakeProgressOut"];
             my_role: components["schemas"]["MemberRole"];
             /** Name */
             name: string;
+            next_action: components["schemas"]["NextActionOut"];
             status: components["schemas"]["TeamStatus"];
         };
         /** TeamWindowOut */
@@ -9160,6 +9760,64 @@ export interface operations {
             };
         };
     };
+    read_sign_ins_api_creator_sign_ins_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInsOut"];
+                };
+            };
+        };
+    };
+    revoke_sign_in_api_creator_sign_ins__token_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInsOut"];
+                };
+            };
+            /** @description No such sign-in of yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     signing_key_api_creator_signing_key_pem_get: {
         parameters: {
             query?: never;
@@ -9962,6 +10620,46 @@ export interface operations {
             };
         };
     };
+    team_help_requests_api_help_teams__team_id__get: {
+        parameters: {
+            query?: {
+                include_resolved?: boolean;
+            };
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamHelpRequestsOut"];
+                };
+            };
+            /** @description No such team, or you're not on it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     ask_for_help_api_help_teams__team_id__post: {
         parameters: {
             query?: never;
@@ -10015,6 +10713,44 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    team_help_count_api_help_teams__team_id__count_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamHelpCountOut"];
+                };
+            };
+            /** @description No such team, or you're not on it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
@@ -10536,6 +11272,33 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    read_home_api_me_home_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeOut"];
+                };
+            };
+            /** @description Unchanged since the ETag you sent */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

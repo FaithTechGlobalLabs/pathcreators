@@ -8,11 +8,17 @@ help inbox. Feature folder, no shared zone; API in `pathcreators/api/help.py`.
 | --- | --- | --- |
 | Member | Get help on the team page, optional message | `POST /api/help/teams/{team_id}` |
 | Member | Follow your requests on the team page | `GET /api/help/teams/{team_id}/mine` |
+| Member (leader included) | The team's unresolved requests, `?include_resolved=true` for all, with counts | `GET /api/help/teams/{team_id}` |
+| Member | The team's open / in progress counts, for a badge | `GET /api/help/teams/{team_id}/count` |
 | Builder | `creator doctor --send [--message …]` with the builder token | `POST /api/help/creator` |
 | Event managers, admins | The inbox, `?status=open\|in_progress\|resolved` | `GET /api/help/events/{event_id}` |
 | Event managers, admins | One request: team context and doctor report | `GET /api/help/requests/{id}` |
 | Event managers, admins | Assign, set status, short note for the member | `PATCH /api/help/requests/{id}` |
 
+* **The team's list (X-10)** shows every member who asked, the status and who is on it, but a
+  request's `message` and the organiser's `note` only to the person who asked (`mine: true`);
+  for anyone else they are null, and the doctor report is never on it. Members only: anyone
+  else, the event's managers included (they have the inbox), gets 404.
 * **Team context** (`context.py`): a snapshot when the request is made: team status and size,
   where the event is in its AI window, the hosting space and its parts, the repository stage,
   and the app's address if it is deployed.

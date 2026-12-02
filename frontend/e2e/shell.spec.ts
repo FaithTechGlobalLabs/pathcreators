@@ -22,73 +22,61 @@ const adminSession = {
 
 const HOUR = 3_600_000
 
-/** A leader on a live, approved team: what the home dashboard reads until /api/me/home. */
+/** A leader on a live, approved team, as GET /api/me/home answers. */
 async function mockLeaderHome(page: Page) {
   const now = Date.now()
-  const event = {
-    id: 'ev-1',
-    name: 'Beirut Build Night',
-    timezone: 'Asia/Beirut',
-    max_team_size: 6,
-    starts_at: new Date(now - 2 * HOUR).toISOString(),
-    ends_at: new Date(now + 4 * HOUR).toISOString(),
-  }
-  await page.route('**/api/teams/mine', (route) =>
-    route.fulfill({
-      json: [{ id: 'team-1', name: 'Lamplight', status: 'approved', my_role: 'leader', event }],
-    }),
-  )
-  await page.route('**/api/team-readiness/teams/team-1', (route) =>
+  const starts = new Date(now - 2 * HOUR).toISOString()
+  const ends = new Date(now + 4 * HOUR).toISOString()
+  await page.route('**/api/me/home', (route) =>
     route.fulfill({
       json: {
-        team_id: 'team-1',
-        role: 'builder',
-        is_leader: true,
-        environment: 'ready',
-        next_step: 'creator',
-        done: 4,
-        total: 6,
-        items: [
-          { key: 'intake', status: 'done', reason: 'complete' },
-          { key: 'creator', status: 'todo', reason: 'not_signed_in' },
-        ],
-      },
-    }),
-  )
-  await page.route('**/api/ai-usage/teams/team-1', (route) =>
-    route.fulfill({
-      json: {
-        team_id: 'team-1',
-        status: 'near_limit',
-        percent_used: 82,
-        budget_percent_used: 82,
-        limiting: 'budget',
-        message: 'Your team has used 82% of its AI budget.',
-      },
-    }),
-  )
-  await page.route('**/api/event-close/teams/team-1/window', (route) =>
-    route.fulfill({
-      json: {
-        team_id: 'team-1',
-        state: 'open',
-        opens_at: new Date(now - HOUR).toISOString(),
-        closes_at: new Date(now + 3 * HOUR).toISOString(),
-        closed_early: false,
-        event_name: event.name,
-        timezone: event.timezone,
-      },
-    }),
-  )
-  await page.route('**/api/deployments/teams/team-1', (route) =>
-    route.fulfill({
-      json: {
-        team_id: 'team-1',
-        state: 'live',
-        app_url: 'https://lamplight.beirut.apps.example.org',
-        latest: null,
-        live: null,
-        recent: [],
+        role: 'leader',
+        other_teams: 0,
+        managed_events: null,
+        team: {
+          id: 'team-1',
+          name: 'Lamplight',
+          status: 'approved',
+          my_role: 'leader',
+          is_builder: true,
+          event: {
+            id: 'ev-1',
+            name: 'Beirut Build Night',
+            timezone: 'Asia/Beirut',
+            starts_at: starts,
+            ends_at: ends,
+            window_opens_at: starts,
+            window_closes_at: ends,
+          },
+          event_phase: 'live',
+          my_intake: { status: 'complete', step: 4, steps: 4, next_field: null, editable: false },
+          next_action: {
+            kind: 'connect_creator',
+            label: 'Connect Creator on your laptop',
+            href: '/teams/team-1#section-install-claude',
+          },
+          status_strip: {
+            deploy: {
+              state: 'live',
+              app_url: 'https://lamplight.beirut.apps.example.org',
+              finished_at: new Date(now - HOUR).toISOString(),
+            },
+            environment: { state: 'ready', ready: true },
+            ai: {
+              status: 'near_limit',
+              percent_used: 82,
+              limiting: 'budget',
+              limiting_label: "your team's AI budget",
+              budget_percent_used: 82,
+              message: 'Your team has used 82% of its AI budget.',
+            },
+            window: {
+              state: 'open',
+              opens_at: new Date(now - HOUR).toISOString(),
+              closes_at: new Date(now + 3 * HOUR).toISOString(),
+            },
+          },
+        },
       },
     }),
   )
@@ -97,28 +85,40 @@ async function mockLeaderHome(page: Page) {
 /** A manager of one live event: 2 teams to approve, 1 open help request. */
 async function mockManagerHome(page: Page) {
   const now = Date.now()
-  await page.route('**/api/teams/mine', (route) => route.fulfill({ json: [] }))
-  await page.route('**/api/events', (route) =>
+  const starts = new Date(now - 2 * HOUR).toISOString()
+  const ends = new Date(now + 4 * HOUR).toISOString()
+  await page.route('**/api/me/home', (route) =>
     route.fulfill({
-      json: [
-        {
-          id: 'ev-1',
-          name: 'Beirut Build Night',
-          timezone: 'Asia/Beirut',
-          status: 'open',
-          starts_at: new Date(now - 2 * HOUR).toISOString(),
-          ends_at: new Date(now + 4 * HOUR).toISOString(),
-          window_opens_at: new Date(now - 2 * HOUR).toISOString(),
-          window_closes_at: new Date(now + 4 * HOUR).toISOString(),
-        },
-      ],
+      json: {
+        role: 'manager',
+        team: null,
+        other_teams: 0,
+        managed_events: [
+          {
+            id: 'ev-1',
+            name: 'Beirut Build Night',
+            timezone: 'Asia/Beirut',
+            starts_at: starts,
+            ends_at: ends,
+            window_closes_at: ends,
+            phase: 'live',
+            status: 'open',
+            counts: {
+              teams: { pending: 2, approved: 3, rejected: 0, withdrawn: 0 },
+              members: 12,
+              builders: 5,
+              attention: {
+                pending_approvals: 2,
+                open_help_requests: 1,
+                unassigned_help_requests: 1,
+                total: 3,
+              },
+            },
+            href: '/events/ev-1',
+          },
+        ],
+      },
     }),
-  )
-  await page.route('**/api/teams/events/ev-1', (route) =>
-    route.fulfill({ json: { event_id: 'ev-1', pending: 2, approved: 3, teams: [] } }),
-  )
-  await page.route('**/api/help/events/ev-1', (route) =>
-    route.fulfill({ json: { event_id: 'ev-1', counts: { open: 1 }, requests: [] } }),
   )
   await page.route('**/api/alerts/events/ev-1', (route) =>
     route.fulfill({ json: { event_id: 'ev-1', alerts: [] } }),

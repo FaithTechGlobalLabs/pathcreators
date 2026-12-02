@@ -53,15 +53,21 @@ function team(role: Role) {
       {
         user_id: leader ? ME : 'u-lina',
         display_name: leader ? 'Maya Cohen' : 'Lina Haddad',
+        initials: leader ? 'MC' : 'LH',
         role: 'leader',
         is_builder: leader,
+        github_username: null,
+        avatar_url: null,
         joined_at: '2030-01-02T10:00:00Z',
       },
       {
         user_id: leader ? 'u-daniel' : ME,
         display_name: leader ? 'Daniel Saad' : 'Maya Cohen',
+        initials: leader ? 'DS' : 'MC',
         role: 'member',
         is_builder: role !== 'participant',
+        github_username: null,
+        avatar_url: null,
         joined_at: '2030-01-02T10:00:00Z',
       },
     ],
@@ -219,9 +225,11 @@ export async function mockKeyFlows(
       json: {
         kind: 'email',
         team_name: 'Lamplight',
+        team_status: 'approved',
         leader_name: 'Lina Haddad',
         event,
         members: 1,
+        member_avatars: [{ initials: 'LH', is_leader: true }],
         full: false,
         sent_to: 'm***@example.org',
         expires_at: '2030-01-10T10:00:00Z',
@@ -233,9 +241,45 @@ export async function mockKeyFlows(
       ? route.fulfill(problem(409, 'team_full', 'This team is full right now.'))
       : route.fulfill({ json: { team_id: TEAM } }),
   )
+  // Your team, as "Your teams" and the home page read it: before the event, intake not started.
+  const next = {
+    kind: 'start_intake',
+    label: 'Start your intake',
+    href: `/teams/${TEAM}/intake`,
+  }
+  const progress = {
+    status: 'not_started',
+    step: 1,
+    steps: builder ? 4 : 2,
+    next_field: 'skill_level',
+    editable: true,
+  }
   await page.route('**/api/teams/mine', (route) =>
     route.fulfill({
-      json: [{ id: TEAM, name: 'Lamplight', status: 'approved', event, my_role: 'member' }],
+      json: [
+        {
+          id: TEAM,
+          name: 'Lamplight',
+          status: 'approved',
+          event,
+          event_phase: 'upcoming',
+          my_role: role === 'leader' ? 'leader' : 'member',
+          is_builder: builder,
+          my_intake: progress,
+          next_action: next,
+        },
+      ],
+    }),
+  )
+  await page.route('**/api/me/home', (route) =>
+    route.fulfill({
+      json: {
+        // The role under the name in the sidebar; the home page itself isn't a key page.
+        role: who === 'event-manager' ? 'manager' : role,
+        team: null,
+        other_teams: 0,
+        managed_events: null,
+      },
     }),
   )
 
@@ -359,6 +403,16 @@ export async function mockKeyFlows(
     route.fulfill({
       json: { team_id: TEAM, can_ask: true, retry_after_seconds: null, requests: [] },
     }),
+  )
+  await page.route(
+    (url) => url.pathname === `/api/help/teams/${TEAM}`,
+    (route) =>
+      route.fulfill({
+        json: { team_id: TEAM, counts: { open: 0, in_progress: 0, resolved: 0 }, requests: [] },
+      }),
+  )
+  await page.route(`**/api/help/teams/${TEAM}/count`, (route) =>
+    route.fulfill({ json: { team_id: TEAM, open: 0, in_progress: 0, unresolved: 0 } }),
   )
   await page.route('**/api/creator/release', (route) =>
     route.fulfill({

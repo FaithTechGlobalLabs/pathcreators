@@ -85,12 +85,6 @@ describe('your devices (Creator sign-ins)', () => {
     expect(screen.getByText(/creator login/)).toBeVisible()
   })
 
-  it('shows the empty state on a server without the list yet', async () => {
-    // TODO(api): remove with the 404 fallback in fetchSignIns.
-    renderList({})
-    expect(await screen.findByRole('heading', { name: 'No computers connected' })).toBeVisible()
-  })
-
   it('offers to try again when the list fails', async () => {
     renderList({ 'GET /api/creator/sign-ins': () => ({ status: 500, body: {} }) })
     expect(await screen.findByRole('alert')).toHaveTextContent(/couldn't load your computers/)

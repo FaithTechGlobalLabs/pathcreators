@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { leaderHome, managerHome, readiness, teamSummary } from '../features/home/testing'
+import { homeTeam, leaderHome, managerHome } from '../features/home/testing'
 import { axePage } from '../test/axe'
 import { THEME_STORAGE_KEY } from '../theme/theme'
 import { AppLayout, MAIN_CONTENT_ID, PATHFINDER_URL } from './AppLayout'
@@ -219,17 +219,14 @@ describe('<AppLayout>, signed in (the sidebar)', () => {
   })
 
   it('names a builder, and someone on a team who doesn’t build', async () => {
-    const builder = leaderHome(teamSummary({ my_role: 'member' }), readiness({ is_leader: false }))
+    const builder = leaderHome(homeTeam({ my_role: 'member' }))
     stubApi(signedIn(), builder)
     const first = renderShell()
     await waitFor(async () => {
       expect(await accountButton()).toHaveTextContent('Builder')
     })
     first.unmount()
-    stubApi(
-      signedIn(),
-      leaderHome(teamSummary({ my_role: 'member' }), readiness({ role: 'participant' })),
-    )
+    stubApi(signedIn(), leaderHome(homeTeam({ my_role: 'member', is_builder: false })))
     renderShell()
     await waitFor(async () => {
       expect(await accountButton()).toHaveTextContent('Team member')

@@ -73,6 +73,17 @@ function makeEvent(overrides: Partial<EventItem> = {}): EventItem {
       checks: [],
     },
     spend: summary,
+    counts: {
+      teams: { pending: 0, approved: 0, rejected: 0, withdrawn: 0 },
+      members: 0,
+      builders: 0,
+      attention: {
+        pending_approvals: 0,
+        open_help_requests: 0,
+        unassigned_help_requests: 0,
+        total: 0,
+      },
+    },
     created_at: '2030-01-01T00:00:00Z',
     updated_at: '2030-01-01T00:00:00Z',
     ...overrides,

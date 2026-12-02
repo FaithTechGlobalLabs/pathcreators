@@ -9,7 +9,7 @@ tokens, AI requests, design searches) and a per-team spend cap in whole US dolla
 
 | Endpoint | Who |
 | --- | --- |
-| `GET /api/events` | anyone signed in; lists only the events you manage |
+| `GET /api/events` | anyone signed in; lists only the events you manage (each with `counts`, below) |
 | `GET /api/events/defaults` | anyone signed in; the default time zone for a new event |
 | `POST /api/events` | admins and platform-wide event managers |
 | `GET /api/events/{id}` | admins and managers of that event (or of every event) |
@@ -20,6 +20,14 @@ tokens, AI requests, design searches) and a per-team spend cap in whole US dolla
 | `GET /api/events/{id}/access` | the same; teams, members and who is suspended (GW-08) |
 | `POST /api/events/{id}/teams/{team}/suspend`, `/restore` | the same; a whole team (GW-08), optional `reason` |
 | `POST /api/events/{id}/teams/{team}/members/{user}/suspend`, `/restore` | the same; one person on that team |
+
+**Counts (X-10).** Every `EventOut` (list, one event, and the answers of every change) carries
+`counts`: `teams` per status (`pending`, `approved`, `rejected`, `withdrawn`), `members` and
+`builders` on pending or approved teams, and `attention`: `pending_approvals`,
+`open_help_requests` (open + in progress), `unassigned_help_requests` and their `total`, the
+"Needs you" chips the events list, event page and console share. `counts.py` reads them for any
+number of events in two statements. Only managers ever get an `EventOut`; participants see the
+`EventBriefOut` on their teams, with no counts.
 
 Every create and change is written to the audit log in the same transaction. An edit locks
 the event's row (`SELECT ... FOR UPDATE`) and is checked against it, and check constraints

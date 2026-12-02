@@ -4,13 +4,13 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { makeUser, signedIn, signedOut, stubApi } from '../../app/auth/testing'
+import { signedIn, signedOut, stubApi } from '../../app/auth/testing'
 import { axe } from '../../test/axe'
-import { attentionTotal, byCurrent, composeHome, nextActionFor, phaseOf } from './api'
+import { attentionTotal, fetchHome } from './api'
 import { greeting } from './format'
 import { HomePage } from './HomePage'
 import { inviteDestination } from './invite-link'
-import { leaderHome, managerHome, readiness, teamSummary } from './testing'
+import { leaderHome, managerHome, pendingTeam } from './testing'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -127,17 +127,7 @@ describe('home, signed in: builders and leaders', () => {
   })
 
   it('a pending team waits for approval, and starts the intake first', async () => {
-    const pending = teamSummary({ status: 'pending', phase: 'upcoming' })
-    stubApi(
-      signedIn(),
-      leaderHome(
-        pending,
-        readiness({
-          environment: 'not_approved',
-          items: [{ key: 'intake', status: 'todo', reason: 'not_started' }],
-        }),
-      ),
-    )
+    stubApi(signedIn(), leaderHome(pendingTeam()))
     renderHome()
     const next = await screen.findByTestId('next-step')
     expect(within(next).getByRole('link', { name: 'Start your intake' })).toHaveAttribute(
@@ -151,7 +141,7 @@ describe('home, signed in: builders and leaders', () => {
   })
 
   it('someone on no team is pointed at their invite or at registering a team', async () => {
-    stubApi(signedIn(), { 'GET /api/teams/mine': () => ({ body: [] }) })
+    stubApi(signedIn(), leaderHome(null))
     renderHome()
     expect(
       await screen.findByRole('heading', { name: 'You’re not on a team yet' }),
@@ -164,7 +154,7 @@ describe('home, signed in: builders and leaders', () => {
   })
 
   it('says so when nothing loads, and tries again', async () => {
-    stubApi(signedIn(), { 'GET /api/teams/mine': () => ({ status: 503, body: {} }) })
+    stubApi(signedIn(), { 'GET /api/me/home': () => ({ status: 503, body: {} }) })
     renderHome()
     expect(
       await screen.findByRole('heading', { name: "We couldn't load your home page" }),
@@ -199,54 +189,33 @@ describe('home, signed in: managers and admins', () => {
   })
 })
 
-describe('home data (interim composition until GET /api/me/home)', () => {
-  it('works out the phase and sorts live, then upcoming, then past', () => {
-    const now = Date.parse('2030-01-10T12:00:00Z')
-    expect(phaseOf('2030-01-10T10:00:00Z', '2030-01-10T14:00:00Z', now)).toBe('live')
-    expect(phaseOf('2030-01-11T10:00:00Z', '2030-01-11T14:00:00Z', now)).toBe('upcoming')
-    expect(phaseOf('2030-01-09T10:00:00Z', '2030-01-09T14:00:00Z', now)).toBe('past')
-    const items = [
-      { id: 'past', starts_at: '2030-01-01T00:00:00Z', ends_at: '2030-01-01T05:00:00Z' },
-      { id: 'later', starts_at: '2030-02-01T00:00:00Z', ends_at: '2030-02-01T05:00:00Z' },
-      { id: 'soon', starts_at: '2030-01-12T00:00:00Z', ends_at: '2030-01-12T05:00:00Z' },
-      { id: 'live', starts_at: '2030-01-10T10:00:00Z', ends_at: '2030-01-10T14:00:00Z' },
-    ]
-    expect(byCurrent(items, (i) => i, now).map((i) => i.id)).toEqual([
-      'live',
-      'soon',
-      'later',
-      'past',
-    ])
-  })
-
-  it('picks the next action the way the API does', () => {
-    const team = { id: 't', status: 'approved' as const, my_role: 'leader' as const }
-    expect(nextActionFor(team, 'past', null).kind).toBe('view_team')
-    expect(nextActionFor({ ...team, status: 'rejected' }, 'upcoming', null).kind).toBe(
-      'see_decision',
-    )
-    expect(
-      nextActionFor({ ...team, status: 'rejected', my_role: 'member' }, 'upcoming', null).kind,
-    ).toBe('view_team')
-    const intake = readiness({ items: [{ key: 'intake', status: 'todo', reason: 'in_progress' }] })
-    expect(nextActionFor(team, 'upcoming', intake).kind).toBe('continue_intake')
-    expect(nextActionFor({ ...team, status: 'pending' }, 'upcoming', readiness()).kind).toBe(
-      'await_approval',
-    )
-    expect(nextActionFor(team, 'live', readiness()).kind).toBe('connect_creator')
-    expect(nextActionFor(team, 'live', readiness({ role: 'participant' })).kind).toBe('open_team')
-    expect(nextActionFor(team, 'upcoming', readiness()).kind).toBe('get_ready')
-  })
-
-  it('names the role and counts what needs a manager', async () => {
-    stubApi(signedIn(), leaderHome())
-    expect((await composeHome(makeUser())).role).toBe('leader')
-    stubApi(signedIn(), managerHome())
-    const manager = await composeHome(makeUser({ roles: ['event-manager', 'participant'] }))
+describe('home data (GET /api/me/home)', () => {
+  it('reads alerts only for current events, and counts what needs a manager', async () => {
+    const api = stubApi(signedIn(), managerHome())
+    const manager = await fetchHome()
     expect(manager.role).toBe('manager')
+    expect(manager.managed_events?.map((e) => e.alerts)).toEqual([1, null])
     expect(attentionTotal(manager)).toBe(5)
-    const admin = await composeHome(makeUser({ roles: ['admin', 'participant'] }))
-    expect(admin.role).toBe('admin')
+    const urls = api.mock.calls.map(([url]) => (typeof url === 'string' ? url : ''))
+    expect(urls.filter((u) => u.includes('/api/alerts/'))).toEqual(['/api/alerts/events/ev-live'])
+  })
+
+  it('leaves alerts out when they fail to load, not the page', async () => {
+    stubApi(signedIn(), {
+      ...managerHome(),
+      'GET /api/alerts/events/ev-live': () => ({ status: 500, body: {} }),
+    })
+    const manager = await fetchHome()
+    expect(manager.managed_events?.[0]?.alerts).toBeNull()
+    expect(attentionTotal(manager)).toBe(5)
+  })
+
+  it('a team member gets no events section', async () => {
+    stubApi(signedIn(), leaderHome())
+    const home = await fetchHome()
+    expect(home.role).toBe('leader')
+    expect(home.managed_events).toBeNull()
+    expect(attentionTotal(home)).toBe(0)
   })
 
   it('greets by the time of day', () => {

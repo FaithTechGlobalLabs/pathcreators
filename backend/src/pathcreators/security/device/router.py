@@ -18,6 +18,11 @@ The approval page (``/device`` in the web app; needs the web session, ADR-006):
 * ``POST /api/creator/device/approve`` {user_code, team_id}
 * ``POST /api/creator/device/deny``    {user_code}
 
+Your connected computers (account page, web session; X-10):
+
+* ``GET    /api/creator/sign-ins``         your Creator sign-ins that aren't revoked
+* ``DELETE /api/creator/sign-ins/{id}``    sign that computer out (every gateway drops it now)
+
 Downloads (public; INS-01, INS-09): ``GET /api/creator/release``, ``/install.sh``,
 ``/install.ps1`` and ``/download/<file>``.
 """
@@ -25,6 +30,7 @@ Downloads (public; INS-01, INS-09): ``GET /api/creator/release``, ``/install.sh`
 from __future__ import annotations
 
 import json
+import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -44,9 +50,11 @@ from pathcreators.gateway.access import revocations
 from pathcreators.security.auth.dependencies import Auth, CurrentUser, Db, problem
 from pathcreators.security.auth.models import AuthSession
 from pathcreators.security.auth.ratelimit import RateLimitUnavailableError
+from pathcreators.security.auth.roles import Principal
 from pathcreators.security.auth.settings import AuthSettings
 from pathcreators.security.device import downloads
 from pathcreators.security.device.lookup import LiveToken, find_live_token
+from pathcreators.security.device.mine import my_sign_ins, revoke_my_sign_in
 from pathcreators.security.device.models import BuilderToken, RevokedReason
 from pathcreators.security.device.schemas import (
     ApproveIn,
@@ -59,6 +67,8 @@ from pathcreators.security.device.schemas import (
     OAuthErrorOut,
     ReleaseBinaryOut,
     ReleaseOut,
+    SignInOut,
+    SignInsOut,
     TeamBriefOut,
     TeamChoiceOut,
     TokenOut,
@@ -71,7 +81,9 @@ from pathcreators.security.device.service import (
     LookupError_,
     approve,
     builder_options,
+    creator_client_name,
     deny,
+    device_label,
     exchange,
     find_by_user_code,
     revoke_token,
@@ -528,6 +540,59 @@ async def device_deny(
     await deny(db, row, user_id=user.user_id, now=utcnow(), session_created_at=session_started)
     await db.commit()
     return DecisionOut(status="denied")
+
+
+# --- your connected computers (account page, web session) ---------------------------------
+
+
+async def _sign_ins(db: Db, user: Principal) -> SignInsOut:
+    found = await my_sign_ins(db, user.user_id, now=utcnow(), grace=_settings().grace())
+    return SignInsOut(
+        sign_ins=[
+            SignInOut(
+                id=s.token.id,
+                client_name=creator_client_name(s.token.client_name),
+                device_name=device_label(s.token.device_name),
+                team=TeamBriefOut(id=s.token.team_id, name=s.team_name, status=s.team_status),
+                event_id=s.token.event_id,
+                event_name=s.event_name,
+                created_at=s.token.created_at,
+                last_used_at=s.last_used_at,
+                access_ends_at=s.access_ends_at,
+                active=s.active,
+            )
+            for s in found
+        ]
+    )
+
+
+@router.get(
+    "/sign-ins",
+    response_model=SignInsOut,
+    summary="Your Creator sign-ins: the computers connected with a builder token",
+)
+async def read_sign_ins(db: Db, user: CurrentUser) -> JSONResponse:
+    out = await _sign_ins(db, user)
+    return JSONResponse(out.model_dump(mode="json"), headers=NO_STORE)
+
+
+@router.delete(
+    "/sign-ins/{token_id}",
+    response_model=SignInsOut,
+    summary="Sign one of your computers out of Creator; answers the sign-ins left",
+    responses={404: {"description": "No such sign-in of yours"}},
+)
+async def revoke_sign_in(token_id: uuid.UUID, db: Db, user: CurrentUser) -> JSONResponse:
+    revoked = await revoke_my_sign_in(db, user.user_id, token_id, now=utcnow())
+    if revoked is None:
+        await db.rollback()
+        raise problem(404, "not_found", "We can't find that sign-in. It may be signed out already.")
+    await db.commit()
+    if revoked:
+        log.info("device.sign_in_revoked_from_web", token_id=str(token_id))
+        await revocations.announce(db)  # every gateway replica drops it now, not in 45 s
+    out = await _sign_ins(db, user)
+    return JSONResponse(out.model_dump(mode="json"), headers=NO_STORE)
 
 
 # --- downloads -----------------------------------------------------------------------------

@@ -26,12 +26,14 @@ import { Skeleton } from '../../components/ui/skeleton'
 import { focusRing } from '../../components/ui/styles'
 import { toast } from '../../components/ui/toast'
 import { useMediaQuery } from '../../components/ui/use-media-query'
+import { HOME_QUERY_KEY } from '../home/api'
 import { TeamStatusBadge } from '../teams/TeamStatusBadge'
 import { AccessDialog, MemberAccessList, OffTeamSuspensions, PausedNote } from './AccessControls'
 import {
   errorMessage,
   eventAccessQueryKey,
-  eventTeamsQueryKey,
+  eventQueryKey,
+  EVENTS_QUERY_KEY,
   useEventAccess,
   useEventTeams,
   type Decision,
@@ -94,7 +96,10 @@ export function EventTeams({ event }: { event: EventItem }) {
         ? `${team.name} is approved. We've emailed the team leader.`
         : `${team.name} was rejected. We've emailed the team leader your reason.`,
     )
-    void client.invalidateQueries({ queryKey: eventTeamsQueryKey(event.id) })
+    // The team list, and the event's counts (here, in the events list and on the home page).
+    void client.invalidateQueries({ queryKey: eventQueryKey(event.id) })
+    void client.invalidateQueries({ queryKey: EVENTS_QUERY_KEY, exact: true })
+    void client.invalidateQueries({ queryKey: HOME_QUERY_KEY })
   }
   const onAccessChanged = (words: string) => {
     announce(words)

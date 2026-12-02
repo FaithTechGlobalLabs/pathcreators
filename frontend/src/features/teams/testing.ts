@@ -1,5 +1,5 @@
 /** Test fixtures for the teams feature and the team page. Not used by the app. */
-import type { InvitePreview, Invites, Member, Team } from './api'
+import type { InvitePreview, Invites, Member, Team, TeamSummary } from './api'
 
 export const EVENT = {
   id: 'ev-1',
@@ -14,6 +14,7 @@ export function makeMember(overrides: Partial<Member> = {}): Member {
   return {
     user_id: 'user-1',
     display_name: 'Maya Cohen',
+    initials: 'MC',
     role: 'member',
     is_builder: false,
     joined_at: '2030-01-02T10:00:00Z',
@@ -80,12 +81,44 @@ export function makePreview(overrides: Partial<InvitePreview> = {}): InvitePrevi
   return {
     kind: 'link',
     team_name: 'Lamplight',
+    team_status: 'approved',
     leader_name: 'Lina Haddad',
     event: EVENT,
     members: 3,
     full: false,
+    member_avatars: [
+      { initials: 'LH', is_leader: true },
+      { initials: 'MC', is_leader: false },
+      { initials: 'DK', is_leader: false },
+    ],
     sent_to: null,
     expires_at: '2030-03-10T16:00:00Z',
+    ...overrides,
+  }
+}
+
+/** Lamplight in `GET /api/teams/mine`: pending, before the event, the leader's intake not started. */
+export function makeSummary(overrides: Partial<TeamSummary> = {}): TeamSummary {
+  return {
+    id: 'team-1',
+    name: 'Lamplight',
+    status: 'pending',
+    event: EVENT,
+    event_phase: 'upcoming',
+    my_role: 'leader',
+    is_builder: true,
+    my_intake: {
+      status: 'not_started',
+      step: 1,
+      steps: 4,
+      next_field: 'skill_level',
+      editable: true,
+    },
+    next_action: {
+      kind: 'start_intake',
+      label: 'Start your intake',
+      href: '/teams/team-1/intake',
+    },
     ...overrides,
   }
 }

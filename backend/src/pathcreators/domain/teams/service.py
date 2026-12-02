@@ -28,12 +28,13 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import case, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from pathcreators.domain import audit
 from pathcreators.domain.events.models import Event
+from pathcreators.domain.intake.models import Intake
 from pathcreators.domain.teams.decisions import approved_count, auto_approve, emit_team_event
 from pathcreators.domain.teams.models import (
     TEAM_NAME_MAX_LENGTH,
@@ -142,6 +143,25 @@ def _invite_invalid() -> TeamError:
 # --- reading -------------------------------------------------------------------------------
 
 
+GITHUB_AVATAR = "https://github.com/{}.png"
+
+
+def initials_of(name: str) -> str:
+    """One or two capital letters for an avatar: the first letters of the first and last words
+    ("Lena Leader" → "LL", "maya" → "M"); "?" for a name with no letters."""
+    words = [w for w in name.split() if any(ch.isalnum() for ch in w)]
+    if not words:
+        return "?"
+    letters = [next(ch for ch in w if ch.isalnum()) for w in (words[0], words[-1])]
+    return "".join(letters[:1] if len(words) == 1 else letters).upper()
+
+
+def github_avatar_url(username: str | None) -> str | None:
+    """GitHub's avatar address for a verified username; None otherwise (the page shows
+    initials)."""
+    return GITHUB_AVATAR.format(username) if username else None
+
+
 @dataclass(frozen=True)
 class MemberView:
     user_id: uuid.UUID
@@ -149,6 +169,8 @@ class MemberView:
     role: MemberRole
     is_builder: bool
     joined_at: datetime
+    github_username: str | None = None
+    """Only a username GitHub verified when the member saved it (``domain/intake``)."""
 
 
 @dataclass(frozen=True)
@@ -199,10 +221,13 @@ async def membership_in_event(
 
 
 async def members_of(db: AsyncSession, team_id: uuid.UUID) -> list[MemberView]:
-    """The leader first, then everyone else in the order they joined."""
+    """The leader first, then everyone else in the order they joined, each with their
+    verified GitHub username (if any)."""
+    verified = case((Intake.github_verified.is_(True), Intake.github_username), else_=None)
     rows = await db.execute(
-        select(Membership, User.display_name)
+        select(Membership, User.display_name, verified)
         .join(User, User.id == Membership.user_id)
+        .outerjoin(Intake, Intake.membership_id == Membership.id)
         .where(Membership.team_id == team_id)
         .order_by((Membership.role == MemberRole.LEADER.value).desc(), Membership.joined_at)
     )
@@ -213,8 +238,9 @@ async def members_of(db: AsyncSession, team_id: uuid.UUID) -> list[MemberView]:
             role=MemberRole(m.role),
             is_builder=m.is_builder,
             joined_at=m.joined_at,
+            github_username=github,
         )
-        for m, name in rows.all()
+        for m, name, github in rows.all()
     ]
 
 
@@ -681,6 +707,8 @@ class InvitePreview:
     event: Event
     leader_name: str
     members: int
+    member_initials: tuple[tuple[str, bool], ...] = ()
+    """``(initials, is_leader)`` per member, leader first: no names before sign-in."""
 
 
 async def _usable_invite(
@@ -712,12 +740,16 @@ async def preview_invite(db: AsyncSession, token: str, now: datetime) -> InviteP
     if team.status == TeamStatus.REJECTED.value:
         raise _rejected()
     leader = await db.get(User, team.leader_user_id)
+    people = await members_of(db, team.id)
     return InvitePreview(
         invite=invite,
         team=team,
         event=event,
         leader_name=leader.display_name if leader else "",
-        members=await member_count(db, team.id),
+        members=len(people),
+        member_initials=tuple(
+            (initials_of(p.display_name), p.role is MemberRole.LEADER) for p in people
+        ),
     )
 
 

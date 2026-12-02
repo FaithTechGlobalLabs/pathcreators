@@ -17,6 +17,19 @@ Who may do what (the API is the authority; the web app only hides buttons):
 * **Accept an invite**: anyone signed in with the token; an email invite only for the address
   it was sent to. Previewing an invite needs no sign-in, so the join page can say what it is.
 
+X-10 additions:
+
+* ``GET /api/teams/mine`` lists your teams live first, then upcoming, then past, each with
+  ``event_phase``, ``is_builder``, ``my_intake`` (status, "step N of M" through the required
+  answers, ``next_field``, ``editable``) and one ``next_action`` ``{kind, label, href}`` for the
+  card's primary button (``domain/teams/mine.py``). One statement.
+* ``TeamOut.members[]`` carry ``initials``, the GitHub ``github_username`` only once GitHub
+  verified it, and ``avatar_url`` (``https://github.com/<username>.png``, else null: show the
+  initials).
+* The invite preview adds ``team_status`` (pending or approved) and ``member_avatars``
+  (initials and whether it's the leader; no names before sign-in) next to ``members`` and
+  ``full``.
+
 Everything that changes a team writes an audit entry in the same transaction, and approval,
 rejection, withdrawal, leaving, removal and builder changes also write a domain event
 (``team.approved``, ``team.rejected``, ``team.withdrawn``, ``team.member_left``,
@@ -40,10 +53,12 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from pathcreators import outbox
 from pathcreators.db.session import Database, get_database
 from pathcreators.domain.events.models import Event
+from pathcreators.domain.intake.devices import device_matrix
 from pathcreators.domain.teams import roles as _roles  # noqa: F401  (registers the role source)
 from pathcreators.domain.teams.approval import Decision, decide, event_teams
 from pathcreators.domain.teams.decisions import approved_count
 from pathcreators.domain.teams.manager_removal import remove_member_as_manager
+from pathcreators.domain.teams.mine import my_teams
 from pathcreators.domain.teams.models import InviteKind, MemberRole, Team, TeamStatus
 from pathcreators.domain.teams.notify import (
     join_url,
@@ -65,6 +80,7 @@ from pathcreators.domain.teams.schemas import (
     LeaderIn,
     ManagerRemovalIn,
     ManagerRemovalOut,
+    MemberInitialsOut,
     MemberOut,
     MemberPatch,
     MemberRemovedOut,
@@ -92,7 +108,6 @@ from pathcreators.domain.teams.service import (
     remove_member,
     revoke_invite,
     set_builder,
-    teams_of_user,
     transfer_leadership,
     withdraw_team,
 )
@@ -238,21 +253,14 @@ async def read_open_events(user: CurrentUser, db: Db) -> list[OpenEventOut]:
     return [OpenEventOut.of(row) for row in await open_events(db, user.user_id, _now())]
 
 
-@router.get("/mine", summary="The teams you're on", response_model=list[TeamSummaryOut])
+@router.get(
+    "/mine",
+    summary="The teams you're on, live first, each with your intake and your next step",
+    response_model=list[TeamSummaryOut],
+)
 async def read_my_teams(user: CurrentUser, db: Db) -> list[TeamSummaryOut]:
-    out: list[TeamSummaryOut] = []
-    for team, event in await teams_of_user(db, user.user_id):
-        membership = await membership_of(db, team.id, user.user_id)
-        out.append(
-            TeamSummaryOut(
-                id=team.id,
-                name=team.name,
-                status=TeamStatus(team.status),
-                event=EventBriefOut.of(event),
-                my_role=MemberRole(membership.role if membership else MemberRole.MEMBER.value),
-            )
-        )
-    return out
+    teams = await my_teams(db, user.user_id, matrix=device_matrix(), now=_now())
+    return [TeamSummaryOut.of(item) for item in teams]
 
 
 @router.post(
@@ -322,10 +330,15 @@ async def preview(body: TokenIn, db: Db) -> InvitePreviewOut:
     return InvitePreviewOut(
         kind=InviteKind(found.invite.kind),
         team_name=found.team.name,
+        team_status=TeamStatus(found.team.status),
         leader_name=found.leader_name,
         event=EventBriefOut.of(found.event),
         members=found.members,
         full=found.members >= found.event.max_team_size,
+        member_avatars=[
+            MemberInitialsOut(initials=initials, is_leader=is_leader)
+            for initials, is_leader in found.member_initials
+        ],
         sent_to=mask_email(found.invite.email) if found.invite.email else None,
         expires_at=found.invite.expires_at,
     )

@@ -21,7 +21,6 @@ import { focusRing } from '../../components/ui/styles'
 import { DateBlock } from '../events/DateBlock'
 import { formatShortRange, zoneLabel } from '../events/format'
 import { eventPhase, useNow, type EventPhase } from '../events/phase'
-import { useMyIntake } from '../intake/api'
 import {
   errorMessage,
   useMyTeams,
@@ -31,7 +30,6 @@ import {
   type TeamSummary,
 } from './api'
 import { TeamStatusBadge } from './TeamStatusBadge'
-import { intakeOf, nextActionOf } from './upcoming'
 
 /**
  * /teams: your next step first (the team you're building with soonest), then your other teams,
@@ -192,7 +190,7 @@ function Members({ teamId, max = 5 }: { teamId: string; max?: number }) {
   if (!team.data) return null
   return (
     <AvatarGroup
-      people={team.data.members.map((m) => ({ name: m.display_name }))}
+      people={team.data.members.map((m) => ({ name: m.display_name, src: m.avatar_url }))}
       max={max}
       size="sm"
       label={`${String(team.data.members.length)} ${team.data.members.length === 1 ? 'member' : 'members'}: ${team.data.members.map((m) => m.display_name).join(', ')}`}
@@ -200,63 +198,65 @@ function Members({ teamId, max = 5 }: { teamId: string; max?: number }) {
   )
 }
 
-/**
- * What this person should do next on this team. The API will say (`next_action`, TODO(api));
- * until then it is worked out from their intake and the team's status.
- */
-function useNextStep(
-  team: TeamSummary,
-): { title: string; detail: string; label: string; href: string } | null {
-  const fromApi = nextActionOf(team)
-  const intake = useMyIntake(team.id, fromApi === null)
-  if (fromApi) {
+type NextActionKind = TeamSummary['next_action']['kind']
+
+const NEXT_STEP_TITLE: Record<NextActionKind, string> = {
+  start_intake: 'Fill in your intake',
+  continue_intake: 'Finish your intake',
+  await_approval: 'Waiting for approval',
+  see_decision: 'Your team wasn’t approved',
+  connect_creator: 'Connect Creator',
+  open_team: 'Time to build',
+  get_ready: 'Get ready to build',
+  view_team: 'View your team',
+}
+
+/** What this person should do next on this team: the API's `next_action`, in words. */
+function nextStepOf(team: TeamSummary): {
+  title: string
+  detail: string
+  label: string
+  href: string
+} {
+  const action = team.next_action
+  const intake = team.my_intake
+  if (action.kind === 'start_intake' || action.kind === 'continue_intake') {
+    const left = Math.max(intake.steps - intake.step + 1, 1)
     return {
-      title: fromApi.label,
-      detail: detailFor(team),
-      label: fromApi.label,
-      href: fromApi.href,
-    }
-  }
-  if (intake.isPending) return null
-  const mine = intake.data
-  if (mine && mine.editable && mine.status !== 'complete') {
-    const left = mine.missing.length
-    return {
-      title: mine.status === 'not_started' ? 'Fill in your intake' : 'Finish your intake',
-      detail:
-        left > 0
-          ? `${String(left)} ${left === 1 ? 'answer' : 'answers'} left, about ${String(Math.max(1, left))} min. It helps your team and the organisers get ready for you.`
-          : 'A few short questions. It helps your team and the organisers get ready for you.',
-      label: mine.status === 'not_started' ? 'Start your intake' : 'Continue your intake',
-      href: `/teams/${team.id}/intake`,
+      title: NEXT_STEP_TITLE[action.kind],
+      detail: `${String(left)} ${left === 1 ? 'answer' : 'answers'} left, about ${String(left)} min. It helps your team and the organisers get ready for you.`,
+      label: action.label,
+      href: action.href,
     }
   }
   return {
     title:
-      team.status === 'pending'
-        ? 'Waiting for approval'
-        : team.status === 'rejected'
-          ? 'Your team wasn’t approved'
-          : 'Get ready to build',
-    detail: detailFor(team),
-    label: team.status === 'rejected' ? 'See why' : 'Open your team page',
-    href: `/teams/${team.id}`,
+      action.kind === 'view_team' && team.status === 'rejected'
+        ? NEXT_STEP_TITLE.see_decision
+        : NEXT_STEP_TITLE[action.kind],
+    detail: detailFor(team, action.kind),
+    // Waiting isn't something to do: the button opens the team page instead.
+    label: action.kind === 'await_approval' ? 'Open your team page' : action.label,
+    href: action.href,
   }
 }
 
-function detailFor(team: TeamSummary): string {
+function detailFor(team: TeamSummary, kind: NextActionKind): string {
+  if (kind === 'connect_creator')
+    return 'The event is on. Connect Creator on your laptop so Claude Code can work in your team’s repository.'
   if (team.status === 'pending')
     return 'An event manager approves each team before the event. We’ll email you when they do.'
   if (team.status === 'rejected')
-    return 'The event manager said what to change. You can fix it and ask again.'
+    return team.my_role === 'leader'
+      ? 'The event manager said what to change. You can fix it and ask again.'
+      : 'The event manager didn’t approve this team. Your team leader can see why.'
   return 'Your team page has your checklist, your repository and your team’s board.'
 }
 
 /** The "Your next step" card: the page's one primary button. */
 function NextStep({ team }: { team: TeamSummary }) {
-  const step = useNextStep(team)
-  const live = eventPhase(team.event) === 'live'
-  if (!step) return <Skeleton className="h-56 rounded-xl" />
+  const step = nextStepOf(team)
+  const live = team.event_phase === 'live'
   return (
     <section
       aria-labelledby="next-step"
@@ -316,7 +316,7 @@ function NextStep({ team }: { team: TeamSummary }) {
 
 /** A team in a list: the whole row opens its page. */
 function TeamRow({ team, phase }: { team: TeamSummary; phase: EventPhase }) {
-  const intake = intakeOf(team)
+  const intake = team.my_intake
   return (
     <li className="group relative flex items-center gap-4 p-4 transition-colors hover:bg-hover">
       <DateBlock
@@ -342,8 +342,7 @@ function TeamRow({ team, phase }: { team: TeamSummary; phase: EventPhase }) {
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <TeamStatusBadge status={team.status} />
           {team.my_role === 'leader' && <Badge variant="outline">Team leader</Badge>}
-          {/* TODO(api): `my_intake` arrives with ux/backend-apis. */}
-          {intake && intake.editable && intake.status !== 'complete' && (
+          {intake.editable && intake.status !== 'complete' && (
             <Badge variant="warning">
               <ClipboardListIcon aria-hidden="true" />
               Intake {intake.status === 'not_started' ? 'not started' : 'unfinished'}

@@ -81,15 +81,44 @@ const preview = {
   team_name: 'Lamplight',
   leader_name: 'Lina Haddad',
   event,
+  team_status: 'pending',
   members: 3,
+  member_avatars: [
+    { initials: 'LH', is_leader: true },
+    { initials: 'MC', is_leader: false },
+    { initials: 'DS', is_leader: false },
+  ],
   full: false,
   sent_to: 'g***@example.org',
+  expires_at: '2030-01-10T10:00:00Z',
 }
 
 async function mockTeams(page: Page) {
   await page.route('**/api/teams/mine', (route) =>
     route.fulfill({
-      json: [{ id: team.id, name: team.name, status: 'pending', event, my_role: 'leader' }],
+      json: [
+        {
+          id: team.id,
+          name: team.name,
+          status: 'pending',
+          event,
+          event_phase: 'upcoming',
+          my_role: 'leader',
+          is_builder: true,
+          my_intake: {
+            status: 'not_started',
+            step: 1,
+            steps: 4,
+            next_field: 'skill_level',
+            editable: true,
+          },
+          next_action: {
+            kind: 'start_intake',
+            label: 'Start your intake',
+            href: `/teams/${team.id}/intake`,
+          },
+        },
+      ],
     }),
   )
   await page.route('**/api/teams/open-events', (route) =>

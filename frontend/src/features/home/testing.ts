@@ -15,125 +15,163 @@ export function eventTimes(phase: 'live' | 'upcoming' | 'past') {
   }
 }
 
-export function teamSummary(
-  overrides: Partial<Schemas['TeamSummaryOut']> & { phase?: 'live' | 'upcoming' | 'past' } = {},
-): Schemas['TeamSummaryOut'] {
+type Phase = 'live' | 'upcoming' | 'past'
+
+/** The current team as `GET /api/me/home` returns it: a leader and builder on a live team. */
+export function homeTeam(
+  overrides: Partial<Schemas['HomeTeamOut']> & { phase?: Phase } = {},
+): Schemas['HomeTeamOut'] {
   const { phase = 'live', ...rest } = overrides
+  const times = eventTimes(phase)
+  const now = Date.now()
   return {
     id: 'team-1',
     name: 'Lamplight',
     status: 'approved',
     my_role: 'leader',
+    is_builder: true,
     event: {
       id: 'ev-1',
       name: 'Beirut Build Night',
       timezone: 'Asia/Beirut',
-      max_team_size: 6,
-      ...eventTimes(phase),
+      ...times,
+      window_opens_at: times.starts_at,
+      window_closes_at: times.ends_at,
+    },
+    event_phase: phase,
+    my_intake: { status: 'complete', step: 4, steps: 4, next_field: null, editable: false },
+    next_action: {
+      kind: 'connect_creator',
+      label: 'Connect Creator on your laptop',
+      href: '/teams/team-1#section-install-claude',
+    },
+    status_strip: {
+      deploy: {
+        state: 'live',
+        app_url: 'https://lamplight.beirut.apps.example.org',
+        finished_at: new Date(now - HOUR).toISOString(),
+      },
+      environment: { state: 'ready', ready: true },
+      ai: {
+        status: 'near_limit',
+        percent_used: 85,
+        limiting: 'budget',
+        limiting_label: "your team's AI budget",
+        budget_percent_used: 85,
+        message: 'Your team has used 85% of its AI budget.',
+      },
+      window: {
+        state: 'open',
+        opens_at: new Date(now - HOUR).toISOString(),
+        closes_at: new Date(now + 3 * HOUR).toISOString(),
+      },
     },
     ...rest,
   }
 }
 
-export function readiness(
-  overrides: Partial<Schemas['TeamReadinessOut']> = {},
-): Schemas['TeamReadinessOut'] {
-  const base: Schemas['TeamReadinessOut'] = {
-    team_id: 'team-1',
-    role: 'builder',
-    is_leader: true,
-    environment: 'ready',
-    next_step: 'creator',
-    done: 3,
-    total: 6,
-    items: [
-      { key: 'intake', status: 'done', reason: 'complete' },
-      { key: 'creator', status: 'todo', reason: 'not_signed_in' },
-    ],
-  }
-  return { ...base, ...overrides }
-}
-
-export const AI_USAGE = {
-  team_id: 'team-1',
-  status: 'near_limit',
-  percent_used: 85,
-  budget_percent_used: 85,
-  limiting: 'budget',
-  message: 'Your team has used 85% of its AI budget.',
-} as unknown as Schemas['TeamAIUsageOut']
-
-export function teamWindow(state: 'open' | 'upcoming' | 'closed' = 'open') {
-  const now = Date.now()
+/** A pending team before its event: intake not started, nothing set up yet. */
+export function pendingTeam(): Schemas['HomeTeamOut'] {
+  const team = homeTeam({ phase: 'upcoming', status: 'pending' })
   return {
-    team_id: 'team-1',
-    state,
-    opens_at: new Date(now - HOUR).toISOString(),
-    closes_at: new Date(now + 3 * HOUR).toISOString(),
-    closed_early: false,
-    event_name: 'Beirut Build Night',
-    timezone: 'Asia/Beirut',
-  } as Schemas['TeamWindowOut']
+    ...team,
+    my_intake: {
+      status: 'not_started',
+      step: 1,
+      steps: 4,
+      next_field: 'skill_level',
+      editable: true,
+    },
+    next_action: { kind: 'start_intake', label: 'Start your intake', href: '/teams/team-1/intake' },
+    status_strip: {
+      deploy: { state: 'never_deployed', app_url: null, finished_at: null },
+      environment: { state: 'not_approved', ready: false },
+      ai: {
+        status: 'not_set_up',
+        percent_used: 0,
+        limiting: null,
+        limiting_label: null,
+        budget_percent_used: 0,
+        message: 'Your AI budget is set when your team is approved.',
+      },
+      window: {
+        state: 'not_open',
+        opens_at: team.event.window_opens_at,
+        closes_at: team.event.window_closes_at,
+      },
+    },
+  }
 }
 
-export const DEPLOYS = {
-  team_id: 'team-1',
-  state: 'live',
-  app_url: 'https://lamplight.beirut.apps.example.org',
-  latest: null,
-  live: null,
-  recent: [],
-} as unknown as Schemas['TeamDeploymentsOut']
+function roleOf(team: Schemas['HomeTeamOut'] | null): Schemas['HomeOut']['role'] {
+  if (!team) return 'newcomer'
+  if (team.my_role === 'leader') return 'leader'
+  return team.is_builder ? 'builder' : 'participant'
+}
 
 export function managedEvent(
   id: string,
   name: string,
-  phase: 'live' | 'upcoming' | 'past',
-): Schemas['EventOut'] {
+  phase: Phase,
+  attention: { pending_approvals?: number; open_help_requests?: number } = {},
+): Schemas['HomeManagedEventOut'] {
   const times = eventTimes(phase)
+  const pending = attention.pending_approvals ?? 0
+  const help = attention.open_help_requests ?? 0
   return {
     id,
     name,
     timezone: 'Asia/Beirut',
     ...times,
-    window_opens_at: times.starts_at,
     window_closes_at: times.ends_at,
+    phase,
     status: phase === 'live' ? 'open' : phase === 'upcoming' ? 'upcoming' : 'ended',
-  } as unknown as Schemas['EventOut']
+    counts: {
+      teams: { pending, approved: 4, rejected: 0, withdrawn: 0 },
+      members: 14,
+      builders: 6,
+      attention: {
+        pending_approvals: pending,
+        open_help_requests: help,
+        unassigned_help_requests: help,
+        total: pending + help,
+      },
+    },
+    href: `/events/${id}`,
+  }
 }
 
 type Handler = () => Reply
 
-/** `stubApi` routes for a leader on a live, approved team. */
+/** `stubApi` routes for someone on a team (a leader on a live, approved team by default). */
 export function leaderHome(
-  team: Schemas['TeamSummaryOut'] = teamSummary(),
-  ready: Schemas['TeamReadinessOut'] = readiness(),
+  team: Schemas['HomeTeamOut'] | null = homeTeam(),
 ): Record<string, Handler> {
-  return {
-    'GET /api/teams/mine': () => ({ body: [team] }),
-    [`GET /api/team-readiness/teams/${team.id}`]: () => ({ body: ready }),
-    [`GET /api/ai-usage/teams/${team.id}`]: () => ({ body: AI_USAGE }),
-    [`GET /api/event-close/teams/${team.id}/window`]: () => ({ body: teamWindow() }),
-    [`GET /api/deployments/teams/${team.id}`]: () => ({ body: DEPLOYS }),
+  const body: Schemas['HomeOut'] = {
+    role: roleOf(team),
+    team,
+    other_teams: 0,
+    managed_events: null,
   }
+  return { 'GET /api/me/home': () => ({ body }) }
 }
 
-/** `stubApi` routes for a manager of a live event (2 to approve, 3 open help) and a past one. */
+/** `stubApi` routes for a manager of a live event (2 to approve, 3 open help, 1 alert) and a past one. */
 export function managerHome(): Record<string, Handler> {
+  const body: Schemas['HomeOut'] = {
+    role: 'manager',
+    team: null,
+    other_teams: 0,
+    managed_events: [
+      managedEvent('ev-live', 'Beirut Build Night', 'live', {
+        pending_approvals: 2,
+        open_help_requests: 3,
+      }),
+      managedEvent('ev-past', 'Nairobi Build Night', 'past'),
+    ],
+  }
   return {
-    'GET /api/teams/mine': () => ({ body: [] }),
-    'GET /api/events': () => ({
-      body: [
-        managedEvent('ev-past', 'Nairobi Build Night', 'past'),
-        managedEvent('ev-live', 'Beirut Build Night', 'live'),
-      ],
-    }),
-    'GET /api/teams/events/ev-live': () => ({
-      body: { event_id: 'ev-live', pending: 2, approved: 4, teams: [] },
-    }),
-    'GET /api/help/events/ev-live': () => ({
-      body: { event_id: 'ev-live', counts: { open: 2, in_progress: 1, resolved: 5 }, requests: [] },
-    }),
+    'GET /api/me/home': () => ({ body }),
     'GET /api/alerts/events/ev-live': () => ({
       body: { event_id: 'ev-live', alerts: [{ id: 'a1', active: true }] },
     }),

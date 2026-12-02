@@ -48,6 +48,15 @@ creator login ──POST /api/creator/device/code──▶  device_code (secret)
   and by the outbox subscriber (`subscribers.py`) on `team.rejected`, `team.withdrawn`,
   `team.member_left`, `team.member_removed` and `team.builder_changed` (`is_builder: false`).
   By hand: `python -m pathcreators.security.device revoke --team <id> [--user <email>]`.
+* **Your connected computers (X-10)**, for the account page, with the web session:
+  `GET /api/creator/sign-ins` lists your tokens that aren't revoked or past their hard cap,
+  newest first: client and computer name, team, event, `created_at`, `last_used_at` (the latest
+  AI usage record or token sighting the gateways already keep; no write per request),
+  `access_ends_at` and `active`. `DELETE /api/creator/sign-ins/{id}` signs one out
+  (`signed_out`, audited with `via: web`), locking the account row then the token (the
+  revocation lock order) and announcing it after the commit, so every gateway replica drops it at
+  once; it answers the sign-ins left. Someone else's id, or an unknown one, is 404; one already
+  signed out changes nothing. CSRF applies (cookie route).
 * Issues and revocations are in the audit log (`builder_token.issued` / `.revoked`,
   `creator_sign_in.approved` / `.denied`); details never hold a token.
 
