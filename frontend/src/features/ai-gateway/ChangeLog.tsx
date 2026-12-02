@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
+import { HistoryIcon } from 'lucide-react'
 
 import { Alert, AlertDescription } from '../../components/ui/alert'
+import { EmptyState } from '../../components/ui/empty-state'
 import {
   Table,
   TableBody,
@@ -10,6 +12,7 @@ import {
   TableRow,
 } from '../../components/ui/table'
 import { ADMIN, KEYS, formatDateTime, getJson, messageFor, type Change } from './api'
+import { TableSkeleton } from './_parts'
 
 /** Who changed what on these screens (OPS-03): every change is audited by the API. */
 
@@ -50,7 +53,7 @@ export function ChangeLog() {
     queryKey: KEYS.changes,
     queryFn: () => getJson<{ entries: Change[] }>(`${ADMIN}/changes?limit=30`),
   })
-  if (changes.isPending) return <p role="status">Loading changes…</p>
+  if (changes.isPending) return <TableSkeleton label="Loading changes" rows={5} />
   if (changes.isError) {
     return (
       <Alert variant="destructive" role="alert">
@@ -59,7 +62,14 @@ export function ChangeLog() {
     )
   }
   if (changes.data.entries.length === 0) {
-    return <p className="text-sm text-muted-foreground">No changes yet.</p>
+    return (
+      <EmptyState
+        icon={<HistoryIcon />}
+        headingLevel={3}
+        title="No changes yet"
+        description="Every change to upstreams, keys, prices and routing shows here, with who made it."
+      />
+    )
   }
   return (
     <Table aria-label="Latest changes" scrollLabel="Latest changes, scrollable">

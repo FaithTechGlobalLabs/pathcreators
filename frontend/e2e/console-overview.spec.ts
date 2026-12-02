@@ -97,30 +97,86 @@ async function mockConsole(page: Page) {
 }
 
 for (const theme of THEMES) {
-  test.describe(`console teams at a glance, ${theme} theme`, () => {
+  test.describe(`console teams, ${theme} theme`, () => {
     test('50 teams, filtered to the ones that need attention: no axe violations', async ({
       page,
-    }) => {
+    }, testInfo) => {
+      const phone = testInfo.project.name === 'phone'
       await preparePage(page, theme)
       await mockConsole(page)
-      await gotoReady(page, '/console', theme)
-      await expect(page.getByRole('heading', { name: 'Teams at a glance', level: 2 })).toBeVisible()
-      const table = page.getByRole('table', { name: 'Readiness and usage' })
-      await expect(table.getByRole('rowheader')).toHaveCount(50)
+      await gotoReady(page, '/console/teams', theme)
+      await expect(page.getByRole('heading', { name: 'Teams', level: 1 })).toBeVisible()
+      // A table on wider screens; one card per team on phones, so nothing scrolls sideways (C-02).
+      const teamsView = phone
+        ? page.getByRole('list', { name: 'Teams' })
+        : page.getByRole('table', { name: 'Teams' })
+      const rows = phone
+        ? teamsView.getByRole('listitem').filter({ has: page.getByRole('button') })
+        : teamsView.getByRole('rowheader')
+      await expect(teamsView).toBeVisible()
+      if (!phone) await expect(rows).toHaveCount(50)
 
-      await page.getByRole('checkbox', { name: /Only teams that need attention/ }).click()
-      await expect(table.getByRole('rowheader')).toHaveCount(10)
+      await page.getByRole('radio', { name: /^Needs attention/ }).click()
       await expect(page.getByText('Showing 10 of 50 teams.')).toBeVisible()
-      await expect(
-        table.getByRole('link', { name: /^Setup failed for Lamplight 01/ }),
-      ).toBeVisible()
+      if (!phone) await expect(rows).toHaveCount(10)
+      await expect(teamsView.getByText('Setup failed').first()).toBeVisible()
       expect((await scan(page)).violations).toEqual([])
 
-      // The page itself never scrolls sideways; only the table's own box does.
+      // The page itself never scrolls sideways.
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       )
       expect(overflow).toBeLessThanOrEqual(0)
     })
+
+    test('keyboard: through the table to a team drawer and its actions, and back', async ({
+      page,
+    }, testInfo) => {
+      test.skip(testInfo.project.name === 'phone', 'a keyboard path for wide screens')
+      await preparePage(page, theme)
+      await mockConsole(page)
+      await gotoReady(page, '/console/teams', theme)
+      const table = page.getByRole('table', { name: 'Teams' })
+      const lamplight = table.getByRole('button', { name: 'Lamplight 01', exact: true })
+      await lamplight.focus()
+      await page.keyboard.press('Enter')
+      const drawer = page.getByRole('dialog', { name: 'Lamplight 01' })
+      await expect(drawer).toBeVisible()
+      await expect(page).toHaveURL(/team=/)
+      // Focus is inside the drawer; Tab reaches its actions and tabs without leaving it.
+      await expect(drawer.locator(':focus')).toHaveCount(1)
+      for (let i = 0; i < 12; i += 1) {
+        await page.keyboard.press('Tab')
+        await expect(drawer.locator(':focus')).toHaveCount(1)
+      }
+      const tabs = drawer.getByRole('tablist')
+      await tabs.getByRole('tab', { name: 'Overview' }).focus()
+      await page.keyboard.press('ArrowRight')
+      await expect(tabs.getByRole('tab', { name: 'Members' })).toBeFocused()
+      await expect(tabs.getByRole('tab', { name: 'Members' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      )
+      await settled(page)
+      expect((await scan(page)).violations).toEqual([])
+
+      // Escape closes it and puts focus back on the row.
+      await page.keyboard.press('Escape')
+      await expect(drawer).toBeHidden()
+      await expect(lamplight).toBeFocused()
+      await expect(page).not.toHaveURL(/team=/)
+
+      // The row's "⋯" menu opens from the keyboard too.
+      await table.getByRole('button', { name: 'Actions for Lamplight 01' }).focus()
+      await page.keyboard.press('Enter')
+      await expect(page.getByRole('menuitem', { name: 'Open details' })).toBeVisible()
+      await page.keyboard.press('Escape')
+    })
   })
+}
+
+/** Sheets slide in: let that finish so axe measures the real colours. */
+async function settled(page: Page) {
+  await page.mouse.move(0, 0)
+  // `scan` waits for animations that end (a sheet sliding in); a pulsing status dot never does.
 }

@@ -198,18 +198,24 @@ for (const theme of THEMES) {
     test('the console help inbox, with a request opened: no axe violations', async ({ page }) => {
       await preparePage(page, theme)
       await mockConsole(page)
-      await gotoReady(page, '/console', theme)
+      await gotoReady(page, '/console/help', theme)
+      // A queue beside the open request (C-08); on a phone the request opens over the queue.
       const inbox = page.getByRole('list', { name: 'Help requests' })
-      const lamplight = inbox.getByRole('listitem').filter({
-        has: page.getByRole('heading', { name: 'Lamplight' }),
-      })
+      await expect(inbox.getByRole('button', { name: /Beacon/ })).toBeVisible()
+      await inbox.getByRole('button', { name: /Lamplight/ }).click()
+      const lamplight = page
+        .getByRole('region', { name: 'Help request from Lamplight' })
+        .or(page.getByRole('dialog', { name: 'Lamplight' }))
       await expect(lamplight.getByText('Doctor: 1 failed')).toBeVisible()
-      await expect(inbox.getByRole('heading', { name: 'Beacon' })).toBeVisible()
       await lamplight
         .getByRole('button', { name: 'Show the team context and doctor report' })
         .click()
       await expect(lamplight.getByRole('list', { name: 'Doctor checks' })).toBeVisible()
       expect((await scan(page)).violations).toEqual([])
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      )
+      expect(overflow).toBeLessThanOrEqual(0)
     })
 
     test('the team page Get help section: no axe violations', async ({ page }) => {

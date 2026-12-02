@@ -241,28 +241,28 @@ test('team page: sections are named regions, the next step moves the reading pos
   await expect(page.getByRole('heading', { name: 'Intake and project', level: 2 })).toBeFocused()
 })
 
-test('console overview: the table is navigable and its changes are spoken', async ({ page }) => {
+test('console teams: the table is navigable and its changes are spoken', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name === 'phone', 'phones get cards, checked in a11y-flows')
   await preparePage(page, 'light', { mockApi: false })
   await mockKeyFlows(page, { role: 'event-manager' })
-  await gotoReady(page, '/console', 'light')
-  await keyPageReady(page, 'Event console')
-  const table = page.getByRole('table', { name: 'Readiness and usage' })
+  await gotoReady(page, '/console/teams', 'light')
+  await keyPageReady(page, 'Teams')
+  const table = page.getByRole('table', { name: 'Teams' })
   // Column headers name the columns; each row is headed by its team.
   await expect(table.getByRole('columnheader', { name: /Needs attention/ })).toHaveAttribute(
     'aria-sort',
     'descending',
   )
   await expect(table.getByRole('rowheader')).toHaveCount(6)
-  // The design column: measured, and not yet measured, both in words.
-  await expect(
-    table.getByRole('progressbar', { name: 'Beacon 02 design usage: 30%' }),
-  ).toBeVisible()
-  await expect(table.getByText('Not measured').first()).toBeAttached()
+  // Every reason a team needs attention is read out, even past the two chips shown.
+  await expect(table.getByRole('list', { name: 'Why Lamplight 01 needs attention' })).toBeVisible()
 
   // Filtering updates a status line; sorting updates aria-sort.
   const status = page.getByRole('status').filter({ hasText: /^Showing/ })
   await expect(status).toHaveText('Showing 6 of 6 teams.')
-  await page.getByRole('checkbox', { name: /Only teams that need attention/ }).check()
+  await page.getByRole('radio', { name: /^Needs attention/ }).click()
   await expect(status).toHaveText('Showing 2 of 6 teams.')
   await table.getByRole('button', { name: /AI usage/ }).click()
   await expect(table.getByRole('columnheader', { name: /AI usage/ })).toHaveAttribute(

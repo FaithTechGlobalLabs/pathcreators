@@ -1,13 +1,13 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { callTo, CSRF, signedIn, stubApi, type Reply } from '../../../app/auth/testing'
+import { callTo, CSRF, type Reply } from '../../../app/auth/testing'
 import { axe } from '../../../test/axe'
 import { consolePanels } from '../registry'
 import type { Environment, Environments, Part } from './_team-environments-api'
-import { panel, TeamEnvironmentsPanel } from './team-environments'
+import { renderConsolePanels } from '../testing'
+import { panel } from './team-environments'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -98,24 +98,27 @@ const failed = makeEnv({
 })
 
 function renderPanel(routes: Record<string, (init?: RequestInit) => Reply>) {
-  const mock = stubApi(signedIn({ roles: ['event-manager'] }), {
+  return renderConsolePanels([panel], {
     'GET /api/events': () => ({ body: [makeEvent()] }),
     ...routes,
   })
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const view = render(
-    <QueryClientProvider client={client}>
-      <TeamEnvironmentsPanel />
-    </QueryClientProvider>,
-  )
-  return { mock, ...view }
+}
+
+/** Re-provisioning a part lives in the part's "⋯" menu (C-09). */
+async function openReprovision(user: ReturnType<typeof userEvent.setup>, part: string) {
+  await user.click(await screen.findByRole('button', { name: `More for ${part} of Lumen` }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Re-provision…' }))
 }
 
 const listUrl = `/api/team-environments/events/${EVENT_ID}`
 
 describe('team environments panel', () => {
   it('is registered on the console', () => {
-    expect(panel).toMatchObject({ id: 'team-environments', title: 'Team environments', order: 20 })
+    expect(panel).toMatchObject({
+      id: 'team-environments',
+      title: 'Team environments',
+      section: 'environments',
+    })
     expect(consolePanels.map((p) => p.id)).toContain('team-environments')
   })
 
@@ -193,8 +196,10 @@ describe('team environments panel', () => {
         body: makeEnv(),
       }),
     })
-    await user.click(await screen.findByRole('button', { name: 'Re-provision Database for Lumen' }))
-    const dialog = screen.getByRole('dialog', { name: "Set up Lumen's database again?" })
+    await openReprovision(user, 'Database')
+    const dialog = await screen.findByRole('dialog', { name: "Set up Lumen's database again?" })
+    // The part works, so the dialog says what re-running it does to the team.
+    expect(within(dialog).getByText(/may notice a short pause/)).toBeVisible()
     expect(
       callTo(mock, `/api/team-environments/teams/${TEAM_ID}/parts/database/reprovision`).count,
     ).toBe(0)
@@ -244,7 +249,7 @@ describe('team environments panel', () => {
     expect(await screen.findByText("Provisioning isn't running on this server.")).toBeVisible()
     expect(screen.getByText('Setup failed')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Retry Lumen' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Re-provision Database for Lumen' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'More for Database of Lumen' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Start provisioning for Kindle' })).toBeDisabled()
   })
 
@@ -411,7 +416,9 @@ describe('team environments panel', () => {
 
   it('says plainly when the person manages no events', async () => {
     renderPanel({ 'GET /api/events': () => ({ body: [] }) })
-    expect(await screen.findByText(/You don't manage any events/)).toBeVisible()
+    expect(
+      await screen.findByRole('heading', { name: 'You don’t manage any events yet' }),
+    ).toBeVisible()
   })
 
   it('says plainly when the person may not manage the event', async () => {
@@ -438,10 +445,11 @@ describe('team environments panel', () => {
         body: makeList({ event_id: OTHER, environments: [makeEnv({ team_name: 'Ember' })] }),
       }),
     })
-    const select = await screen.findByRole('combobox', { name: 'Event' })
-    expect(select).toHaveValue(EVENT_ID)
+    // One picker for the whole console (C-04/C-06), on the event that is on now.
+    const picker = await screen.findByRole('button', { name: /^Event: Build Night Beirut, Open/ })
     expect(await screen.findByRole('heading', { name: 'Lumen' })).toBeVisible()
-    await user.selectOptions(select, OTHER)
+    await user.click(picker)
+    await user.click(await screen.findByRole('menuitemradio', { name: /Last Year/ }))
     expect(await screen.findByRole('heading', { name: 'Ember' })).toBeVisible()
   })
 })

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { sendJson } from '../../app/auth/session'
 import { FormField } from '../../components/ui/form-field'
 import { Input } from '../../components/ui/input'
-import { ConfirmButton } from '../../components/ui/confirm-dialog'
+import { ConfirmDialog } from '../../components/ui/confirm-dialog'
 import { CREDENTIALS, messageFor, quiet, refreshAll, type Credential } from './api'
 
 /**
@@ -13,15 +13,25 @@ import { CREDENTIALS, messageFor, quiet, refreshAll, type Credential } from './a
  * to rotate without builders noticing: the gateways switch on the next request, and a request
  * already on its way with the old key is retried with the new one.
  */
-export function RotateKey({ credential, usedBy }: { credential: Credential; usedBy: string[] }) {
+export function RotateKey({
+  credential,
+  usedBy,
+  open,
+  onOpenChange,
+}: {
+  credential: Credential
+  usedBy: string[]
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
   const client = useQueryClient()
   const [value, setValue] = useState('')
 
   return (
-    <ConfirmButton
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
       describeError={messageFor}
-      label="Rotate key"
-      accessibleLabel={`Rotate key ${credential.name}`}
       title={`Rotate ${credential.name}`}
       description={
         usedBy.length > 0
@@ -69,6 +79,6 @@ export function RotateKey({ credential, usedBy }: { credential: Credential; used
           }}
         />
       </FormField>
-    </ConfirmButton>
+    </ConfirmDialog>
   )
 }

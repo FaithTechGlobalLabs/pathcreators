@@ -1,13 +1,12 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { callTo, CSRF, problem, signedIn, stubApi, type Reply } from '../../../app/auth/testing'
+import { callTo, CSRF, problem, type Reply } from '../../../app/auth/testing'
 import { axe } from '../../../test/axe'
 import type { HelpDetail, Inbox, InboxItem } from '../../help/api'
-import { Console } from '../Console'
 import { consolePanels } from '../registry'
+import { renderConsolePanels } from '../testing'
 import { panel } from './help-inbox'
 
 afterEach(() => {
@@ -74,7 +73,7 @@ function makeDetail(item: InboxItem): HelpDetail {
 }
 
 function renderInbox(routes: Record<string, (init?: RequestInit, url?: string) => Reply>) {
-  const mock = stubApi(signedIn({ roles: ['event-manager'] }), {
+  return renderConsolePanels([panel], {
     'GET /api/events': () => ({
       body: [
         {
@@ -89,30 +88,19 @@ function renderInbox(routes: Record<string, (init?: RequestInit, url?: string) =
     }),
     ...routes,
   })
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const view = render(
-    <QueryClientProvider client={client}>
-      <main>
-        <Console panels={[panel]} />
-      </main>
-    </QueryClientProvider>,
-  )
-  return { mock, ...view }
 }
 
 const inboxUrl = `/api/help/events/${EVENT_ID}`
 const requestUrl = `/api/help/requests/${REQUEST_ID}`
 
+/** The open request: the detail pane beside the queue (C-08). */
 async function requestItem() {
-  const heading = await screen.findByRole('heading', { name: 'Lamplight' })
-  const item = heading.closest('li')
-  if (!item) throw new Error('no item')
-  return within(item)
+  return within(await screen.findByRole('region', { name: 'Help request from Lamplight' }))
 }
 
 describe('help inbox panel (E11.S2)', () => {
-  it('is registered on the console, across both columns', () => {
-    expect(panel).toMatchObject({ id: 'help-inbox', title: 'Help requests', wide: true })
+  it('is registered as the console section "Help"', () => {
+    expect(panel).toMatchObject({ id: 'help-inbox', title: 'Help requests', section: 'help' })
     expect(consolePanels.map((p) => p.id)).toContain('help-inbox')
   })
 
@@ -139,7 +127,12 @@ describe('help inbox panel (E11.S2)', () => {
     expect(
       item.getByText('One thing that looked like a password or key was removed.'),
     ).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Open (1)' })).toBeVisible()
+    expect(screen.getByRole('radio', { name: 'Open 1' })).toBeVisible()
+    // The queue: team, who asked and the first line.
+    const queue = screen.getByRole('list', { name: 'Help requests' })
+    expect(
+      within(queue).getByRole('button', { name: /Lamplight.*Daniel Saad: Claude Code says/ }),
+    ).toHaveAttribute('aria-current', 'true')
     expect(await axe(container)).toHaveNoViolations()
 
     await user.selectOptions(item.getByLabelText('Assigned to'), 'u-ruth')
@@ -160,6 +153,38 @@ describe('help inbox panel (E11.S2)', () => {
     expect(await item.findByText('Resolved. The member gets an email.')).toBeVisible()
     expect(callTo(mock, requestUrl, 2).body).toEqual({ status: 'resolved' })
     expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('"Assign to me" takes the request and starts it; "Resolve" closes it', async () => {
+    const user = userEvent.setup()
+    const ME = { user_id: 'user-1', display_name: 'Maya Cohen' }
+    let current = makeItem()
+    const { mock } = renderInbox({
+      [`GET ${inboxUrl}`]: () => ({ body: makeInbox([current], { managers: [ME, RUTH] }) }),
+      [`PATCH ${requestUrl}`]: (init) => {
+        const change = JSON.parse(init?.body as string) as Record<string, unknown>
+        if (change.handled_by_user_id) {
+          current = makeItem({ ...current, handled_by: ME, status: 'in_progress' })
+        }
+        if (change.status === 'resolved') current = makeItem({ ...current, status: 'resolved' })
+        return { body: makeDetail(current) }
+      },
+    })
+    const item = await requestItem()
+    await user.click(await item.findByRole('button', { name: 'Assign to me' }))
+    await waitFor(() => {
+      expect(callTo(mock, requestUrl).body).toEqual({
+        handled_by_user_id: 'user-1',
+        status: 'in_progress',
+      })
+    })
+    expect(await screen.findByText('Maya Cohen has it')).toBeVisible()
+    expect(item.queryByRole('button', { name: 'Assign to me' })).toBeNull()
+
+    await user.click(item.getByRole('button', { name: 'Resolve' }))
+    await waitFor(() => {
+      expect(callTo(mock, requestUrl, 1).body).toEqual({ status: 'resolved' })
+    })
   })
 
   it('shows the team context and the doctor report on demand', async () => {
@@ -187,12 +212,9 @@ describe('help inbox panel (E11.S2)', () => {
       },
     })
     await requestItem()
-    await user.click(screen.getByRole('button', { name: /^Resolved/ }))
+    await user.click(screen.getByRole('radio', { name: /^Resolved/ }))
     expect(await screen.findByText('Nothing here')).toBeVisible()
-    expect(screen.getByRole('button', { name: /^Resolved/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
+    expect(screen.getByRole('radio', { name: /^Resolved/ })).toHaveAttribute('aria-checked', 'true')
     const urls = mock.mock.calls.map(([u]) => (typeof u === 'string' ? u : ''))
     expect(urls).toContain(`${inboxUrl}?status=resolved`)
   })

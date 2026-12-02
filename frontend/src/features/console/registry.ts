@@ -1,27 +1,31 @@
 import type { ComponentType } from 'react'
 
 import { collectEntries, type CollectOptions } from '../../lib/registry'
+import type { ConsoleSectionId } from './sections'
 
 /**
  * Console panel extension point.
  *
- * A story adds a panel by adding ONE file, `panels/<name>.tsx`, that exports
- * `panel: ConsolePanel`. Panels are shown on the event manager console sorted by `order`
- * then `id`. Nothing else is edited.
+ * A story adds a panel by adding ONE file, `panels/<name>.tsx` (or `overview/<name>.tsx` for the
+ * console's own sections), that exports `panel: ConsolePanel`. Each panel belongs to one of the
+ * console's sections (`sections.ts`): a section is its own page at `/console/<path>`, and shows
+ * its panels in `order`. Most sections have exactly one panel.
  *
- * The console's own overview sections live in `overview/<name>.tsx` (zone fe-console-shell)
- * and register the same way with `area: 'overview'`: they come first, full width, for the
- * event chosen at the top of the console (`useConsoleEvent()` from `layout/ConsoleEvent`).
+ * Panels read the event chosen in the page header with `useConsoleEvent()` (`layout/
+ * console-event`): the layout only renders them once that event has loaded, so `event` is set.
  */
 export interface ConsolePanel {
   id: string
+  /**
+   * The panel's own heading, shown only when a section has more than one panel. A section's
+   * title is its page title.
+   */
   title: string
   order: number
+  section: ConsoleSectionId
   Component: ComponentType
-  /** `overview`: full width above the panels (the console's own sections). Default `panels`. */
-  area?: 'overview' | 'panels'
-  /** A panel that needs room (a list people work through) spans both columns on wide screens. */
-  wide?: boolean
+  /** Buttons for the page header (right side, before the event picker), e.g. "Close AI access". */
+  Actions?: ComponentType
 }
 
 interface PanelModule {
@@ -51,3 +55,7 @@ const modules = import.meta.glob<PanelModule>(
 )
 
 export const consolePanels: ConsolePanel[] = collectPanels(modules)
+
+export function panelsFor(section: ConsoleSectionId, panels = consolePanels): ConsolePanel[] {
+  return panels.filter((p) => p.section === section)
+}

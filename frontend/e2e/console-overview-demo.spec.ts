@@ -99,10 +99,8 @@ test('a seeded 50-team event loads in under 3 s, filtered to "needs attention"',
 
   // Open the console on the seeded event and time it until all 50 teams are on screen.
   const started = Date.now()
-  await page.goto('/console')
-  const picker = page.getByRole('combobox', { name: 'Event' })
-  if (await picker.isVisible()) await picker.selectOption({ label: eventName })
-  const table = page.getByRole('table', { name: 'Readiness and usage' })
+  await page.goto(`/console/teams?event=${seeded.event_id}`)
+  const table = page.getByRole('table', { name: 'Teams' })
   await expect(table.getByRole('rowheader')).toHaveCount(50, { timeout: 3000 })
   const loadedMs = Date.now() - started
   testInfo.annotations.push({ type: 'console load', description: `${String(loadedMs)} ms` })
@@ -110,7 +108,7 @@ test('a seeded 50-team event loads in under 3 s, filtered to "needs attention"',
   expect(loadedMs).toBeLessThan(3000)
 
   // Filter to the teams that need attention: exactly the planted problems.
-  await page.getByRole('checkbox', { name: /Only teams that need attention/ }).click()
+  await page.getByRole('radio', { name: /^Needs attention/ }).click()
   await expect(table.getByRole('rowheader')).toHaveCount(seeded.needs_attention)
   await expect(
     page.getByText(`Showing ${String(seeded.needs_attention)} of 50 teams.`),
@@ -118,10 +116,11 @@ test('a seeded 50-team event loads in under 3 s, filtered to "needs attention"',
   await page.screenshot({ path: testInfo.outputPath('console-overview-needs-attention.png') })
   expect((await scan(page)).violations).toEqual([])
 
-  // A team links to its team page, which a manager can open.
-  const first = table.getByRole('rowheader').first().getByRole('link')
+  // A team opens in the side drawer, which links to its team page; a manager can open it.
+  const first = table.getByRole('rowheader').first().getByRole('button')
   const name = (await first.textContent()) ?? ''
   await first.click()
+  await page.getByRole('dialog', { name }).getByRole('link', { name: 'Team page' }).click()
   await expect(page).toHaveURL(/\/teams\/[0-9a-f-]{36}$/)
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible()
 })

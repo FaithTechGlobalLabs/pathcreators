@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
 
 import { cn } from '../../../components/cn'
+import { toast } from '../../../components/ui/toast'
 import { HostedActionDialog, type HostedDialog } from './_action-dialog'
 import { ActionStatusContext, type ActionSpec, type Status } from './_action-status'
 
@@ -39,6 +40,7 @@ export function ActionStatusProvider({ children }: { children: ReactNode }) {
       }
       const done = typeof spec.done === 'function' ? spec.done(answer) : spec.done
       set(spec.key, { state: 'done', text: done })
+      toast.success(done)
       await refresh()
     },
     [client, set],

@@ -115,6 +115,50 @@ export const ACTION_LABELS: Record<string, string> = {
   'team_repository.invite_resent': 'Resent a GitHub invitation',
   'team_repository.member_removed': 'Removed someone from the repository',
   'help_request.created': 'Asked for help',
+  'help_request.assigned': 'Took a help request',
+  'help_request.unassigned': 'Unassigned a help request',
+  'help_request.status_changed': 'Moved a help request on',
+  'help_request.note_updated': 'Wrote a note on a help request',
+  'team.join_link_revoked': 'Turned off a join link',
+  'team.builder_changed': 'Changed who builds',
+  'team_repository.member_invited': 'Invited someone to the repository',
+  'team_repository.invite_accepted': 'Accepted the GitHub invitation',
+  'team_repository.adopted': 'Adopted an existing repository',
+  'team_repository.deploy_credential_rotated': "Rotated the repository's deploy key",
+  'team_environment.provisioned': "Finished setting up the team's space",
+  'team_environment.failed': "Couldn't set up the team's space",
+  'team_environment.removed': "Removed the team's space",
+  'team_close.transfer_requested': 'Asked to move the repository to the leader',
+  'team_close.transfer_cancelled': 'Cancelled moving the repository',
+  'team_close.step_retry_requested': 'Retried a close-out step',
+  'team_close.database_downloaded': 'Downloaded the database copy',
+  'event.close_reminder_sent': 'Sent the closing reminder',
+  'alert.fired': 'Raised an alert',
+  'alert.cleared': 'Cleared an alert',
+  'alert.webhook_set': 'Set the chat alerts webhook',
+  'alert.webhook_removed': 'Removed the chat alerts webhook',
+  'creator_sign_in.approved': 'Approved a Creator sign-in',
+  'creator_sign_in.denied': 'Refused a Creator sign-in',
+  'invite.created': 'Made an invite link',
+  'invite.revoked': 'Revoked an invite link',
+  'invite.used': 'Set up an account with an invite link',
+  'credential.created': 'Added a key',
+  'credential.rotated': 'Rotated a key',
+  'credential.retired': 'Retired a key',
+  'credential.restored': 'Restored a key',
+  'upstream.registered': 'Added an AI upstream',
+  'upstream.updated': 'Changed an AI upstream',
+  'upstream.enabled': 'Enabled an AI upstream',
+  'upstream.disabled': 'Disabled an AI upstream',
+  'upstream.removed': 'Removed an AI upstream',
+  'upstream.capability_tested': 'Tested an AI upstream',
+  'routing.policy_created': "Set the event's AI routing",
+  'routing.policy_changed': "Changed the event's AI routing",
+  'routing.policy_removed': "Removed the event's AI routing",
+  'pricing.price_added': 'Added a model price',
+  'pricing.price_withdrawn': 'Withdrew a model price',
+  'spend.price_set': 'Set a hosting price',
+  'privacy.retention_applied': 'Deleted old data on schedule',
   'intake.reminder_sent': 'Sent an intake reminder',
   'builder_token.issued': 'Signed in with Creator',
   'builder_token.revoked': 'Signed out of Creator',
@@ -123,8 +167,38 @@ export const ACTION_LABELS: Record<string, string> = {
   'audit.pseudonymised': 'Pseudonymised a deleted account',
 }
 
+/** Nouns for the part before the dot, for actions with no words of their own yet. */
+const SUBJECTS: Record<string, string> = {
+  help_request: 'help request',
+  team: 'team',
+  team_repository: 'repository',
+  team_environment: "team's space",
+  team_close: 'close-out',
+  event: 'event',
+  role: 'role',
+  quota: 'AI quota',
+  alert: 'alert',
+  invite: 'invite link',
+  credential: 'key',
+  upstream: 'AI upstream',
+  routing: 'AI routing',
+  pricing: 'price',
+  account: 'account',
+  builder_token: 'Creator sign-in',
+}
+
+/**
+ * What each action means, in plain words (C-07): never the stored key. An action with no
+ * words yet reads from its key: `help_request.reopened` → "Reopened (help request)".
+ */
 export function actionLabel(action: string): string {
-  return ACTION_LABELS[action] ?? action
+  const known = ACTION_LABELS[action]
+  if (known) return known
+  const [subject = '', verb = action] = action.includes('.') ? action.split('.', 2) : ['', action]
+  const words = verb.replace(/_/g, ' ')
+  const sentence = words.charAt(0).toUpperCase() + words.slice(1)
+  const noun = SUBJECTS[subject] ?? subject.replace(/_/g, ' ')
+  return noun ? `${sentence} (${noun})` : sentence
 }
 
 const KEY_LABELS: Record<string, string> = {
@@ -159,10 +233,17 @@ function show(key: string, value: unknown, people: AuditPeople): string {
   if (typeof value === 'number') return value.toLocaleString('en-US')
   // A user id the API named for us (person keys only, resolved on the server).
   if (typeof value === 'string') return people[value]?.name ?? value
-  if (Array.isArray(value) && value.every((v) => typeof v === 'string')) {
-    return value.map((v) => people[v]?.name ?? v).join(', ')
+  if (Array.isArray(value)) return value.map((v) => show(key, v, people)).join(', ')
+  if (isRecord(value)) {
+    // A change stored as {from, to} reads "no → yes"; anything else as "Key value, …" (C-07).
+    if ('from' in value && 'to' in value) {
+      return `${show(key, value.from, people)} → ${show(key, value.to, people)}`
+    }
+    return Object.entries(value)
+      .map(([k, v]) => `${words(k)} ${show(k, v, people)}`)
+      .join(', ')
   }
-  return JSON.stringify(value)
+  return typeof value === 'bigint' ? value.toString() : '—'
 }
 
 export interface DetailItem {

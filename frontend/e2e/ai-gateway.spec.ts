@@ -157,14 +157,26 @@ for (const theme of THEMES) {
       await gotoReady(page, '/admin/ai-gateway', theme)
       await expect(page.getByRole('heading', { name: 'AI gateway', level: 1 })).toBeVisible()
       for (const [tab, ready] of [
-        ['Upstream pool', page.getByRole('list', { name: 'Upstreams' })],
-        ['Keys', page.getByRole('list', { name: 'Stored keys' })],
+        [
+          'Upstream pool',
+          page
+            .getByRole('table', { name: 'Upstreams' })
+            .or(page.getByRole('list', { name: 'Upstreams' })),
+        ],
+        [
+          'Keys',
+          page
+            .getByRole('table', { name: 'Stored keys' })
+            .or(page.getByRole('list', { name: 'Stored keys' })),
+        ],
         ['Prices', page.getByRole('table', { name: 'Model prices' })],
         ['Capacity', page.getByRole('table', { name: 'Limits per upstream' })],
         ['Change log', page.getByRole('table', { name: 'Latest changes' })],
       ] as const) {
         await page.getByRole('tab', { name: tab }).click()
         await expect(ready).toBeVisible()
+        // The tab is in the address (C-11).
+        if (tab !== 'Upstream pool') await expect(page).toHaveURL(/[?&]tab=/)
         const { violations } = await scan(page)
         expect(violations, `${tab}: ${JSON.stringify(violations, null, 2)}`).toEqual([])
       }
@@ -174,11 +186,40 @@ for (const theme of THEMES) {
       await preparePage(page, theme, { session: adminSession })
       await answerApi(page)
       await gotoReady(page, '/admin/ai-gateway', theme)
-      await page.getByRole('button', { name: 'Rotate key pool-1' }).click()
+      await page.getByRole('button', { name: 'Actions for anthropic-1' }).click()
+      await page.getByRole('menuitem', { name: 'Rotate key…' }).click()
       await expect(page.getByRole('dialog', { name: 'Rotate pool-1' })).toBeVisible()
       const { violations } = await scan(page)
       expect(violations, JSON.stringify(violations, null, 2)).toEqual([])
     })
+  })
+}
+
+for (const theme of THEMES) {
+  test(`an add form in its side sheet, and Remove with type-to-confirm, ${theme} theme`, async ({
+    page,
+  }) => {
+    await preparePage(page, theme, { session: adminSession })
+    await answerApi(page)
+    await gotoReady(page, '/admin/ai-gateway?tab=prices', theme)
+    await page.getByRole('button', { name: 'Add price' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Add a price' })
+    await expect(sheet.getByRole('form', { name: 'Add a price' })).toBeVisible()
+    await expect(sheet.getByText('per million tokens').first()).toBeVisible()
+    expect((await scan(page)).violations).toEqual([])
+    await page.keyboard.press('Escape')
+
+    await page.getByRole('tab', { name: 'Upstream pool' }).click()
+    await page.getByRole('button', { name: 'Actions for anthropic-1' }).click()
+    await page.getByRole('menuitem', { name: 'Remove…' }).click()
+    const remove = page.getByRole('dialog', { name: 'Remove anthropic-1?' })
+    await expect(remove.getByRole('button', { name: 'Remove' })).toBeDisabled()
+    await remove.getByRole('textbox', { name: /to confirm/ }).fill('anthropic-1')
+    await expect(remove.getByRole('button', { name: 'Remove' })).toBeEnabled()
+    expect((await scan(page)).violations).toEqual([])
+    // Cancel puts focus back on the row's menu button.
+    await remove.getByRole('button', { name: 'Cancel' }).click()
+    await expect(page.getByRole('button', { name: 'Actions for anthropic-1' })).toBeFocused()
   })
 }
 

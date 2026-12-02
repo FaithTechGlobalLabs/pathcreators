@@ -1,8 +1,8 @@
-import { Tabs } from 'radix-ui'
 import { Link } from 'react-router'
 
-import { cn } from '../../components/cn'
-import { focusRing } from '../../components/ui/styles'
+import { PageHeader } from '../../components/ui/page-header'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs'
+import { useTabParam } from '../../components/ui/use-tab-param'
 import { Capacity } from './Capacity'
 import { ChangeLog } from './ChangeLog'
 import { Keys } from './Keys'
@@ -14,6 +14,8 @@ import { UpstreamPool } from './UpstreamPool'
  * gateway's upstream pool, keys, prices and capacity, and see who changed what. Settings are
  * data, not deploys: gateways apply a change within seconds. Each event's routing (primary,
  * fallbacks, allowed models, default model) is set in the console, for the event chosen there.
+ *
+ * The open tab is in the address (`?tab=prices`, C-11), so a link, a reload and Back keep it.
  */
 
 const TABS = [
@@ -22,45 +24,51 @@ const TABS = [
   { value: 'prices', label: 'Prices', Component: Prices },
   { value: 'capacity', label: 'Capacity', Component: Capacity },
   { value: 'changes', label: 'Change log', Component: ChangeLog },
-]
+] as const
+
+type Tab = (typeof TABS)[number]['value']
 
 export function AiGatewayPage() {
+  const [tab, setTab] = useTabParam<Tab>(
+    'upstreams',
+    TABS.map((t) => t.value),
+  )
   return (
-    <section className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl">AI gateway</h1>
-        <p className="text-muted-foreground">
-          Where builders&apos; Claude requests go, with which keys, at what price. Set each
-          event&apos;s routing in the{' '}
-          <Link to="/console" className="text-link underline underline-offset-4">
-            console
-          </Link>
-          .
-        </p>
-      </div>
-      <Tabs.Root defaultValue="upstreams" className="space-y-4">
-        <Tabs.List aria-label="AI gateway settings" className="flex flex-wrap gap-1 border-b">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)]">
+      <PageHeader
+        title="AI gateway"
+        description={
+          <>
+            Where builders&apos; Claude requests go, with which keys, at what price. Set each
+            event&apos;s routing in the{' '}
+            <Link to="/console/routing" className="text-link underline underline-offset-4">
+              console
+            </Link>
+            .
+          </>
+        }
+        divider={false}
+        className="pb-4"
+      />
+      <Tabs value={tab} onValueChange={setTab} className="min-w-0 gap-6">
+        <TabsList aria-label="AI gateway settings">
           {TABS.map((t) => (
-            <Tabs.Trigger
-              key={t.value}
-              value={t.value}
-              className={cn(
-                'cursor-pointer rounded-t-md border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground',
-                'hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-foreground',
-                focusRing,
-              )}
-            >
+            <TabsTrigger key={t.value} value={t.value}>
               {t.label}
-            </Tabs.Trigger>
+            </TabsTrigger>
           ))}
-        </Tabs.List>
+        </TabsList>
         {TABS.map(({ value, label, Component }) => (
-          <Tabs.Content key={value} value={value} className={cn('space-y-4', focusRing)}>
+          <TabsContent
+            key={value}
+            value={value}
+            className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4"
+          >
             <h2 className="sr-only">{label}</h2>
             <Component />
-          </Tabs.Content>
+          </TabsContent>
         ))}
-      </Tabs.Root>
-    </section>
+      </Tabs>
+    </div>
   )
 }

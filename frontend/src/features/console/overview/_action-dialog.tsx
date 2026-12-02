@@ -6,6 +6,7 @@ import {
   type SyntheticEvent,
 } from 'react'
 
+import { Alert } from '../../../components/ui/alert'
 import { Button } from '../../../components/ui/button'
 import type { ButtonVariantProps } from '../../../components/ui/button-variants'
 import {
@@ -17,6 +18,7 @@ import {
   DialogTitle,
 } from '../../../components/ui/dialog'
 import { FormField } from '../../../components/ui/form-field'
+import { Input } from '../../../components/ui/input'
 import { Textarea } from '../../../components/ui/textarea'
 import { ActionStatusContext } from './_action-status'
 import { actionErrorMessage, fieldErrors } from './_actions-api'
@@ -53,6 +55,10 @@ export interface ActionDialogConfig {
   confirmLabel: string
   pendingLabel: string
   destructive?: boolean
+  /** What else this changes, in a tinted box: "6 builders on Lamplight lose AI…" (C-09). */
+  impact?: ReactNode
+  /** Type-to-confirm: the button stays disabled until this name is typed (C-09). */
+  confirmText?: string
   /** Do it. Throwing keeps the dialog open with the problem shown. */
   onConfirm: (reason: string, values: Values) => Promise<unknown>
 }
@@ -106,6 +112,24 @@ export function ActionDialog({
   )
 }
 
+/** One action, ready for a button or a menu item: its names and its confirmation. */
+export interface ActionDef {
+  /** The visible text, e.g. "Approve". */
+  label: string
+  /** The full name for screen readers, starting with `label` ("Approve Lamplight"). */
+  accessibleLabel?: string
+  icon?: ReactNode
+  variant?: ButtonVariantProps['variant']
+  disabled?: boolean
+  config: ActionDialogConfig
+}
+
+/** The button for an `ActionDef`: opens its confirmation in the console's dialog host. */
+export function ActionButton({ action }: { action: ActionDef }) {
+  const { config, ...button } = action
+  return <ActionDialog {...button} {...config} />
+}
+
 /** Focus the button that opened the dialog, or its replacement if it was re-rendered. */
 function focusTrigger(dialog: HostedDialog) {
   const target = dialog.trigger?.isConnected
@@ -130,6 +154,8 @@ export function HostedActionDialog({
   const [pending, setPending] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [errors, setErrors] = useState<FieldErrors>({})
+  const [typed, setTyped] = useState('')
+  const typedOk = config.confirmText === undefined || typed.trim() === config.confirmText
   const reason = config.reason
   const Fields = config.Fields
 
@@ -150,6 +176,7 @@ export function HostedActionDialog({
 
   const submit = async (e: SyntheticEvent) => {
     e.preventDefault()
+    if (pending || !typedOk) return
     const found: Record<string, string> = { ...config.validate?.(values) }
     const why = reasonProblem()
     if (why) found.reason = why
@@ -210,6 +237,11 @@ export function HostedActionDialog({
                 : config.description}
             </DialogDescription>
           </DialogHeader>
+          {config.impact && (
+            <Alert variant={config.destructive ? 'destructive' : 'warning'} icon>
+              <div className="col-start-2">{config.impact}</div>
+            </Alert>
+          )}
           {Fields && (
             <Fields
               errors={errors}
@@ -236,6 +268,25 @@ export function HostedActionDialog({
               />
             </FormField>
           )}
+          {config.confirmText !== undefined && (
+            <FormField
+              label={
+                <>
+                  Type <span className="font-mono font-semibold">{config.confirmText}</span> to
+                  confirm
+                </>
+              }
+            >
+              <Input
+                value={typed}
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(e) => {
+                  setTyped(e.target.value)
+                }}
+              />
+            </FormField>
+          )}
           {problem && (
             <p role="alert" className="text-sm font-medium text-destructive">
               {problem}
@@ -248,7 +299,8 @@ export function HostedActionDialog({
             <Button
               type="submit"
               variant={config.destructive ? 'destructive' : 'default'}
-              disabled={pending}
+              busy={pending}
+              disabled={!typedOk}
             >
               {pending ? config.pendingLabel : config.confirmLabel}
             </Button>

@@ -164,10 +164,8 @@ test('the summary flags a missing GitHub username; the reminder reaches Mailpit'
   })
 
   // 1. The organiser's console flags Daniel: no GitHub username.
-  await sam.goto('/console')
-  await expect(sam.getByRole('heading', { name: 'Who is coming', level: 2 })).toBeVisible()
-  const picker = sam.getByRole('combobox', { name: 'Event' })
-  if (await picker.isVisible()) await picker.selectOption({ label: eventName })
+  await sam.goto(`/console/people?event=${eventId}`)
+  await expect(sam.getByRole('heading', { name: 'Who is coming', level: 1 })).toBeVisible()
   await expect(sam.getByText(`${eventName} starts`)).toBeVisible()
   const needs = sam.getByRole('list', { name: 'What Daniel Builder needs' })
   await expect(needs.getByText('No GitHub username')).toBeVisible()

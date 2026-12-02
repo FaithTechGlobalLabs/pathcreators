@@ -3,9 +3,14 @@ import { useState } from 'react'
 
 import type { Schemas } from '../../../api/client'
 import { ApiError, sendJson } from '../../../app/auth/session'
+import { ClipboardCheckIcon, DownloadIcon } from 'lucide-react'
+
 import { Badge } from '../../../components/ui/badge'
 import { Button } from '../../../components/ui/button'
-import { useConsoleEvent } from '../layout/console-event'
+import { EmptyState } from '../../../components/ui/empty-state'
+import { Stat } from '../../../components/ui/stat'
+import { useChosenEvent } from '../layout/console-event'
+import { SectionError, SectionSkeleton } from '../layout/_states'
 import type { ConsolePanel } from '../registry'
 
 /** The close report (E13.S2, CLS-02): every team's repository, app and database outcome. */
@@ -74,27 +79,26 @@ function EventReport({ eventId }: { eventId: string }) {
     queryFn: () => getReport(eventId),
     refetchInterval: REPORT_POLL_MS,
   })
-  if (report.isPending) {
-    return (
-      <p role="status" className="text-sm text-muted-foreground">
-        Loading the close report…
-      </p>
-    )
-  }
+  if (report.isPending) return <SectionSkeleton label="Loading the close report" variant="cards" />
   if (report.isError) {
     return (
-      <p role="alert" className="text-sm">
-        We couldn't load the close report.
-      </p>
+      <SectionError
+        title="We couldn't load the close report."
+        onRetry={() => void report.refetch()}
+      >
+        Try again in a minute.
+      </SectionError>
     )
   }
   const data = report.data
   if (!data.closed && data.teams.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">
-        The close report fills in once the event closes: what happened to each team's repository,
-        app and database.
-      </p>
+      <EmptyState
+        icon={<ClipboardCheckIcon />}
+        headingLevel={2}
+        title="Nothing to close out yet"
+        description="The close report fills in once the event closes: what happened to each team's repository, app and database."
+      />
     )
   }
 
@@ -138,29 +142,39 @@ function EventReport({ eventId }: { eventId: string }) {
 
   const s = data.summary
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="grid gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Badge variant={data.clean ? 'success' : 'destructive'}>
           {data.clean ? 'No failures' : `${String(s.failed)} with failures`}
         </Badge>
-        <span className="text-sm">
-          {s.finished} of {s.teams} teams finished · {s.repositories_transferred} repositories moved
-          · {s.apps_removed} apps removed · {s.databases_deleted} databases deleted
-        </span>
-        <a className="text-sm underline" href={`${reportPath(eventId)}.csv`} download>
-          Export as CSV
-        </a>
+        <Button asChild variant="outline" size="sm">
+          <a href={`${reportPath(eventId)}.csv`} download>
+            <DownloadIcon aria-hidden="true" />
+            Export as CSV
+          </a>
+        </Button>
+      </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label="Teams finished" value={s.finished} hint={`of ${String(s.teams)}`} />
+        <Stat label="Repositories moved" value={s.repositories_transferred} />
+        <Stat label="Apps removed" value={s.apps_removed} />
+        <Stat label="Databases deleted" value={s.databases_deleted} />
       </div>
       {problem && (
         <p role="alert" className="text-sm">
           {problem}
         </p>
       )}
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
+      <div
+        role="region"
+        aria-label="Close report, by team"
+        tabIndex={0}
+        className="overflow-x-auto rounded-lg border bg-surface focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
+      >
+        <table className="w-full min-w-xl text-left text-sm [&_td]:px-3 [&_th]:px-3">
           <caption className="sr-only">What happened to each team's work after the event</caption>
           <thead>
-            <tr>
+            <tr className="text-xs text-muted-foreground [&>th]:h-10 [&>th]:font-medium">
               <th scope="col">Team</th>
               <th scope="col">Repository</th>
               <th scope="col">App</th>
@@ -170,11 +184,11 @@ function EventReport({ eventId }: { eventId: string }) {
           </thead>
           <tbody>
             {data.teams.map((row) => (
-              <tr key={row.team_id} className="border-t align-top">
-                <th scope="row" className="py-2 pr-2 font-medium break-all">
+              <tr key={row.team_id} className="border-t align-top [&>*]:py-3">
+                <th scope="row" className="font-medium break-all">
                   {row.team_name}
                 </th>
-                <td className="py-2 pr-2">
+                <td>
                   {REPO[row.repository]}
                   {row.transferred_to ? ` (${row.transferred_to})` : ''}
                   {row.transfer_notice_until && (
@@ -195,9 +209,9 @@ function EventReport({ eventId }: { eventId: string }) {
                     </div>
                   )}
                 </td>
-                <td className="py-2 pr-2">{APP[row.app]}</td>
-                <td className="py-2 pr-2">{DB[row.database]}</td>
-                <td className="py-2">
+                <td>{APP[row.app]}</td>
+                <td>{DB[row.database]}</td>
+                <td>
                   {row.errors.length === 0 ? (
                     <span className="text-muted-foreground">None</span>
                   ) : (
@@ -232,42 +246,16 @@ function EventReport({ eventId }: { eventId: string }) {
   )
 }
 
-/** Console panel: the close report for the event chosen at the top of the console. */
+/** Console section: the close report for the event chosen in the page header. */
 export function CloseReportPanel() {
-  const { status, event, retry } = useConsoleEvent()
-  if (status === 'loading') {
-    return (
-      <p role="status" className="text-sm text-muted-foreground">
-        Loading your events…
-      </p>
-    )
-  }
-  if (status === 'error') {
-    return (
-      <div className="space-y-2">
-        <p role="alert" className="text-sm">
-          We couldn't load your events.
-        </p>
-        <Button variant="outline" size="sm" onClick={retry}>
-          Try again
-        </Button>
-      </div>
-    )
-  }
-  if (!event) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        You don't manage any events, so there's no close report to show.
-      </p>
-    )
-  }
-  return <EventReport key={event.id} eventId={event.id} />
+  const event = useChosenEvent()
+  return <EventReport eventId={event.id} />
 }
 
 export const panel: ConsolePanel = {
   id: 'close-report',
   title: 'Close report',
-  order: 70,
-  wide: true,
+  order: 0,
+  section: 'close-out',
   Component: CloseReportPanel,
 }

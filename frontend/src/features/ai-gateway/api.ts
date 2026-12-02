@@ -156,3 +156,14 @@ export function otherFieldErrors(
     .filter(([field]) => !shown.includes(field))
     .map(([, message]) => message)
 }
+
+/** The upstream's health as a status pill (`LiveStatus`). */
+export function healthStatus(
+  upstream: Pick<Upstream, 'enabled'> & { state?: string | null },
+): 'success' | 'failed' | 'warning' | 'idle' | 'pending' {
+  if (!upstream.enabled) return 'idle'
+  if (upstream.state === 'open') return 'failed'
+  if (upstream.state === 'half-open') return 'warning'
+  if (upstream.state === 'closed') return 'success'
+  return 'pending'
+}

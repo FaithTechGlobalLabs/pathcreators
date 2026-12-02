@@ -108,10 +108,8 @@ test('lift a quota and pause a builder from the console, then find both in the a
   await signIn(page, request, organiser)
   const { event_id: eventId } = seed(organiser, eventName)
 
-  await page.goto('/console')
-  const picker = page.getByRole('combobox', { name: 'Event' }).first()
-  if (await picker.isVisible()) await picker.selectOption({ label: eventName })
-  const table = page.getByRole('table', { name: 'Readiness and usage' })
+  await page.goto(`/console/teams?event=${eventId}`)
+  const table = page.getByRole('table', { name: 'Teams' })
   await expect(table.getByRole('rowheader')).toHaveCount(3)
 
   // Pick an approved team with an AI quota (the seed approves most teams).
@@ -121,9 +119,9 @@ test('lift a quota and pause a builder from the console, then find both in the a
   const teamName = overview.teams.find((t) => t.ai.status !== 'not_set_up')?.team_name ?? ''
   expect(teamName).not.toBe('')
 
-  // 1. Manage the team: lift its token limit, with a reason. (The budget is already at the
-  //    most the spend cap allows once fixed costs are taken off, E13.S3.)
-  await table.getByRole('button', { name: `Manage ${teamName}` }).click()
+  // 1. Open the team's drawer: lift its token limit, with a reason. (The budget is already at
+  //    the most the spend cap allows once fixed costs are taken off, E13.S3.)
+  await table.getByRole('button', { name: teamName, exact: true }).click()
   const manage = page.getByRole('dialog', { name: teamName })
   await manage.getByRole('button', { name: `Change AI quota for ${teamName}` }).click()
   const quota = page.getByRole('dialog', { name: `Change ${teamName}'s AI quota` })
@@ -141,45 +139,48 @@ test('lift a quota and pause a builder from the console, then find both in the a
   await quota.getByRole('button', { name: 'Save quota' }).click()
   await expect(manage.getByText(`${teamName}'s AI quota is saved.`)).toBeVisible()
 
-  // 2. Pause one builder's AI access.
-  const members = manage.getByRole('table', { name: `Members of ${teamName}` })
-  const pause = members.getByRole('button', { name: /^Pause AI access for / }).first()
-  const builder = ((await pause.getAttribute('aria-label')) ?? '').replace(
-    'Pause AI access for ',
-    '',
-  )
-  await pause.click()
+  // 2. Pause one builder's AI access, from their "⋯" in the Members tab.
+  await manage.getByRole('tab', { name: 'Members' }).click()
+  const members = manage.getByRole('list', { name: `Members of ${teamName}` })
+  const menu = members.getByRole('button', { name: /^Actions for / }).first()
+  const builder = ((await menu.getAttribute('aria-label')) ?? '').replace('Actions for ', '')
+  await menu.click()
+  await page.getByRole('menuitem', { name: `Pause AI access for ${builder}` }).click()
   const confirm = page.getByRole('dialog', { name: `Pause AI access for ${builder}?` })
   await confirm.getByRole('textbox', { name: /Reason/ }).fill('Token shared with another team')
   await confirm.getByRole('button', { name: 'Pause AI access' }).click()
   await expect(manage.getByText(`AI access is paused for ${builder}.`)).toBeVisible()
   await expect(
-    members.getByRole('row', { name: new RegExp(builder) }).getByText('Paused'),
+    members.getByRole('listitem').filter({ hasText: builder }).getByText('Paused'),
   ).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(manage).toBeHidden()
 
-  // 3. Both are in the audit log viewer, by this organiser, filtered to the team.
+  // 3. Both are in the audit log, by this organiser, filtered to the team.
+  await page.goto(`/console/audit?event=${eventId}`)
   const filters = page.getByRole('group', { name: 'Filter the audit log' })
-  await filters.getByRole('combobox', { name: 'Team' }).selectOption({ label: teamName })
-  const log = page.getByRole('table', { name: 'Audit log entries' })
-  const quotaRow = log.getByRole('row', { name: /Changed the AI quota/ })
-  const pauseRow = log.getByRole('row', { name: /Paused a builder's AI access/ })
+  await filters.getByRole('button', { name: /^Team/ }).click()
+  await page.getByRole('menuitemradio', { name: teamName }).click()
+  const log = page.getByRole('group', { name: 'Audit log entries' }).first()
+  const quotaRow = log.locator('ol > li').filter({ hasText: /changed the AI quota/ })
+  const pauseRow = log.locator('ol > li').filter({ hasText: /paused a builder's AI access/ })
   await expect(quotaRow).toBeVisible()
   await expect(pauseRow).toBeVisible()
   await expect(
-    quotaRow.getByText(`${before.toLocaleString('en-US')} → ${lifted.toLocaleString('en-US')}`),
+    quotaRow
+      .getByText(`${before.toLocaleString('en-US')} → ${lifted.toLocaleString('en-US')}`)
+      .first(),
   ).toBeVisible()
+  await quotaRow.getByRole('button', { name: 'View details' }).click()
   await expect(quotaRow.getByText('Demo day: more room for the finale')).toBeVisible()
   await expect(pauseRow.getByText(builder)).toBeVisible()
   // The suspension's reason is for managers only: never in the audit log.
   await expect(log.getByText('Token shared with another team')).toHaveCount(0)
 
   // ... and the "What" filter narrows to one of them.
-  await filters.getByRole('combobox', { name: 'What' }).selectOption({
-    label: "Paused a builder's AI access",
-  })
-  await expect(log.getByRole('row')).toHaveCount(2)
+  await filters.getByRole('button', { name: /^What/ }).click()
+  await page.getByRole('menuitemradio', { name: "Paused a builder's AI access" }).click()
+  await expect(log.locator('ol > li')).toHaveCount(1)
   await expect(pauseRow).toBeVisible()
   await page.screenshot({
     path: testInfo.outputPath('console-actions-audit-log.png'),

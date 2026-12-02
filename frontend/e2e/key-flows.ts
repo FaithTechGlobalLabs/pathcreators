@@ -441,6 +441,25 @@ export async function mockKeyFlows(
   await page.route(`**/api/console-overview/events/${EVENT_ID}`, (route) =>
     route.fulfill({ json: consoleOverview() }),
   )
+  // The console overview's other numbers: no help, no alerts, no activity yet.
+  await page.route(`**/api/help/events/${EVENT_ID}*`, (route) =>
+    route.fulfill({
+      json: {
+        event_id: EVENT_ID,
+        counts: { open: 0, in_progress: 0, resolved: 0 },
+        requests: [],
+        managers: [],
+      },
+    }),
+  )
+  await page.route(`**/api/alerts/events/${EVENT_ID}`, (route) =>
+    route.fulfill({
+      json: { alerts: [], token_flags: [], webhook: { configured: false } },
+    }),
+  )
+  await page.route('**/api/console-actions/audit*', (route) =>
+    route.fulfill({ json: { entries: [], next_before: null } }),
+  )
   return state
 }
 
@@ -556,7 +575,14 @@ export const KEY_PAGES: {
     path: '/console',
     role: 'event-manager',
     signedIn: true,
-    heading: 'Event console',
+    heading: 'Overview',
+  },
+  {
+    name: 'console teams',
+    path: '/console/teams',
+    role: 'event-manager',
+    signedIn: true,
+    heading: 'Teams',
   },
 ]
 
@@ -589,7 +615,14 @@ export async function keyPageReady(page: Page, heading: string | RegExp) {
     await expect(page.getByRole('heading', { name: 'Your checklist', level: 2 })).toBeVisible()
   }
   if (page.url().endsWith('/console')) {
-    await expect(page.getByRole('table', { name: 'Readiness and usage' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Needs attention', level: 2 })).toBeVisible()
+    await expect(page.getByRole('link', { name: /Lamplight 01/ })).toBeVisible()
+  }
+  if (page.url().includes('/console/teams')) {
+    // A table on wider screens, a list of cards on phones (C-02).
+    await expect(
+      page.getByRole('table', { name: 'Teams' }).or(page.getByRole('list', { name: 'Teams' })),
+    ).toBeVisible()
   }
   if (page.url().includes('/intake')) {
     await expect(page.getByRole('heading', { level: 2 })).toBeVisible()

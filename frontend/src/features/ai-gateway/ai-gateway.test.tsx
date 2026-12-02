@@ -119,7 +119,7 @@ const changes: { entries: Change[] } = {
   ],
 }
 
-function renderPage(routesOverride: Record<string, () => Reply> = {}) {
+function renderPage(routesOverride: Record<string, () => Reply> = {}, path = '/admin/ai-gateway') {
   const mock = stubApi(admin, {
     'GET /api/admin/routing/upstreams': () => ({ body: [upstream()] }),
     'GET /api/admin/credentials': () => ({ body: [credential()] }),
@@ -149,7 +149,7 @@ function renderPage(routesOverride: Record<string, () => Reply> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const view = render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>
         <main>
           <AiGatewayPage />
         </main>
@@ -157,6 +157,12 @@ function renderPage(routesOverride: Record<string, () => Reply> = {}) {
     </QueryClientProvider>,
   )
   return { mock, ...view }
+}
+
+/** A row's "⋯" menu, then one of its actions. */
+async function rowAction(user: ReturnType<typeof userEvent.setup>, row: string, action: string) {
+  await user.click(await screen.findByRole('button', { name: `Actions for ${row}` }))
+  await user.click(await screen.findByRole('menuitem', { name: action }))
 }
 
 async function openTab(name: string) {
@@ -176,10 +182,44 @@ describe('AI gateway settings page', () => {
 
   it('shows the upstream pool with health and key version, and is accessible', async () => {
     const { container } = renderPage()
-    const list = await screen.findByRole('list', { name: 'Upstreams' })
-    expect(within(list).getByText('Healthy')).toBeInTheDocument()
-    expect(await within(list).findByText(/Key: pool-1 \(version 3\)/)).toBeInTheDocument()
+    const table = await screen.findByRole('table', { name: 'Upstreams' })
+    const row = within(table).getByRole('row', { name: /anthropic-1/ })
+    expect(within(row).getByText('Healthy')).toBeInTheDocument()
+    expect(await within(row).findByText(/\(version 3\)/)).toBeInTheDocument()
+    // Remove and the rest are in the row's "⋯" menu, not a row of buttons (C-09).
+    expect(within(row).queryByRole('button', { name: /Remove/ })).toBeNull()
     expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('keeps the open tab in the address', async () => {
+    renderPage({}, '/admin/ai-gateway?tab=prices')
+    expect(await screen.findByRole('tab', { name: 'Prices' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    expect(await screen.findByRole('table', { name: 'Model prices' })).toBeInTheDocument()
+  })
+
+  it('removes an upstream only after its name is typed, saying what it changes', async () => {
+    const user = userEvent.setup()
+    const { mock } = renderPage({
+      'DELETE /api/admin/routing/upstreams/anthropic-1': () => ({ status: 204, body: null }),
+    })
+    await rowAction(user, 'anthropic-1', 'Remove…')
+    const dialog = await screen.findByRole('dialog', { name: 'Remove anthropic-1?' })
+    expect(within(dialog).getByText(/move to the other upstreams/)).toBeVisible()
+    const remove = within(dialog).getByRole('button', { name: 'Remove' })
+    expect(remove).toBeDisabled()
+    await user.type(within(dialog).getByRole('textbox', { name: /to confirm/ }), 'anthropic-1')
+    await user.click(remove)
+    await vi.waitFor(() => {
+      expect(callTo(mock, '/api/admin/routing/upstreams/anthropic-1').count).toBe(1)
+    })
+  })
+
+  it('says what to do when there are no upstreams', async () => {
+    renderPage({ 'GET /api/admin/routing/upstreams': () => ({ body: [] }) })
+    expect(await screen.findByRole('heading', { name: 'No upstreams yet' })).toBeVisible()
   })
 
   it('asks before disabling an upstream', async () => {
@@ -189,7 +229,7 @@ describe('AI gateway settings page', () => {
         body: upstream({ enabled: false }),
       }),
     })
-    await user.click(await screen.findByRole('button', { name: 'Disable anthropic-1' }))
+    await rowAction(user, 'anthropic-1', 'Disable…')
     const dialog = await screen.findByRole('dialog', { name: 'Disable anthropic-1?' })
     expect(callTo(mock, '/api/admin/routing/upstreams/anthropic-1').count).toBe(0)
     expect(await axe(dialog)).toHaveNoViolations()
@@ -204,7 +244,7 @@ describe('AI gateway settings page', () => {
     const { mock } = renderPage({
       'PATCH /api/admin/routing/upstreams/anthropic-1': () => ({ body: upstream({ tier: 2 }) }),
     })
-    await user.click(await screen.findByRole('button', { name: 'Edit anthropic-1' }))
+    await rowAction(user, 'anthropic-1', 'Edit…')
     const dialog = await screen.findByRole('dialog')
     const tier = within(dialog).getByLabelText(/^Tier/)
     await user.clear(tier)
@@ -223,7 +263,7 @@ describe('AI gateway settings page', () => {
     const { mock } = renderPage({
       'POST /api/admin/credentials/c-1/rotate': () => ({ body: credential({ version: 4 }) }),
     })
-    await user.click(await screen.findByRole('button', { name: 'Rotate key pool-1' }))
+    await rowAction(user, 'anthropic-1', 'Rotate key…')
     const dialog = await screen.findByRole('dialog', { name: 'Rotate pool-1' })
     expect(within(dialog).getByText(/Create a new key at the provider/)).toBeInTheDocument()
     expect(within(dialog).getByText(/Used by anthropic-1/)).toBeInTheDocument()
@@ -234,7 +274,7 @@ describe('AI gateway settings page', () => {
     await user.type(field, SECRET)
     await user.click(confirm)
     expect(callTo(mock, '/api/admin/credentials/c-1/rotate').body).toEqual({ value: SECRET })
-    expect(await screen.findByRole('list', { name: 'Upstreams' })).toBeInTheDocument()
+    expect(await screen.findByRole('table', { name: 'Upstreams' })).toBeInTheDocument()
     expect(screen.queryByDisplayValue(SECRET)).toBeNull()
     expect(document.body.textContent).not.toContain(SECRET)
   })
@@ -250,8 +290,11 @@ describe('AI gateway settings page', () => {
         body: upstream({ name: 'bedrock-1', type: 'cloud_claude' }),
       }),
     })
-    await screen.findByRole('list', { name: 'Upstreams' })
-    const form = screen.getByRole('form', { name: 'Add an upstream' })
+    await screen.findByRole('table', { name: 'Upstreams' })
+    // The form is in a side sheet until it is wanted (C-11).
+    expect(screen.queryByRole('form', { name: 'Add an upstream' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Add upstream' }))
+    const form = await screen.findByRole('form', { name: 'Add an upstream' })
     await user.type(within(form).getByLabelText(/^Name/), 'bedrock-1')
     await user.selectOptions(within(form).getByLabelText(/^Kind/), 'cloud_claude')
     await user.type(within(form).getByLabelText(/^Region/), 'us-east-1')
@@ -288,7 +331,8 @@ describe('AI gateway settings page', () => {
     })
     const user = await openTab('Keys')
     expect(await screen.findByText('Used by anthropic-1')).toBeInTheDocument()
-    const form = screen.getByRole('form', { name: 'Add a key' })
+    await user.click(screen.getByRole('button', { name: 'Add key' }))
+    const form = await screen.findByRole('form', { name: 'Add a key' })
     await user.type(within(form).getByLabelText(/^Name/), 'pool-2')
     await user.type(within(form).getByLabelText(/^Secret value/), SECRET)
     await user.click(within(form).getByRole('button', { name: 'Save key' }))
@@ -316,20 +360,21 @@ describe('AI gateway settings page', () => {
       'POST /api/admin/credentials/c-5/restore': () => ({ body: credential({ id: 'c-5' }) }),
     })
     const user = await openTab('Keys')
-    await user.click(await screen.findByRole('button', { name: 'Retire key pool-1' }))
+    await rowAction(user, 'pool-1', 'Retire…')
     let dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText(/used by anthropic-1/)).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Retire' })).toBeDisabled()
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
 
-    await user.click(screen.getByRole('button', { name: 'Retire key spare' }))
+    await rowAction(user, 'spare', 'Retire…')
     dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: 'Retire' }))
     expect(callTo(mock, '/api/admin/credentials/c-4/retire').count).toBe(1)
 
     expect(screen.getByText('Retired')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Rotate key old' })).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Restore key old' }))
+    await user.click(screen.getByRole('button', { name: 'Actions for old' }))
+    expect(screen.queryByRole('menuitem', { name: 'Rotate key…' })).toBeNull()
+    await user.click(await screen.findByRole('menuitem', { name: 'Restore…' }))
     dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: 'Restore' }))
     expect(callTo(mock, '/api/admin/credentials/c-5/restore').count).toBe(1)
@@ -372,6 +417,7 @@ describe('AI gateway settings page', () => {
       },
     })
     const user = await openTab('Prices')
+    await user.click(screen.getByRole('button', { name: 'Add price' }))
     const form = await screen.findByRole('form', { name: 'Add a price' })
     await user.click(within(form).getByRole('button', { name: 'Add price' }))
     expect(within(form).getByText(/Enter the model id/)).toBeInTheDocument() // checked here first

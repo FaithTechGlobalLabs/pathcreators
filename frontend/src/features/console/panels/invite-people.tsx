@@ -1,15 +1,21 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState, type SubmitEvent } from 'react'
 
-import { useCurrentUser } from '../../../app/auth/session'
+import { LinkIcon } from 'lucide-react'
+
+import { ApiError, useCurrentUser } from '../../../app/auth/session'
 import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert'
+import { Badge } from '../../../components/ui/badge'
 import { Button } from '../../../components/ui/button'
 import { ConfirmButton } from '../../../components/ui/confirm-dialog'
+import { CopyButton } from '../../../components/ui/copy-button'
+import { EmptyState } from '../../../components/ui/empty-state'
 import { FormField } from '../../../components/ui/form-field'
 import { Input } from '../../../components/ui/input'
+import { SettingsSection } from '../../../components/ui/settings-section'
+import { SkeletonText } from '../../../components/ui/skeleton'
 import { inputClasses } from '../../../components/ui/styles'
-import { ApiError } from '../../../app/auth/session'
-import { useConsoleEvent } from '../layout/console-event'
+import { useChosenEvent } from '../layout/console-event'
 import type { ConsolePanel } from '../registry'
 import {
   DAY_CHOICES,
@@ -43,50 +49,61 @@ function InvitePeople() {
   const user = useCurrentUser()
   const isAdmin = user?.roles.includes('admin') ?? false
   return (
-    <div className="space-y-8">
-      <p className="text-muted-foreground">
-        Make a link someone opens to set up their PathCreators account with a password. Each link
-        works once. Send each person their own link, privately.
-      </p>
-      <MakeLinks isAdmin={isAdmin} />
-      <OpenLinks />
-      {isAdmin && <ResetLink />}
+    <div className="grid">
+      <SettingsSection
+        title="Make invite links"
+        description="A link someone opens to set up their PathCreators account with a password. Each link works once. Send each person their own link, privately."
+      >
+        <MakeLinks isAdmin={isAdmin} />
+      </SettingsSection>
+      <SettingsSection
+        title="Open links"
+        description="Links nobody has used yet. We never show a link again after it is made; revoke one you lost, then make a new one."
+      >
+        <OpenLinks />
+      </SettingsSection>
+      {isAdmin && (
+        <SettingsSection
+          title="Reset someone's password"
+          description="They choose a new password with the link. Only the newest reset link works."
+        >
+          <ResetLink />
+        </SettingsSection>
+      )}
     </div>
   )
 }
 
 function CopyLink({ link, label }: { link: MadeLink; label: string }) {
-  const [copied, setCopied] = useState<string | null>(null)
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(link.url)
-      setCopied('Copied. Paste it into a private message to them.')
-    } catch {
-      setCopied('We couldn’t copy it for you. Select the link and copy it yourself.')
-    }
-  }
+  const id = useId()
   return (
-    <li className="space-y-2 rounded-lg border p-3">
-      <FormField label={label} description={`Works once, until ${formatWhen(link.expires_at)}.`}>
+    <li className="grid gap-1.5">
+      <label htmlFor={`${id}-url`} className="text-sm font-medium">
+        {label}
+      </label>
+      <div className="flex items-center gap-2">
         <Input
+          id={`${id}-url`}
           readOnly
           value={link.url}
           data-testid="invite-url"
+          aria-describedby={`${id}-until`}
+          className="font-mono text-[0.8125rem]"
           onFocus={(event) => {
             event.currentTarget.select()
           }}
         />
-      </FormField>
-      <div className="flex flex-wrap items-center gap-3">
-        <Button variant="outline" size="sm" onClick={() => void copy()}>
-          Copy link
-        </Button>
-        {copied && (
-          <p role="status" className="text-sm">
-            {copied}
-          </p>
-        )}
+        <CopyButton
+          value={link.url}
+          label="Copy link"
+          showLabel
+          variant="outline"
+          copiedMessage="Copied. Paste it into a private message to them."
+        />
       </div>
+      <p id={`${id}-until`} className="text-sm text-muted-foreground">
+        Works once, until {formatWhen(link.expires_at)}.
+      </p>
     </li>
   )
 }
@@ -98,22 +115,22 @@ function linkLabel(link: MadeLink, index: number, total: number): string {
 
 function MadeLinks({ links, onDone }: { links: MadeLink[]; onDone: () => void }) {
   return (
-    <div className="space-y-3" data-testid="made-links">
-      <Alert variant="info">
+    <div className="grid gap-4" data-testid="made-links">
+      <Alert variant="info" icon>
         <AlertTitle>Copy {links.length === 1 ? 'this link' : 'these links'} now.</AlertTitle>
         <AlertDescription>
           We only show them once: PathCreators keeps a scrambled copy, not the link. If you lose
           one, revoke it and make a new one.
         </AlertDescription>
       </Alert>
-      <ul className="grid gap-3" aria-label="New invite links">
+      <ul className="grid gap-4" aria-label="New invite links">
         {links.map((link, index) => (
           <CopyLink key={link.id} link={link} label={linkLabel(link, index, links.length)} />
         ))}
       </ul>
-      <Button variant="outline" size="sm" onClick={onDone}>
-        I've copied them
-      </Button>
+      <div>
+        <Button onClick={onDone}>I've copied them</Button>
+      </div>
     </div>
   )
 }
@@ -123,11 +140,13 @@ type Problems = Partial<Record<'email' | 'count' | 'event_id' | 'role' | 'days',
 
 function MakeLinks({ isAdmin }: { isAdmin: boolean }) {
   const client = useQueryClient()
-  const { event: current, events } = useConsoleEvent()
-  const ids = { audience: useId(), role: useId(), event: useId(), days: useId() }
+  const current = useChosenEvent()
+  const ids = { audience: useId(), role: useId(), scope: useId(), days: useId() }
   const [role, setRole] = useState<'participant' | 'event-manager'>('participant')
   const [audience, setAudience] = useState<Audience>('someone')
-  const [eventId, setEventId] = useState<string>('')
+  // The console's event (C-06: one picker, in the page header); admins may also make links
+  // for no particular event (participants) or every event (event managers).
+  const [forEvent, setForEvent] = useState(true)
   const [email, setEmail] = useState('')
   const [days, setDays] = useState(7)
   const [count, setCount] = useState('1')
@@ -138,8 +157,7 @@ function MakeLinks({ isAdmin }: { isAdmin: boolean }) {
   const emailInput = useRef<HTMLInputElement>(null)
   const countInput = useRef<HTMLInputElement>(null)
 
-  // The console's chosen event, until the organiser picks another here.
-  const chosenEvent = eventId || current?.id || ''
+  const chosenEvent = !isAdmin || forEvent ? current.id : 'none'
   const locked = audience === 'someone' || role === 'event-manager'
 
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
@@ -152,7 +170,6 @@ function MakeLinks({ isAdmin }: { isAdmin: boolean }) {
     if (!locked && !(Number.isInteger(howMany) && howMany >= 1 && howMany <= 50)) {
       found.count = 'Make between 1 and 50 links at a time.'
     }
-    if (!isAdmin && !chosenEvent) found.event_id = 'Choose the event the link is for.'
     setProblems(found)
     setGeneral(null)
     if (found.email) {
@@ -163,12 +180,11 @@ function MakeLinks({ isAdmin }: { isAdmin: boolean }) {
       countInput.current?.focus()
       return
     }
-    if (found.event_id) return
     setPending(true)
     try {
       const links = await makeInvites(client, {
         role,
-        event_id: chosenEvent === 'none' ? null : chosenEvent || null,
+        event_id: chosenEvent === 'none' ? null : chosenEvent,
         email: locked ? email.trim() : null,
         days,
         count: howMany,
@@ -180,6 +196,7 @@ function MakeLinks({ isAdmin }: { isAdmin: boolean }) {
       const fields: Problems = error instanceof ApiError ? { ...error.fields } : {}
       if (Object.keys(fields).length) {
         setProblems(fields)
+        if (fields.event_id) setGeneral(fields.event_id)
         if (fields.email) emailInput.current?.focus()
       } else setGeneral(inviteProblem(error))
     } finally {
@@ -200,8 +217,7 @@ function MakeLinks({ isAdmin }: { isAdmin: boolean }) {
 
   const noEventLabel = role === 'event-manager' ? 'Every event' : 'No particular event'
   return (
-    <form noValidate className="grid max-w-xl gap-4" onSubmit={(e) => void submit(e)}>
-      <h3 className="font-semibold">Make invite links</h3>
+    <form noValidate className="grid gap-5" onSubmit={(e) => void submit(e)}>
       {isAdmin && (
         <div className="grid gap-2">
           <label htmlFor={ids.role} className="text-sm font-medium">
@@ -292,33 +308,41 @@ function MakeLinks({ isAdmin }: { isAdmin: boolean }) {
           />
         </FormField>
       )}
-      <div className="grid gap-2">
-        <label htmlFor={ids.event} className="text-sm font-medium">
-          Event
-        </label>
-        <select
-          id={ids.event}
-          className={inputClasses}
-          value={chosenEvent}
-          aria-invalid={problems.event_id ? true : undefined}
-          onChange={(e) => {
-            setEventId(e.target.value)
-          }}
-        >
-          {isAdmin && <option value="none">{noEventLabel}</option>}
-          {!isAdmin && !chosenEvent && <option value="">Choose an event</option>}
-          {events.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name}
-            </option>
-          ))}
-        </select>
-        {problems.event_id && (
-          <p role="alert" className="text-sm font-medium text-destructive">
-            {problems.event_id}
-          </p>
-        )}
-      </div>
+      {isAdmin ? (
+        <fieldset className="grid gap-2">
+          <legend className="mb-2 text-sm font-medium">Event</legend>
+          <label className="flex items-start gap-2">
+            <input
+              type="radio"
+              name={ids.scope}
+              className="mt-1 size-4"
+              checked={forEvent}
+              onChange={() => {
+                setForEvent(true)
+              }}
+            />
+            <span>{current.name}</span>
+          </label>
+          <label className="flex items-start gap-2">
+            <input
+              type="radio"
+              name={ids.scope}
+              className="mt-1 size-4"
+              checked={!forEvent}
+              onChange={() => {
+                setForEvent(false)
+              }}
+            />
+            <span>{noEventLabel}</span>
+          </label>
+        </fieldset>
+      ) : (
+        <p className="text-sm">
+          <span className="text-muted-foreground">For </span>
+          <span className="font-medium">{current.name}</span>
+          <span className="text-muted-foreground"> (change the event at the top of the page)</span>
+        </p>
+      )}
       <div className="grid gap-2">
         <label htmlFor={ids.days} className="text-sm font-medium">
           The link works for
@@ -343,8 +367,9 @@ function MakeLinks({ isAdmin }: { isAdmin: boolean }) {
           <AlertDescription>{general}</AlertDescription>
         </Alert>
       )}
-      <div>
+      <div className="-mx-6 -mb-6 flex justify-end border-t bg-subtle px-6 py-3">
         <Button type="submit" busy={pending}>
+          <LinkIcon aria-hidden="true" />
           {pending ? 'Making…' : locked ? 'Make the link' : 'Make links'}
         </Button>
       </div>
@@ -352,61 +377,82 @@ function MakeLinks({ isAdmin }: { isAdmin: boolean }) {
   )
 }
 
-function describe(link: InviteLink): string {
-  const who = link.email ?? 'Anyone with the link'
-  const where = link.event_name ?? (link.role === 'event-manager' ? 'every event' : 'no event')
-  return `${who}: ${link.role_label ?? 'Participant'}, ${where}`
+function who(link: InviteLink): string {
+  return link.email ?? 'Anyone with the link'
+}
+
+function where(link: InviteLink): string {
+  return link.event_name ?? (link.role === 'event-manager' ? 'every event' : 'no event')
 }
 
 function OpenLinks() {
   const client = useQueryClient()
   const list = useQuery({ queryKey: invitesKey(undefined), queryFn: () => listInvites(undefined) })
   const links = (list.data?.links ?? []).filter((l) => l.purpose === 'setup')
-  return (
-    <div className="space-y-3">
-      <h3 className="font-semibold">Open links</h3>
-      {list.isPending && <p className="text-sm">Loading links…</p>}
-      {list.isError && (
-        <p role="alert" className="text-sm font-medium text-destructive">
-          We couldn't load the links. {inviteProblem(list.error)}
+  if (list.isPending) {
+    return (
+      <div aria-busy="true">
+        <p role="status" className="sr-only">
+          Loading links…
         </p>
-      )}
-      {list.data && links.length === 0 && (
-        <p className="text-sm text-muted-foreground">No open links. Links you make show here.</p>
-      )}
-      {links.length > 0 && (
-        <ul className="grid gap-2" aria-label="Open invite links">
-          {links.map((link) => (
-            <li
-              key={link.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"
-            >
-              <span>
-                {describe(link)}
-                <span className="block text-sm text-muted-foreground">
-                  Works until {formatWhen(link.expires_at)}
-                  {link.created_by_name ? `, made by ${link.created_by_name}` : ''}
-                </span>
+        <SkeletonText lines={3} />
+      </div>
+    )
+  }
+  if (list.isError) {
+    return (
+      <p role="alert" className="text-sm font-medium text-destructive">
+        We couldn't load the links. {inviteProblem(list.error)}
+      </p>
+    )
+  }
+  if (links.length === 0) {
+    return (
+      <EmptyState
+        icon={<LinkIcon />}
+        headingLevel={3}
+        title="No open links"
+        description="Links you make show here until someone uses them."
+        className="border-0 p-4"
+      />
+    )
+  }
+  return (
+    <ul className="-m-2 grid divide-y" aria-label="Open invite links">
+      {links.map((link) => (
+        <li key={link.id} className="flex flex-wrap items-center justify-between gap-3 p-2 py-3">
+          <span className="grid min-w-0 gap-0.5">
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="font-medium break-all">{who(link)}</span>
+              <Badge variant="neutral">{link.role_label ?? 'Participant'}</Badge>
+            </span>
+            <span className="text-sm text-muted-foreground">
+              <span className="sr-only">
+                {who(link)}: {link.role_label ?? 'Participant'}, {where(link)}.{' '}
               </span>
-              <ConfirmButton
-                label="Revoke"
-                accessibleLabel={`Revoke the link for ${link.email ?? 'anyone'}, made ${formatWhen(link.created_at)}`}
-                title="Revoke this link?"
-                description="It stops working at once. Anyone who already set up an account with it keeps that account."
-                confirmLabel="Revoke the link"
-                pendingLabel="Revoking…"
-                destructive
-                describeError={inviteProblem}
-                onConfirm={async () => {
-                  await revokeInvite(client, link.id)
-                  await client.invalidateQueries({ queryKey: INVITES_KEY })
-                }}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+              <span aria-hidden="true">{where(link)} · </span>
+              Works until {formatWhen(link.expires_at)}
+              {link.created_by_name ? `, made by ${link.created_by_name}` : ''}
+            </span>
+          </span>
+          <ConfirmButton
+            label="Revoke"
+            accessibleLabel={`Revoke the link for ${link.email ?? 'anyone'}, made ${formatWhen(link.created_at)}`}
+            title="Revoke this link?"
+            description="It stops working at once. Anyone who already set up an account with it keeps that account."
+            impact={`${who(link)} can't use it to set up an account any more.`}
+            confirmLabel="Revoke the link"
+            pendingLabel="Revoking…"
+            destructive
+            describeError={inviteProblem}
+            onConfirm={async () => {
+              await revokeInvite(client, link.id)
+              await client.invalidateQueries({ queryKey: INVITES_KEY })
+            }}
+          />
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -441,11 +487,10 @@ function ResetLink() {
   }
 
   return (
-    <div className="max-w-xl space-y-3">
-      <h3 className="font-semibold">Reset someone's password</h3>
+    <div className="grid gap-3">
       {made ? (
-        <div className="space-y-3">
-          <Alert variant="info">
+        <div className="grid gap-4">
+          <Alert variant="info" icon>
             <AlertTitle>Copy this link now.</AlertTitle>
             <AlertDescription>
               We only show it once. It works once, for 24 hours, and signs them out everywhere else.
@@ -455,23 +500,19 @@ function ResetLink() {
           <ul className="grid gap-3" aria-label="New reset link">
             <CopyLink link={made} label={`Reset link for ${made.email ?? ''}`} />
           </ul>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setMade(null)
-            }}
-          >
-            I've copied it
-          </Button>
+          <div>
+            <Button
+              onClick={() => {
+                setMade(null)
+              }}
+            >
+              I've copied it
+            </Button>
+          </div>
         </div>
       ) : (
         <form noValidate className="grid gap-3" onSubmit={(e) => void submit(e)}>
-          <FormField
-            label="The email address they sign in with"
-            description="They choose a new password with the link. Only the newest reset link works."
-            error={problem}
-          >
+          <FormField label="The email address they sign in with" error={problem}>
             <Input
               ref={input}
               type="email"
@@ -496,7 +537,7 @@ function ResetLink() {
 export const panel: ConsolePanel = {
   id: 'invite-people',
   title: 'Invite people',
-  order: 90,
-  wide: true,
+  order: 0,
+  section: 'invites',
   Component: InvitePeople,
 }

@@ -138,8 +138,9 @@ for (const theme of THEMES) {
 
     test('the console Invite people panel: no axe violations', async ({ page }) => {
       await mockConsole(page, theme)
-      await gotoReady(page, '/console', theme)
-      const panel = page.getByRole('region', { name: 'Invite people' })
+      await gotoReady(page, '/console/invites', theme)
+      await expect(page.getByRole('heading', { name: 'Invite people', level: 1 })).toBeVisible()
+      const panel = page.getByRole('main')
       await expect(panel.getByRole('heading', { name: 'Make invite links' })).toBeVisible()
       await expect(panel.getByRole('list', { name: 'Open invite links' })).toBeVisible()
       expect((await scan(page)).violations).toEqual([])
@@ -285,14 +286,14 @@ async function mockConsole(page: Page, theme: Theme) {
 test('console: make a link, copy it, revoke an open one', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   const state = await mockConsole(page, 'light')
-  await gotoReady(page, '/console', 'light')
-  const panel = page.getByRole('region', { name: 'Invite people' })
+  await gotoReady(page, '/console/invites', 'light')
+  const panel = page.getByRole('main')
   await panel.getByRole('textbox', { name: 'Their email address' }).fill(maya.email)
   await panel.getByRole('button', { name: 'Make the link' }).click()
   await expect(panel.getByText('Copy this link now.')).toBeVisible()
   await expect(panel.getByTestId('invite-url')).toHaveValue(URL)
   await panel.getByRole('button', { name: 'Copy link' }).click()
-  await expect(panel.getByRole('status').filter({ hasText: 'Copied' })).toBeVisible()
+  await expect(page.getByText('Copied. Paste it into a private message to them.')).toBeVisible()
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(URL)
   expect((await scan(page)).violations).toEqual([])
   await panel.getByRole('button', { name: "I've copied them" }).click()
@@ -300,6 +301,6 @@ test('console: make a link, copy it, revoke an open one', async ({ page, context
 
   await panel.getByRole('button', { name: /^Revoke the link for maya/ }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Revoke the link' }).click()
-  await expect(panel.getByText('No open links. Links you make show here.')).toBeVisible()
+  await expect(panel.getByText('Links you make show here until someone uses them.')).toBeVisible()
   expect(state.revoked).toBe(1)
 })

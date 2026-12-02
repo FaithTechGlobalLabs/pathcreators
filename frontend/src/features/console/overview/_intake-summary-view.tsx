@@ -3,7 +3,6 @@ import { useId } from 'react'
 
 import { cn } from '../../../components/cn'
 import { Badge } from '../../../components/ui/badge'
-import { Button } from '../../../components/ui/button'
 import { EmptyState } from '../../../components/ui/empty-state'
 import { Progress } from '../../../components/ui/progress'
 import { focusRing } from '../../../components/ui/styles'
@@ -15,7 +14,8 @@ import {
   TableRow,
 } from '../../../components/ui/table'
 import type { EventItem } from '../../events/api'
-import { useConsoleEvent } from '../layout/console-event'
+import { useChosenEvent } from '../layout/console-event'
+import { SectionError, SectionSkeleton } from '../layout/_states'
 import {
   DEVICE_LABELS,
   errorMessage,
@@ -42,52 +42,20 @@ import {
  * experience, laptops and roles, so the organiser can prepare support and chase gaps.
  */
 export function IntakeSummaryOverview() {
-  const { status, event, retry } = useConsoleEvent()
-  if (status === 'loading') {
-    return (
-      <p role="status" className="text-muted-foreground">
-        Loading your events…
-      </p>
-    )
-  }
-  if (status === 'error') {
-    return (
-      <div className="space-y-2">
-        <p role="alert">We couldn’t load your events. Try again in a minute.</p>
-        <Button variant="outline" size="sm" onClick={retry}>
-          Try again
-        </Button>
-      </div>
-    )
-  }
-  if (!event) {
-    return (
-      <p className="text-muted-foreground">
-        You don’t manage any events yet, so there is nobody to show. Ask a FaithTech admin if you
-        think you should manage one.
-      </p>
-    )
-  }
-  return <EventIntakeSummary key={event.id} event={event} />
+  const event = useChosenEvent()
+  return <EventIntakeSummary event={event} />
 }
 
 function EventIntakeSummary({ event }: { event: EventItem }) {
   const summary = useIntakeSummary(event.id)
   if (summary.isPending) {
-    return (
-      <p role="status" className="text-muted-foreground">
-        Loading who is coming to {event.name}…
-      </p>
-    )
+    return <SectionSkeleton label={`Loading who is coming to ${event.name}`} variant="cards" />
   }
   if (summary.isError) {
     return (
-      <div className="space-y-2">
-        <p role="alert">{errorMessage(summary.error)}</p>
-        <Button variant="outline" size="sm" onClick={() => void summary.refetch()}>
-          Try again
-        </Button>
-      </div>
+      <SectionError title="We couldn’t load who is coming" onRetry={() => void summary.refetch()}>
+        {errorMessage(summary.error)}
+      </SectionError>
     )
   }
   return <SummaryView summary={summary.data} />
@@ -114,6 +82,7 @@ export function SummaryView({ summary }: { summary: IntakeSummary }) {
       {totals.members === 0 ? (
         <EmptyState
           icon={<UsersIcon />}
+          headingLevel={2}
           title="No teams yet"
           description="When teams register and fill in their intake, you’ll see who is coming here."
         />
@@ -165,7 +134,7 @@ function Totals({ summary }: { summary: IntakeSummary }) {
   return (
     <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
       {tiles.map((t) => (
-        <div key={t.term} className="rounded-lg border p-3">
+        <div key={t.term} className="rounded-lg border bg-card p-4">
           <dt className="text-sm text-muted-foreground">{t.term}</dt>
           <dd className="font-display text-2xl font-medium">{t.value}</dd>
           {t.detail && <dd className="text-sm text-muted-foreground">{t.detail}</dd>}
@@ -180,9 +149,9 @@ function NeedsNudge({ teams }: { teams: TeamSummary[] }) {
   const flagged = teams.filter((t) => t.flagged.length > 0)
   return (
     <div className="space-y-3">
-      <h3 id={headingId} className="text-lg font-semibold">
+      <h2 id={headingId} className="type-h3">
         Who needs a nudge
-      </h3>
+      </h2>
       {flagged.length === 0 ? (
         <p className="flex items-center gap-2">
           <CheckCircle2Icon aria-hidden="true" className="size-5 shrink-0" />
@@ -192,12 +161,12 @@ function NeedsNudge({ teams }: { teams: TeamSummary[] }) {
         <ul aria-labelledby={headingId} className="space-y-4">
           {flagged.map((team) => (
             <li key={team.team_id} className="rounded-lg border p-3">
-              <h4 className="font-semibold">
+              <h3 className="font-semibold">
                 {team.team_name}{' '}
                 <span className="text-sm font-normal text-muted-foreground">
                   ({label(TEAM_STATUS_LABELS, team.team_status)})
                 </span>
-              </h4>
+              </h3>
               <ul className="mt-2 divide-y" aria-label={`People in ${team.team_name} to nudge`}>
                 {team.flagged.map((m) => (
                   <FlaggedRow key={m.user_id} member={m} />
@@ -240,9 +209,9 @@ function TeamsTable({ teams }: { teams: TeamSummary[] }) {
   const headingId = useId()
   return (
     <div className="space-y-3">
-      <h3 id={headingId} className="text-lg font-semibold">
+      <h2 id={headingId} className="type-h3">
         Teams
-      </h3>
+      </h2>
       {/* Our own scroll box (not <Table>'s): on a phone the table scrolls sideways, so the box
           must take keyboard focus to be scrollable without a mouse (axe). */}
       <div
@@ -306,9 +275,9 @@ function MixList({
   const max = total ?? items.reduce((sum, c) => sum + c.count, 0)
   return (
     <div className="space-y-2">
-      <h3 id={headingId} className="font-semibold">
+      <h2 id={headingId} className="font-semibold">
         {title}
-      </h3>
+      </h2>
       {note && <p className="text-sm text-muted-foreground">{note}</p>}
       <ul aria-labelledby={headingId} className="space-y-2">
         {items.map((c) => {

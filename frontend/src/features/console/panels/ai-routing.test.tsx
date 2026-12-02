@@ -131,6 +131,7 @@ describe('AI upstreams and routing panel', () => {
   it('is registered as a console panel', () => {
     expect(panel.id).toBe('ai-routing')
     expect(panel.title).toBe('AI upstreams and routing')
+    expect(panel.section).toBe('routing')
   })
 
   it('shows managers which upstream served each request, read-only, and is accessible', async () => {

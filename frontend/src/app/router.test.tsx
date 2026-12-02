@@ -87,21 +87,20 @@ describe('app routes (auto-registered from src/features/*/routes.tsx)', () => {
   it('console renders registered panels for an event manager', async () => {
     stubApi(signedIn({ roles: ['event-manager', 'participant'] }))
     renderAt('/console')
-    expect(await screen.findByRole('heading', { name: 'System health' })).toBeInTheDocument()
-    expect(await screen.findByText('API: healthy · DB: connected')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument()
   })
 
   it('an event manager of a single event can open the console', async () => {
     stubApi(signedIn({ event_roles: [{ event_id: 'e1', role: 'event-manager' }] }))
     renderAt('/console')
-    expect(await screen.findByRole('heading', { name: 'System health' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument()
   })
 
   it('the console is closed to people without its nav role', async () => {
     stubApi(signedIn())
     renderAt('/console')
     expect(await screen.findByRole('heading', { name: "You can't open this page" })).toBeVisible()
-    expect(screen.queryByRole('heading', { name: 'System health' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1, name: 'Overview' })).not.toBeInTheDocument()
   })
 
   it('signed-out people are sent to sign in, and come back afterwards', async () => {

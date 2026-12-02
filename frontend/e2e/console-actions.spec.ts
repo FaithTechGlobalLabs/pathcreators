@@ -239,9 +239,7 @@ async function mockConsole(page: Page) {
 /** Dialogs fade and zoom in: let that finish so axe measures the real colours. */
 async function settled(page: Page) {
   await page.mouse.move(0, 0) // at rest: no hover colours
-  await page.waitForFunction(() =>
-    document.getAnimations().every((animation) => animation.playState !== 'running'),
-  )
+  // `scan` waits for animations that end (a sheet sliding in); a pulsing status dot never does.
 }
 
 function noSideScroll(page: Page) {
@@ -252,38 +250,55 @@ function noSideScroll(page: Page) {
 
 for (const theme of THEMES) {
   test.describe(`console actions and audit log, ${theme} theme`, () => {
-    test("a team's Manage view, a confirmation and the audit log: no axe violations", async ({
+    test("a team's drawer, a confirmation and the audit log: no axe violations", async ({
       page,
-    }) => {
+    }, testInfo) => {
+      const phone = testInfo.project.name === 'phone'
       await preparePage(page, theme)
       await mockConsole(page)
-      await gotoReady(page, '/console', theme)
-      const table = page.getByRole('table', { name: 'Readiness and usage' })
-      await expect(table.getByRole('button', { name: 'Approve Compass' })).toBeVisible()
 
-      // The audit log, filters and all.
-      const log = page.getByRole('table', { name: 'Audit log entries' })
-      await expect(log.getByRole('row')).toHaveCount(4)
+      // The audit log: a timeline in sentences, filters as menus.
+      await gotoReady(page, `/console/audit?event=${EVENT}`, theme)
+      const log = page.getByRole('group', { name: 'Audit log entries' })
+      await expect(log.locator('ol > li')).toHaveCount(3)
       await expect(log.getByText('Deleted account').first()).toBeVisible()
+      await expect(log).not.toContainText('quota.changed')
       expect((await scan(page)).violations).toEqual([])
       expect(await noSideScroll(page)).toBeLessThanOrEqual(0)
 
-      // Manage: every action for the team, its members and its recent activity.
-      await table.getByRole('button', { name: 'Manage Lamplight' }).click()
-      const manage = page.getByRole('dialog', { name: 'Lamplight' })
-      await expect(manage.getByRole('table', { name: 'Members of Lamplight' })).toBeVisible()
+      // The team drawer: every action for the team, its members and its recent activity.
+      await gotoReady(page, `/console/teams?event=${EVENT}`, theme)
+      await page.getByRole('button', { name: 'Lamplight', exact: true }).click()
+      const drawer = page.getByRole('dialog', { name: 'Lamplight' })
+      await expect(drawer).toBeVisible()
+      await settled(page)
+      expect((await scan(page)).violations).toEqual([])
+      await drawer.getByRole('tab', { name: 'Members' }).click()
+      await expect(drawer.getByRole('list', { name: 'Members of Lamplight' })).toBeVisible()
+      await drawer.getByRole('tab', { name: 'Activity' }).click()
       await expect(
-        manage.getByRole('table', { name: 'Recent activity for Lamplight' }),
+        drawer.getByRole('list', { name: 'Recent activity for Lamplight' }),
       ).toBeVisible()
       await settled(page)
       expect((await scan(page)).violations).toEqual([])
 
       // A confirmation with a form: the AI quota.
-      await manage.getByRole('button', { name: 'Change AI quota for Lamplight' }).click()
+      await drawer.getByRole('button', { name: 'Change AI quota for Lamplight' }).click()
       const quota = page.getByRole('dialog', { name: "Change Lamplight's AI quota" })
       await expect(quota.getByRole('spinbutton', { name: /AI budget/ })).toHaveValue('30')
       await settled(page)
       expect((await scan(page)).violations).toEqual([])
+      await page.keyboard.press('Escape')
+
+      // A destructive one from "⋯": says who loses what, and needs the name typed (C-09).
+      await drawer.getByRole('button', { name: 'More' }).click()
+      await page.getByRole('menuitem', { name: 'Pause AI…' }).click()
+      const pause = page.getByRole('dialog', { name: 'Pause AI access for Lamplight?' })
+      await expect(pause.getByText(/lose AI on their next prompt/)).toBeVisible()
+      await expect(pause.getByRole('button', { name: 'Pause AI access' })).toBeDisabled()
+      await settled(page)
+      expect((await scan(page)).violations).toEqual([])
+      if (phone) expect(await noSideScroll(page)).toBeLessThanOrEqual(0)
     })
   })
 }

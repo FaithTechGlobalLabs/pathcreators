@@ -1,4 +1,4 @@
-import { LayoutDashboardIcon, UserPlusIcon } from 'lucide-react'
+import { LayoutDashboardIcon } from 'lucide-react'
 import type { ComponentType } from 'react'
 
 import type { NavChild, NavItem } from '../../app/nav'
@@ -67,15 +67,5 @@ export const nav: NavItem[] = [
     roles: ['event-manager'],
     useBadge: useAttentionBadge,
     ...(children.length > 0 ? { children } : {}),
-  },
-  {
-    // TODO(console): the invites section's own path once the console is split.
-    id: 'invite-people',
-    label: 'Invite people',
-    to: '/console#panel-invite-people',
-    order: 45,
-    group: 'manage',
-    icon: UserPlusIcon,
-    roles: ['event-manager'],
   },
 ]

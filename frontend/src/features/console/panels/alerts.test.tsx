@@ -103,8 +103,8 @@ function renderPanel(routes: Record<string, (init?: RequestInit, url?: string) =
 }
 
 describe('alerts panel (E12.S3)', () => {
-  it('is registered on the console, first and across both columns', () => {
-    expect(panel).toMatchObject({ id: 'alerts', title: 'Alerts', wide: true })
+  it('is registered as the console section "Alerts"', () => {
+    expect(panel).toMatchObject({ id: 'alerts', title: 'Alerts', section: 'alerts' })
     expect(consolePanels.map((p) => p.id)).toContain('alerts')
   })
 

@@ -4,14 +4,17 @@ import { useState, type SubmitEvent } from 'react'
 
 import { ApiError, sendJson } from '../../app/auth/session'
 import { Alert, AlertDescription } from '../../components/ui/alert'
-import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
+import { DataTable } from '../../components/ui/data-table'
 import { EmptyState } from '../../components/ui/empty-state'
 import { FormField } from '../../components/ui/form-field'
 import { Input } from '../../components/ui/input'
 import { inputClasses } from '../../components/ui/styles'
-import { ConfirmButton, ConfirmDialog } from '../../components/ui/confirm-dialog'
+import { ConfirmDialog } from '../../components/ui/confirm-dialog'
+import { LiveStatus } from '../../components/ui/status-dot'
 import { RotateKey } from './RotateKey'
+import { useMenuDialog } from './_menu-dialog'
+import { AddSheet, TableSkeleton, TabToolbar } from './_parts'
 import {
   CREDENTIALS,
   CREDENTIAL_KIND,
@@ -20,6 +23,7 @@ import {
   TYPE_LABELS,
   getJson,
   healthLabel,
+  healthStatus,
   messageFor,
   otherFieldErrors,
   quiet,
@@ -36,6 +40,7 @@ import {
  * second (the routing version).
  */
 export function UpstreamPool() {
+  const client = useQueryClient()
   const upstreams = useQuery({
     queryKey: KEYS.upstreams,
     queryFn: () => getJson<Upstream[]>(`${ROUTING}/upstreams`),
@@ -45,145 +50,271 @@ export function UpstreamPool() {
     queryFn: () => getJson<Credential[]>(CREDENTIALS),
   })
   const byName = new Map((credentials.data ?? []).map((c) => [c.name, c]))
+  const menu = useMenuDialog<DialogKind>()
+  const { dialog } = menu
+  const all = upstreams.data ?? []
+  const open = all.find((u) => u.name === dialog?.id)
+  const show = (kind: DialogKind, u: Upstream) => {
+    menu.show(kind, u.name)
+  }
+  const close = menu.onOpenChange
+  const patch = async (name: string, body: Record<string, unknown>) => {
+    await sendJson<Upstream>(
+      client,
+      'PATCH',
+      `${ROUTING}/upstreams/${encodeURIComponent(name)}`,
+      body,
+      quiet,
+    )
+    await refreshAll(client)
+  }
+  const usedBy = (u: Upstream) =>
+    all.filter((o) => o.credential && o.credential === u.credential).map((o) => o.name)
 
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">
+    <>
+      <TabToolbar
+        action={
+          <AddSheet
+            label="Add upstream"
+            title="Add an upstream"
+            description="Gateways pick it up within seconds, for events whose routing allows it."
+          >
+            <AddUpstream credentials={credentials.data ?? []} />
+          </AddSheet>
+        }
+      >
         Where Claude requests go. Several keys of the same kind share the load; higher tiers take
         over when the first ones fail. Each event&apos;s routing is set in the console.
-      </p>
-      {upstreams.isPending && <p role="status">Loading upstreams…</p>}
+      </TabToolbar>
+      {upstreams.isPending && <TableSkeleton label="Loading upstreams" />}
       {upstreams.isError && (
-        <Alert variant="destructive" role="alert">
+        <Alert variant="destructive" role="alert" icon>
           <AlertDescription>{messageFor(upstreams.error)}</AlertDescription>
         </Alert>
       )}
-      {upstreams.data?.length === 0 && (
-        <EmptyState
-          icon={<Server />}
-          title="No upstreams yet"
-          description="Add a key under Keys, then add the first upstream below."
+      {upstreams.data && (
+        <DataTable
+          label="Upstreams"
+          data={upstreams.data}
+          getRowId={(u) => u.name}
+          getRowLabel={(u) => u.name}
+          initialSort={{ columnId: 'tier', direction: 'ascending' }}
+          columns={[
+            {
+              id: 'name',
+              header: 'Upstream',
+              rowHeader: true,
+              sortValue: (u) => u.name,
+              cell: (u) => (
+                <span className="grid gap-0.5">
+                  <span className="font-medium">{u.name}</span>
+                  <span className="text-xs font-normal break-all text-muted-foreground">
+                    {u.base_url}
+                  </span>
+                </span>
+              ),
+            },
+            {
+              id: 'status',
+              header: 'Status',
+              sortValue: (u) => healthLabel({ enabled: u.enabled, state: u.health?.state }).text,
+              cell: (u) => {
+                const health = { enabled: u.enabled, state: u.health?.state }
+                return (
+                  <span className="grid gap-1">
+                    <LiveStatus status={healthStatus(health)}>
+                      {healthLabel(health).text}
+                    </LiveStatus>
+                    {u.health?.last_error && u.health.state !== 'closed' && (
+                      <span className="text-xs text-muted-foreground">
+                        Last error: {u.health.last_error}
+                      </span>
+                    )}
+                  </span>
+                )
+              },
+            },
+            {
+              id: 'kind',
+              header: 'Kind',
+              sortValue: (u) => u.type,
+              cell: (u) => (
+                <span className="grid gap-0.5">
+                  <span>
+                    {TYPE_LABELS[u.type] ?? u.type}
+                    {u.type !== 'anthropic_api' && ` (${u.provider})`}
+                  </span>
+                  {u.type === 'other_provider' && (
+                    <span className="text-xs text-muted-foreground">{capabilityText(u)}</span>
+                  )}
+                </span>
+              ),
+              hideOnPhone: true,
+            },
+            {
+              id: 'tier',
+              header: 'Tier',
+              numeric: true,
+              sortValue: (u) => u.tier,
+              cell: (u) => u.tier,
+            },
+            {
+              id: 'key',
+              header: 'Key',
+              sortValue: (u) => u.credential ?? '',
+              cell: (u) => {
+                const credential = u.credential ? byName.get(u.credential) : undefined
+                return u.credential ? (
+                  <span>
+                    {u.credential}
+                    {credential && (
+                      <span className="text-muted-foreground">
+                        {' '}
+                        (version {String(credential.version)})
+                      </span>
+                    )}
+                  </span>
+                ) : (
+                  <span className="text-muted-foreground">None</span>
+                )
+              },
+            },
+            {
+              id: 'models',
+              header: 'Models',
+              cell: (u) => {
+                const served = u.model_map['*']
+                if (!served && u.models.length === 0) {
+                  return <span className="text-muted-foreground">Every model</span>
+                }
+                return (
+                  <span className="grid gap-0.5 text-xs">
+                    {served && <span>Serves {served}</span>}
+                    {u.models.length > 0 && <span>Offers {u.models.join(', ')}</span>}
+                  </span>
+                )
+              },
+              hideOnPhone: true,
+              defaultHidden: false,
+            },
+          ]}
+          rowActions={(u) => [
+            {
+              label: 'Edit…',
+              onSelect: () => {
+                show('edit', u)
+              },
+            },
+            {
+              label: u.enabled ? 'Disable…' : 'Enable…',
+              onSelect: () => {
+                show('toggle', u)
+              },
+            },
+            ...(u.credential && byName.get(u.credential)
+              ? [
+                  {
+                    label: 'Rotate key…',
+                    onSelect: () => {
+                      show('rotate', u)
+                    },
+                  },
+                ]
+              : []),
+            {
+              label: 'Remove…',
+              destructive: true,
+              onSelect: () => {
+                show('remove', u)
+              },
+            },
+          ]}
+          empty={
+            <EmptyState
+              icon={<Server />}
+              headingLevel={3}
+              title="No upstreams yet"
+              description="Add a key under Keys, then add the first upstream: builders can't use Claude until there is one."
+              className="border-0"
+            />
+          }
         />
       )}
-      {upstreams.data && upstreams.data.length > 0 && (
-        <ul className="divide-y rounded-md border" aria-label="Upstreams">
-          {upstreams.data.map((u) => (
-            <UpstreamRow
-              key={u.name}
-              upstream={u}
-              credential={u.credential ? byName.get(u.credential) : undefined}
-              credentials={credentials.data ?? []}
-              usedBy={upstreams.data
-                .filter((o) => o.credential && o.credential === u.credential)
-                .map((o) => o.name)}
+      {open && (
+        <>
+          <EditUpstream
+            upstream={open}
+            credentials={credentials.data ?? []}
+            open={dialog?.kind === 'edit'}
+            onOpenChange={close}
+            onSave={(body) => patch(open.name, body)}
+          />
+          <ConfirmDialog
+            open={dialog?.kind === 'toggle'}
+            onOpenChange={close}
+            describeError={messageFor}
+            title={open.enabled ? `Disable ${open.name}?` : `Enable ${open.name}?`}
+            description={
+              open.enabled
+                ? 'The gateway stops sending requests to it within seconds. Requests go to the other upstreams of each event.'
+                : 'The gateway starts sending requests to it within seconds, for events whose routing includes it.'
+            }
+            confirmLabel={open.enabled ? 'Disable' : 'Enable'}
+            pendingLabel="Saving…"
+            destructive={open.enabled}
+            onConfirm={() => patch(open.name, { enabled: !open.enabled })}
+          />
+          {open.credential && byName.get(open.credential) && (
+            <RotateKey
+              credential={byName.get(open.credential) as Credential}
+              usedBy={usedBy(open)}
+              open={dialog?.kind === 'rotate'}
+              onOpenChange={close}
             />
-          ))}
-        </ul>
+          )}
+          <ConfirmDialog
+            open={dialog?.kind === 'remove'}
+            onOpenChange={close}
+            describeError={messageFor}
+            destructive
+            title={`Remove ${open.name}?`}
+            description="It is taken out of every event's routing. Its usage history stays. Its key stays stored."
+            impact={
+              open.enabled
+                ? `Requests it serves now move to the other upstreams of each event. If it is an event's only upstream, that event's builders lose AI on their next prompt.`
+                : undefined
+            }
+            confirmText={open.name}
+            confirmLabel="Remove"
+            pendingLabel="Removing…"
+            onConfirm={async () => {
+              await sendJson<unknown>(
+                client,
+                'DELETE',
+                `${ROUTING}/upstreams/${encodeURIComponent(open.name)}`,
+                undefined,
+                quiet,
+              ).catch((error: unknown) => {
+                if (error instanceof SyntaxError) return null // 204: removed, nothing to read
+                throw error
+              })
+              await refreshAll(client)
+            }}
+          />
+        </>
       )}
-      <AddUpstream credentials={credentials.data ?? []} />
-    </div>
+    </>
   )
 }
+
+type DialogKind = 'edit' | 'toggle' | 'rotate' | 'remove'
 
 function capabilityText(u: Upstream): string {
   if (u.capability?.counts) return 'Capability test passed'
   if (u.capability?.passed) return 'Capability test passed for an older setup: run it again'
   if (u.capability) return 'Capability test failed'
   return 'Capability test not run yet'
-}
-
-function UpstreamRow({
-  upstream: u,
-  credential,
-  credentials,
-  usedBy,
-}: {
-  upstream: Upstream
-  credential: Credential | undefined
-  credentials: Credential[]
-  usedBy: string[]
-}) {
-  const client = useQueryClient()
-  const health = healthLabel({ enabled: u.enabled, state: u.health?.state })
-  const served = u.model_map['*']
-  const patch = async (body: Record<string, unknown>) => {
-    await sendJson<Upstream>(
-      client,
-      'PATCH',
-      `${ROUTING}/upstreams/${encodeURIComponent(u.name)}`,
-      body,
-      quiet,
-    )
-    await refreshAll(client)
-  }
-
-  return (
-    <li className="space-y-2 px-3 py-3">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="font-medium">{u.name}</p>
-          <p className="text-sm text-muted-foreground">
-            {TYPE_LABELS[u.type] ?? u.type}
-            {u.type !== 'anthropic_api' && ` (${u.provider})`} · tier {u.tier}
-          </p>
-          <p className="text-sm break-all text-muted-foreground">{u.base_url}</p>
-          <p className="text-sm">
-            Key: {u.credential ?? 'none'}
-            {credential && ` (version ${String(credential.version)})`}
-            {served && ` · serves ${served}`}
-            {u.models.length > 0 && ` · offers ${u.models.join(', ')}`}
-          </p>
-          {u.type === 'other_provider' && <p className="text-sm">{capabilityText(u)}</p>}
-          {u.health && u.health.last_error && u.health.state !== 'closed' && (
-            <p className="text-sm text-muted-foreground">Last error: {u.health.last_error}</p>
-          )}
-        </div>
-        <Badge variant={health.variant}>{health.text}</Badge>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <EditUpstream upstream={u} credentials={credentials} onSave={patch} />
-        <ConfirmButton
-          describeError={messageFor}
-          label={u.enabled ? 'Disable' : 'Enable'}
-          accessibleLabel={`${u.enabled ? 'Disable' : 'Enable'} ${u.name}`}
-          title={u.enabled ? `Disable ${u.name}?` : `Enable ${u.name}?`}
-          description={
-            u.enabled
-              ? 'The gateway stops sending requests to it within seconds. Requests go to the other upstreams of each event.'
-              : 'The gateway starts sending requests to it within seconds, for events whose routing includes it.'
-          }
-          confirmLabel={u.enabled ? 'Disable' : 'Enable'}
-          pendingLabel="Saving…"
-          onConfirm={() => patch({ enabled: !u.enabled })}
-        />
-        {credential && <RotateKey credential={credential} usedBy={usedBy} />}
-        <ConfirmButton
-          describeError={messageFor}
-          label="Remove"
-          accessibleLabel={`Remove ${u.name}`}
-          variant="destructive"
-          destructive
-          title={`Remove ${u.name}?`}
-          description="It is taken out of every event's routing. Its usage history stays. Its key stays stored."
-          confirmLabel="Remove"
-          pendingLabel="Removing…"
-          onConfirm={async () => {
-            await sendJson<unknown>(
-              client,
-              'DELETE',
-              `${ROUTING}/upstreams/${encodeURIComponent(u.name)}`,
-              undefined,
-              quiet,
-            ).catch((error: unknown) => {
-              if (error instanceof SyntaxError) return null // 204: removed, nothing to read
-              throw error
-            })
-            await refreshAll(client)
-          }}
-        />
-      </div>
-    </li>
-  )
 }
 
 interface Draft {
@@ -211,10 +342,14 @@ function draftOf(u: Upstream): Draft {
 function EditUpstream({
   upstream: u,
   credentials,
+  open,
+  onOpenChange,
   onSave,
 }: {
   upstream: Upstream
   credentials: Credential[]
+  open: boolean
+  onOpenChange: (open: boolean) => void
   onSave: (body: Record<string, unknown>) => Promise<void>
 }) {
   const [draft, setDraft] = useState<Draft>(() => draftOf(u))
@@ -224,10 +359,10 @@ function EditUpstream({
   }
 
   return (
-    <ConfirmButton
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
       describeError={messageFor}
-      label="Edit"
-      accessibleLabel={`Edit ${u.name}`}
       title={`Edit ${u.name}`}
       description="Gateways use the new settings within seconds. Changing an other provider means running its capability test again."
       confirmLabel="Save changes"
@@ -338,7 +473,7 @@ function EditUpstream({
           </FormField>
         )}
       </div>
-    </ConfirmButton>
+    </ConfirmDialog>
   )
 }
 
@@ -403,17 +538,9 @@ function AddUpstream({ credentials }: { credentials: Credential[] }) {
   }
 
   return (
-    <form
-      onSubmit={review}
-      className="space-y-3 border-t pt-4"
-      aria-labelledby="add-upstream-title"
-      noValidate
-    >
-      <h3 id="add-upstream-title" className="font-medium">
-        Add an upstream
-      </h3>
+    <form onSubmit={review} className="grid gap-4" aria-label="Add an upstream" noValidate>
       {saved && (
-        <Alert>
+        <Alert variant="success" icon>
           <AlertDescription>Added {saved}. Gateways pick it up within seconds.</AlertDescription>
         </Alert>
       )}
@@ -430,7 +557,7 @@ function AddUpstream({ credentials }: { credentials: Credential[] }) {
           <AlertDescription>{message}</AlertDescription>
         </Alert>
       ))}
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid gap-4">
         <FormField
           label="Name"
           description="A short id, for example bedrock-1."
@@ -558,7 +685,9 @@ function AddUpstream({ credentials }: { credentials: Credential[] }) {
           />
         </FormField>
       </div>
-      <Button type="submit">Add upstream</Button>
+      <div>
+        <Button type="submit">Add upstream</Button>
+      </div>
       <ConfirmDialog
         describeError={messageFor}
         open={confirming}

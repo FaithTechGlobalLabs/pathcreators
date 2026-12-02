@@ -16,6 +16,7 @@ import {
   TableRow,
 } from '../../components/ui/table'
 import { ConfirmButton, ConfirmDialog } from '../../components/ui/confirm-dialog'
+import { AddSheet, TableSkeleton, TabToolbar, UnitInput } from './_parts'
 import {
   ADMIN,
   KEYS,
@@ -56,12 +57,22 @@ export function Prices() {
   )
 
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">
+    <>
+      <TabToolbar
+        action={
+          <AddSheet
+            label="Add price"
+            title="Add a price"
+            description="To change a price, add a new one for the same model: the old one stays as history."
+          >
+            <AddPrice />
+          </AddSheet>
+        }
+      >
         US dollars per million tokens. Team budgets and spend caps are counted with these prices.
         The row for <code>*</code> is charged for any model without its own price.
-      </p>
-      {prices.isPending && <p role="status">Loading prices…</p>}
+      </TabToolbar>
+      {prices.isPending && <TableSkeleton label="Loading prices" />}
       {prices.isError && (
         <Alert variant="destructive" role="alert">
           <AlertDescription>{messageFor(prices.error)}</AlertDescription>
@@ -102,8 +113,7 @@ export function Prices() {
           </Table>
         </>
       )}
-      <AddPrice />
-    </div>
+    </>
   )
 }
 
@@ -237,20 +247,9 @@ function AddPrice() {
 
   const when = localToIso(draft.from)
   return (
-    <form
-      onSubmit={review}
-      className="space-y-3 border-t pt-4"
-      aria-labelledby="add-price-title"
-      noValidate
-    >
-      <h3 id="add-price-title" className="font-medium">
-        Add a price
-      </h3>
-      <p className="text-sm text-muted-foreground">
-        To change a price, add a new one for the same model: the old one stays as history.
-      </p>
+    <form onSubmit={review} className="grid gap-4" aria-label="Add a price" noValidate>
       {saved && (
-        <Alert>
+        <Alert variant="success" icon>
           <AlertDescription>
             Saved the price for {saved.model}
             {saved.status === 'scheduled'
@@ -273,7 +272,7 @@ function AddPrice() {
           <AlertDescription>{message}</AlertDescription>
         </Alert>
       ))}
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid gap-4">
         <FormField
           label="Model"
           description="Anthropic's model id, or a pattern such as claude-sonnet-4-5*."
@@ -301,9 +300,16 @@ function AddPrice() {
             }}
           />
         </FormField>
-        <FormField label="Input ($ per million tokens)" error={fields.input_usd_per_mtok} required>
-          <Input
+        <FormField
+          label="Input price"
+          description="Per million input tokens, in US dollars."
+          error={fields.input_usd_per_mtok}
+          required
+        >
+          <UnitInput
             inputMode="decimal"
+            prefix="$"
+            suffix="per million tokens"
             value={draft.input}
             onChange={(e) => {
               set('input')(e.target.value)
@@ -311,12 +317,15 @@ function AddPrice() {
           />
         </FormField>
         <FormField
-          label="Output ($ per million tokens)"
+          label="Output price"
+          description="Per million output tokens, in US dollars."
           error={fields.output_usd_per_mtok}
           required
         >
-          <Input
+          <UnitInput
             inputMode="decimal"
+            prefix="$"
+            suffix="per million tokens"
             value={draft.output}
             onChange={(e) => {
               set('output')(e.target.value)
@@ -324,12 +333,14 @@ function AddPrice() {
           />
         </FormField>
         <FormField
-          label="Cache write ($ per million tokens)"
-          description="Optional. Empty: 1.25 × input."
+          label="Cache write price"
+          description="Optional, per million tokens. Empty: 1.25 × input."
           error={fields.cache_write_usd_per_mtok}
         >
-          <Input
+          <UnitInput
             inputMode="decimal"
+            prefix="$"
+            suffix="per million tokens"
             value={draft.cacheWrite}
             onChange={(e) => {
               set('cacheWrite')(e.target.value)
@@ -337,12 +348,14 @@ function AddPrice() {
           />
         </FormField>
         <FormField
-          label="Cache read ($ per million tokens)"
-          description="Optional. Empty: 0.1 × input."
+          label="Cache read price"
+          description="Optional, per million tokens. Empty: 0.1 × input."
           error={fields.cache_read_usd_per_mtok}
         >
-          <Input
+          <UnitInput
             inputMode="decimal"
+            prefix="$"
+            suffix="per million tokens"
             value={draft.cacheRead}
             onChange={(e) => {
               set('cacheRead')(e.target.value)
@@ -375,7 +388,9 @@ function AddPrice() {
           />
         </FormField>
       </div>
-      <Button type="submit">Add price</Button>
+      <div>
+        <Button type="submit">Add price</Button>
+      </div>
       <ConfirmDialog
         describeError={messageFor}
         open={confirming}

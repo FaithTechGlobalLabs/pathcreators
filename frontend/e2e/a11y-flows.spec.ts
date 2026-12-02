@@ -197,27 +197,34 @@ for (const theme of THEMES) {
       expect(await hoverContrast(remove)).toBeGreaterThanOrEqual(4.5)
     })
 
-    test('console overview: sorted, filtered to nothing, and a team opened', async ({ page }) => {
+    test('console teams: sorted, filtered to nothing, and a team opened in the drawer', async ({
+      page,
+    }, testInfo) => {
+      const phone = testInfo.project.name === 'phone'
       await preparePage(page, theme, { mockApi: false })
       await mockKeyFlows(page, { role: 'event-manager' })
-      await gotoReady(page, '/console', theme)
-      await keyPageReady(page, 'Event console')
-      const table = page.getByRole('table', { name: 'Readiness and usage' })
-      await table.getByRole('button', { name: /Design usage/ }).click()
-      await expect(table.getByRole('columnheader', { name: /Design usage/ })).toHaveAttribute(
-        'aria-sort',
-        /ascending|descending/,
-      )
-      await noViolations(page, 'sorted by design usage')
+      await gotoReady(page, '/console/teams', theme)
+      await keyPageReady(page, 'Teams')
+      if (!phone) {
+        const table = page.getByRole('table', { name: 'Teams' })
+        await table.getByRole('button', { name: /AI usage/ }).click()
+        await expect(table.getByRole('columnheader', { name: /AI usage/ })).toHaveAttribute(
+          'aria-sort',
+          /ascending|descending/,
+        )
+        await noViolations(page, 'sorted by AI usage')
+      }
 
       await page.getByRole('searchbox', { name: 'Search teams' }).fill('no such team')
-      await expect(page.getByText('No team matches these filters.')).toBeVisible()
+      await expect(
+        page.getByRole('heading', { name: 'No team matches these filters' }),
+      ).toBeVisible()
       await noViolations(page, 'nothing matches')
       await page.getByRole('button', { name: 'Show every team' }).click()
 
-      await table.getByRole('button', { name: /^Manage Lamplight 01/ }).click()
-      await expect(page.getByRole('dialog')).toBeVisible()
-      await noViolations(page, 'team detail')
+      await page.getByRole('button', { name: 'Lamplight 01', exact: true }).click()
+      await expect(page.getByRole('dialog', { name: 'Lamplight 01' })).toBeVisible()
+      await noViolations(page, 'team drawer')
     })
   })
 }

@@ -8,12 +8,13 @@ import { signedIn, stubApi, type Reply } from '../../../app/auth/testing'
 import { axe } from '../../../test/axe'
 import { Console } from '../Console'
 import { consolePanels } from '../registry'
-import { detailItems, type AuditEntry } from './_audit-log-api'
+import { actionLabel, detailItems, type AuditEntry } from './_audit-log-api'
 import { panel } from './audit-log'
 
 /**
- * E12.S2.T2: the audit log viewer. Filters by event, team, who acted, action and time range,
- * a page at a time; deleted accounts read "Deleted account"; details are shown as stored.
+ * E12.S2.T2, C-07: the audit log as a timeline. Filters by event, team, who acted, action and
+ * time range; sentences instead of raw keys; deleted accounts read "Deleted account"; details
+ * one click away as label and value.
  */
 
 afterEach(() => {
@@ -125,56 +126,69 @@ function auditUrls(mock: ReturnType<typeof stubApi>): URL[] {
     .filter((u) => u.pathname === '/api/console-actions/audit')
 }
 
+/** The timeline's entries, in order (not the change chips inside them). */
+async function entries(): Promise<HTMLElement[]> {
+  const timeline = (await screen.findAllByRole('group', { name: 'Audit log entries' }))[0]
+  if (!timeline) throw new Error('no timeline')
+  return Array.from(timeline.querySelectorAll<HTMLElement>('ol > li'))
+}
+
+async function pick(user: ReturnType<typeof userEvent.setup>, filter: string, option: string) {
+  const filters = within(screen.getByRole('group', { name: 'Filter the audit log' }))
+  await user.click(filters.getByRole('button', { name: new RegExp(`^${filter}`) }))
+  await user.click(await screen.findByRole('menuitemradio', { name: option }))
+}
+
 describe('the audit log viewer', () => {
-  it('is an overview section after the others', () => {
-    expect(panel).toMatchObject({ id: 'audit-log', title: 'Audit log', area: 'overview' })
-    expect(consolePanels.filter((p) => p.area === 'overview').at(-1)?.id).toBe('audit-log')
+  it('is the console section "Audit log"', () => {
+    expect(panel).toMatchObject({ id: 'audit-log', title: 'Audit log', section: 'audit' })
+    expect(consolePanels.map((p) => p.id)).toContain('audit-log')
   })
 
-  it('shows who did what, with deleted accounts and details as stored: no axe violations', async () => {
+  it('reads as sentences with before → after, never raw keys or JSON: no axe violations', async () => {
+    const user = userEvent.setup()
     const { container } = renderViewer(() => ({
       body: { entries: [SUSPENDED, entry(40), DELETED], next_before: null },
     }))
-    const table = await screen.findByRole('table', { name: 'Audit log entries' })
-    const rows = within(table).getAllByRole('row').slice(1)
+    const rows = await entries()
     expect(rows).toHaveLength(3)
-    expect(within(rows[0] as HTMLElement).getByText("Paused a builder's AI access")).toBeVisible()
-    expect(within(rows[0] as HTMLElement).getByText('Maya')).toBeVisible()
-    expect(within(rows[0] as HTMLElement).getByText('Reason given')).toBeVisible()
-    expect(within(rows[1] as HTMLElement).getByText('$30.00 → $45.00')).toBeVisible()
-    expect(within(rows[1] as HTMLElement).getByText('Sam Organiser')).toBeVisible()
-    const gone = rows[2] as HTMLElement
+    const [suspended, quota, gone] = rows as [HTMLElement, HTMLElement, HTMLElement]
+    expect(suspended).toHaveTextContent("Sam Organiser paused a builder's AI access: Maya")
+    expect(quota).toHaveTextContent('Sam Organiser changed the AI quota in Lamplight')
+    const changes = within(quota).getByRole('list', { name: 'Changes' })
+    expect(within(changes).getByText('$30.00 → $45.00')).toBeVisible()
+    expect(container).not.toHaveTextContent('quota.changed')
+    expect(container).not.toHaveTextContent('{')
+
+    // Details are one click away, as label and value.
+    await user.click(within(suspended).getByRole('button', { name: 'View details' }))
+    expect(within(suspended).getByText('Reason given')).toBeVisible()
     expect(within(gone).getAllByText('Deleted account')[0]).toBeVisible()
     expect(within(gone).queryByText(/@/)).not.toBeInTheDocument()
+    await user.click(within(gone).getByRole('button', { name: 'View details' }))
     // User ids in the details read as names the server resolved, never as raw ids.
     expect(within(gone).queryByText('gone-1')).not.toBeInTheDocument()
     expect(within(gone).getByText('By user id').nextElementSibling).toHaveTextContent(
       'Sam Organiser',
     )
-    // Times read in the event's time zone (Beirut is UTC+2 in March).
-    expect(within(rows[1] as HTMLElement).getByText(/18:30:05/)).toBeVisible()
+    // Relative times, with the exact time (in the event's zone: Beirut is UTC+2 in March).
+    expect(within(quota).getByText(/18:30:05/)).toBeInTheDocument()
     expect((await axe(container)).violations).toEqual([])
   })
 
   it('filters by team, who, action and time range, each sent to the API', async () => {
     const user = userEvent.setup()
     const { mock } = renderViewer(() => ({ body: { entries: [entry(40)], next_before: null } }))
-    await screen.findByRole('table', { name: 'Audit log entries' })
+    await entries()
     expect(auditUrls(mock).at(-1)?.searchParams.get('event_id')).toBe(EVENT)
 
-    const filters = within(screen.getByRole('group', { name: 'Filter the audit log' }))
-    const teamSelect = filters.getByRole('combobox', { name: 'Team' })
-    await waitFor(() => {
-      expect(within(teamSelect).getByRole('option', { name: 'Lamplight' })).toBeInTheDocument()
-    })
-    await user.selectOptions(teamSelect, TEAM)
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Who' }), 'Sam Organiser')
-    await user.selectOptions(screen.getByRole('combobox', { name: 'What' }), 'Changed the AI quota')
-    expect(
-      within(screen.getByRole('combobox', { name: 'Who' })).getByRole('option', {
-        name: 'PathCreators (cli)',
-      }),
-    ).toBeInTheDocument()
+    await pick(user, 'Team', 'Lamplight')
+    await pick(user, 'Who', 'Sam Organiser')
+    await user.click(screen.getByRole('button', { name: /^Who/ }))
+    expect(await screen.findByRole('menuitemradio', { name: 'PathCreators (cli)' })).toBeVisible()
+    await user.keyboard('{Escape}')
+    await pick(user, 'What', 'Changed the AI quota')
+    await pick(user, 'When', 'Between two times')
     await user.type(screen.getByLabelText('From (Asia/Beirut)'), '2030-03-10T18:00')
     await waitFor(() => {
       const last = auditUrls(mock).at(-1)
@@ -183,44 +197,41 @@ describe('the audit log viewer', () => {
       expect(last?.searchParams.get('action')).toBe('quota.changed')
       expect(last?.searchParams.get('since')).toBe('2030-03-10T16:00:00.000Z')
     })
+    // The filters in force, as chips.
+    const chips = screen.getByRole('list', { name: 'Filters' })
+    expect(within(chips).getByText('Lamplight')).toBeVisible()
+    expect(within(chips).getByText('Changed the AI quota')).toBeVisible()
 
     await user.type(screen.getByLabelText('Until (Asia/Beirut)'), '2030-03-10T17:00')
     expect(screen.getByText('The end must be after the start.')).toBeVisible()
 
-    await user.click(screen.getByRole('button', { name: 'Clear filters' }))
+    await user.click(screen.getByRole('button', { name: 'Clear all' }))
     await waitFor(() => {
       const last = auditUrls(mock).at(-1)
       expect([...(last?.searchParams.keys() ?? [])].sort()).toEqual(['event_id', 'limit'])
     })
 
-    await user.selectOptions(filters.getByRole('combobox', { name: 'Event' }), '')
-    expect(filters.getByRole('combobox', { name: 'Team' })).toBeDisabled()
+    await user.click(screen.getByRole('radio', { name: 'Every event you manage' }))
+    expect(screen.getByRole('button', { name: /^Team/ })).toBeDisabled()
     await waitFor(() => {
       expect(auditUrls(mock).at(-1)?.searchParams.has('event_id')).toBe(false)
     })
   })
 
-  it('pages back through older entries and forward again', async () => {
+  it('loads older entries below the newer ones', async () => {
     const user = userEvent.setup()
     const { mock } = renderViewer((url) =>
       url.searchParams.get('before') === '40'
         ? { body: { entries: [DELETED], next_before: null } }
         : { body: { entries: [SUSPENDED, entry(40)], next_before: 40 } },
     )
-    await screen.findByRole('table', { name: 'Audit log entries' })
-    const pages = screen.getByRole('navigation', { name: 'Audit log pages' })
-    expect(within(pages).getByRole('button', { name: 'Newer entries' })).toBeDisabled()
-    await user.click(within(pages).getByRole('button', { name: 'Older entries' }))
-    expect(await within(pages).findByText('Page 2')).toBeVisible()
-    await waitFor(() => {
-      expect(
-        within(screen.getByRole('table', { name: 'Audit log entries' })).getAllByRole('row'),
-      ).toHaveLength(2)
-    })
+    expect(await entries()).toHaveLength(2)
+    await user.click(screen.getByRole('button', { name: 'Load older entries' }))
+    expect(await screen.findByText('That’s everything.')).toBeVisible()
     expect(auditUrls(mock).at(-1)?.searchParams.get('before')).toBe('40')
-    expect(within(pages).getByRole('button', { name: 'Older entries' })).toBeDisabled()
-    await user.click(within(pages).getByRole('button', { name: 'Newer entries' }))
-    expect(await within(pages).findByText('Page 1')).toBeVisible()
+    const timelines = screen.getAllByRole('group', { name: 'Audit log entries' })
+    expect(timelines).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: 'Load older entries' })).toBeNull()
   })
 
   it('explains a refusal', async () => {
@@ -232,6 +243,16 @@ describe('the audit log viewer', () => {
 })
 
 describe('audit details', () => {
+  it('names every action in words, even ones without their own yet', () => {
+    expect(actionLabel('help_request.note_updated')).toBe('Wrote a note on a help request')
+    expect(actionLabel('help_request.reopened')).toBe('Reopened (help request)')
+    expect(actionLabel('team_environment.paused')).toBe("Paused (team's space)")
+    // Nested values read as words, never JSON.
+    expect(detailItems({ github: { from: false, to: true } })).toEqual([
+      { label: 'Github', value: 'no → yes' },
+    ])
+  })
+
   it('read as from → to for changes, and plainly otherwise', () => {
     expect(
       detailItems({

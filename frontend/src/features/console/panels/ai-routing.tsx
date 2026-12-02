@@ -21,7 +21,8 @@ import {
   TableRow,
 } from '../../../components/ui/table'
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog'
-import { useConsoleEvent } from '../layout/console-event'
+import { useChosenEvent } from '../layout/console-event'
+import { SectionSkeleton } from '../layout/_states'
 import type { ConsolePanel } from '../registry'
 import {
   BASE,
@@ -75,7 +76,8 @@ function RequestLog({ eventId }: { eventId: string }) {
     queryFn: () => getJson<RoutingUsage>(`${BASE}/events/${eventId}/usage?limit=50`),
     refetchInterval: USAGE_POLL_MS,
   })
-  if (usage.isPending) return <p className="text-sm">Loading requests…</p>
+  const [all, setAll] = useState(false)
+  if (usage.isPending) return <SectionSkeleton label="Loading requests" rows={3} />
   if (usage.isError) {
     return (
       <Alert variant="destructive" role="alert">
@@ -93,8 +95,8 @@ function RequestLog({ eventId }: { eventId: string }) {
     )
   }
   return (
-    <div className="space-y-4">
-      <Table aria-label="Usage per upstream">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
+      <Table aria-label="Usage per upstream" scrollLabel="Usage per upstream, scrollable">
         <TableHeader>
           <TableRow>
             <TableHead>Upstream</TableHead>
@@ -105,6 +107,13 @@ function RequestLog({ eventId }: { eventId: string }) {
           </TableRow>
         </TableHeader>
         <TableBody>
+          {usage.data.by_upstream.length === 0 && (
+            <TableRow>
+              <TableCell colSpan={5} className="py-6 text-center text-muted-foreground">
+                No totals per upstream yet. They fill in as the gateway counts each request.
+              </TableCell>
+            </TableRow>
+          )}
           {usage.data.by_upstream.map((u) => (
             <TableRow key={`${u.upstream}-${u.served_model}`}>
               <TableCell className="font-medium">{u.upstream}</TableCell>
@@ -118,7 +127,7 @@ function RequestLog({ eventId }: { eventId: string }) {
           ))}
         </TableBody>
       </Table>
-      <Table aria-label="Latest requests">
+      <Table aria-label="Latest requests" scrollLabel="Latest requests, scrollable">
         <TableHeader>
           <TableRow>
             <TableHead>Time</TableHead>
@@ -129,7 +138,7 @@ function RequestLog({ eventId }: { eventId: string }) {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {usage.data.recent.map((r, i) => {
+          {(all ? usage.data.recent : usage.data.recent.slice(0, 10)).map((r, i) => {
             const tried = r.attempts.filter((a) => !a.endsWith(':ok')).map(describeAttempt)
             return (
               <TableRow key={`${r.occurred_at}-${String(i)}`}>
@@ -150,6 +159,19 @@ function RequestLog({ eventId }: { eventId: string }) {
           })}
         </TableBody>
       </Table>
+      {usage.data.recent.length > 10 && (
+        <div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setAll(!all)
+            }}
+          >
+            {all ? 'Show the latest 10' : `Show all ${String(usage.data.recent.length)}`}
+          </Button>
+        </div>
+      )}
     </div>
   )
 }
@@ -159,7 +181,7 @@ function EventRouting({ eventId, isAdmin }: { eventId: string; isAdmin: boolean 
     queryKey: policyKey(eventId),
     queryFn: () => getJson<Policy>(`${BASE}/events/${eventId}/policy`),
   })
-  if (policy.isPending) return <p className="text-sm">Loading routing…</p>
+  if (policy.isPending) return <SectionSkeleton label="Loading routing" rows={3} />
   if (policy.isError) {
     return (
       <Alert variant="destructive" role="alert">
@@ -247,7 +269,10 @@ function PolicyForm({
           <AlertDescription>{message}</AlertDescription>
         </Alert>
       ))}
-      <Table aria-label="Upstreams for this event">
+      <Table
+        aria-label="Upstreams for this event"
+        scrollLabel="Upstreams for this event, scrollable"
+      >
         <TableHeader>
           <TableRow>
             <TableHead>Upstream</TableHead>
@@ -256,6 +281,14 @@ function PolicyForm({
           </TableRow>
         </TableHeader>
         <TableBody>
+          {policy.data.effective.length === 0 && (
+            <TableRow>
+              <TableCell colSpan={3} className="py-6 text-center text-muted-foreground">
+                No upstreams yet. A FaithTech admin adds them in AI gateway settings; then they show
+                here to route.
+              </TableCell>
+            </TableRow>
+          )}
           {policy.data.effective.map((status) => {
             const u = { name: status.upstream, type: status.type }
             return (
@@ -385,22 +418,25 @@ function PolicyForm({
 function AiRouting() {
   const user = useCurrentUser()
   const isAdmin = Boolean(user) && hasAnyRole(user, ['admin'])
-  const { status, event } = useConsoleEvent()
-  if (status !== 'ready' || !event) {
-    return <p className="text-sm text-muted-foreground">Pick an event to see its AI routing.</p>
-  }
+  const event = useChosenEvent()
   return (
-    <div className="space-y-6">
-      <section aria-labelledby="ai-routing-requests" className="space-y-2">
-        <h3 id="ai-routing-requests" className="font-medium">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-section">
+      <section
+        aria-labelledby="ai-routing-requests"
+        className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3"
+      >
+        <h2 id="ai-routing-requests" className="type-h3">
           Which upstream served each request
-        </h3>
+        </h2>
         <RequestLog eventId={event.id} />
       </section>
-      <section aria-labelledby="ai-routing-policy" className="space-y-2">
-        <h3 id="ai-routing-policy" className="font-medium">
+      <section
+        aria-labelledby="ai-routing-policy"
+        className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3"
+      >
+        <h2 id="ai-routing-policy" className="type-h3">
           Routing for {event.name}
-        </h3>
+        </h2>
         <EventRouting eventId={event.id} isAdmin={isAdmin} />
       </section>
       {isAdmin && (
@@ -419,6 +455,7 @@ function AiRouting() {
 export const panel: ConsolePanel = {
   id: 'ai-routing',
   title: 'AI upstreams and routing',
-  order: 95,
+  order: 0,
+  section: 'routing',
   Component: AiRouting,
 }

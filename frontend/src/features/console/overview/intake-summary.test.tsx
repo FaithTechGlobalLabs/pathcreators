@@ -123,8 +123,8 @@ function renderConsole(routes: Record<string, () => Reply>) {
 const summaryUrl = (id = EVENT) => `GET /api/intake-summary/events/${id}`
 
 describe('the console overview: who is coming', () => {
-  it('comes right after the teams at a glance, registered through the console registry', () => {
-    expect(panel).toMatchObject({ id: 'intake-summary', area: 'overview', order: 10 })
+  it('is the console section "Who is coming", registered through the console registry', () => {
+    expect(panel).toMatchObject({ id: 'intake-summary', section: 'people' })
     expect(consolePanels.map((p) => p.id)).toContain('intake-summary')
   })
 
@@ -182,7 +182,8 @@ describe('the console overview: who is coming', () => {
       }),
     })
     expect(await screen.findByText(/Build Night Beirut starts/)).toBeVisible()
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Event' }), OTHER)
+    await user.click(screen.getByRole('button', { name: /^Event: Build Night Beirut/ }))
+    await user.click(await screen.findByRole('menuitemradio', { name: /Build Night Amman/ }))
     expect(await screen.findByText(/Build Night Amman starts/)).toBeVisible()
   })
 
@@ -201,6 +202,8 @@ describe('the console overview: who is coming', () => {
 
   it('tells someone who manages no events what to do', async () => {
     renderConsole({ 'GET /api/events': () => ({ body: [] }) })
-    expect(await screen.findByText(/You don’t manage any events yet/)).toBeVisible()
+    expect(
+      await screen.findByRole('heading', { name: 'You don’t manage any events yet' }),
+    ).toBeVisible()
   })
 })

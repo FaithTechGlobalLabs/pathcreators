@@ -1,7 +1,7 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query'
 import { createContext, useContext } from 'react'
 
-import type { HostedDialog } from './_action-dialog'
+import type { ActionDef, HostedDialog } from './_action-dialog'
 
 /**
  * Optimistic status for console actions (E12.S2): the moment an action is confirmed its row says
@@ -42,4 +42,28 @@ export function useRunAction() {
   const value = useContext(ActionStatusContext)
   if (!value) throw new Error('useRunAction needs an ActionStatusProvider')
   return value.run
+}
+
+/**
+ * Open an action from a menu item. The menu closes first and puts focus back on its button;
+ * the dialog opens just after, so it returns focus to that button when it closes.
+ */
+export function useOpenAction() {
+  const host = useContext(ActionStatusContext)
+  return (action: ActionDef) => {
+    // The menu's own button (the menu is labelled by it): focus goes back there afterwards.
+    const menu = document.activeElement?.closest('[role="menu"]')
+    const triggerId = menu?.getAttribute('aria-labelledby')
+    const menuButton = triggerId ? document.getElementById(triggerId) : null
+    requestAnimationFrame(() => {
+      const trigger =
+        menuButton ??
+        (document.activeElement instanceof HTMLElement ? document.activeElement : null)
+      host?.openDialog({
+        id: action.accessibleLabel ?? action.label,
+        trigger,
+        config: action.config,
+      })
+    })
+  }
 }

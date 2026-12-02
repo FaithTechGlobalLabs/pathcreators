@@ -4,14 +4,17 @@ import { useState, type SubmitEvent } from 'react'
 
 import { ApiError, sendJson } from '../../app/auth/session'
 import { Alert, AlertDescription } from '../../components/ui/alert'
-import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
+import { DataTable } from '../../components/ui/data-table'
 import { EmptyState } from '../../components/ui/empty-state'
 import { FormField } from '../../components/ui/form-field'
 import { Input } from '../../components/ui/input'
 import { inputClasses } from '../../components/ui/styles'
-import { ConfirmButton, ConfirmDialog } from '../../components/ui/confirm-dialog'
+import { ConfirmDialog } from '../../components/ui/confirm-dialog'
+import { LiveStatus } from '../../components/ui/status-dot'
 import { RotateKey } from './RotateKey'
+import { useMenuDialog } from './_menu-dialog'
+import { AddSheet, TableSkeleton, TabToolbar } from './_parts'
 import {
   CREDENTIALS,
   KEYS,
@@ -42,6 +45,8 @@ export function Keys() {
     queryFn: () => getJson<Upstream[]>(`${ROUTING}/upstreams`),
   })
   const client = useQueryClient()
+  const menu = useMenuDialog<'rotate' | 'retire' | 'restore'>()
+  const { dialog } = menu
   const usedBy = (name: string) =>
     (upstreams.data ?? []).filter((u) => u.credential === name).map((u) => u.name)
   const enabledUsers = (name: string) =>
@@ -56,93 +61,179 @@ export function Keys() {
     )
     await refreshAll(client)
   }
+  const show = (kind: 'rotate' | 'retire' | 'restore', c: Credential) => {
+    menu.show(kind, c.id)
+  }
+  const close = menu.onOpenChange
+  const open = credentials.data?.find((c) => c.id === dialog?.id)
 
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">
+    <>
+      <TabToolbar
+        action={
+          <AddSheet
+            label="Add key"
+            title="Add a key"
+            description="It is stored encrypted. Nobody can read it back, here or through the API."
+          >
+            <AddKey />
+          </AddSheet>
+        }
+      >
         Keys the AI gateway uses to reach AI providers. They never leave the server: builders only
         get their own sign-in token. To change a key, rotate it; to stop using one, retire it.
-      </p>
-      {credentials.isPending && <p role="status">Loading keys…</p>}
+      </TabToolbar>
+      {credentials.isPending && <TableSkeleton label="Loading keys" />}
       {credentials.isError && (
-        <Alert variant="destructive" role="alert">
+        <Alert variant="destructive" role="alert" icon>
           <AlertDescription>{messageFor(credentials.error)}</AlertDescription>
         </Alert>
       )}
-      {credentials.data?.length === 0 && (
-        <EmptyState
-          icon={<KeyRound />}
-          title="No keys yet"
-          description="Add the first Anthropic API key below so builders can use Claude."
+      {credentials.data && (
+        <DataTable
+          label="Stored keys"
+          data={credentials.data}
+          getRowId={(c) => c.id}
+          getRowLabel={(c) => c.name}
+          columns={[
+            {
+              id: 'name',
+              header: 'Key',
+              rowHeader: true,
+              sortValue: (c) => c.name,
+              cell: (c) => (
+                <span className="grid gap-0.5">
+                  <span className="font-medium">{c.name}</span>
+                  {c.description && (
+                    <span className="text-xs font-normal text-muted-foreground">
+                      {c.description}
+                    </span>
+                  )}
+                </span>
+              ),
+            },
+            {
+              id: 'status',
+              header: 'Status',
+              sortValue: (c) => (c.retired_at ? 1 : 0),
+              cell: (c) =>
+                c.retired_at ? (
+                  <LiveStatus status="idle">Retired</LiveStatus>
+                ) : (
+                  <LiveStatus status="success">In use</LiveStatus>
+                ),
+            },
+            {
+              id: 'kind',
+              header: 'Kind',
+              sortValue: (c) => c.kind,
+              cell: (c) => KIND_LABELS[c.kind] ?? c.kind,
+              hideOnPhone: true,
+            },
+            {
+              id: 'version',
+              header: 'Version',
+              numeric: true,
+              sortValue: (c) => c.version,
+              cell: (c) => c.version,
+            },
+            {
+              id: 'used',
+              header: 'Used by',
+              cell: (c) => {
+                const users = usedBy(c.name)
+                return users.length > 0 ? (
+                  `Used by ${users.join(', ')}`
+                ) : (
+                  <span className="text-muted-foreground">Not used by an upstream</span>
+                )
+              },
+            },
+            {
+              id: 'changed',
+              header: 'Last change',
+              sortValue: (c) => c.rotated_at ?? c.created_at,
+              cell: (c) =>
+                c.rotated_at
+                  ? `Rotated ${formatDateTime(c.rotated_at)}`
+                  : `Added ${formatDateTime(c.created_at)}`,
+              hideOnPhone: true,
+            },
+          ]}
+          rowActions={(c) =>
+            c.retired_at
+              ? [
+                  {
+                    label: 'Restore…',
+                    onSelect: () => {
+                      show('restore', c)
+                    },
+                  },
+                ]
+              : [
+                  {
+                    label: 'Rotate key…',
+                    onSelect: () => {
+                      show('rotate', c)
+                    },
+                  },
+                  {
+                    label: 'Retire…',
+                    destructive: true,
+                    onSelect: () => {
+                      show('retire', c)
+                    },
+                  },
+                ]
+          }
+          empty={
+            <EmptyState
+              icon={<KeyRound />}
+              headingLevel={3}
+              title="No keys yet"
+              description="Add the first Anthropic API key so builders can use Claude."
+              className="border-0"
+            />
+          }
         />
       )}
-      {credentials.data && credentials.data.length > 0 && (
-        <ul className="divide-y rounded-md border" aria-label="Stored keys">
-          {credentials.data.map((c) => {
-            const users = usedBy(c.name)
-            return (
-              <li
-                key={c.id}
-                className="flex flex-wrap items-center justify-between gap-3 px-3 py-2"
-              >
-                <div>
-                  <p className="font-medium">{c.name}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {KIND_LABELS[c.kind] ?? c.kind} · version {c.version} ·{' '}
-                    {c.rotated_at
-                      ? `rotated ${formatDateTime(c.rotated_at)}`
-                      : `added ${formatDateTime(c.created_at)}`}
-                  </p>
-                  <p className="text-sm">
-                    {users.length > 0 ? `Used by ${users.join(', ')}` : 'Not used by an upstream'}
-                    {c.description && ` · ${c.description}`}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {c.retired_at ? (
-                    <>
-                      <Badge variant="secondary">Retired</Badge>
-                      <ConfirmButton
-                        describeError={messageFor}
-                        label="Restore"
-                        accessibleLabel={`Restore key ${c.name}`}
-                        title={`Restore ${c.name}?`}
-                        description="Upstreams can use it again. Rotate it first if the provider revoked it."
-                        confirmLabel="Restore"
-                        pendingLabel="Restoring…"
-                        onConfirm={() => keyAction(c, 'restore')}
-                      />
-                    </>
-                  ) : (
-                    <>
-                      <RotateKey credential={c} usedBy={users} />
-                      <ConfirmButton
-                        describeError={messageFor}
-                        label="Retire"
-                        accessibleLabel={`Retire key ${c.name}`}
-                        variant="destructive"
-                        destructive
-                        title={`Retire ${c.name}?`}
-                        description={
-                          enabledUsers(c.name).length > 0
-                            ? `It is used by ${enabledUsers(c.name).join(', ')}. Disable those upstreams or give them another key first.`
-                            : 'The gateway never uses it again until you restore it. Revoke it at the provider too.'
-                        }
-                        confirmLabel="Retire"
-                        pendingLabel="Retiring…"
-                        canConfirm={enabledUsers(c.name).length === 0}
-                        onConfirm={() => keyAction(c, 'retire')}
-                      />
-                    </>
-                  )}
-                </div>
-              </li>
-            )
-          })}
-        </ul>
+      {open && (
+        <>
+          <RotateKey
+            credential={open}
+            usedBy={usedBy(open.name)}
+            open={dialog?.kind === 'rotate'}
+            onOpenChange={close}
+          />
+          <ConfirmDialog
+            open={dialog?.kind === 'retire'}
+            onOpenChange={close}
+            describeError={messageFor}
+            destructive
+            title={`Retire ${open.name}?`}
+            description={
+              enabledUsers(open.name).length > 0
+                ? `It is used by ${enabledUsers(open.name).join(', ')}. Disable those upstreams or give them another key first.`
+                : 'The gateway never uses it again until you restore it. Revoke it at the provider too.'
+            }
+            confirmLabel="Retire"
+            pendingLabel="Retiring…"
+            canConfirm={enabledUsers(open.name).length === 0}
+            onConfirm={() => keyAction(open, 'retire')}
+          />
+          <ConfirmDialog
+            open={dialog?.kind === 'restore'}
+            onOpenChange={close}
+            describeError={messageFor}
+            title={`Restore ${open.name}?`}
+            description="Upstreams can use it again. Rotate it first if the provider revoked it."
+            confirmLabel="Restore"
+            pendingLabel="Restoring…"
+            onConfirm={() => keyAction(open, 'restore')}
+          />
+        </>
       )}
-      <AddKey />
-    </div>
+    </>
   )
 }
 
@@ -188,17 +279,9 @@ function AddKey() {
   }
 
   return (
-    <form
-      onSubmit={review}
-      className="space-y-3 border-t pt-4"
-      aria-labelledby="add-key-title"
-      noValidate
-    >
-      <h3 id="add-key-title" className="font-medium">
-        Add a key
-      </h3>
+    <form onSubmit={review} className="grid gap-4" aria-label="Add a key" noValidate>
       {saved && (
-        <Alert>
+        <Alert variant="success" icon>
           <AlertDescription>
             Saved {saved}. It is stored encrypted and can&apos;t be shown again. Pick it when you
             add an upstream.
@@ -210,7 +293,7 @@ function AddKey() {
           <AlertDescription>{message}</AlertDescription>
         </Alert>
       ))}
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid gap-4">
         <FormField
           label="Name"
           description="A short id, for example anthropic-key-2."
@@ -269,7 +352,9 @@ function AddKey() {
           />
         </FormField>
       </div>
-      <Button type="submit">Save key</Button>
+      <div>
+        <Button type="submit">Save key</Button>
+      </div>
       <ConfirmDialog
         describeError={messageFor}
         open={confirming}

@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { GaugeIcon } from 'lucide-react'
 import { useState } from 'react'
 
 import { sendJson } from '../../app/auth/session'
 import { Alert, AlertDescription } from '../../components/ui/alert'
-import { Badge } from '../../components/ui/badge'
+import { EmptyState } from '../../components/ui/empty-state'
 import { FormField } from '../../components/ui/form-field'
 import { Input } from '../../components/ui/input'
 import {
@@ -15,6 +16,8 @@ import {
   TableRow,
 } from '../../components/ui/table'
 import { ConfirmButton } from '../../components/ui/confirm-dialog'
+import { LiveStatus } from '../../components/ui/status-dot'
+import { TableSkeleton } from './_parts'
 import {
   ADMIN,
   KEYS,
@@ -22,6 +25,7 @@ import {
   formatNumber,
   getJson,
   healthLabel,
+  healthStatus,
   messageFor,
   quiet,
   refreshAll,
@@ -56,7 +60,7 @@ export function Capacity() {
     queryKey: KEYS.capacity,
     queryFn: () => getJson<CapacityData>(`${ADMIN}/capacity`),
   })
-  if (capacity.isPending) return <p role="status">Loading capacity…</p>
+  if (capacity.isPending) return <TableSkeleton label="Loading capacity" rows={4} />
   if (capacity.isError) {
     return (
       <Alert variant="destructive" role="alert">
@@ -91,54 +95,60 @@ export function Capacity() {
           ))}
         </TableBody>
       </Table>
-      <h3 className="font-medium">Limits per upstream</h3>
-      <Table aria-label="Limits per upstream">
-        <TableHeader>
-          <TableRow>
-            <TableHead>Upstream</TableHead>
-            {LIMITS.map((l) => (
-              <TableHead key={l.key} className="text-right">
-                {l.label}
+      <h3 className="type-h3 mt-4">Limits per upstream</h3>
+      {data.upstreams.length === 0 ? (
+        <EmptyState
+          icon={<GaugeIcon />}
+          headingLevel={4}
+          title="No upstreams yet"
+          description="Events are checked against the server settings until upstreams declare their limits. Add one under Upstream pool."
+        />
+      ) : (
+        <Table aria-label="Limits per upstream">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Upstream</TableHead>
+              {LIMITS.map((l) => (
+                <TableHead key={l.key} className="text-right">
+                  {l.label}
+                </TableHead>
+              ))}
+              <TableHead>Status</TableHead>
+              <TableHead>
+                <span className="sr-only">Actions</span>
               </TableHead>
-            ))}
-            <TableHead>Status</TableHead>
-            <TableHead>
-              <span className="sr-only">Actions</span>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {data.upstreams.map((u) => {
-            const health = healthLabel({ enabled: u.enabled, state: u.health })
-            return (
-              <TableRow key={u.name}>
-                <TableCell className="font-medium">
-                  {u.name}
-                  <span className="block text-xs text-muted-foreground">tier {u.tier}</span>
-                </TableCell>
-                {LIMITS.map((l) => (
-                  <TableCell key={l.key} className="text-right">
-                    {formatNumber(u[l.key])}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {data.upstreams.map((u) => {
+              const health = healthLabel({ enabled: u.enabled, state: u.health })
+              return (
+                <TableRow key={u.name}>
+                  <TableCell className="font-medium">
+                    {u.name}
+                    <span className="block text-xs text-muted-foreground">tier {u.tier}</span>
                   </TableCell>
-                ))}
-                <TableCell>
-                  <Badge variant={health.variant}>{health.text}</Badge>
-                </TableCell>
-                <TableCell>
-                  <EditLimits
-                    name={u.name}
-                    current={Object.fromEntries(LIMITS.map((l) => [l.key, u[l.key]]))}
-                  />
-                </TableCell>
-              </TableRow>
-            )
-          })}
-        </TableBody>
-      </Table>
-      {data.upstreams.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          No upstreams yet: events are checked against the server settings.
-        </p>
+                  {LIMITS.map((l) => (
+                    <TableCell key={l.key} className="text-right">
+                      {formatNumber(u[l.key])}
+                    </TableCell>
+                  ))}
+                  <TableCell>
+                    <LiveStatus status={healthStatus({ enabled: u.enabled, state: u.health })}>
+                      {health.text}
+                    </LiveStatus>
+                  </TableCell>
+                  <TableCell>
+                    <EditLimits
+                      name={u.name}
+                      current={Object.fromEntries(LIMITS.map((l) => [l.key, u[l.key]]))}
+                    />
+                  </TableCell>
+                </TableRow>
+              )
+            })}
+          </TableBody>
+        </Table>
       )}
     </div>
   )

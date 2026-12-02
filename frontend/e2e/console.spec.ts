@@ -120,8 +120,8 @@ for (const theme of THEMES) {
     }) => {
       await preparePage(page, theme)
       await mockConsole(page)
-      await gotoReady(page, '/console', theme)
-      await expect(page.getByRole('heading', { name: 'Who is coming', level: 2 })).toBeVisible()
+      await gotoReady(page, '/console/people', theme)
+      await expect(page.getByRole('heading', { name: 'Who is coming', level: 1 })).toBeVisible()
       const daniel = page.getByRole('list', { name: 'What Daniel Saad needs' })
       await expect(daniel.getByText('No GitHub username')).toBeVisible()
       await expect(page.getByRole('table', { name: 'Teams' })).toBeVisible()

@@ -5,10 +5,10 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import openapi from '../../../api/generated/openapi.json'
-import { signedIn, stubApi, type Reply } from '../../../app/auth/testing'
+import type { Reply } from '../../../app/auth/testing'
 import { axe } from '../../../test/axe'
-import { Console } from '../Console'
 import { consolePanels } from '../registry'
+import { renderConsolePanels } from '../testing'
 import {
   applySort,
   ATTENTION_ORDER,
@@ -181,23 +181,14 @@ function overview(teams: TeamOverview[] = fiftyTeams()): EventOverview {
 const overviewUrl = `GET /api/console-overview/events/${EVENT}`
 
 function renderConsole(routes: Record<string, () => Reply>) {
-  const mock = stubApi(signedIn({ roles: ['event-manager'] }), {
+  return renderConsolePanels([panel], {
     'GET /api/events': () => ({ body: [event()] }),
     ...routes,
   })
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const view = render(
-    <MemoryRouter>
-      <QueryClientProvider client={client}>
-        <Console panels={[panel]} />
-      </QueryClientProvider>
-    </MemoryRouter>,
-  )
-  return { mock, ...view }
 }
 
 async function table() {
-  return screen.findByRole('table', { name: 'Readiness and usage' })
+  return screen.findByRole('table', { name: 'Teams' })
 }
 
 function teamRows(t: HTMLElement) {
@@ -207,14 +198,17 @@ function teamRows(t: HTMLElement) {
     .filter((r) => within(r).queryAllByRole('rowheader').length > 0)
 }
 
-describe('the console overview: teams at a glance', () => {
-  it('is the first console section, registered through the console registry', () => {
-    expect(panel).toMatchObject({ id: 'team-overview', area: 'overview', order: 0 })
-    const overviewIds = consolePanels.filter((p) => p.area === 'overview').map((p) => p.id)
-    expect(overviewIds.slice(0, 2)).toEqual(['team-overview', 'intake-summary'])
+function names(t: HTMLElement) {
+  return teamRows(t).map((r) => within(r).getByRole('rowheader').textContent)
+}
+
+describe('the console section "Teams" (C-02, C-04, C-05)', () => {
+  it('is registered through the console registry', () => {
+    expect(panel).toMatchObject({ id: 'team-overview', section: 'teams' })
+    expect(consolePanels.map((p) => p.id)).toContain('team-overview')
   })
 
-  it('demo: 50 teams load, then filter to the ones that need attention', async () => {
+  it('demo: 50 teams load in a lean table, then filter to the ones that need attention', async () => {
     const user = userEvent.setup()
     const started = performance.now()
     const { container } = renderConsole({ [overviewUrl]: () => ({ body: overview() }) })
@@ -223,42 +217,33 @@ describe('the console overview: teams at a glance', () => {
     expect(performance.now() - started).toBeLessThan(3000)
     expect(screen.getByText(/10 of 50 teams need attention\./)).toBeVisible()
 
-    // Every OPS-01 column is there.
+    // Seven columns, then the "⋯" menu (C-04): the rest is in the team's drawer.
     const headers = within(grid)
       .getAllByRole('columnheader')
       .map((h) => h.textContent)
     expect(headers).toEqual([
       'Team',
-      'Actions',
-      'Needs attention',
+      'Status',
       'Members',
       'Intake',
-      'GitHub usernames',
-      'Setup',
-      'Repository',
-      'Invites',
-      'Builders signed in',
+      'Deploy',
       'AI usage',
-      'Design usage',
-      'Last deploy',
-      'Spend',
-      'Help requests',
-      'Database',
+      'Needs attention',
+      'Actions',
     ])
 
-    await user.click(
-      screen.getByRole('checkbox', { name: /Only teams that need attention \(10\)/ }),
-    )
+    await user.click(screen.getByRole('radio', { name: 'Needs attention 10' }))
     expect(teamRows(grid)).toHaveLength(10)
-    expect(screen.getByRole('status')).toHaveTextContent('Showing 10 of 50 teams.')
+    expect(screen.getByText('Showing 10 of 50 teams.')).toBeVisible()
     for (const row of teamRows(grid)) {
       expect(within(row).getByRole('list', { name: /needs attention/ })).toBeVisible()
     }
     const failed = within(grid).getByRole('row', { name: /Lamplight 01/ })
     expect(
-      within(failed).getByRole('link', { name: /^Setup failed for Lamplight 01/ }),
+      within(failed).getByText('Setup failed', { selector: '[data-slot=live-status]' }),
     ).toBeVisible()
-    expect(within(failed).getByText('Stuck: database')).toBeVisible()
+    // Two reasons as chips, the rest as "+N" (read out in full).
+    expect(within(failed).getByText('+1')).toBeVisible()
 
     expect((await axe(container)).violations).toEqual([])
   })
@@ -269,18 +254,18 @@ describe('the console overview: teams at a glance', () => {
     const grid = await table()
 
     await user.type(screen.getByRole('searchbox', { name: 'Search teams' }), 'beacon')
-    expect(teamRows(grid).map((r) => within(r).getByRole('rowheader').textContent)).toEqual(
-      expect.arrayContaining([expect.stringMatching(/^Beacon 02/)]),
-    )
+    expect(names(grid)).toEqual(expect.arrayContaining([expect.stringMatching(/^Beacon 02/)]))
     expect(teamRows(grid).every((r) => /Beacon/.test(r.textContent))).toBe(true)
+    expect(screen.getByRole('list', { name: 'Filters' })).toHaveTextContent('beacon')
 
     await user.clear(screen.getByRole('searchbox', { name: 'Search teams' }))
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'awaiting_approval')
+    await user.click(screen.getByRole('button', { name: 'All statuses' }))
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Waiting for approval (1)' }))
     expect(teamRows(grid)).toHaveLength(1)
     expect(within(grid).getByRole('rowheader')).toHaveTextContent('Compass 16')
 
     await user.type(screen.getByRole('searchbox', { name: 'Search teams' }), 'nobody')
-    expect(screen.getByText('No team matches these filters.')).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'No team matches these filters' })).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Show every team' }))
     expect(teamRows(await table())).toHaveLength(50)
   })
@@ -294,56 +279,62 @@ describe('the console overview: teams at a glance', () => {
     expect(header('Needs attention')).toHaveAttribute('aria-sort', 'descending')
 
     await user.click(within(header('AI usage')).getByRole('button'))
-    expect(header('AI usage')).toHaveAttribute('aria-sort', 'descending')
-    expect(header('Needs attention')).toHaveAttribute('aria-sort', 'none')
-    expect(within(teamRows(grid)[0] as HTMLElement).getByRole('rowheader')).toHaveTextContent(
-      'Harbour 11',
-    )
-
-    await user.click(within(header('AI usage')).getByRole('button'))
     expect(header('AI usage')).toHaveAttribute('aria-sort', 'ascending')
+    expect(header('Needs attention')).not.toHaveAttribute('aria-sort')
+    await user.click(within(header('AI usage')).getByRole('button'))
+    expect(header('AI usage')).toHaveAttribute('aria-sort', 'descending')
+    expect(names(grid)[0]).toBe('Harbour 11')
 
     await user.click(within(header('Team')).getByRole('button'))
     expect(header('Team')).toHaveAttribute('aria-sort', 'ascending')
-    const names = teamRows(grid).map(
-      (r) => within(within(r).getByRole('rowheader')).getByRole('link').textContent,
-    )
-    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)))
+    const shown = names(grid)
+    expect(shown).toEqual([...shown].sort((a, b) => a.localeCompare(b)))
   })
 
-  it('links each team to its page and each problem to the panel that fixes it', async () => {
+  it('opens a team in a side drawer, with what needs attention first and ‹ › to the next', async () => {
+    const user = userEvent.setup()
     renderConsole({ [overviewUrl]: () => ({ body: overview() }) })
     const grid = await table()
-    const lamplight = within(grid).getByRole('row', { name: /Lamplight 01/ })
-    expect(within(lamplight).getByRole('link', { name: 'Lamplight 01' })).toHaveAttribute(
+    await user.click(within(grid).getByRole('button', { name: 'Lamplight 01' }))
+    const drawer = await screen.findByRole('dialog', { name: 'Lamplight 01' })
+    expect(within(drawer).getByRole('link', { name: 'Team page' })).toHaveAttribute(
       'href',
       '/teams/00000000-0000-4000-8000-000000000000',
     )
+    for (const tab of ['Overview', 'Members', 'Quota', 'Repo and deploy', 'Activity']) {
+      expect(within(drawer).getByRole('tab', { name: tab })).toBeInTheDocument()
+    }
+    // Each reason comes with its fix.
     expect(
-      within(lamplight).getByRole('link', { name: /Setup failed for Lamplight 01/ }),
-    ).toHaveAttribute('href', '#panel-team-environments')
-
-    const helped = within(grid).getByRole('row', { name: /Mustard 06/ })
-    expect(within(helped).getByRole('link', { name: /1 open, 1 in progress/ })).toHaveAttribute(
-      'href',
-      '#panel-help-inbox',
-    )
-    const pending = within(grid).getByRole('row', { name: /Compass 16/ })
+      within(drawer).getAllByRole('button', { name: 'Retry setup for Lamplight 01' }),
+    ).not.toHaveLength(0)
     expect(
-      within(pending).getByRole('link', { name: /1 missing, 1 not confirmed/ }),
-    ).toHaveAttribute('href', '#panel-intake-summary')
-    // No design gateway has registered a provider yet: nothing to measure.
-    expect(within(pending).getAllByText('Not measured')).toHaveLength(1)
-    expect(within(pending).getByText('Not set up')).toBeVisible()
+      within(drawer).getByRole('button', { name: 'Create repository for Lamplight 01' }),
+    ).toBeVisible()
 
-    const healthy = within(grid).getByRole('row', { name: /Beacon 02/ })
-    expect(within(healthy).getByText('On track')).toBeVisible()
-    expect(within(healthy).getByText('$10.00')).toBeVisible()
-    expect(within(healthy).getByText('20 min ago')).toBeVisible()
-    expect(within(healthy).getByText('40 MB')).toBeVisible()
+    await user.click(within(drawer).getByRole('button', { name: /^Next team: / }))
+    expect(await screen.findByRole('dialog', { name: /Mustard 06|Harbour 11/ })).toBeVisible()
   })
 
-  it('shows design usage once the design gateway measures it, and sorts by it', () => {
+  it('opens the drawer from the address (?team=), and the row "⋯" has the actions that fit', async () => {
+    const user = userEvent.setup()
+    renderConsolePanels(
+      [panel],
+      {
+        'GET /api/events': () => ({ body: [event()] }),
+        [overviewUrl]: () => ({ body: overview() }),
+      },
+      { path: '/console/teams?team=00000000-0000-4000-8000-000000000015' },
+    )
+    expect(await screen.findByRole('dialog', { name: 'Compass 16' })).toBeVisible()
+    await user.keyboard('{Escape}')
+    await user.click(await screen.findByRole('button', { name: 'Actions for Compass 16' }))
+    const menu = await screen.findByRole('menu')
+    expect(within(menu).getByRole('menuitem', { name: 'Approve…' })).toBeVisible()
+    expect(within(menu).getByRole('menuitem', { name: 'Reject…' })).toBeVisible()
+  })
+
+  it('sorts design usage with unmeasured teams last', () => {
     const design = (status: 'ok' | 'reached' | 'not_set_up', percent_used: number) => ({
       ...team(0).ai,
       status,
@@ -355,21 +346,6 @@ describe('the console overview: teams at a glance', () => {
       team(3, { design: design('not_set_up', 0) }),
       team(4),
     ]
-    render(
-      <MemoryRouter>
-        <OverviewView overview={overview(teams)} />
-      </MemoryRouter>,
-    )
-    const row = (name: RegExp) => screen.getByRole('row', { name })
-    expect(within(row(/Beacon 02/)).getByText('of searches')).toBeVisible()
-    expect(
-      within(row(/Beacon 02/)).getByRole('progressbar', { name: 'Beacon 02 design usage: 40%' }),
-    ).toBeVisible()
-    expect(within(row(/Harbour 03/)).getByText('searches paused')).toBeVisible()
-    expect(within(row(/Cedar 04/)).getAllByText('Not set up')).toHaveLength(1)
-    expect(within(row(/Olive 05/)).getByText('Not measured')).toBeInTheDocument()
-
-    // Unmeasured and not-set-up teams sort below every measured one.
     const order = applySort(teams, { key: 'design', direction: 'descending' }).map(
       (t) => t.team_name,
     )
@@ -405,23 +381,30 @@ describe('the console overview: teams at a glance', () => {
       team(0),
       flagged(1, ['awaiting_approval'], { stage: 'awaiting_approval' }),
     ])
+    const client = new QueryClient()
     const { rerender } = render(
-      <MemoryRouter>
-        <OverviewView overview={before} />
-      </MemoryRouter>,
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <OverviewView overview={before} />
+        </MemoryRouter>
+      </QueryClientProvider>,
     )
-    const status = screen.getByRole('combobox', { name: 'Status' })
-    await user.selectOptions(status, 'awaiting_approval')
+    await user.click(screen.getByRole('button', { name: 'All statuses' }))
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Waiting for approval (1)' }))
 
     const after = overview([team(0), team(1)])
     rerender(
-      <MemoryRouter>
-        <OverviewView overview={after} />
-      </MemoryRouter>,
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <OverviewView overview={after} />
+        </MemoryRouter>
+      </QueryClientProvider>,
     )
-    expect(status).toHaveValue('awaiting_approval')
-    expect(within(status).getByRole('option', { name: 'Waiting for approval (0)' })).toBeVisible()
-    expect(screen.getByText('No team matches these filters.')).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'No team matches these filters' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: /^Status: Waiting for approval/ }))
+    expect(
+      await screen.findByRole('menuitemradio', { name: 'Waiting for approval (0)' }),
+    ).toHaveAttribute('aria-checked', 'true')
   })
 
   it('explains a refusal and an event with no teams', async () => {

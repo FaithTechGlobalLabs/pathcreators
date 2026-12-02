@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import type { Schemas } from '../../../api/client'
 import { ApiError } from '../../../app/auth/session'
+import type { Status } from '../../../components/ui/status-dot'
 import { getJson } from './_intake-summary-api'
 
 /** Every team of one event, with its readiness and usage (E12.S1, OPS-01). */
@@ -231,4 +232,51 @@ export function applySort(teams: TeamOverview[], sort: Sort): TeamOverview[] {
     // Ties keep a stable, readable order: by name.
     return order * sign || a.team_name.localeCompare(b.team_name)
   })
+}
+
+// --- the teams table (C-02, C-04) -------------------------------------------------------------
+
+/** How each stage reads as a status pill. */
+export const STAGE_STATUS: Record<Stage, Status> = {
+  awaiting_approval: 'pending',
+  rejected: 'idle',
+  setting_up: 'running',
+  failed: 'failed',
+  awaiting_repo: 'warning',
+  ready: 'success',
+  active: 'success',
+  closed: 'idle',
+  removing: 'running',
+}
+
+export type TeamView = 'all' | 'attention' | 'awaiting'
+
+export interface TeamFilters {
+  view: TeamView
+  stage: Stage | 'all'
+  search: string
+}
+
+export const NO_TEAM_FILTERS: TeamFilters = { view: 'all', stage: 'all', search: '' }
+
+export function filterTeams(teams: TeamOverview[], filters: TeamFilters): TeamOverview[] {
+  return applyFilters(teams, {
+    attentionOnly: filters.view === 'attention',
+    stage: filters.view === 'awaiting' ? 'awaiting_approval' : filters.stage,
+    search: filters.search,
+  })
+}
+
+/** "Lamplight 01", "Beacon 02" … with the most urgent first, as the API sends them. */
+export function byUrgency(teams: TeamOverview[]): TeamOverview[] {
+  return applySort(teams, DEFAULT_SORT)
+}
+
+/** AI spend so far against what the teams may spend (their spend caps), for the KPI. */
+export function aiSpend(teams: TeamOverview[]): { used: number; cap: number } {
+  const metered = teams.filter((t) => t.ai.status !== 'not_set_up')
+  return {
+    used: metered.reduce((sum, t) => sum + t.ai.used_usd, 0),
+    cap: metered.reduce((sum, t) => sum + t.ai.spend_cap_usd, 0),
+  }
 }

@@ -1,54 +1,138 @@
-import { useId, useState, type ReactNode } from 'react'
+import { ChevronsUpDownIcon } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { useInRouterContext, useSearchParams } from 'react-router'
 
-import { Label } from '../../../components/ui/label'
-import { inputClasses } from '../../../components/ui/styles'
+import { cn } from '../../../components/cn'
+import { Button } from '../../../components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '../../../components/ui/dropdown-menu'
+import { LiveStatus } from '../../../components/ui/status-dot'
 import { useEvents } from '../../events/api'
 import {
   ConsoleEventContext,
   defaultEvent,
+  EVENT_PARAM,
+  eventStatus,
+  rememberedEvent,
+  rememberEvent,
   useConsoleEvent,
   type ConsoleEventState,
 } from './console-event'
 
-/** Loads the events you manage and shares the chosen one with the console (`useConsoleEvent`). */
-export function ConsoleEventProvider({ children }: { children: ReactNode }) {
+function useEventState(chosen: string | null, choose: (id: string) => void): ConsoleEventState {
   const query = useEvents()
-  const [chosen, setChosen] = useState('')
   const events = query.data ?? []
-  const event = events.find((e) => e.id === chosen) ?? defaultEvent(events)
+  const event =
+    events.find((e) => e.id === chosen) ??
+    events.find((e) => e.id === rememberedEvent()) ??
+    defaultEvent(events)
   const status = query.isPending ? 'loading' : query.isError ? 'error' : event ? 'ready' : 'none'
-  const value: ConsoleEventState = {
-    status,
-    event,
-    events,
-    choose: setChosen,
-    retry: () => void query.refetch(),
-  }
+  return { status, event, events, choose, retry: () => void query.refetch() }
+}
+
+/** Inside the app: the chosen event lives in the address (`?event=`), remembered per browser. */
+function RoutedProvider({ children }: { children: ReactNode }) {
+  const [params, setParams] = useSearchParams()
+  const value = useEventState(params.get(EVENT_PARAM), (id) => {
+    rememberEvent(id)
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        next.set(EVENT_PARAM, id)
+        // Anything open (a team drawer, a help request) belonged to the other event.
+        next.delete('team')
+        next.delete('request')
+        return next
+      },
+      { preventScrollReset: true },
+    )
+  })
   return <ConsoleEventContext.Provider value={value}>{children}</ConsoleEventContext.Provider>
 }
 
-/** The event switcher, shown only when the organiser manages more than one event. */
-export function EventPicker() {
+/** Outside a router (a panel rendered on its own in a test): the choice lives in state. */
+function StateProvider({ children }: { children: ReactNode }) {
+  const [chosen, setChosen] = useState<string | null>(null)
+  const value = useEventState(chosen, (id) => {
+    rememberEvent(id)
+    setChosen(id)
+  })
+  return <ConsoleEventContext.Provider value={value}>{children}</ConsoleEventContext.Provider>
+}
+
+/** Loads the events you manage and shares the chosen one with the console (`useConsoleEvent`). */
+export function ConsoleEventProvider({ children }: { children: ReactNode }) {
+  return useInRouterContext() ? (
+    <RoutedProvider>{children}</RoutedProvider>
+  ) : (
+    <StateProvider>{children}</StateProvider>
+  )
+}
+
+/**
+ * The one event picker (C-04/C-06, C-20), in the page header: the event's name and where it is
+ * ("● Open · AI closes 17:21"). A menu of the events you manage when there is more than one.
+ */
+export function EventPicker({ className }: { className?: string }) {
   const { events, event, choose } = useConsoleEvent()
-  const id = useId()
-  if (events.length < 2 || !event) return null
-  return (
-    <div className="grid max-w-sm gap-2">
-      <Label htmlFor={id}>Event</Label>
-      <select
-        id={id}
-        className={`${inputClasses} h-10`}
-        value={event.id}
-        onChange={(e) => {
-          choose(e.target.value)
-        }}
+  if (!event) return null
+  const state = eventStatus(event)
+  const face = (
+    <>
+      <span className="min-w-0 truncate font-medium">{event.name}</span>
+      <LiveStatus status={state.status} className="max-sm:hidden">
+        {state.text}
+      </LiveStatus>
+    </>
+  )
+  if (events.length < 2) {
+    return (
+      <div
+        className={cn(
+          'flex h-10 max-w-full min-w-0 items-center gap-2 rounded-lg border bg-subtle px-3 text-sm',
+          className,
+        )}
       >
-        {events.map((e) => (
-          <option key={e.id} value={e.id}>
-            {e.name}
-          </option>
-        ))}
-      </select>
-    </div>
+        <span className="sr-only">Event: </span>
+        {face}
+        <span className="sr-only sm:hidden">, {state.text}</span>
+      </div>
+    )
+  }
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="outline"
+          className={cn('max-w-full min-w-0 justify-start', className)}
+          aria-label={`Event: ${event.name}, ${state.text}. Change event`}
+        >
+          {face}
+          <ChevronsUpDownIcon aria-hidden="true" className="ml-auto text-muted-foreground" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-80 max-w-[calc(100vw-2rem)]">
+        <DropdownMenuLabel>Events you manage</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={event.id} onValueChange={choose}>
+          {events.map((e) => {
+            const s = eventStatus(e)
+            return (
+              <DropdownMenuRadioItem key={e.id} value={e.id} className="items-start py-2">
+                <span className="grid min-w-0 gap-1">
+                  <span className="truncate font-medium">{e.name}</span>
+                  <LiveStatus status={s.status}>{s.text}</LiveStatus>
+                </span>
+              </DropdownMenuRadioItem>
+            )
+          })}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

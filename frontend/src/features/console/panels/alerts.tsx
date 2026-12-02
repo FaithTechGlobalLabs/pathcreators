@@ -20,7 +20,10 @@ import {
 import { EmptyState } from '../../../components/ui/empty-state'
 import { FormField } from '../../../components/ui/form-field'
 import { Input } from '../../../components/ui/input'
-import { useConsoleEvent } from '../layout/console-event'
+import { LiveStatus } from '../../../components/ui/status-dot'
+import { SettingsSection } from '../../../components/ui/settings-section'
+import { useChosenEvent } from '../layout/console-event'
+import { SectionError, SectionSkeleton } from '../layout/_states'
 import type { ConsolePanel } from '../registry'
 
 /**
@@ -108,68 +111,36 @@ const NOT_SENT: Record<string, string> = {
 }
 
 export function AlertsPanel() {
-  const { status, event, retry } = useConsoleEvent()
-  if (status === 'loading') {
-    return (
-      <p role="status" className="text-sm text-muted-foreground">
-        Loading your events…
-      </p>
-    )
-  }
-  if (status === 'error') {
-    return (
-      <div className="space-y-2">
-        <p role="alert" className="text-sm">
-          We couldn't load your events.
-        </p>
-        <Button variant="outline" size="sm" onClick={retry}>
-          Try again
-        </Button>
-      </div>
-    )
-  }
-  if (!event) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        You don't manage any events, so there are no alerts to show.
-      </p>
-    )
-  }
-  return <EventAlertsView key={event.id} eventId={event.id} timeZone={event.timezone} />
+  const event = useChosenEvent()
+  return <EventAlertsView eventId={event.id} timeZone={event.timezone} />
 }
 
-function EventAlertsView({ eventId, timeZone }: { eventId: string; timeZone: string }) {
-  const query = useQuery({
+/** The chosen event's alerts and misused sign-ins, refreshed every 30 seconds. */
+export function useEventAlerts(eventId: string) {
+  return useQuery({
     queryKey: queryKey(eventId),
     queryFn: () => fetchAlerts(eventId),
     refetchInterval: POLL_MS,
     retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 1,
   })
-  if (query.isPending) {
-    return (
-      <p role="status" className="text-sm text-muted-foreground">
-        Loading alerts…
-      </p>
-    )
-  }
+}
+
+function EventAlertsView({ eventId, timeZone }: { eventId: string; timeZone: string }) {
+  const query = useEventAlerts(eventId)
+  if (query.isPending) return <SectionSkeleton label="Loading alerts" rows={3} />
   if (query.isError) {
     return (
-      <div className="space-y-2">
-        <p role="alert" className="text-sm">
-          We couldn't load the alerts. {messageFor(query.error)}
-        </p>
-        <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
-          Try again
-        </Button>
-      </div>
+      <SectionError title="We couldn't load the alerts." onRetry={() => void query.refetch()}>
+        {messageFor(query.error)}
+      </SectionError>
     )
   }
   const data = query.data
   return (
-    <div className="space-y-6">
+    <div className="grid gap-8">
       {data.token_flags.length > 0 && (
-        <div className="space-y-3">
-          <h3 className="font-semibold">Sign-ins that look misused</h3>
+        <div className="grid gap-3">
+          <h2 className="type-h3">Sign-ins that look misused</h2>
           <ul aria-label="Sign-ins that look misused" className="space-y-3">
             {data.token_flags.map((flag) => (
               <FlagItem key={flag.alert_id} flag={flag} eventId={eventId} timeZone={timeZone} />
@@ -177,12 +148,12 @@ function EventAlertsView({ eventId, timeZone }: { eventId: string; timeZone: str
           </ul>
         </div>
       )}
-      <div className="space-y-3">
-        <h3 className="font-semibold">What happened</h3>
+      <div className="grid gap-3">
+        <h2 className="type-h3">What happened</h2>
         {data.alerts.length === 0 ? (
           <EmptyState
             icon={<BellRingIcon />}
-            headingLevel={4}
+            headingLevel={3}
             title="Nothing needs you right now"
             description="When a team's setup fails, a team reaches 80% or 100% of its AI budget, AI capacity runs low or requests start failing, it shows up here and the event's managers get an email."
           />
@@ -201,14 +172,14 @@ function EventAlertsView({ eventId, timeZone }: { eventId: string; timeZone: str
 
 function AlertRow({ alert, timeZone }: { alert: AlertItem; timeZone: string }) {
   return (
-    <li className="space-y-1 rounded-md border p-3">
+    <li className="grid gap-1 rounded-lg border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="font-medium break-words">{alert.headline}</h4>
+        <h3 className="font-medium break-words">{alert.headline}</h3>
         <div className="flex flex-wrap gap-1">
           {alert.platform && <Badge variant="info">All events</Badge>}
-          <Badge variant={alert.active ? 'destructive' : 'secondary'}>
+          <LiveStatus status={alert.active ? 'failed' : 'idle'}>
             {alert.active ? 'Still happening' : 'Cleared'}
-          </Badge>
+          </LiveStatus>
         </div>
       </div>
       <p className="text-sm">{alert.detail}</p>
@@ -264,16 +235,16 @@ function FlagItem({
     await refresh()
   }
   return (
-    <li className="space-y-2 rounded-md border p-3">
+    <li className="grid gap-2 rounded-lg border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="font-medium break-words">
+        <h3 className="font-medium break-words">
           {builder}
           {flag.team_name && <span className="text-muted-foreground"> · {flag.team_name}</span>}
-        </h4>
+        </h3>
         <div className="flex flex-wrap gap-1">
-          <Badge variant={flag.active ? 'destructive' : 'secondary'}>
+          <LiveStatus status={flag.active ? 'failed' : 'idle'}>
             {flag.active ? 'Still happening' : 'Stopped'}
-          </Badge>
+          </LiveStatus>
           {flag.builder_paused && <Badge variant="warning">AI paused</Badge>}
           {flag.signed_out && <Badge variant="outline">Signed out</Badge>}
         </div>
@@ -406,13 +377,15 @@ function WebhookSettings({ eventId, status }: { eventId: string; status: Webhook
   }
 
   return (
-    <div className="space-y-3 border-t pt-4">
-      <h3 className="font-semibold">Chat alerts</h3>
-      <p className="text-sm text-muted-foreground">
-        {status.configured
+    <SettingsSection
+      title="Chat alerts"
+      description={
+        status.configured
           ? 'Alerts are also posted to your chat channel. The webhook address is stored encrypted and can’t be shown again.'
-          : 'Alerts go to the event’s managers by email. To post them to a chat channel too, paste a Slack-compatible incoming webhook address.'}
-      </p>
+          : 'Alerts go to the event’s managers by email. To post them to a chat channel too, paste a Slack-compatible incoming webhook address.'
+      }
+      className="border-t pt-section"
+    >
       {note && (
         <Alert>
           <AlertDescription>{note}</AlertDescription>
@@ -486,14 +459,14 @@ function WebhookSettings({ eventId, status }: { eventId: string; status: Webhook
           )}
         </div>
       </form>
-    </div>
+    </SettingsSection>
   )
 }
 
 export const panel: ConsolePanel = {
   id: 'alerts',
   title: 'Alerts',
-  order: 5,
-  wide: true,
+  order: 0,
+  section: 'alerts',
   Component: AlertsPanel,
 }

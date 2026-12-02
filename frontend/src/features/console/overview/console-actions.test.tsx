@@ -1,19 +1,18 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { callTo, signedIn, stubApi, type Reply } from '../../../app/auth/testing'
+import { callTo, type Reply } from '../../../app/auth/testing'
 import { axe } from '../../../test/axe'
-import { Console } from '../Console'
+import { renderConsolePanels } from '../testing'
 import type { EventOverview, TeamOverview } from './_team-overview-api'
+import { panel as overviewPanel } from './overview'
 import { panel } from './team-overview'
 
 /**
- * E12.S2.T1: the per-team action bar on the console overview and in a team's "Manage" view.
- * Every action asks first (with a reason where the API takes one), shows its status at once,
- * calls the owning story's API and refetches.
+ * E12.S2.T1 (C-05, C-09): the team actions, from a row's "⋯" menu and in a team's drawer.
+ * Every action asks first (with a reason where the API takes one, impact text and type-to-confirm
+ * for the drastic ones), shows its outcome at once, calls the owning story's API and refetches.
  */
 
 afterEach(() => {
@@ -206,8 +205,9 @@ const overviewPath = `/api/console-overview/events/${EVENT}`
 
 function renderConsole(
   routes: Record<string, (init?: RequestInit, url?: string) => Reply | Promise<Reply>> = {},
+  panels = [panel],
 ) {
-  const mock = stubApi(signedIn({ roles: ['event-manager'] }), {
+  return renderConsolePanels(panels, {
     'GET /api/events': () => ({ body: [event()] }),
     [`GET ${overviewPath}`]: () => ({ body: overview(TEAMS) }),
     [`GET /api/events/${EVENT}/access`]: () => ({ body: access }),
@@ -217,20 +217,20 @@ function renderConsole(
     'GET /api/console-actions/audit': () => ({ body: audit }),
     ...routes,
   })
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const view = render(
-    <MemoryRouter>
-      <QueryClientProvider client={client}>
-        <Console panels={[panel]} />
-      </QueryClientProvider>
-    </MemoryRouter>,
-  )
-  return { mock, ...view }
 }
 
 async function row(name: string) {
-  const table = await screen.findByRole('table', { name: 'Readiness and usage' })
-  return within(table).getByRole('row', { name: new RegExp(name) })
+  // `hidden`: the table is behind an open dialog in some steps.
+  const table = await screen.findByRole('table', { name: 'Teams', hidden: true })
+  return within(table).getByRole('row', { name: new RegExp(name), hidden: true })
+}
+
+type User = ReturnType<typeof userEvent.setup>
+
+/** The row's "⋯" menu (C-09): the actions that fit the team now. */
+async function fromRowMenu(user: User, team: string, action: string) {
+  await user.click(within(await row(team)).getByRole('button', { name: `Actions for ${team}` }))
+  await user.click(await screen.findByRole('menuitem', { name: action }))
 }
 
 function deferred() {
@@ -241,16 +241,15 @@ function deferred() {
   return { promise, resolve }
 }
 
-describe('the per-team action bar', () => {
-  it('approves from the row: asks first, shows the status at once, then refetches', async () => {
+describe('team actions from the table', () => {
+  it('approves from the row menu: asks first, shows the outcome at once, then refetches', async () => {
     const user = userEvent.setup()
     const answer = deferred()
     const { mock } = renderConsole({
       [`POST /api/teams/${PENDING}/approve`]: () => answer.promise,
     })
-    const compass = await row('Compass')
-    await user.click(within(compass).getByRole('button', { name: 'Approve Compass' }))
-    const dialog = screen.getByRole('dialog', { name: 'Approve Compass?' })
+    await fromRowMenu(user, 'Compass', 'Approve…')
+    const dialog = await screen.findByRole('dialog', { name: 'Approve Compass?' })
     expect((await axe(dialog)).violations).toEqual([])
     await user.type(
       within(dialog).getByRole('textbox', { name: /Note for the team leader/ }),
@@ -259,42 +258,37 @@ describe('the per-team action bar', () => {
     const before = callTo(mock, overviewPath).count
     await user.click(within(dialog).getByRole('button', { name: 'Approve team' }))
 
-    // Optimistic: the row already says what is happening and where it is heading.
-    expect(await within(await row('Compass')).findByText('Approving Compass…')).toBeVisible()
-    expect(within(await row('Compass')).getAllByText('Setting up').length).toBeGreaterThan(0)
+    // Optimistic: the row already shows where it is heading.
+    await waitFor(async () => {
+      expect(within(await row('Compass')).getByText('Setting up')).toBeInTheDocument()
+    })
     expect(callTo(mock, `/api/teams/${PENDING}/approve`).body).toEqual({ reason: 'Welcome' })
 
     answer.resolve({ body: {} })
-    expect(
-      await within(await row('Compass')).findByText(
-        'Compass is approved. Its space is being set up.',
-      ),
-    ).toBeVisible()
+    // Done: said in a toast (read out politely), then everything is refetched.
+    expect(await screen.findByText('Compass is approved. Its space is being set up.')).toBeVisible()
     await waitFor(() => {
       expect(callTo(mock, overviewPath).count).toBeGreaterThan(before)
     })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('keeps a refused confirmation open, explains it, and returns focus to the button', async () => {
+  it('keeps a refused confirmation open, explains it, and returns focus to the menu', async () => {
     const user = userEvent.setup()
     const answer = deferred()
     renderConsole({ [`POST /api/teams/${PENDING}/approve`]: () => answer.promise })
-    await user.click(within(await row('Compass')).getByRole('button', { name: 'Approve Compass' }))
-    const dialog = screen.getByRole('dialog', { name: 'Approve Compass?' })
+    await fromRowMenu(user, 'Compass', 'Approve…')
+    const dialog = await screen.findByRole('dialog', { name: 'Approve Compass?' })
     await user.click(within(dialog).getByRole('button', { name: 'Approve team' }))
 
-    // While the request runs the row has already moved on (its Approve button is gone), yet
-    // the dialog stays mounted, busy, and can't be dismissed.
-    expect(await within(dialog).findByRole('button', { name: 'Approving…' })).toBeDisabled()
+    // While the request runs the row has already moved on, yet the dialog stays mounted,
+    // busy, and can't be dismissed.
+    expect(await within(dialog).findByRole('button', { name: 'Approving…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
     await user.keyboard('{Escape}')
     expect(dialog).toBeInTheDocument()
-    expect(
-      within(dialog).queryByRole('button', { name: 'Approve Compass' }),
-    ).not.toBeInTheDocument()
-    expect(screen.queryAllByRole('button', { name: 'Approve Compass', hidden: true })).toHaveLength(
-      0,
-    )
 
     answer.resolve({
       status: 409,
@@ -307,14 +301,14 @@ describe('the per-team action bar', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
-    // The row is back as it was, and focus is on its (re-rendered) Approve button.
-    const approve = within(await row('Compass')).getByRole('button', { name: 'Approve Compass' })
+    // The row is back as it was, and focus is on its "⋯" button.
+    expect(within(await row('Compass')).getAllByText('Waiting for approval')).not.toHaveLength(0)
     await waitFor(() => {
-      expect(approve).toHaveFocus()
+      expect(screen.getByRole('button', { name: 'Actions for Compass' })).toHaveFocus()
     })
   })
 
-  it('needs a reason to reject, and keeps the dialog open when the API refuses', async () => {
+  it('needs a reason to reject, says what it means, and keeps the dialog open when refused', async () => {
     const user = userEvent.setup()
     const { mock } = renderConsole({
       [`POST /api/teams/${PENDING}/reject`]: () => ({
@@ -322,8 +316,9 @@ describe('the per-team action bar', () => {
         body: { detail: { code: 'event_ended', message: 'This event has ended.' } },
       }),
     })
-    await user.click(within(await row('Compass')).getByRole('button', { name: 'Reject Compass' }))
-    const dialog = screen.getByRole('dialog', { name: 'Reject Compass?' })
+    await fromRowMenu(user, 'Compass', 'Reject…')
+    const dialog = await screen.findByRole('dialog', { name: 'Reject Compass?' })
+    expect(within(dialog).getByText(/no repository, hosting or AI/)).toBeVisible()
     await user.click(within(dialog).getByRole('button', { name: 'Reject team' }))
     expect(within(dialog).getByText(/Give a reason/)).toBeVisible()
     expect(callTo(mock, `/api/teams/${PENDING}/reject`).count).toBe(0)
@@ -336,67 +331,104 @@ describe('the per-team action bar', () => {
     })
     // The row is put back as it was.
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
-    expect(
-      within(await row('Compass')).getAllByText('Waiting for approval').length,
-    ).toBeGreaterThan(0)
+    expect(within(await row('Compass')).getAllByText('Waiting for approval')).not.toHaveLength(0)
   })
 
-  it('retries a failed setup from the row', async () => {
+  it('retries a failed setup from the row menu', async () => {
     const user = userEvent.setup()
     const { mock } = renderConsole({
       [`POST /api/team-environments/teams/${FAILED}/retry`]: () => ({ body: {} }),
     })
-    await user.click(
-      within(await row('Ember')).getByRole('button', { name: 'Retry setup for Ember' }),
-    )
-    await user.click(screen.getByRole('button', { name: 'Retry setup' }))
+    await fromRowMenu(user, 'Ember', 'Retry setup…')
+    await user.click(await screen.findByRole('button', { name: 'Retry setup' }))
     expect(await screen.findByText('Setup for Ember is being tried again.')).toBeVisible()
     expect(callTo(mock, `/api/team-environments/teams/${FAILED}/retry`).count).toBe(1)
   })
 
-  it('closes AI access early and keeps it open longer, for the whole event', async () => {
+  it('closes AI access early (type the event name) and keeps it open longer', async () => {
     const user = userEvent.setup()
-    const { mock } = renderConsole({
-      [`POST /api/events/${EVENT}/window/close`]: () => ({ body: event() }),
-    })
-    await row('Compass')
-    expect(screen.getByText(/AI access is open until/)).toBeVisible()
+    const { mock } = renderConsole(
+      { [`POST /api/events/${EVENT}/window/close`]: () => ({ body: event() }) },
+      [overviewPanel],
+    )
+    expect(await screen.findByText(/AI access is open until/)).toBeVisible()
     expect(screen.getByRole('button', { name: 'Keep AI access open longer' })).toBeVisible()
-    await user.click(screen.getByRole('button', { name: 'Close AI access now' }))
-    const dialog = screen.getByRole('dialog', { name: /Close AI access for Build Night Beirut/ })
+    await user.click(screen.getByRole('button', { name: 'More event actions' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Close AI access now…' }))
+    const dialog = await screen.findByRole('dialog', {
+      name: /Close AI access for Build Night Beirut/,
+    })
+    expect(within(dialog).getByText(/Every builder at Build Night Beirut loses AI/)).toBeVisible()
     await user.type(within(dialog).getByRole('textbox', { name: /Reason/ }), 'Venue closing')
-    await user.click(within(dialog).getByRole('button', { name: 'Close AI access' }))
-    expect(await screen.findByText(/AI access is closed\./)).toBeVisible()
+    const close = within(dialog).getByRole('button', { name: 'Close AI access' })
+    expect(close).toBeDisabled()
+    await user.type(
+      within(dialog).getByRole('textbox', { name: /to confirm/ }),
+      'Build Night Beirut',
+    )
+    await user.click(close)
+    expect((await screen.findAllByText(/AI access is closed\./))[0]).toBeVisible()
     expect(callTo(mock, `/api/events/${EVENT}/window/close`).body).toEqual({
       reason: 'Venue closing',
     })
   })
 })
 
-describe("a team's Manage view", () => {
-  async function openManage(user: ReturnType<typeof userEvent.setup>) {
-    await user.click(
-      within(await row('Lamplight')).getByRole('button', { name: 'Manage Lamplight' }),
-    )
-    const dialog = await screen.findByRole('dialog', { name: 'Lamplight' })
-    await within(dialog).findByRole('table', { name: 'Members of Lamplight' })
-    return dialog
+describe("a team's drawer", () => {
+  async function openDrawer(user: User, tab?: string) {
+    await user.click(within(await row('Lamplight')).getByRole('button', { name: 'Lamplight' }))
+    const drawer = await screen.findByRole('dialog', { name: 'Lamplight' })
+    if (tab) {
+      await user.click(within(drawer).getByRole('tab', { name: tab }))
+      if (tab === 'Members')
+        await within(drawer).findByRole('list', { name: 'Members of Lamplight' })
+    }
+    return drawer
+  }
+
+  async function memberAction(user: User, drawer: HTMLElement, member: string, action: string) {
+    await user.click(within(drawer).getByRole('button', { name: `Actions for ${member}` }))
+    await user.click(await screen.findByRole('menuitem', { name: action }))
   }
 
   it('lists every action and member, with no axe violations', async () => {
     const user = userEvent.setup()
     renderConsole()
-    const dialog = await openManage(user)
-    for (const name of ['Pause AI access for Lamplight', 'Change AI quota for Lamplight']) {
-      expect(within(dialog).getByRole('button', { name })).toBeVisible()
-    }
-    const members = within(dialog).getByRole('table', { name: 'Members of Lamplight' })
-    const maya = within(members).getByRole('row', { name: /Maya/ })
-    expect(within(maya).getByText('Invited, waiting')).toBeVisible()
-    expect(within(maya).getByRole('button', { name: 'Resend invite to Maya' })).toBeVisible()
-    expect(within(maya).getByRole('button', { name: 'Pause AI access for Maya' })).toBeVisible()
-    expect(await within(dialog).findByText('Nothing has happened to Lamplight yet.')).toBeVisible()
-    expect((await axe(dialog)).violations).toEqual([])
+    const drawer = await openDrawer(user)
+    expect(
+      within(drawer).getByRole('button', { name: 'Change AI quota for Lamplight' }),
+    ).toBeVisible()
+    expect((await axe(drawer)).violations).toEqual([])
+
+    await user.click(within(drawer).getByRole('tab', { name: 'Members' }))
+    const members = await within(drawer).findByRole('list', { name: 'Members of Lamplight' })
+    const maya = within(members).getByText('Maya').closest('li') as HTMLElement
+    expect(within(maya).getByText(/Invited, waiting/)).toBeVisible()
+    await user.click(within(maya).getByRole('button', { name: 'Actions for Maya' }))
+    const menu = await screen.findByRole('menu')
+    expect(within(menu).getByRole('menuitem', { name: 'Resend invite to Maya' })).toBeVisible()
+    expect(within(menu).getByRole('menuitem', { name: 'Pause AI access for Maya' })).toBeVisible()
+    await user.keyboard('{Escape}')
+
+    await user.click(within(drawer).getByRole('tab', { name: 'Activity' }))
+    expect(await within(drawer).findByText('Nothing has happened to Lamplight yet.')).toBeVisible()
+    expect((await axe(drawer)).violations).toEqual([])
+  })
+
+  it('pausing the whole team says who loses AI and needs its name typed (C-09)', async () => {
+    const user = userEvent.setup()
+    renderConsole()
+    const drawer = await openDrawer(user)
+    await user.click(within(drawer).getByRole('button', { name: 'More' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Pause AI…' }))
+    const confirm = await screen.findByRole('dialog', { name: 'Pause AI access for Lamplight?' })
+    expect(
+      within(confirm).getByText('2 builders on Lamplight lose AI on their next prompt.'),
+    ).toBeVisible()
+    const pause = within(confirm).getByRole('button', { name: 'Pause AI access' })
+    expect(pause).toBeDisabled()
+    await user.type(within(confirm).getByRole('textbox', { name: /to confirm/ }), 'Lamplight')
+    expect(pause).toBeEnabled()
   })
 
   it('pauses one builder with a reason, shown at once', async () => {
@@ -406,18 +438,17 @@ describe("a team's Manage view", () => {
         body: { changed: true, access },
       }),
     })
-    const dialog = await openManage(user)
-    await user.click(within(dialog).getByRole('button', { name: 'Pause AI access for Maya' }))
-    const confirm = screen.getByRole('dialog', { name: 'Pause AI access for Maya?' })
+    const drawer = await openDrawer(user, 'Members')
+    await memberAction(user, drawer, 'Maya', 'Pause AI access for Maya')
+    const confirm = await screen.findByRole('dialog', { name: 'Pause AI access for Maya?' })
     expect(within(confirm).getByText(/never kept in the audit log/)).toBeVisible()
     await user.type(within(confirm).getByRole('textbox', { name: /Reason/ }), 'Sharing her token')
     await user.click(within(confirm).getByRole('button', { name: 'Pause AI access' }))
-    expect(await within(dialog).findByText('AI access is paused for Maya.')).toBeVisible()
+    expect(await within(drawer).findByText('AI access is paused for Maya.')).toBeVisible()
     expect(
       callTo(mock, `/api/events/${EVENT}/teams/${ACTIVE}/members/${MAYA}/suspend`).body,
     ).toEqual({ reason: 'Sharing her token' })
   })
-
   it('lifts the AI quota, sending only what changed', async () => {
     const user = userEvent.setup()
     const { mock } = renderConsole({
@@ -429,9 +460,9 @@ describe("a team's Manage view", () => {
         },
       }),
     })
-    const dialog = await openManage(user)
+    const dialog = await openDrawer(user)
     await user.click(within(dialog).getByRole('button', { name: 'Change AI quota for Lamplight' }))
-    const form = screen.getByRole('dialog', { name: "Change Lamplight's AI quota" })
+    const form = await screen.findByRole('dialog', { name: "Change Lamplight's AI quota" })
     const budget = await within(form).findByRole('spinbutton', { name: /AI budget/ })
     expect(within(form).getByText(/The budget can be at most \$41\.03/)).toBeVisible()
     expect(
@@ -487,15 +518,16 @@ describe("a team's Manage view", () => {
       }),
       [`POST /api/console-actions/teams/${ACTIVE}/repository`]: () => ({ body: repository }),
     })
-    const dialog = await openManage(user)
-    await user.click(within(dialog).getByRole('button', { name: 'Resend invite to Maya' }))
-    await user.click(screen.getByRole('button', { name: 'Resend invite' }))
+    const dialog = await openDrawer(user, 'Members')
+    await memberAction(user, dialog, 'Maya', 'Resend invite to Maya')
+    await user.click(await screen.findByRole('button', { name: 'Resend invite' }))
     expect(await within(dialog).findByText('Maya has a new GitHub invitation.')).toBeVisible()
 
-    await user.click(
-      within(dialog).getByRole('button', { name: 'Create repository for Lamplight' }),
-    )
-    const form = screen.getByRole('dialog', { name: "Create Lamplight's repository for them?" })
+    await user.click(within(dialog).getByRole('button', { name: 'More' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Create repository…' }))
+    const form = await screen.findByRole('dialog', {
+      name: "Create Lamplight's repository for them?",
+    })
     expect(within(form).getByText(/on the team's behalf/)).toBeVisible()
     const name = within(form).getByRole('textbox', { name: /Repository name/ })
     await waitFor(() => {

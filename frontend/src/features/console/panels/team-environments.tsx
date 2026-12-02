@@ -1,14 +1,18 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { AlertTriangleIcon, DatabaseIcon, ServerIcon } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useState } from 'react'
 
 import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert'
 import { Badge } from '../../../components/ui/badge'
 import { Button } from '../../../components/ui/button'
 import { EmptyState } from '../../../components/ui/empty-state'
-import { Label } from '../../../components/ui/label'
-import { inputClasses } from '../../../components/ui/styles'
-import { useEvents, type EventItem } from '../../events/api'
+import { ConfirmDialog } from '../../../components/ui/confirm-dialog'
+import { LiveStatus, type Status } from '../../../components/ui/status-dot'
+import type { EventItem } from '../../events/api'
+import { useChosenEvent } from '../layout/console-event'
+import { useFocusReturn } from '../layout/_focus-return'
+import { RowMenu } from '../layout/_row-menu'
+import { SectionError, SectionSkeleton } from '../layout/_states'
 import type { ConsolePanel } from '../registry'
 import {
   databaseMaintenance,
@@ -35,75 +39,10 @@ import {
 } from './_team-environments-api'
 import { ConfirmAction } from './_team-environments-confirm'
 
-/** The event that is on now, else the next one, else the most recent (the list is soonest first). */
-function defaultEvent(events: EventItem[]): EventItem | undefined {
-  return (
-    events.find((e) => e.status === 'open') ??
-    events.find((e) => e.status === 'upcoming') ??
-    events.at(-1)
-  )
-}
-
-/** Console panel: each approved team's hosting space and database, with retry and repair. */
+/** Console section: each approved team's hosting space and database, with retry and repair. */
 export function TeamEnvironmentsPanel() {
-  const events = useEvents()
-  const [chosen, setChosen] = useState('')
-  const selectId = useId()
-
-  if (events.isPending) {
-    return (
-      <p role="status" className="text-sm text-muted-foreground">
-        Loading your events…
-      </p>
-    )
-  }
-  if (events.isError) {
-    return (
-      <div className="space-y-2">
-        <p role="alert" className="text-sm">
-          We couldn't load your events. {errorMessage(events.error)}
-        </p>
-        <Button variant="outline" size="sm" onClick={() => void events.refetch()}>
-          Try again
-        </Button>
-      </div>
-    )
-  }
-  const list = events.data
-  const event = list.find((e) => e.id === chosen) ?? defaultEvent(list)
-  if (!event) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        You don't manage any events, so there are no team environments to show. Ask a FaithTech
-        admin if you think you should manage one.
-      </p>
-    )
-  }
-
-  return (
-    <div className="space-y-4">
-      {list.length > 1 && (
-        <div className="grid gap-2">
-          <Label htmlFor={selectId}>Event</Label>
-          <select
-            id={selectId}
-            className={`${inputClasses} h-10`}
-            value={event.id}
-            onChange={(e) => {
-              setChosen(e.target.value)
-            }}
-          >
-            {list.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.name}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-      <EventEnvironments key={event.id} event={event} />
-    </div>
-  )
+  const event = useChosenEvent()
+  return <EventEnvironments event={event} />
 }
 
 function EventEnvironments({ event }: { event: EventItem }) {
@@ -148,24 +87,15 @@ function EventEnvironments({ event }: { event: EventItem }) {
     })
   }
 
-  if (environments.isPending) {
-    return (
-      <p role="status" className="text-sm text-muted-foreground">
-        Loading team environments…
-      </p>
-    )
-  }
+  if (environments.isPending) return <SectionSkeleton label="Loading team environments" />
   if (environments.isError) {
     return (
-      <div className="space-y-2">
-        <p role="alert" className="text-sm">
-          We couldn't load the team environments for {event.name}.{' '}
-          {errorMessage(environments.error)}
-        </p>
-        <Button variant="outline" size="sm" onClick={() => void environments.refetch()}>
-          Try again
-        </Button>
-      </div>
+      <SectionError
+        title={`We couldn't load the team environments for ${event.name}.`}
+        onRetry={() => void environments.refetch()}
+      >
+        {errorMessage(environments.error)}
+      </SectionError>
     )
   }
 
@@ -189,11 +119,12 @@ function EventEnvironments({ event }: { event: EventItem }) {
       {nothing ? (
         <EmptyState
           icon={<ServerIcon />}
+          headingLevel={2}
           title="No teams to set up yet"
           description="Each approved team gets a hosting space and a database. Teams show up here once they're approved."
         />
       ) : (
-        <ul aria-label={`Teams for ${event.name}`} className="space-y-3">
+        <ul aria-label={`Teams for ${event.name}`} className="grid gap-3">
           {data.environments.map((env) => (
             <TeamItem
               key={env.team_id}
@@ -320,10 +251,10 @@ function TeamItem({
   const stuck = env.parts.some(isStuck)
   const level = sizeLevel(env.database_size)
   return (
-    <li className="space-y-3 rounded-md border p-3">
+    <li className="grid gap-3 rounded-lg border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="font-semibold break-all">{env.team_name}</h3>
+          <h2 className="font-semibold break-all">{env.team_name}</h2>
           <Badge variant={envBadgeVariant(env.state)}>{env.state_label}</Badge>
           {level && <Badge variant={BADGE_VARIANT[level]}>{SIZE_BADGE[level]}</Badge>}
         </div>
@@ -349,7 +280,10 @@ function TeamItem({
           <span className="font-medium">Last error:</span> {env.last_error}
         </p>
       )}
-      <ul aria-label={`Parts of ${env.team_name}'s environment`} className="space-y-2">
+      <ul
+        aria-label={`Parts of ${env.team_name}'s environment`}
+        className="grid divide-y rounded-md border"
+      >
         {env.parts.map((part) => (
           <PartItem
             key={part.part}
@@ -374,6 +308,14 @@ function TeamItem({
   )
 }
 
+const PART_STATUS: Record<Part['state'], Status> = {
+  succeeded: 'success',
+  failed: 'failed',
+  in_progress: 'running',
+  retrying: 'warning',
+  pending: 'pending',
+}
+
 function PartItem({
   part,
   teamName,
@@ -391,26 +333,47 @@ function PartItem({
 }) {
   const state = PART_STATE[part.state]
   const lowerTitle = part.title.toLowerCase()
+  const [confirming, setConfirming] = useState(false)
+  const [menu, restoreFocus] = useFocusReturn()
   return (
-    <li className="space-y-1 rounded-md bg-muted p-2 text-sm">
+    <li className="grid gap-1 px-3 py-2.5 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <span className="font-medium">{part.title}</span>
-          <Badge variant={state.variant}>{state.label}</Badge>
+          <LiveStatus status={PART_STATUS[part.state]}>{state.label}</LiveStatus>
           {part.attempts > 0 && (
             <span className="text-muted-foreground">
               {part.attempts === 1 ? '1 attempt' : `${String(part.attempts)} attempts`}
             </span>
           )}
         </div>
-        <ConfirmAction
-          label="Re-provision"
-          accessibleLabel={`Re-provision ${part.title} for ${teamName}`}
+        <RowMenu
+          ref={menu}
+          label={`More for ${part.title} of ${teamName}`}
+          disabled={!enabled || busy || part.state === 'in_progress'}
+          items={[
+            {
+              label: 'Re-provision…',
+              onSelect: () => {
+                setConfirming(true)
+              },
+            },
+          ]}
+        />
+        <ConfirmDialog
+          open={confirming}
+          onOpenChange={setConfirming}
+          onClose={restoreFocus}
           title={`Set up ${teamName}'s ${lowerTitle} again?`}
           description={`This runs the ${lowerTitle} setup again from the start. It repairs anything that is missing and leaves the rest as it is, so the team keeps its data.`}
+          impact={
+            part.state === 'succeeded'
+              ? `This part works now. ${teamName} may notice a short pause while it runs again.`
+              : undefined
+          }
           confirmLabel="Re-provision"
           pendingLabel="Starting…"
-          disabled={!enabled || busy || part.state === 'in_progress'}
+          describeError={errorMessage}
           onConfirm={onReprovision}
         />
       </div>
@@ -535,10 +498,10 @@ function WaitingItem({
   onStart: () => void
 }) {
   return (
-    <li className="space-y-2 rounded-md border border-dashed p-3">
+    <li className="grid gap-2 rounded-lg border border-dashed p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="font-semibold">{teamName}</h3>
+          <h2 className="font-semibold">{teamName}</h2>
           <Badge variant="secondary">Approved, not started yet</Badge>
         </div>
         <Button
@@ -558,6 +521,7 @@ function WaitingItem({
 export const panel: ConsolePanel = {
   id: 'team-environments',
   title: 'Team environments',
-  order: 20,
+  order: 0,
+  section: 'environments',
   Component: TeamEnvironmentsPanel,
 }

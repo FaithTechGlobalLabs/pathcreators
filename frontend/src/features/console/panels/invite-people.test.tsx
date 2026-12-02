@@ -80,8 +80,8 @@ function renderPanel(roles: string[], routes: Record<string, (init?: RequestInit
 }
 
 describe('invite people panel (X-8)', () => {
-  it('is registered on the console, across both columns', () => {
-    expect(panel).toMatchObject({ id: 'invite-people', title: 'Invite people', wide: true })
+  it('is registered as the console section "Invite people"', () => {
+    expect(panel).toMatchObject({ id: 'invite-people', title: 'Invite people', section: 'invites' })
     expect(consolePanels.map((p) => p.id)).toContain('invite-people')
   })
 
@@ -98,7 +98,9 @@ describe('invite people panel (X-8)', () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
 
-    expect(await screen.findByText('No open links. Links you make show here.')).toBeVisible()
+    expect(
+      await screen.findByText('Links you make show here until someone uses them.'),
+    ).toBeVisible()
     expect(screen.getByRole('radio', { name: /Someone specific \(recommended\)/ })).toBeChecked()
     expect(await axe(container)).toHaveNoViolations()
 
@@ -120,7 +122,8 @@ describe('invite people panel (X-8)', () => {
     })
     await user.click(screen.getByRole('button', { name: 'Copy link' }))
     expect(writeText).toHaveBeenCalledWith(URL)
-    expect(await screen.findByText(/Copied\. Paste it into a private message/)).toBeVisible()
+    // The toast says so (the app's Toaster); the button shows a check mark meanwhile.
+    expect(screen.getByRole('button', { name: 'Copy link' })).toHaveAttribute('data-copied')
     expect(await axe(container)).toHaveNoViolations()
 
     await user.click(screen.getByRole('button', { name: "I've copied them" }))
@@ -128,7 +131,7 @@ describe('invite people panel (X-8)', () => {
     const open = await screen.findByRole('list', { name: 'Open invite links' })
     expect(
       within(open).getByText(/maya@example.org: Participant, Build Night Beirut/),
-    ).toBeVisible()
+    ).toBeInTheDocument()
   })
 
   it('unlocked links for anyone, several at once', async () => {
@@ -164,7 +167,7 @@ describe('invite people panel (X-8)', () => {
     expect(screen.getByRole('radio', { name: /Anyone you hand it to/ })).toBeDisabled()
     expect(screen.getByRole('radio', { name: /Someone specific/ })).toBeChecked()
     expect(screen.getByRole('textbox', { name: 'Their email address' })).toBeVisible()
-    expect(screen.getByRole('option', { name: 'Every event' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Every event' })).toBeInTheDocument()
   })
 
   it('revokes an open link after confirming', async () => {
@@ -182,7 +185,9 @@ describe('invite people panel (X-8)', () => {
     await waitFor(() => {
       expect(callTo(mock, '/api/invites/link-1/revoke').count).toBe(1)
     })
-    expect(await screen.findByText('No open links. Links you make show here.')).toBeVisible()
+    expect(
+      await screen.findByText('Links you make show here until someone uses them.'),
+    ).toBeVisible()
   })
 
   it('admins make a password reset link, shown once', async () => {
@@ -194,8 +199,7 @@ describe('invite people panel (X-8)', () => {
       }),
     })
     const user = userEvent.setup()
-    const reset = await screen.findByRole('heading', { name: "Reset someone's password" })
-    const section = reset.parentElement as HTMLElement
+    const section = await screen.findByRole('region', { name: "Reset someone's password" })
     await user.type(within(section).getByRole('textbox'), 'maya@example.org')
     await user.click(within(section).getByRole('button', { name: 'Make a reset link' }))
     expect(await within(section).findByTestId('invite-url')).toHaveValue(URL)
@@ -210,6 +214,8 @@ describe('invite people panel (X-8)', () => {
     expect(await screen.findByRole('heading', { name: 'Make invite links' })).toBeVisible()
     expect(screen.queryByRole('combobox', { name: 'They join as' })).toBeNull()
     expect(screen.queryByRole('heading', { name: "Reset someone's password" })).toBeNull()
-    expect(screen.queryByRole('option', { name: 'No particular event' })).toBeNull()
+    expect(screen.queryByRole('radio', { name: 'No particular event' })).toBeNull()
+    // The link is for the event chosen at the top of the console (one picker, C-06).
+    expect(screen.getByText(/change the event at the top of the page/)).toBeVisible()
   })
 })
