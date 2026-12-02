@@ -66,7 +66,7 @@ The plan is cut into **vertical slices**, not technical layers.
 ## Progress
 
 <!-- progress:start -->
-_Last regenerated: 2026-11-30 · effort-weighted (ideal days) · █ done · ▒ in progress · ░ to do_
+_Last regenerated: 2026-12-02 · effort-weighted (ideal days) · █ done · ▒ in progress · ░ to do_
 
 ### Overall
 
@@ -189,7 +189,7 @@ _Nothing in progress._
 
 Work done on top of the 55 planned stories: hardening that came out of the reviews, the move to real infrastructure, and the public build story. Kept here by hand (outside the generated progress block), updated as each item merges.
 
-`████████████████████` **9 of 9 done**
+`██████████████████░░` **9 of 10 done** · 1 in progress
 
 | # | Work | Why | Status | Where |
 | --- | --- | --- | --- | --- |
@@ -202,6 +202,7 @@ Work done on top of the 55 planned stories: hardening that came out of the revie
 | X-7 | Build-story page v2: renamed to `/how-this-was-built`, scroll-linked (Apple-style) motion, link from the home page | Owner request | ✅ Done | `47be91d` |
 | X-8 | Invite links and email + password accounts: organisers hand testers a single-use link that opens "Set up your account"; password sign-in next to the magic link; admin reset links | Testers must get in without an email provider | ✅ Done | `c4dd19a` |
 | X-9 | Staging redeploy with page v2 and invite links; first tester links issued | Let testers in | ✅ Done | image `9ba3c248ed87` |
+| X-10 | UI/UX modernisation: screenshot audit of every screen, prioritised recommendations, then implementation (design foundations first, then each area) | Owner: the UI/UX isn't standard or modern | 🔄 In progress | — |
 
 ## Milestones
 
