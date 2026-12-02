@@ -189,7 +189,7 @@ _Nothing in progress._
 
 Work done on top of the 55 planned stories: hardening that came out of the reviews, the move to real infrastructure, and the public build story. Kept here by hand (outside the generated progress block), updated as each item merges.
 
-`████████████████░░░░` **9 of 11 done** · 2 in progress
+`██████████████████░░` **10 of 11 done** · 1 in progress
 
 | # | Work | Why | Status | Where |
 | --- | --- | --- | --- | --- |
@@ -202,7 +202,7 @@ Work done on top of the 55 planned stories: hardening that came out of the revie
 | X-7 | Build-story page v2: renamed to `/how-this-was-built`, scroll-linked (Apple-style) motion, link from the home page | Owner request | ✅ Done | `47be91d` |
 | X-8 | Invite links and email + password accounts: organisers hand testers a single-use link that opens "Set up your account"; password sign-in next to the magic link; admin reset links | Testers must get in without an email provider | ✅ Done | `c4dd19a` |
 | X-9 | Staging redeploy with page v2 and invite links; first tester links issued | Let testers in | ✅ Done | image `9ba3c248ed87` |
-| X-10 | UI/UX modernisation: screenshot audit of every screen, prioritised recommendations, then implementation (design foundations first, then each area) | Owner: the UI/UX isn't standard or modern | 🔄 In progress: foundations + all 5 areas merged (`877cbb4`…`6a0d718`); backend APIs and wiring pending | — |
+| X-10 | UI/UX modernisation: screenshot audit of every screen, prioritised recommendations, then implementation (design foundations first, then each area) | Owner: the UI/UX isn't standard or modern | ✅ Done (deploy with X-11) | `877cbb4`…`e7e211e` |
 | X-11 | User guide per role, with screenshots: tutorials, how-to guides, reference and explanation pages (Diátaxis + minimalism + Google/Microsoft style) | Owner: a full guide before deploying the redesign | 🔄 In progress | `docs/guide/STYLE.md` |
 
 ## Milestones
