@@ -285,7 +285,7 @@ for (const theme of THEMES) {
       // A confirmation with a form: the AI quota.
       await drawer.getByRole('button', { name: 'Change AI quota for Lamplight' }).click()
       const quota = page.getByRole('dialog', { name: "Change Lamplight's AI quota" })
-      await expect(quota.getByRole('spinbutton', { name: /AI budget/ })).toHaveValue('30')
+      await expect(quota.getByRole('spinbutton', { name: /AI budget/ })).toHaveValue('30.00')
       await settled(page)
       expect((await scan(page)).violations).toEqual([])
       await page.keyboard.press('Escape')
@@ -293,9 +293,9 @@ for (const theme of THEMES) {
       // A destructive one from "⋯": says who loses what, and needs the name typed (C-09).
       await drawer.getByRole('button', { name: 'More' }).click()
       await page.getByRole('menuitem', { name: 'Pause AI…' }).click()
-      const pause = page.getByRole('dialog', { name: 'Pause AI access for Lamplight?' })
+      const pause = page.getByRole('dialog', { name: 'Pause AI for Lamplight?' })
       await expect(pause.getByText(/lose AI on their next prompt/)).toBeVisible()
-      await expect(pause.getByRole('button', { name: 'Pause AI access' })).toBeDisabled()
+      await expect(pause.getByRole('button', { name: 'Pause AI' })).toBeDisabled()
       await settled(page)
       expect((await scan(page)).violations).toEqual([])
       if (phone) expect(await noSideScroll(page)).toBeLessThanOrEqual(0)

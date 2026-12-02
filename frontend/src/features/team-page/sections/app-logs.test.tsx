@@ -116,7 +116,7 @@ describe('App logs and errors section (E10.S2)', () => {
     expect(section.getByText(/CrashLoopBackOff · restarted 3×/)).toBeVisible()
     const block = section.getByLabelText('App "web" in web-1, before it restarted')
     expect(block).toHaveTextContent('[removed]')
-    expect(section.getByText(/Ask Claude Code/)).toBeVisible()
+    expect(section.getByText(/Ask Claude “Why/)).toBeVisible()
     expect(await axePage(container)).toHaveNoViolations()
   })
 

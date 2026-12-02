@@ -219,6 +219,28 @@ describe('help inbox panel (E11.S2)', () => {
     expect(urls).toContain(`${inboxUrl}?status=resolved`)
   })
 
+  it('on a phone, picks the status from a list, so no filter is cut off (#38)', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }))
+    const user = userEvent.setup()
+    const { mock } = renderInbox({
+      [`GET ${inboxUrl}`]: (_init, url) => {
+        const resolved = String(url).includes('status=resolved')
+        return { body: makeInbox(resolved ? [] : [makeItem()]) }
+      },
+    })
+    const select = await screen.findByRole('combobox', { name: 'Show requests' })
+    expect(screen.queryByRole('radio')).toBeNull()
+    await user.selectOptions(select, 'resolved')
+    expect(await screen.findByText('Nothing here')).toBeVisible()
+    const urls = mock.mock.calls.map(([u]) => (typeof u === 'string' ? u : ''))
+    expect(urls).toContain(`${inboxUrl}?status=resolved`)
+  })
+
   it('explains an empty inbox, and a refusal', async () => {
     const { container, unmount } = renderInbox({
       [`GET ${inboxUrl}`]: () => ({ body: makeInbox([]) }),

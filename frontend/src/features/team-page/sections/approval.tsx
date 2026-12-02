@@ -15,7 +15,7 @@ function Approval({ teamId }: TeamPageSectionProps) {
         <p>
           Your team is approved
           {team.decided_at ? ` (${formatWhen(team.decided_at, event.timezone)})` : ''}. Builders can
-          set up Claude Code as soon as the steps for it appear on this page.
+          set up Creator as soon as the steps for it appear on this page.
         </p>
         {reason && (
           <p className="whitespace-pre-line">
@@ -42,8 +42,8 @@ function Approval({ teamId }: TeamPageSectionProps) {
   }
   return (
     <p className="rounded-lg border bg-card p-5">
-      An event manager will look at your team before the event. Builders get access to Claude Code
-      once it's approved; until then everyone can get the team ready here.
+      An event manager will look at your team before the event. Builders get access to Claude once
+      it's approved; until then everyone can get the team ready here.
     </p>
   )
 }

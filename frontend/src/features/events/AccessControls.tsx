@@ -16,6 +16,7 @@ import {
   DialogTrigger,
 } from '../../components/ui/dialog'
 import { FormField } from '../../components/ui/form-field'
+import { Input } from '../../components/ui/input'
 import { Textarea } from '../../components/ui/textarea'
 import {
   errorMessage,
@@ -43,8 +44,9 @@ function pausedLine(s: Suspension, timeZone: string): string {
 }
 
 /**
- * Suspend (with an optional reason) or restore AI access for a team or one builder (GW-08).
- * Both gateways follow within a minute; the builder's Claude Code says their access is paused.
+ * Pause (with an optional reason) or restore AI for a team or one builder (GW-08). Both
+ * gateways follow within a minute; the builder's Creator says their AI is paused. Pausing a
+ * whole team asks for its name to be typed, as in the console (#36).
  */
 export function AccessDialog({
   target,
@@ -77,7 +79,10 @@ export function AccessDialog({
   const [pending, setPending] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [reasonError, setReasonError] = useState<string | undefined>()
+  const [typed, setTyped] = useState('')
   const who = isTeam ? `every builder on ${name}` : name
+  const needsTyping = isTeam && !suspended
+  const typedOk = !needsTyping || typed.trim() === name
 
   const submit = async (e: SyntheticEvent) => {
     e.preventDefault()
@@ -85,6 +90,7 @@ export function AccessDialog({
       setReasonError(`Keep the reason to ${String(SUSPEND_REASON_MAX)} characters or fewer.`)
       return
     }
+    if (!typedOk) return
     setPending(true)
     setProblem(null)
     try {
@@ -92,11 +98,12 @@ export function AccessDialog({
       else await suspendAccess(client, target, reason)
       setOpen(false)
       setReason('')
+      setTyped('')
       await client.invalidateQueries({ queryKey: eventAccessQueryKey(target.eventId) })
       onChanged(
         suspended
-          ? `AI access is back on for ${who}.`
-          : `AI access is paused for ${who}. Their next prompt says so.`,
+          ? `AI is back on for ${who}.`
+          : `AI is paused for ${who}. Their next prompt says so.`,
       )
     } catch (error) {
       setProblem(errorMessage(error))
@@ -105,7 +112,7 @@ export function AccessDialog({
     }
   }
 
-  const action = suspended ? 'Restore AI' : 'Suspend AI'
+  const action = suspended ? 'Restore AI' : 'Pause AI'
   return (
     <Dialog
       open={open}
@@ -114,6 +121,7 @@ export function AccessDialog({
         if (!next) {
           setProblem(null)
           setReasonError(undefined)
+          setTyped('')
         }
       }}
     >
@@ -135,20 +143,20 @@ export function AccessDialog({
         >
           <DialogHeader>
             <DialogTitle>
-              {suspended ? `Restore AI access for ${name}?` : `Suspend AI access for ${name}?`}
+              {suspended ? `Restore AI for ${name}?` : `Pause AI for ${name}?`}
             </DialogTitle>
             <DialogDescription>
               {suspended
-                ? `Claude Code works again for ${who} within a minute.`
+                ? `Claude works again in Creator for ${who} within a minute.`
                 : isTeam
-                  ? `Within a minute, Claude Code tells ${who} that their AI access is paused and to talk to an organiser. Nothing else changes, and you can restore it at any time.`
-                  : `Within a minute, Claude Code tells ${who} that their AI access is paused and to talk to an organiser. It stays paused for this whole event, even if they move to another team. You can restore it at any time.`}
+                  ? `Within a minute, Creator tells ${who} that their AI is paused and to talk to an organiser. Nothing else changes, and you can restore it at any time.`
+                  : `Within a minute, Creator tells ${who} that their AI is paused and to talk to an organiser. It stays paused for this whole event, even if they move to another team. You can restore it at any time.`}
             </DialogDescription>
           </DialogHeader>
           {!suspended && (
             <FormField
               label="Reason"
-              description="Optional. Visible to managers; deleted when the suspension is lifted or the account is deleted."
+              description="Optional. Visible to managers; deleted when the pause is lifted or the account is deleted."
               error={reasonError}
             >
               <Textarea
@@ -157,6 +165,26 @@ export function AccessDialog({
                 maxLength={SUSPEND_REASON_MAX * 2}
                 onChange={(e) => {
                   setReason(e.target.value)
+                  if (reasonError && e.target.value.trim().length <= SUSPEND_REASON_MAX)
+                    setReasonError(undefined)
+                }}
+              />
+            </FormField>
+          )}
+          {needsTyping && (
+            <FormField
+              label={
+                <>
+                  Type <span className="font-mono font-semibold">{name}</span> to confirm
+                </>
+              }
+            >
+              <Input
+                value={typed}
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(e) => {
+                  setTyped(e.target.value)
                 }}
               />
             </FormField>
@@ -172,8 +200,13 @@ export function AccessDialog({
                 Cancel
               </Button>
             </DialogClose>
-            <Button type="submit" variant={suspended ? 'default' : 'destructive'} busy={pending}>
-              {pending ? 'Saving…' : suspended ? 'Restore AI access' : 'Suspend AI access'}
+            <Button
+              type="submit"
+              variant={suspended ? 'default' : 'destructive'}
+              busy={pending}
+              disabled={!typedOk}
+            >
+              {pending ? 'Saving…' : suspended ? 'Restore AI' : 'Pause AI'}
             </Button>
           </DialogFooter>
         </form>
@@ -206,7 +239,7 @@ function memberRole(member: MemberAccess): string {
   return member.is_builder ? `${role}, builder` : `${role}, web only`
 }
 
-/** A team's members with Suspend / Restore for each builder (in the team's detail panel). */
+/** A team's members with Pause / Restore for each builder (in the team's detail panel). */
 export function MemberAccessList({
   eventId,
   team,

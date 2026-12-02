@@ -273,6 +273,38 @@ describe('repository section', () => {
     expect(await screen.findByText(/setting up your team's hosting space/)).toBeVisible()
   })
 
+  it('says the same day as the Hosting section when hosting is scheduled (#8)', async () => {
+    renderPage(approved, {
+      [`GET ${REPO_URL}`]: () => ({
+        body: repository({ stage: 'waiting_for_environment', can_create: false }),
+      }),
+      'GET /api/team-close/teams/team-1': () => ({
+        body: {
+          team_id: 'team-1',
+          environment_state: 'approved',
+          scheduled_for: '2030-03-07T18:00:00Z',
+          closed: false,
+          policy_enabled: true,
+          closes_at: '2030-03-14T20:00:00Z',
+          finished_at: null,
+          repository: { state: 'none' },
+          app: { state: 'none' },
+          database: { state: 'none' },
+          steps: [],
+        },
+      }),
+    })
+    const repo = within(
+      (await screen.findByRole('heading', { name: 'Repository' })).closest(
+        'section',
+      ) as HTMLElement,
+    )
+    expect(
+      await repo.findByText(/set up your team's hosting space and database on 7 March 2030/),
+    ).toBeVisible()
+    expect(screen.queryByText(/setting up your team's hosting space/)).toBeNull()
+  })
+
   it('is not on the page of a team that is not approved', async () => {
     renderPage(makeTeam())
     expect(await screen.findByRole('heading', { name: 'Lamplight', level: 1 })).toBeVisible()

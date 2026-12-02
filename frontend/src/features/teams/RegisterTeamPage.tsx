@@ -160,8 +160,8 @@ export function RegisterTeamPage() {
         </FormField>
         <FormField
           layout="inline"
-          label="I'll build with Claude Code too"
-          description="Builders use Claude Code on their own laptop. Participants use the team page, Miro and design inspiration. You can change this later."
+          label="I'll build with Creator too"
+          description="Builders use Creator on their own laptop. Participants use the team page, Miro and design inspiration. You can change this later."
         >
           <Checkbox
             checked={isBuilder}

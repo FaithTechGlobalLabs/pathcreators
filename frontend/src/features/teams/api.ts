@@ -187,6 +187,9 @@ export function withdrawTeam(client: QueryClient, teamId: string) {
 /** Codes whose API message already says what happened and what to do (voice guide §4). */
 const API_WORDS = new Set([
   'already_on_team',
+  'email_unconfirmed',
+  'reason_required',
+  'reason_too_long',
   'team_full',
   'event_full',
   'registration_closed',

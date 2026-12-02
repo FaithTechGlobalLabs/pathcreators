@@ -138,7 +138,7 @@ async def check_deletion(user: CurrentUser, db: Db) -> DeletionCheckOut:
 )
 async def send_deletion_code(user: CurrentUser, request: Request, auth: Auth) -> CodeSentOut:
     try:
-        await _provider(auth).start(user.email, _meta(request))
+        await _provider(auth).start(user.email, _meta(request), purpose="delete_account")
     except RateLimitUnavailableError:
         raise _busy() from None
     return CodeSentOut()

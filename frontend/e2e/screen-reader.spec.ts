@@ -254,11 +254,18 @@ test('team page: sections are named regions, the next step moves the reading pos
   await expect(page.getByRole('region', { name: 'Your checklist' })).toBeVisible()
   // The checklist says each item's state in words, not only with an icon.
   await expect(page.getByRole('list', { name: 'Your checklist' })).toContainText(/To do|Done/)
-  // The next step moves the reading position: its tab opens, focus lands on its heading.
-  await page.getByTestId('next-step').getByRole('link', { name: 'Start your intake' }).click()
+  // A checklist item moves the reading position: its tab opens, focus lands on its heading.
+  await page
+    .getByRole('list', { name: 'Your checklist' })
+    .getByRole('link', { name: 'Start your intake' })
+    .click()
   await expect(page.getByRole('tab', { name: 'Team', selected: true })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Intake and project' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Intake and project', level: 2 })).toBeFocused()
+  // The next step itself opens the intake (#11).
+  await page.getByRole('tab', { name: 'Overview' }).click()
+  await page.getByTestId('next-step').getByRole('link', { name: 'Start your intake' }).click()
+  await expect(page).toHaveURL(new RegExp(`/teams/${TEAM}/intake$`))
 })
 
 test('console teams: the table is navigable and its changes are spoken', async ({

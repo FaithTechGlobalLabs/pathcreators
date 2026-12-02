@@ -676,7 +676,11 @@ async def test_event_managers_make_participant_links_for_their_events_only(
     no_event = await auth.post("/api/invites", {})
     assert no_event.status_code == 422
     assert "event_id" in no_event.json()["detail"]["fields"]
-    assert (await auth.post("/api/invites/reset", {"email": ADMIN})).status_code == 403
+    # A reset link needs the event, and never reaches an admin (#18; more in the test below).
+    assert (await auth.post("/api/invites/reset", {"email": ADMIN})).status_code == 422
+    assert (
+        await auth.post("/api/invites/reset", {"email": ADMIN, "event_id": str(mine)})
+    ).status_code == 404
 
     listing = await auth.client.get("/api/invites")
     assert listing.status_code == 200
@@ -693,6 +697,242 @@ async def test_event_managers_make_participant_links_for_their_events_only(
     assert (await auth.post(f"/api/invites/{admin_link['id']}/revoke")).status_code == 404
     mine_link = ok.json()["links"][0]["id"]
     assert (await auth.post(f"/api/invites/{mine_link}/revoke")).status_code == 200
+
+
+async def test_event_managers_make_reset_links_for_their_participants_only(
+    auth: AuthHarness,
+) -> None:
+    """#18: the same check as their participant links: their event, participants only; never
+    an admin, another event's participant or an event manager. Every refusal reads the same,
+    so the form says nothing about who has an account."""
+    mine, theirs = await _event(auth), await _event(auth)
+    lee = "lee@example.org"
+    other_manager = "olga@example.org"
+    async with auth.from_ip("192.0.2.170") as admin:
+        await admin.sign_in(ADMIN)
+        await _grant(auth, ADMIN, Role.ADMIN)
+        for_mine = await _make_one(admin, event_id=str(mine), email=MAYA)
+        for_theirs = await _make_one(admin, event_id=str(theirs), email=lee)
+    async with auth.from_ip("192.0.2.171") as maya:
+        assert (await _accept(maya, for_mine)).status_code == 200
+    async with auth.from_ip("192.0.2.172") as person:
+        assert (await _accept(person, for_theirs, email=lee)).status_code == 200
+    async with auth.from_ip("192.0.2.173") as olga:
+        await olga.sign_in(other_manager)
+    await _grant(auth, other_manager, Role.EVENT_MANAGER, mine)
+
+    await auth.sign_in("sam@example.org")
+    await _grant(auth, "sam@example.org", Role.EVENT_MANAGER, mine)
+
+    made = await auth.post("/api/invites/reset", {"email": MAYA, "event_id": str(mine)})
+    assert made.status_code == 201, made.text
+    assert made.json()["purpose"] == "reset"
+    async with auth.from_ip("192.0.2.174") as maya:
+        done = await _accept(
+            maya, _token(made.json()["url"]), name=None, email=None, password=NEW_PASSWORD
+        )
+        assert done.status_code == 200
+
+    # Not their event.
+    elsewhere = await auth.post("/api/invites/reset", {"email": MAYA, "event_id": str(theirs)})
+    assert elsewhere.status_code == 403
+    # Another event's participant, an admin, another event manager, nobody: one answer.
+    answers = [
+        await auth.post("/api/invites/reset", {"email": email, "event_id": str(mine)})
+        for email in (lee, ADMIN, other_manager, "nobody@example.org")
+    ]
+    assert {a.status_code for a in answers} == {404}
+    assert len({a.json()["detail"]["message"] for a in answers}) == 1
+    assert "no participant of this event" in answers[0].json()["detail"]["message"]
+
+
+async def _manager_and_participant(
+    auth: AuthHarness, ip: str
+) -> tuple[uuid.UUID, uuid.UUID, AuthHarness]:
+    """Two events; Maya set up for ``mine`` with an admin's participant link; Sam manages
+    ``mine`` and is signed in on ``auth``. Returns (mine, theirs, auth)."""
+    mine, theirs = await _event(auth), await _event(auth)
+    async with auth.from_ip(f"{ip}0") as admin:
+        await admin.sign_in(ADMIN)
+        await _grant(auth, ADMIN, Role.ADMIN)
+        for_mine = await _make_one(admin, event_id=str(mine), email=MAYA)
+    async with auth.from_ip(f"{ip}1") as maya:
+        assert (await _accept(maya, for_mine)).status_code == 200
+    await auth.sign_in("sam@example.org")
+    await _grant(auth, "sam@example.org", Role.EVENT_MANAGER, mine)
+    return mine, theirs, auth
+
+
+async def _join_other_event(auth: AuthHarness, engine: AsyncEngine, event: uuid.UUID) -> None:
+    """Maya takes part in ``event`` too (a participant link for it, used by her account)."""
+    async with auth.from_ip("192.0.2.199") as admin:
+        await admin.sign_in(ADMIN)
+        link = (await _make(admin, event_id=str(event)))[0]["id"]
+    async with engine.begin() as conn:
+        await conn.execute(
+            text(
+                "UPDATE invite_links SET used_at = now(), used_by_user_id ="
+                " (SELECT id FROM users WHERE email = :e) WHERE id = :l"
+            ),
+            {"e": MAYA, "l": link},
+        )
+
+
+async def _reset_for_maya(auth: AuthHarness, event: uuid.UUID) -> str:
+    made = await auth.post("/api/invites/reset", {"email": MAYA, "event_id": str(event)})
+    assert made.status_code == 201, made.text
+    return _token(made.json()["url"])
+
+
+async def _use_reset(auth: AuthHarness, ip: str, token: str) -> Response:
+    async with auth.from_ip(ip) as browser:
+        return await _accept(browser, token, name=None, email=None, password=NEW_PASSWORD)
+
+
+async def test_a_managers_reset_link_stops_once_the_person_holds_a_role(
+    auth: AuthHarness, engine: AsyncEngine
+) -> None:
+    """Security review #1: checked again when the link is used, under the account lock. A
+    manager holding a link while an admin promotes the person can't set the new admin's
+    password (here the grant is written straight to the table, so only the use-time check is
+    tested)."""
+    mine, _, _ = await _manager_and_participant(auth, "192.0.2.20")
+    token = await _reset_for_maya(auth, mine)
+    async with engine.begin() as conn:
+        await conn.execute(
+            text(
+                "INSERT INTO role_grants (id, user_id, role) SELECT gen_random_uuid(), id, 'admin'"
+                " FROM users WHERE email = :e"
+            ),
+            {"e": MAYA},
+        )
+    used = await _use_reset(auth, "192.0.2.205", token)
+    assert used.status_code == 404
+    assert used.json()["detail"]["code"] == "invalid_invite"
+    async with auth.from_ip("192.0.2.206") as maya:
+        # Her own password still works; the manager's link set nothing.
+        assert (await _password_sign_in(maya, MAYA, PASSWORD)).status_code == 200
+
+
+async def test_every_grant_revokes_open_reset_links(auth: AuthHarness, engine: AsyncEngine) -> None:
+    """Security review #1: ``grant_role`` (the CLI, the People page, every path) revokes the
+    reset links still open for the address."""
+    mine, _, _ = await _manager_and_participant(auth, "192.0.2.21")
+    await _reset_for_maya(auth, mine)
+    async with _database(auth).session() as db:
+        user = await find_user_by_email(db, MAYA)
+        assert user is not None
+        await grant_role(db, user.id, Role.EVENT_MANAGER, event_id=mine)
+        await db.commit()
+    still_open = await _scalar(
+        engine,
+        "SELECT count(*) FROM invite_links WHERE purpose = 'reset' AND email = :e"
+        " AND used_at IS NULL AND revoked_at IS NULL",
+        e=MAYA,
+    )
+    assert still_open == 0
+
+
+async def test_a_manager_cant_reset_someone_who_is_also_in_another_event(
+    auth: AuthHarness, engine: AsyncEngine
+) -> None:
+    """Security review #3: every event the person takes part in must be one the manager
+    manages, when the link is made and again when it is used; the same answer as for anyone
+    else they can't reset."""
+    mine, theirs, _ = await _manager_and_participant(auth, "192.0.2.22")
+    token = await _reset_for_maya(auth, mine)  # only in Sam's event so far: fine
+    await _join_other_event(auth, engine, theirs)
+    await auth.sign_in("sam@example.org")
+    refused = await auth.post("/api/invites/reset", {"email": MAYA, "event_id": str(mine)})
+    nobody = await auth.post(
+        "/api/invites/reset", {"email": "nobody@example.org", "event_id": str(mine)}
+    )
+    assert refused.status_code == nobody.status_code == 404
+    assert refused.json()["detail"]["message"] == nobody.json()["detail"]["message"]
+    # The link made before she joined the other event doesn't work now either.
+    assert (await _use_reset(auth, "192.0.2.225", token)).status_code == 404
+
+
+async def test_a_password_set_through_a_managers_reset_link_blocks_a_grant(
+    auth: AuthHarness,
+) -> None:
+    """Security review #2: the manager may know a password set with their link, so a role is
+    refused for that account unless the admin wipes it first (the threat model, reclaim.py)."""
+    mine, _, _ = await _manager_and_participant(auth, "192.0.2.23")
+    async with auth.from_ip("192.0.2.234") as maya:
+        await maya.sign_in(MAYA)  # her address proven by email: no invite taint left
+    await auth.sign_in("sam@example.org")
+    token = await _reset_for_maya(auth, mine)
+    assert (await _use_reset(auth, "192.0.2.235", token)).status_code == 200
+    async with auth.from_ip("192.0.2.236") as admin:
+        await admin.sign_in(ADMIN)
+        await admin.refresh_csrf()
+        listed = (await admin.client.get("/api/admin/people", params={"search": MAYA})).json()
+        assert listed["people"][0]["invite_unproven"] is True
+        grant = {"email": MAYA, "role": "event-manager", "event_id": str(mine)}
+        refused = await admin.post("/api/admin/people/grants", grant)
+        assert refused.status_code == 409
+        assert refused.json()["detail"]["code"] == "account_unproven"
+        wiped = await admin.post("/api/admin/people/grants", {**grant, "reclaim": True})
+        assert wiped.status_code == 200, wiped.text
+        assert (wiped.json()["wiped"], wiped.json()["granted"]) == (True, True)
+    async with auth.from_ip("192.0.2.237") as manager_guess:
+        # The password the manager's link set is gone.
+        assert (await _password_sign_in(manager_guess, MAYA, NEW_PASSWORD)).status_code == 400
+
+
+async def _maya_reset_by_her_manager(auth: AuthHarness, ip: str) -> uuid.UUID:
+    """Maya (address proven by email) gets a new password through Sam's reset link."""
+    mine, _, _ = await _manager_and_participant(auth, ip)
+    async with auth.from_ip(f"{ip}4") as maya:
+        await maya.sign_in(MAYA)
+    await auth.sign_in("sam@example.org")
+    token = await _reset_for_maya(auth, mine)
+    assert (await _use_reset(auth, f"{ip}5", token)).status_code == 200
+    return mine
+
+
+async def _grant_maya(auth: AuthHarness, ip: str, event: uuid.UUID) -> Response:
+    async with auth.from_ip(ip) as admin:
+        await admin.sign_in(ADMIN)
+        await admin.refresh_csrf()
+        return await admin.post(
+            "/api/admin/people/grants",
+            {"email": MAYA, "role": "event-manager", "event_id": str(event)},
+        )
+
+
+async def test_a_hash_upgrade_at_sign_in_keeps_the_managers_reset_taint(
+    auth: AuthHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Review follow-up: the password's source is stored, and a rehash (stronger Argon2
+    parameters, at sign-in) changes only the hash, never where the password came from."""
+    mine = await _maya_reset_by_her_manager(auth, "192.0.2.24")
+    monkeypatch.setattr(passwords_router, "needs_rehash", lambda _stored: True)
+    async with auth.from_ip("192.0.2.246") as maya:
+        assert (await _password_sign_in(maya, MAYA, NEW_PASSWORD)).status_code == 200
+    refused = await _grant_maya(auth, "192.0.2.247", mine)
+    assert refused.status_code == 409
+    assert refused.json()["detail"]["code"] == "account_unproven"
+
+
+async def test_a_new_password_from_an_admins_reset_link_clears_the_taint(
+    auth: AuthHarness,
+) -> None:
+    """There is no self-service password change: a new password the person chooses through an
+    admin's reset link replaces the manager-set one, and its taint with it."""
+    mine = await _maya_reset_by_her_manager(auth, "192.0.2.25")
+    async with auth.from_ip("192.0.2.256") as admin:
+        await admin.sign_in(ADMIN)
+        await admin.refresh_csrf()
+        made = await admin.post("/api/invites/reset", {"email": MAYA})
+        assert made.status_code == 201, made.text
+    async with auth.from_ip("192.0.2.257") as maya:
+        again = await _accept(
+            maya, _token(made.json()["url"]), name=None, email=None, password=PASSWORD
+        )
+        assert again.status_code == 200
+    assert (await _grant_maya(auth, "192.0.2.258", mine)).status_code == 200
 
 
 async def test_a_link_for_a_missing_event_is_refused(auth: AuthHarness) -> None:

@@ -140,3 +140,43 @@ describe('the one next step (audit T-01)', () => {
     expect(decideNextStep({ team: memberView(), role: 'participant' })).toBeUndefined()
   })
 })
+
+describe('next steps that open a page or wait for approval (#11, #12)', () => {
+  const waiting = (
+    key: 'intake' | 'github',
+    reason: Readiness['items'][number]['reason'],
+  ): Readiness => ({
+    ...allDone,
+    items: [{ key, status: 'todo', reason }],
+    next_step: key,
+    done: 0,
+    total: 1,
+  })
+
+  it('opens the intake wizard itself, not the section that links to it', () => {
+    const step = decideNextStep({
+      team,
+      role: 'participant',
+      readiness: waiting('intake', 'not_started'),
+    })
+    expect(step?.action).toMatchObject({
+      label: 'Start your intake',
+      path: '/teams/team-1/intake',
+    })
+  })
+
+  it('opens the GitHub step of the intake for a missing username', () => {
+    const step = decideNextStep({ team, role: 'builder', readiness: waiting('github', 'missing') })
+    expect(step?.action?.path).toBe('/teams/team-1/intake?step=github')
+  })
+
+  it('a pending team with nothing to do is not sent to a board it doesn’t have yet', () => {
+    const quiet: Readiness = { ...allDone, items: [], next_step: null, done: 0, total: 0 }
+    const pending = decideNextStep({ team: makeTeam(), role: 'participant', readiness: quiet })
+    expect(pending?.text).not.toMatch(/sketch your idea/)
+    expect(pending?.text).toMatch(/once an event manager approves your team/)
+    expect(pending?.action?.section).toBe('approval')
+    const approved = decideNextStep({ team, role: 'participant', readiness: quiet })
+    expect(approved?.action?.section).toBe('miro-board')
+  })
+})

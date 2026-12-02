@@ -27,7 +27,11 @@ through the invite link was removed and how to get a new one.
 An admin granting a role to an invite-tainted account would hand the role to whoever set its
 password, so ``grant`` refuses unless the person signs in by email first, or the admin runs it
 with ``--reclaim`` (``wipe_before_grant``: password, sessions, tokens and approvals gone, and
-the address back to unproven).
+the address back to unproven). The same holds for an account whose password was last set with
+an **event manager's reset link** (``manager_set_password``): the manager may have used the link
+themselves, so the grant is refused unless the admin wipes first; a later password set any other
+way (an admin's reset link) clears it. An email sign-in alone does not clear it (the password
+the manager may know still works), so the wipe is the way.
 
 The lock order (``pathcreators.security.revocation``) is the user row first, so a reclaim
 never interleaves with a password sign-in, a reset, a Creator approval or a token collection.
@@ -64,6 +68,20 @@ def invite_tainted(identity: UserIdentity, has_password: bool) -> bool:
         or has_password
         or identity.email_verified_via == VERIFIED_BY_INVITE
     )
+
+
+async def manager_set_password(db: AsyncSession, user_id: uuid.UUID) -> bool:
+    """The account's current password was set with a reset link an event manager made
+    (``UserPassword.source = manager_reset``, kept by a rehash), so whoever used that link may
+    know it. A role given now could go to them: ``grant`` treats this like an invite-tainted
+    account (refused unless wiped first). A new password set any other way (an admin's reset
+    link) replaces the source."""
+    found = await db.execute(
+        select(UserPassword.user_id)
+        .where(UserPassword.user_id == user_id, UserPassword.source == "manager_reset")
+        .execution_options(populate_existing=True)
+    )
+    return found.first() is not None
 
 
 async def _has_password(db: AsyncSession, user_id: uuid.UUID) -> bool:
@@ -171,20 +189,33 @@ async def reclaim_for_email_owner(
     return identity is not None and await reclaim_locked(db, identity, now=now)
 
 
-async def account_is_invite_tainted(db: AsyncSession, email: str) -> bool:
-    """For ``grant``: lock the account of ``email`` and say whether it is invite-tainted."""
-    identity = await _locked_identity(db, email)
-    return identity is not None and invite_tainted(
+async def _grant_tainted(db: AsyncSession, identity: UserIdentity) -> bool:
+    return invite_tainted(
         identity, await _has_password(db, identity.user_id)
-    )
+    ) or await manager_set_password(db, identity.user_id)
 
 
-async def wipe_before_grant(db: AsyncSession, email: str, *, now: datetime | None = None) -> bool:
-    """``grant --reclaim``: before a role goes to an invite-tainted account, remove its
-    password, end its sessions, tokens and Creator approvals, and make the address unproven
-    again (only an email sign-in will open it). True if there was anything to wipe."""
+async def account_is_invite_tainted(db: AsyncSession, email: str) -> bool:
+    """For ``grant``: lock the account of ``email`` and say whether a role given now could go
+    to someone else: invite-tainted, or its password last set through an event manager's
+    reset link (``manager_set_password``)."""
     identity = await _locked_identity(db, email)
-    if identity is None or not invite_tainted(identity, await _has_password(db, identity.user_id)):
+    return identity is not None and await _grant_tainted(db, identity)
+
+
+async def wipe_before_grant(
+    db: AsyncSession,
+    email: str,
+    *,
+    now: datetime | None = None,
+    by: uuid.UUID | None = None,
+) -> bool:
+    """``grant --reclaim`` (or an admin's "wipe and grant" on the People page, ``by`` them):
+    before a role goes to an invite-tainted account, remove its password, end its sessions,
+    tokens and Creator approvals, and make the address unproven again (only an email sign-in
+    will open it). True if there was anything to wipe."""
+    identity = await _locked_identity(db, email)
+    if identity is None or not await _grant_tainted(db, identity):
         return False
     counts = await _wipe(db, identity, RevokedReason.ADMIN, now or datetime.now(UTC))
     identity.email_verified = False
@@ -192,7 +223,7 @@ async def wipe_before_grant(db: AsyncSession, email: str, *, now: datetime | Non
     identity.email_vouched_via = None
     await audit.record(
         db,
-        actor=audit.Actor.system("admin-command"),
+        actor=audit.Actor.user(by) if by else audit.Actor.system("admin-command"),
         action="account.wiped_before_grant",
         target_type="user",
         target_id=identity.user_id,

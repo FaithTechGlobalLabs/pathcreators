@@ -6,10 +6,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { applyRouteGuards } from '../../../app/auth/guards'
 import { callTo, signedIn, stubApi, type Reply } from '../../../app/auth/testing'
+import { toast } from '../../../components/ui/toast'
 import { axePage } from '../../../test/axe'
+import { makeIntake, makeMemberIntake } from '../../intake/testing'
 import type { Team } from '../../teams/api'
 import { DANIEL, LEADER, MAYA, makeInvites, makeTeam, memberView } from '../../teams/testing'
 import { routes } from '../routes'
+import { section as quickStart } from './quick-start'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -87,7 +90,7 @@ describe('members table (Team tab)', () => {
     expect(screen.queryByRole('button', { name: 'Invite teammate' })).not.toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'Settings' })).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('checkbox', { name: "I'll build with Claude Code" }))
+    await user.click(screen.getByRole('checkbox', { name: "I'll build with Creator" }))
     await vi.waitFor(() => {
       expect(rowOf(MAYA.display_name).getByText('Builder')).toBeVisible()
     })
@@ -96,6 +99,7 @@ describe('members table (Team tab)', () => {
 
   it('a member who leaves goes back to their teams', async () => {
     const user = userEvent.setup()
+    const left = vi.spyOn(toast, 'success')
     const { router } = renderTeam(memberView(), {
       'DELETE /api/teams/team-1/members/user-1': () => ({
         body: { team_id: 'team-1', user_id: 'user-1', join_link: null },
@@ -107,6 +111,10 @@ describe('members table (Team tab)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Leave team' }))
     await vi.waitFor(() => {
       expect(router.state.location.pathname).toBe('/teams')
+    })
+    // It says so (#16).
+    expect(left).toHaveBeenCalledWith('You left Lamplight', {
+      description: 'To come back, ask the team leader to invite you again.',
     })
   })
 
@@ -191,6 +199,60 @@ describe('members table (Team tab)', () => {
     expect(callTo(mock, '/api/teams/team-1/leader').body).toEqual({ user_id: MAYA.user_id })
   })
 
+  it('refreshes intake statuses and the intake count after a member change (#1)', async () => {
+    const user = userEvent.setup()
+    let builder = false
+    const intakes = () => ({
+      team_id: 'team-1',
+      viewer: 'leader',
+      needs_visible: true,
+      team_open: true,
+      members: [
+        makeMemberIntake({ user_id: LEADER.user_id, display_name: LEADER.display_name }),
+        // A builder has more steps (laptop, GitHub), so "Done" goes back to "Started".
+        makeMemberIntake({
+          is_builder: builder,
+          status: builder ? 'in_progress' : 'complete',
+          missing: builder ? ['device'] : [],
+        }),
+      ],
+      counts: {
+        complete: builder ? 0 : 1,
+        in_progress: builder ? 1 : 0,
+        not_started: 1,
+        device_flags: 0,
+      },
+    })
+    const { mock } = renderTeam(makeTeam(), {
+      'GET /api/intake/teams/team-1/me': () => ({
+        body: makeIntake({ is_leader: true, is_builder: false }),
+      }),
+      'GET /api/intake/teams/team-1/members': () => ({ body: intakes() }),
+      'PATCH /api/teams/team-1/members/user-1': () => {
+        builder = true
+        return { body: makeTeam({ members: [LEADER, { ...MAYA, is_builder: true }, DANIEL] }) }
+      },
+    })
+    expect(await screen.findByText('1 of 2 intakes done')).toBeVisible()
+    expect(rowOf(MAYA.display_name).getByText('Done')).toBeVisible()
+    await user.click(
+      screen.getByRole('checkbox', { name: `${MAYA.display_name} will build with Creator` }),
+    )
+    expect(await screen.findByText('0 of 2 intakes done')).toBeVisible()
+    expect(rowOf(MAYA.display_name).getByText('Started')).toBeVisible()
+    expect(callTo(mock, '/api/intake/teams/team-1/members').count).toBe(2)
+  })
+
+  it('a rejected team’s leader can’t open the invite dialog, and is told why (#3)', async () => {
+    renderTeam(makeTeam({ status: 'rejected', decision_reason: 'Not a real team, sorry.' }))
+    await screen.findByRole('table', { name: 'Team members' })
+    expect(screen.queryByRole('button', { name: 'Invite teammate' })).not.toBeInTheDocument()
+    expect(
+      screen.getByText(/Your team wasn't approved, so you can't invite anyone new/),
+    ).toBeVisible()
+    expect(screen.queryByText(/Ask the team leader/)).not.toBeInTheDocument()
+  })
+
   it('after the event starts, nobody can change flags or invite', async () => {
     renderTeam(
       makeTeam({
@@ -200,7 +262,20 @@ describe('members table (Team tab)', () => {
     await screen.findByRole('table', { name: 'Team members' })
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Invite teammate' })).not.toBeInTheDocument()
+    // The leader can still hand over until the event ends (#9), but not remove anyone.
+    expect(await menuItems(userEvent.setup(), MAYA.display_name)).toEqual(['Make leader'])
     expect(screen.getByText(/The event has started, so you can't invite anyone new/)).toBeVisible()
+  })
+})
+
+describe('handing over after the event ends (#9)', () => {
+  it('offers no Make leader once the event has ended', async () => {
+    const team = makeTeam({
+      permissions: { manage: true, edit_own_flag: false, leave: false, changes_open: false },
+    })
+    renderTeam({ ...team, event: { ...team.event, ends_at: '2020-01-01T00:00:00Z' } })
+    await screen.findByRole('table', { name: 'Team members' })
+    expect(screen.queryByRole('button', { name: `Actions for ${MAYA.display_name}` })).toBeNull()
   })
 })
 
@@ -320,6 +395,11 @@ describe('invite teammate (leader)', () => {
 })
 
 describe('team page states', () => {
+  it('a withdrawn team has no Getting started guide (#5)', () => {
+    expect(quickStart.visible?.(makeTeam())).toBe(true)
+    expect(quickStart.visible?.(makeTeam({ status: 'withdrawn' }))).toBe(false)
+  })
+
   it('says plainly when the team is not found', async () => {
     renderTeam(makeTeam(), {
       'GET /api/teams/team-1': () => ({

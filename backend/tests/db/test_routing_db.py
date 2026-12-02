@@ -23,7 +23,7 @@ from typing import Any
 
 import pytest
 from httpx2 import Response
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 
 from pathcreators.db.session import Database
 from pathcreators.domain import audit
@@ -158,6 +158,10 @@ async def _event(auth: AuthHarness) -> uuid.UUID:
 
 
 async def test_admin_manages_upstreams_without_ever_seeing_a_credential(auth: AuthHarness) -> None:
+    database: Database = auth.app.state.database
+    async with database.session() as db:
+        # Only this test's audit rows: earlier tests in the same database change upstreams too.
+        before = await db.scalar(select(func.coalesce(func.max(AuditEvent.seq), 0)))
     await _sign_in(auth, "admin@example.org", Role.ADMIN)
     values = await _fleet(auth)
     listed = await _send(auth, "GET", f"{URL}/upstreams")
@@ -179,16 +183,32 @@ async def test_admin_manages_upstreams_without_ever_seeing_a_credential(auth: Au
         "anthropic-1",
         "oss-1",
     }
-    database: Database = auth.app.state.database
     async with database.session() as db:
         actions = set(
             (
                 await db.execute(
-                    select(AuditEvent.action).where(AuditEvent.action.like("upstream.%"))
+                    select(AuditEvent.action).where(
+                        AuditEvent.action.like("upstream.%"), AuditEvent.seq > before
+                    )
                 )
             ).scalars()
         )
-    assert {"upstream.registered", "upstream.updated", "upstream.removed"} <= actions
+    # Switching it off alone reads as "disabled", not "changed (enabled)" (#43).
+    assert {"upstream.registered", "upstream.disabled", "upstream.removed"} <= actions
+    assert "upstream.updated" not in actions
+    tiered = await _send(
+        auth, "PATCH", f"{URL}/upstreams/anthropic-1", {"enabled": True, "tier": 2}
+    )
+    assert tiered.status_code == 200, tiered.text
+    async with database.session() as db:
+        updated = (
+            await db.execute(
+                select(AuditEvent.details).where(
+                    AuditEvent.action == "upstream.updated", AuditEvent.seq > before
+                )
+            )
+        ).scalar_one()
+    assert updated == {"name": "anthropic-1", "changed": ["enabled", "tier"], "enabled": True}
 
 
 async def test_bad_upstreams_are_refused_with_plain_reasons(auth: AuthHarness) -> None:

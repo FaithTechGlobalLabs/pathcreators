@@ -66,6 +66,11 @@ def test_grant_list_and_revoke(
     assert "root@example.org  (every event)" in listing
     assert f"sam@example.org  (event {event})" in listing
 
+    # The last admin can't be removed (the People page's rule and lock).
+    capsys.readouterr()
+    assert main(["revoke", "--email", "root@example.org", "--role", "admin"]) == 2
+    assert "no FaithTech admin" in capsys.readouterr().out
+    assert main(["grant", "--email", "lee@example.org", "--role", "admin"]) == 0
     assert main(["revoke", "--email", "root@example.org", "--role", "admin"]) == 0
     assert main(["revoke", "--email", "root@example.org", "--role", "admin"]) == 1
     capsys.readouterr()

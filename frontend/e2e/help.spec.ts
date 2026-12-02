@@ -249,6 +249,20 @@ for (const theme of THEMES) {
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       )
       expect(overflow).toBeLessThanOrEqual(0)
+      // Nothing sticks out of the request or past the screen's edge, filters included (#38).
+      const width = page.viewportSize()?.width ?? 0
+      const sticking = await page.evaluate((w) => {
+        const out: string[] = []
+        for (const el of document.querySelectorAll<HTMLElement>(
+          '[role="dialog"] *, [role="region"] *, [role="radiogroup"] *, [role="tablist"] *',
+        )) {
+          const box = el.getBoundingClientRect()
+          if (box.width > 0 && box.right > w + 1)
+            out.push(`${el.tagName} ${el.textContent.slice(0, 40)}`)
+        }
+        return out
+      }, width)
+      expect(sticking).toEqual([])
     })
 
     test('the team page Help tab and the header drawer: no axe violations', async ({ page }) => {

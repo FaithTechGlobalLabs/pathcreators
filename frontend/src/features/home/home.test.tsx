@@ -16,14 +16,14 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function renderHome() {
+function renderHome(state?: unknown) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const router = createMemoryRouter(
     [
       { path: '/', element: <HomePage /> },
       { path: '*', element: <h1>Another page</h1> },
     ],
-    { initialEntries: ['/'] },
+    { initialEntries: [{ pathname: '/', state }] },
   )
   const view = render(
     <QueryClientProvider client={client}>
@@ -138,6 +138,12 @@ describe('home, signed in: builders and leaders', () => {
     expect(within(screen.getByTestId('status-strip')).getAllByText('After approval')).toHaveLength(
       3,
     )
+    // A pending team can ask for help too (#24).
+    const shortcuts = within(screen.getByRole('navigation', { name: 'Team shortcuts' }))
+    expect(shortcuts.getByRole('link', { name: 'Get help' })).toHaveAttribute(
+      'href',
+      '/teams/team-1#section-get-help',
+    )
   })
 
   it('someone on no team is pointed at their invite or at registering a team', async () => {
@@ -146,6 +152,22 @@ describe('home, signed in: builders and leaders', () => {
     expect(
       await screen.findByRole('heading', { name: 'You’re not on a team yet' }),
     ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Register a team' })).toHaveAttribute(
+      'href',
+      '/teams#register',
+    )
+    expect(screen.getByRole('textbox', { name: 'Invite link' })).toBeInTheDocument()
+  })
+
+  it('after a participant invite, welcomes you with the two ways onto a team (#19)', async () => {
+    stubApi(signedIn(), leaderHome(null))
+    renderHome({ welcome: { event: 'Build Night Beirut' } })
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Welcome. Next: register a team, or open a team link from your leader',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/You’re in for Build Night Beirut/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Register a team' })).toHaveAttribute(
       'href',
       '/teams#register',
@@ -175,7 +197,7 @@ describe('home, signed in: managers and admins', () => {
     expect(list.getByText('2 teams to approve')).toBeInTheDocument()
     expect(list.getByText('3 open help requests')).toBeInTheDocument()
     expect(list.getByText('1 alert')).toBeInTheDocument()
-    expect(list.getByText('Live now')).toBeInTheDocument()
+    expect(list.getByText('Live')).toBeInTheDocument()
     expect(
       list.getByRole('link', { name: /^Open console\s*for Beirut Build Night$/ }),
     ).toHaveAttribute('href', '/console')

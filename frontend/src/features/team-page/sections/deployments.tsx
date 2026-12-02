@@ -9,6 +9,7 @@ import { EmptyState } from '../../../components/ui/empty-state'
 import { LiveStatus } from '../../../components/ui/status-dot'
 import { Timeline, type TimelineItem } from '../../../components/ui/timeline'
 import { errorMessage, useTeam } from '../../teams/api'
+import { eventHasEnded } from '../layout/phase'
 import { formatWhen, linkClass } from '../../teams/format'
 import { SectionLink } from '../layout/SectionLink'
 import type { TeamPageSection, TeamPageSectionProps } from '../registry'
@@ -95,7 +96,12 @@ function Deployments({ teamId }: TeamPageSectionProps) {
   const timeZone = team.event.timezone
   return (
     <div className="grid gap-6">
-      <AppCard data={data} timeZone={timeZone} checkedAt={deploys.dataUpdatedAt} />
+      <AppCard
+        data={data}
+        timeZone={timeZone}
+        checkedAt={deploys.dataUpdatedAt}
+        ended={eventHasEnded(team)}
+      />
       {data.state === 'failed' && data.latest && <Failure data={data} latest={data.latest} />}
       <History data={data} timeZone={timeZone} />
     </div>
@@ -106,10 +112,12 @@ function AppCard({
   data,
   timeZone,
   checkedAt,
+  ended,
 }: {
   data: TeamDeployments
   timeZone: string
   checkedAt: number
+  ended: boolean
 }) {
   const appUrl = safeUrl(data.app_url)
   const state = APP_STATE[data.state]
@@ -159,12 +167,18 @@ function AppCard({
               </a>
             )}
           </div>
-          {!live && (
-            <p className="text-sm text-muted-foreground">
-              Push a change to <code className="font-mono">main</code> and your app goes live here
-              within a few minutes.
-            </p>
-          )}
+          {!live &&
+            (ended ? (
+              <p className="text-sm text-muted-foreground">
+                The event has ended, so nothing new goes live here. Your code is safe in your team's
+                repository.
+              </p>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Push a change to <code className="font-mono">main</code> and your app goes live here
+                within a few minutes.
+              </p>
+            ))}
         </div>
       ) : (
         <p className="text-muted-foreground">

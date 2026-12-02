@@ -41,8 +41,19 @@ export async function makeInvites(client: QueryClient, input: MakeInput): Promis
   return made.links
 }
 
-export function makeResetLink(client: QueryClient, email: string): Promise<MadeLink> {
-  return sendJson<MadeLink>(client, 'POST', '/api/invites/reset', { email }, quiet)
+/** `eventId`: an event manager's event; the person must take part in it (admins leave it out). */
+export function makeResetLink(
+  client: QueryClient,
+  email: string,
+  eventId?: string,
+): Promise<MadeLink> {
+  return sendJson<MadeLink>(
+    client,
+    'POST',
+    '/api/invites/reset',
+    eventId ? { email, event_id: eventId } : { email },
+    quiet,
+  )
 }
 
 export function revokeInvite(client: QueryClient, id: string): Promise<InviteLink> {

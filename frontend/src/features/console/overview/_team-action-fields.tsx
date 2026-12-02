@@ -1,6 +1,7 @@
 import { FormField } from '../../../components/ui/form-field'
 import { Input } from '../../../components/ui/input'
 import { inputClasses } from '../../../components/ui/styles'
+import { formatAllowance, formatCost } from '../../../lib/money'
 import { useTeamRepository } from '../../team-repo/api'
 import type { Part } from '../panels/_team-environments-api'
 import type { FieldsProps } from './_action-dialog'
@@ -76,10 +77,10 @@ export function QuotaFields({ errors, values, set }: FieldsProps) {
   return (
     <>
       <p className="text-sm">
-        Used so far: ${current.used_usd.toFixed(2)} of ${current.budget_usd.toFixed(2)},{' '}
-        {current.used_tokens.toLocaleString('en-US')} tokens. The budget can be at most $
-        {current.max_budget_usd.toFixed(2)}: the event’s spend cap of ${current.spend_cap_usd} per
-        team minus its hosting, database and build costs.
+        Used so far: {formatCost(current.used_usd)} of {formatAllowance(current.budget_usd)},{' '}
+        {current.used_tokens.toLocaleString('en-US')} tokens. The budget can be at most{' '}
+        {formatAllowance(current.max_budget_usd)}: the event’s spend cap of ${current.spend_cap_usd}{' '}
+        per team minus its hosting, database and build costs.
       </p>
       <p className="text-sm font-medium">
         {current.source === 'manual'

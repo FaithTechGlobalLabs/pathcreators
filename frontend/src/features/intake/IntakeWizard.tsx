@@ -6,7 +6,14 @@ import {
   PencilIcon,
   TriangleAlertIcon,
 } from 'lucide-react'
-import { useEffect, useRef, type ComponentType, type ReactNode, type RefObject } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 
 import { ApiError } from '../../app/auth/session'
@@ -124,7 +131,11 @@ function Wizard({ teamId, intake, back }: { teamId: string; intake: MyIntake; ba
   const step = steps[index] ?? steps[steps.length - 1]
   const headingRef = useRef<HTMLHeadingElement>(null)
   const moved = useRef(false)
-  const states = stepStates(intake, steps, finished ? steps.length : index)
+  // The furthest step reached in this visit: steps up to it count as visited (#30).
+  const position = finished ? steps.length : index
+  const [furthest, setFurthest] = useState(position)
+  if (position > furthest) setFurthest(position)
+  const states = stepStates(intake, steps, position, Math.max(furthest, position))
   const minutes = minutesLeft(states, steps)
 
   // After moving between steps, put keyboard and screen-reader focus on the new step's heading.
@@ -492,10 +503,18 @@ function Done({
       body: 'Your team page shows how, step by step, once an event manager approves the team.',
     })
   }
-  nextSteps.push({
-    title: 'Bring your laptop and charger on the night',
-    body: 'Everything else, your repository, your board and your app, is on your team page.',
-  })
+  // A participant was told they don't need a laptop: don't ask them to bring one now (#13).
+  nextSteps.push(
+    builder
+      ? {
+          title: 'Bring your laptop and charger on the night',
+          body: 'Everything else, your repository, your board and your app, is on your team page.',
+        }
+      : {
+          title: 'Come along on the night',
+          body: 'You don’t need a laptop. Your board, design inspiration and your team’s app are all on your team page, and work on a phone too.',
+        },
+  )
   return (
     <section aria-labelledby="done-heading" className="grid gap-6" data-testid="intake-done">
       <div className="grid justify-items-start gap-3">

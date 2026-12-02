@@ -227,7 +227,7 @@ test('a leader invites two people: one joins by email, one by link, one becomes 
   await daniel.getByRole('button', { name: 'Join team' }).click()
   await expect(daniel.getByText('You’ve joined the team.')).toBeVisible()
   await daniel.getByRole('tab', { name: 'Team' }).click()
-  await daniel.getByRole('checkbox', { name: "I'll build with Claude Code" }).click()
+  await daniel.getByRole('checkbox', { name: "I'll build with Creator" }).click()
   const danielRow = daniel.getByRole('row').filter({ hasText: 'Daniel Builder' })
   await expect(danielRow.getByText('Builder', { exact: true })).toBeVisible()
   expect((await scan(daniel)).violations).toEqual([])

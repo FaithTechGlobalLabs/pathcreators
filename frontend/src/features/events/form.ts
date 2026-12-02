@@ -43,8 +43,10 @@ const when = z
 /**
  * The form's schema. `savedOpening` is the saved event's AI-access opening instant (ms) when
  * editing: like the API, "opens in the future" is checked only when the opening time changes.
+ * `spendCapCeiling`: the saved cap, when the spend cap may only go down (an event manager after
+ * AI access opened).
  */
-export function eventFormSchema(savedOpening?: number) {
+export function eventFormSchema(savedOpening?: number, spendCapCeiling?: number) {
   return z
     .object({
       name: z
@@ -111,6 +113,14 @@ export function eventFormSchema(savedOpening?: number) {
           )
         else if (ok(open, start) && open < start - LIMITS.earlyAccessMs)
           problem('window_opens_at', 'AI access can open at most 7 days before the event starts.')
+
+        // Once AI access opens, only an admin may raise the spend cap (R-20, #32).
+        if (
+          spendCapCeiling !== undefined &&
+          typeof values.spend_cap_usd === 'number' &&
+          values.spend_cap_usd > spendCapCeiling
+        )
+          problem('spend_cap_usd', 'Only an admin can raise this now. You can still lower it.')
 
         if (ok(close, open) && close <= open)
           problem('window_closes_at', 'AI access has to close after it opens.')

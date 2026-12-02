@@ -1,7 +1,7 @@
 # Close-out: after AI access closes
 
 What happens to each team's work after the event, what teams see, and what you check. Most of
-it runs by itself; your job is to read the **Close report** and act on failures and disputes.
+it runs by itself; your job is to read the close report (**Console** → **Close-out**) and act on failures and disputes.
 
 ## The sequence
 
@@ -52,13 +52,13 @@ The team page section **Hosting and after the event** shows three lines with dat
 username in the email isn't the leader's), cancel and talk to the team. PathCreators checks the
 account exists but can't prove the leader owns it.
 
-**How to cancel:** **Console** → **Close report** → the team's row says **Moving to the leader**
+**How to cancel:** **Console** → **Close-out** → the team's row says **Moving to the leader**
 and *Moves on … unless cancelled* → **Cancel the move**. The repository goes back to
 **Read-only, offer open**. Nobody is emailed about the cancellation, so tell the team yourself.
 
 ## The close report
 
-**Console** → **Close report**. Check it the morning after, then weekly until 30 days.
+**Console** → **Close-out**. Check it the morning after, then weekly until 30 days.
 
 - The top line: **No failures** (green) or **n with failures** (red), then *n of n teams
   finished · n repositories moved · n apps removed · n databases deleted*.

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import type { Schemas } from '../../api/client'
 import { ApiError, fieldMessages } from '../../app/auth/session'
+import { formatAllowance, formatCost } from '../../lib/money'
 
 /**
  * What teams cost (E13.S3, COST-01/COST-03). Every event carries `spend`: one team's fixed costs
@@ -18,22 +19,11 @@ export function eventSpendQueryKey(id: string) {
   return ['events', id, 'spend'] as const
 }
 
-const dollars = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-})
-
 /** `$1,234.56`. Costs are rounded up to the cent, so an estimate never reads lower than it is. */
-export function money(value: number): string {
-  return dollars.format(Math.ceil(Math.round(value * 10_000) / 100) / 100)
-}
+export const money = formatCost
 
-/** A budget, rounded down to the cent, so it never reads higher than it is. */
-export function budget(value: number): string {
-  return dollars.format(Math.floor(Math.round(value * 10_000) / 100) / 100)
-}
+/** A budget, rounded down to the cent, so it never reads higher than it is (`lib/money`). */
+export const budget = formatAllowance
 
 /** `19 days`, `1 day` (rounded up). */
 export function days(hoursValue: number): string {

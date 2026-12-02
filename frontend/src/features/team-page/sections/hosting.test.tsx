@@ -103,6 +103,30 @@ describe('Hosting and after the event section (E13.S2)', () => {
     expect(await section.findByText(/When the event closes, this shows/)).toBeInTheDocument()
   })
 
+  it('after the event ends, speaks in the past tense, and the app says nothing new goes live (#28)', async () => {
+    const ended = { ...member, event: { ...member.event, ends_at: '2020-03-10T22:00:00Z' } }
+    renderTeam(ended, {
+      'GET /api/team-close/teams/team-1': () => ({
+        body: makeClose({ closed: false, environment_state: 'ready' }),
+      }),
+      'GET /api/deployments/teams/team-1': () => ({
+        body: {
+          team_id: 'team-1',
+          state: 'never_deployed',
+          app_url: 'https://lamplight.apps.example.org',
+          live: null,
+          latest: null,
+          recent: [],
+        },
+      }),
+    })
+    const section = await afterSection()
+    expect(await section.findByText(/The event has ended. We're closing/)).toBeInTheDocument()
+    expect(section.queryByText(/When the event closes/)).toBeNull()
+    expect(await screen.findByText(/nothing new goes live here/)).toBeInTheDocument()
+    expect(screen.queryByText(/goes live here within a few minutes/)).toBeNull()
+  })
+
   it('shows when an early-approved team is scheduled to be set up', async () => {
     renderTeam(member, {
       'GET /api/team-close/teams/team-1': () => ({

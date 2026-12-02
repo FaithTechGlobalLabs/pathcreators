@@ -18,7 +18,7 @@ import {
   type Stage,
   type TeamOverview,
 } from './_team-overview-api'
-import { OverviewView } from './_team-overview-view'
+import { AttentionChips, OverviewView } from './_team-overview-view'
 import { panel } from './team-overview'
 
 afterEach(() => {
@@ -420,5 +420,18 @@ describe('the console section "Teams" (C-02, C-04, C-05)', () => {
     const { container } = renderConsole({ [overviewUrl]: () => ({ body: overview([]) }) })
     expect(await screen.findByRole('heading', { name: 'No teams yet' })).toBeVisible()
     expect((await axe(container)).violations).toEqual([])
+  })
+})
+
+describe('rejected teams in Needs attention (#39)', () => {
+  it('are not "On track": they are not taking part', () => {
+    render(<AttentionChips team={team(1, { stage: 'rejected', team_status: 'rejected' })} />)
+    expect(screen.getByText('Not taking part')).toBeVisible()
+    expect(screen.queryByText('On track')).toBeNull()
+  })
+
+  it('a team taking part with nothing wrong is on track', () => {
+    render(<AttentionChips team={team(2)} />)
+    expect(screen.getByText('On track')).toBeVisible()
   })
 })

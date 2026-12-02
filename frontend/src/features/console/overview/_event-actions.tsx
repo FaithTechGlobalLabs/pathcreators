@@ -85,7 +85,7 @@ export function EventHeaderActions() {
     config: {
       title: `Close AI access for ${event.name} now?`,
       description:
-        "Every builder's next Claude Code prompt says the event is closed. Their code stays safe in their team repos. You can reopen it by keeping AI access open longer.",
+        "Every builder's next prompt in Creator says the event is closed. Their code stays safe in their team repos. You can reopen it by keeping AI access open longer.",
       impact: `Every builder at ${event.name} loses AI on their next prompt.`,
       confirmText: event.name,
       reason: {

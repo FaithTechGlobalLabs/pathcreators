@@ -152,6 +152,12 @@ describe('<Countdown>', () => {
     expect(time).not.toHaveAttribute('aria-live')
   })
 
+  it('spells the units out for big type, once (#15)', () => {
+    render(<Countdown long to={new Date('2026-12-03T20:00:00Z')} now={now} />)
+    const time = document.querySelector('time')
+    expect(time?.textContent).toBe('1 day 1 hour left')
+  })
+
   it('turns amber near the end and says when time is up', () => {
     const { rerender } = render(
       <Countdown to={new Date('2026-12-02T19:20:00Z')} now={now} warnBelowMinutes={30} />,

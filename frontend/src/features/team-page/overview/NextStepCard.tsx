@@ -6,6 +6,7 @@ import {
   TriangleAlertIcon,
   type LucideIcon,
 } from 'lucide-react'
+import { Link } from 'react-router'
 
 import { cn } from '../../../components/cn'
 import { buttonVariants } from '../../../components/ui/button-variants'
@@ -96,16 +97,28 @@ function Card({ step }: { step: NextStep }) {
         <p className="type-h2 text-foreground">{step.title}</p>
         <p className="max-w-prose text-[0.9375rem] leading-6 text-muted-foreground">{step.text}</p>
       </div>
-      {step.action && (
-        <SectionLink
-          to={step.action.section}
+      {step.action?.path ? (
+        <Link
+          to={step.action.path}
           className={cn(
             buttonVariants({ size: 'lg' }),
             'w-full text-center whitespace-normal no-underline sm:w-auto',
           )}
         >
           {step.action.label}
-        </SectionLink>
+        </Link>
+      ) : (
+        step.action && (
+          <SectionLink
+            to={step.action.section}
+            className={cn(
+              buttonVariants({ size: 'lg' }),
+              'w-full text-center whitespace-normal no-underline sm:w-auto',
+            )}
+          >
+            {step.action.label}
+          </SectionLink>
+        )
       )}
     </div>
   )

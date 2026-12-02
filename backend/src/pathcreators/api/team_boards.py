@@ -15,6 +15,8 @@ neither board ids, links nor team ids leak (BRN-02). Boards are made by the outb
 
 from __future__ import annotations
 
+import asyncio
+import time
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -24,14 +26,24 @@ from fastapi import APIRouter, FastAPI, HTTPException, status
 from fastapi.responses import JSONResponse
 
 from pathcreators.domain import audit
+from pathcreators.domain.boards.models import BoardMode, TeamBoard
 from pathcreators.domain.boards.service import BoardRequestError, board_of, replace_board
 from pathcreators.domain.boards.views import TeamBoardOut, board_view
 from pathcreators.domain.events.models import Event
 from pathcreators.domain.teams.models import MemberRole, Team
 from pathcreators.domain.teams.service import membership_of
 from pathcreators.domain.users.roles import Role
-from pathcreators.integrations.miro import MiroError, MiroSettings
-from pathcreators.integrations.miro.runtime import check_miro_settings, close_team_boards
+from pathcreators.integrations.miro import (
+    MiroError,
+    MiroNotConfiguredError,
+    MiroNotFoundError,
+    MiroSettings,
+)
+from pathcreators.integrations.miro.runtime import (
+    check_miro_settings,
+    close_team_boards,
+    team_boards,
+)
 from pathcreators.security.auth.dependencies import CurrentUser, Db
 from pathcreators.settings import Settings, get_settings
 
@@ -91,9 +103,88 @@ async def _answer(db: Db, team: Team, user: CurrentUser) -> JSONResponse:
     if event is None:  # pragma: no cover - foreign key
         raise _not_found()
     leader = membership is not None and membership.role == MemberRole.LEADER.value
-    out = board_view(team, event, await board_of(db, team.id), organiser=organiser, leader=leader)
+    row = await board_of(db, team.id)
+    out = board_view(team, event, row, organiser=organiser, leader=leader)
+    if out.status == "ready" and await _board_gone(row):
+        # The embed would show Miro's own error page: say what happened instead (#17).
+        out = out.model_copy(
+            update={
+                "status": "failed",
+                "message": BOARD_GONE,
+                "view_link": None,
+                "embed_url": None,
+                "can_replace": False,
+                "problem": BOARD_GONE_PROBLEM if organiser else None,
+            }
+        )
     # The links are as good as edit access: keep them out of shared caches.
     return JSONResponse(out.model_dump(mode="json"), headers=NO_STORE)
+
+
+BOARD_CHECK_SECONDS = 300.0
+"""How long one answer from Miro about a board is trusted: the page polls, Miro rate-limits."""
+
+BOARD_CHECK_FAILED_SECONDS = 30.0
+"""How long a check that failed (Miro slow, down or refusing) is remembered as "unknown", so a
+struggling Miro isn't asked again by every page load."""
+
+BOARD_CHECK_TIMEOUT = 2.0
+"""The whole check, retries included, never holds the team page longer than this."""
+
+BOARD_GONE = (
+    "Your team's Miro board isn't there any more: it was deleted or its link sharing was "
+    "turned off in Miro. Let your event manager know, so a FaithTech admin can make a new one."
+)
+BOARD_GONE_PROBLEM = "Miro says the board was deleted, or its link no longer lets people edit."
+
+_board_checks: dict[str, tuple[float, bool, float]] = {}
+"""board id: (when it was asked, gone?, how long that answer holds)."""
+_board_checking: dict[str, asyncio.Task[bool | None]] = {}
+"""Checks in flight, one per board: concurrent page loads share it."""
+
+
+def forget_board_checks() -> None:
+    """Ask Miro again on the next read (tests)."""
+    _board_checks.clear()
+
+
+async def _ask_miro(board_id: str) -> bool | None:
+    """True: gone (deleted, or no longer shared for editing). None: we couldn't tell."""
+    try:
+        board = await asyncio.wait_for(
+            team_boards().client.get_board(board_id), timeout=BOARD_CHECK_TIMEOUT
+        )
+    except MiroNotFoundError:
+        return True
+    except (MiroError, MiroNotConfiguredError, TimeoutError):
+        return None
+    return board.sharing_access not in (None, "edit")
+
+
+async def _board_gone(row: TeamBoard | None) -> bool:
+    """Whether Miro says the team's own board is gone or no longer shared for editing. Asked at
+    most every ``BOARD_CHECK_SECONDS`` per board, once at a time (single flight), for at most
+    ``BOARD_CHECK_TIMEOUT``. A Miro that is slow, down or not set up counts as "not gone"
+    (remembered for ``BOARD_CHECK_FAILED_SECONDS``): the page shows the board rather than
+    waiting or raising a false alarm."""
+    if row is None or row.mode != BoardMode.BOARD.value or not row.miro_board_id:
+        return False
+    board_id = row.miro_board_id
+    now = time.monotonic()
+    known = _board_checks.get(board_id)
+    if known is not None and now - known[0] < known[2]:
+        return known[1]
+    task = _board_checking.get(board_id)
+    if task is None:
+        task = asyncio.create_task(_ask_miro(board_id))
+        _board_checking[board_id] = task
+        task.add_done_callback(lambda _: _board_checking.pop(board_id, None))
+    answer = await asyncio.shield(task)
+    if answer is None:
+        _board_checks[board_id] = (time.monotonic(), False, BOARD_CHECK_FAILED_SECONDS)
+        return False
+    _board_checks[board_id] = (time.monotonic(), answer, BOARD_CHECK_SECONDS)
+    return answer
 
 
 @router.post(

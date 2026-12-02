@@ -14,6 +14,7 @@ import { Skeleton } from '../../../components/ui/skeleton'
 import { Stat } from '../../../components/ui/stat'
 import { LiveStatus } from '../../../components/ui/status-dot'
 import { focusRing } from '../../../components/ui/styles'
+import { allowanceCents, costCents, formatCents } from '../../../lib/money'
 import type { EventItem } from '../../events/api'
 import { useInbox } from '../../help/api'
 import { sectionHref, useChosenEvent } from '../layout/console-event'
@@ -28,7 +29,6 @@ import {
   overviewErrorMessage,
   STAGE_LABELS,
   STAGE_STATUS,
-  usd,
   useTeamOverview,
   type EventOverview,
 } from './_team-overview-api'
@@ -169,12 +169,16 @@ function Kpis({
             icon={<CoinsIcon />}
             label="AI spend"
             value={
-              spend ? usd(spend.used, spend.used >= 100 ? 0 : 2) : overviewFailed ? '—' : loading
+              spend
+                ? formatCents(costCents(spend.used), { whole: spend.used >= 100 })
+                : overviewFailed
+                  ? '—'
+                  : loading
             }
             hint={
               spend
                 ? spend.cap > 0
-                  ? `${String(Math.round((spend.used / spend.cap) * 100))}% of ${usd(spend.cap, 0)} in caps`
+                  ? `${String(Math.round((spend.used / spend.cap) * 100))}% of ${formatCents(allowanceCents(spend.cap), { whole: true })} in caps`
                   : 'No team has AI yet'
                 : undefined
             }
@@ -256,7 +260,7 @@ function Attention({ event, overview }: { event: EventItem; overview?: EventOver
       ) : teams.length === 0 ? (
         <p className="flex items-center gap-2 rounded-lg border bg-card p-4 text-sm">
           <CircleCheckIcon aria-hidden="true" className="size-5 text-success-subtle-foreground" />
-          All {overview.counts.teams} teams are on track.
+          {onTrackWords(overview.teams.filter((t) => t.stage !== 'rejected').length)}
         </p>
       ) : (
         <ul className="grid divide-y overflow-hidden rounded-lg border bg-card">
@@ -287,4 +291,12 @@ function Attention({ event, overview }: { event: EventItem; overview?: EventOver
       )}
     </Panel>
   )
+}
+
+/** "All 4 teams are on track.", counting only the teams taking part (not rejected, #39). */
+function onTrackWords(taking: number): string {
+  if (taking === 0) return 'No team is taking part yet.'
+  return taking === 1
+    ? 'The 1 team taking part is on track.'
+    : `All ${String(taking)} teams are on track.`
 }

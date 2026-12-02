@@ -20,6 +20,7 @@ import hmac
 import re
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 
 import structlog
 from sqlalchemy import delete, func, select, update
@@ -114,7 +115,12 @@ class EmailMagicLinkProvider:
         return await self._limiter.hit(key, limit, self._config.rate_limit_window_seconds)
 
     async def start(
-        self, email: str, meta: RequestMeta, *, next_path: str | None = None
+        self,
+        email: str,
+        meta: RequestMeta,
+        *,
+        next_path: str | None = None,
+        purpose: Literal["sign_in", "delete_account"] = "sign_in",
     ) -> StartResult:
         email = normalise_email(email)
         ref, requester = self._ref(email), self._requester(meta.ip)
@@ -159,9 +165,11 @@ class EmailMagicLinkProvider:
             await db.commit()
 
         try:
+            # Deleting an account: its own subject and words, so the code isn't mistaken for a
+            # sign-in (#21).
             await self._email.send_template(
                 TEMPLATES,
-                "sign_in",
+                purpose,
                 to=email,
                 code=code,
                 link=self.link_url(token),

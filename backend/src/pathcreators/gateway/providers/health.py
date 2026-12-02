@@ -59,6 +59,17 @@ class HealthState:
         return max(1, math.ceil(self.open_until - now))
 
 
+def status_label(state: HealthState | None, now: float) -> str | None:
+    """How an upstream's health reads on the admin screens: ``closed`` (healthy), ``open``
+    (cooling down) or ``half-open``; ``None`` before it has served or failed anything, so a
+    brand-new upstream reads "Not checked yet", never "Healthy" (#41)."""
+    if state is None or (state.served == 0 and state.failures == 0):
+        return None
+    if state.closed():
+        return "closed"
+    return "open" if state.is_open(now) else "half-open"
+
+
 def cooldown_for(failures: int, cooldown_seconds: float) -> float:
     factor: int = min(2 ** max(failures - 1, 0), MAX_BACKOFF_FACTOR)
     return cooldown_seconds * factor

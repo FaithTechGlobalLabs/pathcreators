@@ -35,7 +35,7 @@ const HOUR = 60 * 60 * 1000
 
 /**
  * AI access controls on the event screen (EVT-03): close it now, or keep it open longer (also
- * reopens it after an early close). Builders' Claude Code follows within seconds; nothing needs
+ * reopens it after an early close). Builders' Creator follows within seconds; nothing needs
  * doing on their laptops. Only shown once AI access has opened.
  */
 export function WindowControls({ event }: { event: EventItem }) {
@@ -60,10 +60,10 @@ export function WindowControls({ event }: { event: EventItem }) {
       </h2>
       <p data-testid="window-state">
         {event.status === 'open'
-          ? `Builders can use Claude Code until ${closes}.`
+          ? `Builders can use Claude until ${closes}.`
           : event.window_closed_early_at
-            ? `You closed AI access early, ${formatDateTime(event.window_closed_early_at, tz)}. Builders can't use Claude Code.`
-            : `AI access closed ${closes}. Builders can't use Claude Code.`}
+            ? `You closed AI access early, ${formatDateTime(event.window_closed_early_at, tz)}. Builders can't use Claude.`
+            : `AI access closed ${closes}. Builders can't use Claude.`}
       </p>
       <p className="text-sm text-muted-foreground">
         Changes reach every builder within a minute. Nobody needs to do anything on their laptop.
@@ -177,11 +177,18 @@ function CloseNowDialog({
           <DialogHeader>
             <DialogTitle>Close AI access for {event.name} now?</DialogTitle>
             <DialogDescription>
-              Every builder's next Claude Code prompt says the event is closed. Their code stays
-              safe in their team repos. You can reopen it by keeping AI access open longer.
+              Every builder's next prompt in Creator says the event is closed. Their code stays safe
+              in their team repos. You can reopen it by keeping AI access open longer.
             </DialogDescription>
           </DialogHeader>
-          <ReasonField value={reason} onChange={setReason} error={reasonError} />
+          <ReasonField
+            value={reason}
+            onChange={(value) => {
+              setReason(value)
+              if (reasonError && value.trim().length <= WINDOW_REASON_MAX) setReasonError(undefined)
+            }}
+            error={reasonError}
+          />
           {problem && (
             <p role="alert" className="text-sm font-medium text-destructive">
               {problem}
@@ -301,10 +308,20 @@ function ExtendDialog({ event, onSaved }: { event: EventItem; onSaved: (e: Event
               max={isoToWallTime(event.window_latest_close, tz)}
               onChange={(e) => {
                 setWhen(e.target.value)
+                // Checked again on the next try: the old error goes once the time changes (#34).
+                if (fields.closes_at) setFields((current) => ({ ...current, closes_at: undefined }))
               }}
             />
           </FormField>
-          <ReasonField value={reason} onChange={setReason} error={fields.reason} />
+          <ReasonField
+            value={reason}
+            onChange={(value) => {
+              setReason(value)
+              if (fields.reason && value.trim().length <= WINDOW_REASON_MAX)
+                setFields((current) => ({ ...current, reason: undefined }))
+            }}
+            error={fields.reason}
+          />
           {problem && (
             <p role="alert" className="text-sm font-medium text-destructive">
               {problem}

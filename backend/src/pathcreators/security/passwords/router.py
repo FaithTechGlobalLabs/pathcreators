@@ -40,7 +40,7 @@ from pathcreators.security.passwords.schemas import PasswordSignInIn
 from pathcreators.security.passwords.service import (
     credentials_for,
     lock_and_confirm,
-    set_password_hash,
+    rehash_password,
 )
 from pathcreators.security.passwords.settings import PasswordSettings
 from pathcreators.settings import get_settings
@@ -126,7 +126,7 @@ async def sign_in_with_password(
         await db.rollback()
         raise account_disabled()
     if new_hash is not None:
-        await set_password_hash(db, user_id, new_hash)
+        await rehash_password(db, user_id, new_hash)  # keeps when and how it was set
     now = datetime.now(UTC)
     user.last_sign_in_at = now
     await db.execute(

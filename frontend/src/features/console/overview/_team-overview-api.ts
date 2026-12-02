@@ -4,6 +4,7 @@ import type { Schemas } from '../../../api/client'
 import { ApiError } from '../../../app/auth/session'
 import type { Status } from '../../../components/ui/status-dot'
 import { getJson } from './_intake-summary-api'
+import { DEPLOY_STATUS } from '../../../lib/status-labels'
 
 /** Every team of one event, with its readiness and usage (E12.S1, OPS-01). */
 export type EventOverview = Schemas['EventOverviewOut']
@@ -104,7 +105,7 @@ export const ATTENTION_LABELS: Record<Attention, string> = {
   invites_pending: 'Invite waiting over 24 h',
   no_repo: 'No repository',
   builders_not_onboarded: 'Builder not signed in',
-  no_deploy: 'Not deployed yet',
+  no_deploy: DEPLOY_STATUS.never_deployed,
   deploy_failed: 'Last deploy failed',
 }
 

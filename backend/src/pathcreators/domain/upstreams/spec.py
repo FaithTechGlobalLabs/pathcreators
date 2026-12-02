@@ -117,6 +117,15 @@ class Capabilities:
         }
 
 
+class UpstreamSpecError(ValueError):
+    """An upstream that breaks a rule, in plain words for the admin, with the field it is
+    about (#42)."""
+
+    def __init__(self, field: str, message: str) -> None:
+        super().__init__(message)
+        self.field = field
+
+
 @dataclass(frozen=True)
 class UpstreamSpec:
     """One upstream: type, endpoint, credential reference, models, tier, status.
@@ -144,22 +153,40 @@ class UpstreamSpec:
 
     def __post_init__(self) -> None:
         if not NAME_PATTERN.fullmatch(self.name):
-            raise ValueError(f"upstream name {self.name!r} must be a short lower-case id")
+            raise UpstreamSpecError(
+                "name",
+                "Use 2 to 64 lower-case letters, digits, hyphens or underscores for the name, "
+                "like anthropic-1.",
+            )
         if not isinstance(self.type, UpstreamType):
             object.__setattr__(self, "type", parse_upstream_type(str(self.type)))
         if not self.base_url.startswith(("https://", "http://")):
-            raise ValueError(f"upstream {self.name}: base_url must be an http(s) URL")
+            raise UpstreamSpecError(
+                "base_url",
+                "Give the provider's address starting with https://, like "
+                "https://api.anthropic.com.",
+            )
         if self.tier < 1:
-            raise ValueError(f"upstream {self.name}: tier must be 1 or more")
+            raise UpstreamSpecError("tier", "Use tier 1 or more: tier 1 is tried first.")
         for pattern in self.models:
             if not valid_model_pattern(pattern):
-                raise ValueError(f"upstream {self.name}: {pattern!r} is not a valid model pattern")
+                raise UpstreamSpecError(
+                    "models",
+                    f"“{pattern}” isn't a model name. Use names like claude-sonnet-4-5, or a "
+                    "pattern like claude-*.",
+                )
         for requested, served in self.model_map.items():
             if not (requested == "*" or valid_model_pattern(requested)):
-                raise ValueError(f"upstream {self.name}: model_map key {requested!r} is not valid")
+                raise UpstreamSpecError(
+                    "model_map",
+                    f"“{requested}” isn't a model name to map from. Use a name like "
+                    "claude-sonnet-4-5, a pattern like claude-*, or * for anything else.",
+                )
             if not valid_model_id(served):
-                raise ValueError(
-                    f"upstream {self.name}: model_map value {served!r} is not a valid model id"
+                raise UpstreamSpecError(
+                    "model_map",
+                    f"“{served}” isn't a model id this upstream could serve. Use the provider's "
+                    "own model id.",
                 )
 
     @property

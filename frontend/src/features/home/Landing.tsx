@@ -89,7 +89,7 @@ function Hero() {
 }
 
 const KIT: { icon: ReactNode; label: string; detail: string }[] = [
-  { icon: <BotIcon />, label: 'Claude Code', detail: 'Shared AI budget for the team' },
+  { icon: <BotIcon />, label: 'Creator', detail: 'Claude on your laptop, on a shared AI budget' },
   { icon: <GitBranchIcon />, label: 'Repository', detail: 'Your team’s code on GitHub' },
   { icon: <GlobeIcon />, label: 'Live web address', detail: 'Deploy from your laptop' },
   { icon: <DatabaseIcon />, label: 'Database', detail: 'Postgres, ready to connect' },
@@ -128,8 +128,8 @@ function TeamKit() {
         </ul>
       </div>
       <figcaption className="sr-only">
-        What every team gets: Claude Code, a repository, a live web address, a database and a Miro
-        board.
+        What every team gets: Creator (it runs Claude Code), a repository, a live web address, a
+        database and a Miro board.
       </figcaption>
     </figure>
   )
@@ -146,7 +146,7 @@ const STEPS: { title: string; body: string }[] = [
   },
   {
     title: 'Build on the night',
-    body: 'When the event starts, your repository, web address, database and AI access are ready. Connect Claude Code and start.',
+    body: 'When the event starts, your repository, web address, database and AI access are ready. Connect Creator and start.',
   },
   {
     title: 'Ship it, and keep it',
@@ -198,7 +198,7 @@ const FEATURES: { icon: ReactNode; title: string; body: string }[] = [
   {
     icon: <BotIcon />,
     title: 'Claude, with a budget',
-    body: 'Builders use Claude Code through PathCreators. The team shares one AI budget, so nobody needs their own key.',
+    body: 'Builders use Claude through Creator. The team shares one AI budget, so nobody needs their own key.',
   },
   {
     icon: <GlobeIcon />,
@@ -249,7 +249,7 @@ function WhatYouGet() {
 const AUDIENCES: { title: string; body: string }[] = [
   {
     title: 'Builders',
-    body: 'Write code with Claude Code in your team’s repository and deploy it to your team’s address. One sign-in on your laptop and you are ready.',
+    body: 'Write code with Claude in your team’s repository and deploy it to your team’s address. One sign-in to Creator on your laptop and you are ready.',
   },
   {
     title: 'Team leaders',

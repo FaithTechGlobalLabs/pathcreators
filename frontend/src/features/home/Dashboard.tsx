@@ -11,7 +11,7 @@ import {
   UsersIcon,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 
 import type { SessionUser } from '../../app/auth/session'
 import { cn } from '../../components/cn'
@@ -36,6 +36,7 @@ import {
 } from './api'
 import { consoleHref, greeting, INVITE_PEOPLE_PATH } from './format'
 import { InviteLinkForm } from './InviteLinkForm'
+import { AI_BUDGET_METER_TEXT, DEPLOY_STATUS, EVENT_PHASE } from '../../lib/status-labels'
 
 function firstName(user: SessionUser): string {
   return user.display_name.trim().split(/\s+/)[0] ?? user.display_name
@@ -157,7 +158,7 @@ const NEXT_STEP_TEXT: Record<NextAction['kind'], string> = {
   see_decision:
     'Your team wasn’t approved for this event. The organiser’s reason is on your team page.',
   connect_creator:
-    'The event is on. Connect Creator on your laptop so Claude Code can work in your team’s repository.',
+    'The event is on. Connect Creator on your laptop so Claude can work in your team’s repository.',
   open_team: 'The event is on. Everything your team needs is on your team page.',
   get_ready: 'You’re set for now. Look at your team page before the event for anything new.',
   view_team: 'This event has ended. Your team page still has your repository and what you made.',
@@ -279,10 +280,10 @@ function TeamCard({ team }: { team: HomeTeam }) {
 }
 
 const DEPLOY: Record<HomeStatusStrip['deploy']['state'], { status: Status; label: string }> = {
-  live: { status: 'success', label: 'Live' },
-  deploying: { status: 'running', label: 'Deploying' },
-  failed: { status: 'failed', label: 'Last deploy failed' },
-  never_deployed: { status: 'idle', label: 'Not deployed yet' },
+  live: { status: 'success', label: DEPLOY_STATUS.live },
+  deploying: { status: 'running', label: DEPLOY_STATUS.deploying },
+  failed: { status: 'failed', label: DEPLOY_STATUS.failed },
+  never_deployed: { status: 'idle', label: DEPLOY_STATUS.never_deployed },
 }
 
 const ENVIRONMENT: Record<
@@ -359,6 +360,7 @@ function StatusStrip({ strip, approved }: { strip: HomeStatusStrip; approved: bo
             value={strip.ai.percent_used}
             max={100}
             thresholds={{ warn: 80, danger: 100 }}
+            stateText={AI_BUDGET_METER_TEXT}
             valueText={`${String(strip.ai.percent_used)}% used`}
           />
         ) : approved ? (
@@ -379,7 +381,7 @@ function WindowValue({ window }: { window: HomeStatusStrip['window'] }) {
     return (
       <span className="grid gap-0.5">
         <span className="font-medium">Open</span>
-        <Countdown to={window.closes_at} suffix="left" warnBelowMinutes={60} />
+        <Countdown long to={window.closes_at} suffix="left" warnBelowMinutes={60} />
       </span>
     )
   }
@@ -387,7 +389,7 @@ function WindowValue({ window }: { window: HomeStatusStrip['window'] }) {
     return (
       <span className="grid gap-0.5">
         <span className="font-medium">Opens soon</span>
-        <Countdown to={window.opens_at} suffix="until it opens" />
+        <Countdown long to={window.opens_at} suffix="until it opens" />
       </span>
     )
   }
@@ -431,7 +433,8 @@ function QuickLinks({ team }: { team: HomeTeam }) {
             Design inspiration
           </QuickLink>
         )}
-        {!past && team.status === 'approved' && (
+        {/* Any team still taking part can ask for help, approved or not (#24). */}
+        {!past && team.status !== 'withdrawn' && (
           <QuickLink to={`${page}#section-get-help`} icon={<LifeBuoyIcon />}>
             Get help
           </QuickLink>
@@ -441,16 +444,30 @@ function QuickLinks({ team }: { team: HomeTeam }) {
   )
 }
 
+/** Router state the invite page leaves after a participant invite (#19). */
+interface WelcomeState {
+  welcome?: { event: string | null }
+}
+
 function NoTeam() {
+  const welcome = (useLocation().state as WelcomeState | null)?.welcome
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
       <EmptyState
         headingLevel={2}
         icon={<UsersIcon />}
-        title="You’re not on a team yet"
-        description="Open the invite link your team leader sent you to join their team. Leading a team yourself? Register it for an event that’s open."
+        title={
+          welcome
+            ? 'Welcome. Next: register a team, or open a team link from your leader'
+            : 'You’re not on a team yet'
+        }
+        description={
+          welcome
+            ? `You’re in${welcome.event ? ` for ${welcome.event}` : ''}, but not on a team yet. Leading a team? Register it. Joining one? Open the link your team leader sends you, or paste it here.`
+            : 'Open the invite link your team leader sent you to join their team. Leading a team yourself? Register it for an event that’s open.'
+        }
         action={
-          <Button asChild variant="outline">
+          <Button asChild variant={welcome ? 'default' : 'outline'}>
             <Link to="/teams#register">Register a team</Link>
           </Button>
         }
@@ -466,14 +483,18 @@ function phaseBadge(event: HomeManagedEvent) {
   if (event.phase === 'live') {
     return (
       <Badge variant="success" dot>
-        Live now
+        {EVENT_PHASE.live}
       </Badge>
     )
   }
   if (event.phase === 'upcoming') {
     return <Badge variant="info">{eventDate(event.starts_at, event.timezone)}</Badge>
   }
-  return <Badge variant="neutral">Ended {eventDate(event.ends_at, event.timezone)}</Badge>
+  return (
+    <Badge variant="neutral">
+      {EVENT_PHASE.ended} {eventDate(event.ends_at, event.timezone)}
+    </Badge>
+  )
 }
 
 function plural(n: number, one: string, many: string): string {

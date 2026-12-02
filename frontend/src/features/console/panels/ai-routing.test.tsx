@@ -10,7 +10,7 @@ import { axe } from '../../../test/axe'
 import type { EventItem } from '../../events/api'
 import { ConsoleEventContext, type ConsoleEventState } from '../layout/console-event'
 import type { Policy, RoutingUsage, Upstream } from './_ai-routing-api'
-import { describeAttempt, tiersFrom } from './_ai-routing-api'
+import { choiceFrom, describeAttempt, tiersFrom } from './_ai-routing-api'
 import { panel } from './ai-routing'
 
 afterEach(() => {
@@ -157,6 +157,10 @@ describe('AI upstreams and routing panel', () => {
         body: { ...policy, custom: true, tiers: [['anthropic-1'], ['bedrock-1']] },
       }),
     })
+    // The default routing: the roles show what serves, as "Serves this event?" does (#40).
+    expect(await screen.findByLabelText('Role of anthropic-1')).toHaveDisplayValue('Primary')
+    expect(screen.getByLabelText('Role of bedrock-1')).toHaveDisplayValue('Fallback 1')
+    expect(screen.getByLabelText('Role of oss-1')).toHaveDisplayValue('Not used')
     await user.selectOptions(await screen.findByLabelText('Role of anthropic-1'), 'Primary')
     await user.selectOptions(screen.getByLabelText('Role of bedrock-1'), 'Fallback 1')
     await user.type(screen.getByLabelText(/^Default model/), 'claude-sonnet-4-5')
@@ -232,6 +236,13 @@ describe('AI upstreams and routing panel', () => {
 })
 
 describe('routing helpers', () => {
+  it('starts the default routing from what serves, at each upstream’s own tier (#40)', () => {
+    expect(choiceFrom(policy)).toEqual({ 'anthropic-1': 1, 'bedrock-1': 2 })
+    expect(choiceFrom({ ...policy, custom: true, tiers: [['bedrock-1']] })).toEqual({
+      'bedrock-1': 1,
+    })
+  })
+
   it('turns tier choices into tiers, primary first', () => {
     expect(tiersFrom({ b: 2, a: 1, c: 0, d: 2 })).toEqual([['a'], ['b', 'd']])
     expect(tiersFrom({ x: 3 })).toEqual([['x']])

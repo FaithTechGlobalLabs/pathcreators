@@ -21,6 +21,7 @@ import { CapacityNotice, CapacityTable } from './CapacityNotice'
 import { EventPhaseBadge } from './EventPhaseBadge'
 import { EventTeams } from './EventTeams'
 import { formatDateTime, formatNumber, formatShortRange, zoneLabel } from './format'
+import { overCapacity } from './helpers'
 import { eventPhase, relativeTime, useNow } from './phase'
 import { budget } from './spend'
 import { SpendSummary } from './SpendSummary'
@@ -87,7 +88,7 @@ function EventDetails({ event, breadcrumbs }: { event: EventItem; breadcrumbs: R
   const phase = eventPhase(event, now)
   const [tab, setTab] = useTabParam('teams', TABS)
   const pending = event.counts.teams.pending
-  const warning = event.capacity.status === 'warning'
+  const warning = overCapacity(event)
 
   return (
     <div className="mx-auto w-full max-w-content">
@@ -174,8 +175,16 @@ function EventDetails({ event, breadcrumbs }: { event: EventItem; breadcrumbs: R
                 our AI and design accounts can serve while AI access is open.
               </p>
             </div>
-            <CapacityNotice capacity={event.capacity} />
-            <CapacityTable capacity={event.capacity} />
+            {event.status === 'ended' ? (
+              <p className="text-sm" data-testid="capacity-closed">
+                AI access has closed, so this event needs no more capacity.
+              </p>
+            ) : (
+              <>
+                <CapacityNotice capacity={event.capacity} />
+                <CapacityTable capacity={event.capacity} />
+              </>
+            )}
           </section>
         </TabsContent>
       </Tabs>
@@ -230,7 +239,7 @@ function StatStrip({ event, onReview }: { event: EventItem; onReview: () => void
         className={STAT}
         label="People"
         value={formatNumber(members)}
-        hint={`${formatNumber(builders)} building with Claude Code`}
+        hint={`${formatNumber(builders)} building with Creator`}
       />
       <Stat
         className={STAT}

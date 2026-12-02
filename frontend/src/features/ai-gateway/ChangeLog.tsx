@@ -11,7 +11,8 @@ import {
   TableHeader,
   TableRow,
 } from '../../components/ui/table'
-import { ADMIN, KEYS, formatDateTime, getJson, messageFor, type Change } from './api'
+import { formatAuditTime, humanCode } from '../../lib/audit-format'
+import { ADMIN, KEYS, getJson, messageFor, type Change } from './api'
 import { TableSkeleton } from './_parts'
 
 /** Who changed what on these screens (OPS-03): every change is audited by the API. */
@@ -35,13 +36,51 @@ const ACTIONS: Record<string, string> = {
   'pricing.price_withdrawn': 'Withdrew price',
 }
 
+/** The upstream fields an edit names, in words. */
+const FIELDS: Record<string, string> = {
+  base_url: 'address',
+  credential_id: 'key',
+  enabled: 'on or off',
+  tier: 'tier',
+  models: 'models',
+  model_map: 'model names',
+  capabilities: 'capabilities',
+  limits: 'limits',
+  settings: 'settings',
+}
+
+/** "Disabled upstream", "Changed upstream": what was done, also when only `enabled` changed. */
+function verb(change: Change): string {
+  const details = change.details as Record<string, unknown>
+  const changed = Array.isArray(details.changed) ? details.changed.map(String) : []
+  // Older entries recorded switching off as a change of `enabled` (#43).
+  if (change.action === 'upstream.updated' && changed.length === 1 && changed[0] === 'enabled') {
+    return details.enabled === false
+      ? 'Disabled upstream'
+      : details.enabled === true
+        ? 'Enabled upstream'
+        : 'Turned on or off upstream'
+  }
+  return ACTIONS[change.action] ?? humanCode(change.action.replace('.', '_'))
+}
+
 function subject(change: Change): string {
   const details = change.details as Record<string, unknown>
   const pick = (key: string) => (typeof details[key] === 'string' ? details[key] : '')
   const name = pick('name') || pick('model')
+  const changed = Array.isArray(details.changed) ? details.changed.map(String) : []
+  const fields = changed
+    .filter((f) => f !== 'enabled' || changed.length > 1)
+    .map((f) =>
+      f === 'enabled'
+        ? details.enabled === false
+          ? 'disabled'
+          : 'enabled'
+        : (FIELDS[f] ?? humanCode(f)),
+    )
   const extra =
-    change.action === 'upstream.updated' && Array.isArray(details.changed)
-      ? ` (${details.changed.map(String).join(', ')})`
+    change.action === 'upstream.updated' && fields.length > 0
+      ? ` (${fields.join(', ')})`
       : change.action === 'credential.rotated' && typeof details.version === 'number'
         ? ` (now version ${String(details.version)})`
         : ''
@@ -83,10 +122,10 @@ export function ChangeLog() {
       <TableBody>
         {changes.data.entries.map((c) => (
           <TableRow key={c.seq}>
-            <TableCell>{formatDateTime(c.at)}</TableCell>
+            <TableCell>{formatAuditTime(c.at)}</TableCell>
             <TableCell>{c.actor.name}</TableCell>
             <TableCell>
-              {ACTIONS[c.action] ?? c.action} <span className="font-medium">{subject(c)}</span>
+              {verb(c)} <span className="font-medium">{subject(c)}</span>
             </TableCell>
           </TableRow>
         ))}

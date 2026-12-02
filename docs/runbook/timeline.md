@@ -2,7 +2,7 @@
 
 Work down this page. Each section has a checklist and the details below it. Screen names and
 buttons are in **bold**, exactly as PathCreators shows them. "The console" means
-**Console** in the top bar.
+**Console** in the sidebar on the left.
 
 | When | What | Section |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ buttons are in **bold**, exactly as PathCreators shows them. "The console" means
 | Event day | Before doors, opening | [Event day](#event-day) |
 | During | The monitoring loop | [During the event](#during-the-event) |
 | End | Close AI access | [Close](#close) |
-| After | Close report, 14 and 30 days | [After the event](#after-the-event) and [close-out.md](close-out.md) |
+| After | Close-out, 14 and 30 days | [After the event](#after-the-event) and [close-out.md](close-out.md) |
 
 ---
 
@@ -35,7 +35,7 @@ buttons are in **bold**, exactly as PathCreators shows them. "The console" means
    *create* an event.
 2. Open PathCreators and sign in with that email address. PathCreators emails you a code
    ("*123456* is your PathCreators sign-in code"). Type it in, or open the link in the email.
-3. You now see **Events** and **Console** in the top bar, and an **Event manager** badge next
+3. You now see **Events** and **Console** in the sidebar, and an **Event manager** badge next
    to your name.
 
 > **Before the first real event:** sign-in emails come from the real email provider
@@ -45,7 +45,7 @@ buttons are in **bold**, exactly as PathCreators shows them. "The console" means
 
 Ask a FaithTech admin to confirm, and look yourself where you can:
 
-- **Status** (top bar): **API: healthy · DB: connected**.
+- **Status** (sidebar): **API: healthy · DB: connected**.
 - **AI gateway** (admin only) → **Upstream pool**: at least one upstream, enabled, showing
   **Healthy** or **No traffic yet**, not **Failing, cooling down**.
 - **AI gateway** → **Capacity**: the upstream limits are filled in. If they aren't, your event
@@ -152,28 +152,24 @@ What approval starts, by itself:
 ## T-7: readiness checks
 
 - [ ] Every team that should be approved is approved
-- [ ] **Teams at a glance**: no **Setup failed**
+- [ ] **Console** → **Teams**: no **Setup failed**
 - [ ] **Who is coming**: everyone who needs a nudge has been nudged
 - [ ] Laptop problems have a plan (loan laptop or pairing)
 - [ ] Leaders whose setup is **Ready** have created their repository
 
-### Teams at a glance
+### Teams
 
-**Console** → **Teams at a glance**. The sentence at the top says how many teams need
-attention and when AI access opens. Tick **Only teams that need attention**. The
-**Readiness and usage** table has one row per team:
+**Console** → **Teams**. Pick **Needs attention** above the table to see only the teams
+that need you. The table has one row per team (press a team for its drawer, with the rest:
+GitHub usernames, setup parts, repository, invites, **Builders signed in**, help requests):
 
 | Column | Good | Act when |
 | --- | --- | --- |
-| **Needs attention** | **On track** | Any badge: see the table below |
+| **Status** | **Ready** or **Active** | **Setup failed**, **Waiting for approval** |
 | **Intake** | *n of n done* | Not everyone is done: see Who is coming |
-| **GitHub usernames** | **All set** | *n missing* / *n not confirmed* |
-| **Setup** | **Ready** (*4 of 4 parts done*) | **Setup failed**, or *Stuck: …* |
-| **Repository** | **Created** | **Not yet** close to the event: nudge the leader |
-| **Invites** | *n of n accepted* | *n waiting*, *over 24 h*, *n failed*: see [Invite chasing](#invite-chasing) |
-| **Builders signed in** | *n of n with Creator* | Fewer, close to the event |
-| **AI usage**, **Spend** | Low before the event | **AI budget 80%+** during it |
-| **Help requests** | **None open** | *n open* |
+| **Deploy** | **Live** | **Failed** |
+| **AI usage** | Low before the event | 80 % or more during it |
+| **Needs attention** | **On track** (**Not taking part** for a rejected team) | Any badge: see the table below |
 
 | Badge | What to do |
 | --- | --- |
@@ -230,7 +226,7 @@ Builders need to accept before they can get the code.
 
 How to chase GitHub invitations:
 
-1. **Console** → **Teams at a glance** → **Invites** column: *2 of 3 accepted · 1 waiting*.
+1. **Console** → **Teams** → press the team → **Invites**: *2 of 3 accepted · 1 waiting*.
    After 24 hours a waiting invite also raises **Invite waiting over 24 h**.
 2. Press the team's name → **Repository** → **Invitations**. Each person shows one of:
 
@@ -281,7 +277,7 @@ decisions only hold if you keep them.
   `remove-member` command in
   [support playbook: Someone joins or leaves late](support-playbook.md#someone-joins-or-leaves-late).
   **A team leader can't be removed once the event has started**: reject or withdraw the team
-  instead. To stop someone without removing them, use **Suspend AI**.
+  instead. To stop someone without removing them, use **Pause AI**.
 - **No database migration `084cb9b140ee` during an event.** Tell the platform team not to
   deploy it between AI access opening and closing: its backfill locks the usage records while
   it copies them, and every builder's Claude waits. Deploy it before AI access opens or after
@@ -290,9 +286,9 @@ decisions only hold if you keep them.
 
 ### Before doors
 
-1. **Console**, with **Only teams that need attention** ticked. Fix what you can (approvals,
+1. **Console** → **Teams**, with **Needs attention** picked. Fix what you can (approvals,
    setup **Retry**, invitations).
-2. **System health**: **API: healthy · DB: connected**.
+2. **Status** in the sidebar: **API: healthy · DB: connected**.
 3. **Alerts**: nothing **Still happening**.
 4. Ask an admin to glance at **AI gateway** → **Upstream pool**: everything **Healthy** (or
    **No traffic yet**).
@@ -309,7 +305,7 @@ creator setup     # gets the team's code onto the laptop
 creator           # starts Claude Code
 ```
 
-**Builders signed in** in the console counts them.
+**Builders signed in** in a team's drawer (**Console** → **Teams** → the team) counts them.
 
 ---
 
@@ -319,7 +315,7 @@ Every 15 to 30 minutes, and whenever an alert arrives:
 
 1. **Alerts**: anything **Still happening**? Each alert says what happened and what to do.
 2. **Help requests**: work through **Open** ([support playbook](support-playbook.md#the-help-requests-inbox)).
-3. **Teams at a glance** with **Only teams that need attention**: look for **AI budget 80%+**,
+3. **Console** → **Teams** with **Needs attention** picked: look for **AI budget 80%+**,
    **Last deploy failed**, **Database nearly full**, **Asked for help**.
 4. **Spend**: AI so far against each team's budget.
 
@@ -327,7 +323,7 @@ Things you can do on the spot:
 
 | Situation | Where | Button |
 | --- | --- | --- |
-| A person or team must stop using Claude (shared sign-in, misuse) | **Events** → event → **Teams** → **Suspend AI** (team) or **Members of …** → **Suspend AI** (person) | **Suspend AI access**, then **Restore AI** / **Restore AI access** later |
+| A person or team must stop using Claude (shared sign-in, misuse) | **Events** → event → **Teams** → the team's **…** → **Pause AI…** (type the team's name), or **Members of …** → **Pause AI** (person). In the console: **Teams** → the team → **Pause AI** | **Pause AI**, then **Restore AI** later |
 | A sign-in looks shared (**Sign-ins that look misused** in **Alerts**) | **Alerts** | **Pause AI** or **Sign out this computer** |
 | Everyone needs more time | **Events** → event → **AI access** | **Keep AI access open longer** → **Close AI access at** → **Save new closing time** |
 | AI must stop for everyone now | **Events** → event → **AI access** | **Close AI access now** → **Close AI access** (read the warning below first) |
@@ -336,7 +332,7 @@ Things you can do on the spot:
 > **Warning: Close AI access now ends the event.** It is not a pause. One hour later every
 > builder is signed out, every repository becomes read-only and the close-out timers start
 > (apps removed after 14 days, databases after 30). Reopening afterwards makes every builder
-> run `creator login` again. To stop one person or team, use **Suspend AI** instead; during an
+> run `creator login` again. To stop one person or team, use **Pause AI** instead; during an
 > outage, don't close at all.
 
 Changes reach every builder within a minute. Nobody needs to do anything on their laptop.
@@ -351,7 +347,7 @@ You can keep AI access open until 24 hours after the event's end at the latest.
 - [ ] At the closing time AI access stops by itself. Press **Close AI access now** only if you
       really mean to end the event early (see the warning below)
 - [ ] Builders see *"event closed … Your code is safe in your team repo"*
-- [ ] Check the **Close report** the next morning ([close-out.md](close-out.md))
+- [ ] Check **Console** → **Close-out** the next morning ([close-out.md](close-out.md))
 
 PathCreators emails every member of every approved team **an hour before** AI access closes,
 and also **the day before** when AI access lasts more than a day. The email says when access
@@ -374,7 +370,7 @@ starts over with new dates).
 
 | When | What happens | Your job |
 | --- | --- | --- |
-| Next day | Repositories are read-only; every database has a copy | Check the **Close report** shows **No failures**; **Retry** anything failed |
+| Next day | Repositories are read-only; every database has a copy | Check **Console** → **Close-out** shows **No failures**; **Retry** anything failed |
 | Up to 30 days | A leader can move the repository to their own GitHub account (each move waits 24 h; any member or you can cancel) | Watch for **Moving to the leader**; cancel any move a team disputes |
 | 14 days after the event | Each team's app is removed | Nothing; check the report |
 | 30 days after the event | Databases and their copies are deleted; the move offer ends; help requests are deleted | Export the close report as CSV for your records |

@@ -19,6 +19,9 @@ import { TeamPageSkeleton } from './layout/TeamPageSkeleton'
 import { TeamOverview } from './overview/TeamOverview'
 import { teamPageSections, type TeamPageSection, type TeamPageTab } from './registry'
 
+/** Tabs whose main section is a wide table: no side column beside it (#2). */
+const FULL_WIDTH_TABS: ReadonlySet<TeamPageTab> = new Set(['team'])
+
 /**
  * /teams/:teamId, the builder's home during an event: the header (name, status, where the event
  * is, Get help), then tabs (`?tab=`): Overview (the next step and the team at a glance, then
@@ -135,6 +138,19 @@ export function TeamPage({ sections = teamPageSections }: { sections?: TeamPageS
                 {tab === 'overview' && <TeamOverview team={team.data} />}
                 {side.length === 0 ? (
                   main.map((s) => <Section key={s.id} section={s} teamId={teamId} />)
+                ) : FULL_WIDTH_TABS.has(tab) ? (
+                  // A wide table (the members): it gets the page's width, the side sections
+                  // sit under it, side by side on large screens.
+                  <>
+                    {main.map((s) => (
+                      <Section key={s.id} section={s} teamId={teamId} />
+                    ))}
+                    <div className="grid min-w-0 gap-10 lg:grid-cols-2" data-column="side">
+                      {side.map((s) => (
+                        <Section key={s.id} section={s} teamId={teamId} />
+                      ))}
+                    </div>
+                  </>
                 ) : (
                   <div className="grid min-w-0 gap-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start 2xl:grid-cols-[minmax(0,1fr)_26rem]">
                     <div className="grid min-w-0 gap-10">

@@ -3,6 +3,7 @@ import { createContext, useContext } from 'react'
 import type { Status } from '../../../components/ui/status-dot'
 import type { EventItem } from '../../events/api'
 import { sectionById, type ConsoleSectionId } from '../sections'
+import { EVENT_PHASE } from '../../../lib/status-labels'
 
 /**
  * The event the console is looking at, shared by every section (`useConsoleEvent()`). It is
@@ -89,17 +90,22 @@ function sameDay(a: Date, b: Date, timeZone: string): boolean {
   return day.format(a) === day.format(b)
 }
 
-/** Where an event is, in a few words: "Open · AI closes 17:21", "Starts 10 Mar", "Ended". */
+/** Where an event is, in a few words: "Live · AI closes 17:21", "Starts 10 Mar", "Ended". */
 export function eventStatus(event: EventItem, now = new Date()): { status: Status; text: string } {
   const tz = event.timezone
   if (event.status === 'open') {
     const closes = event.window_closes_at
-    if (!closes || Number.isNaN(Date.parse(closes))) return { status: 'success', text: 'Open' }
+    if (!closes || Number.isNaN(Date.parse(closes)))
+      return { status: 'success', text: EVENT_PHASE.live }
     const withDay = !sameDay(new Date(closes), now, tz)
-    return { status: 'success', text: `Open · AI closes ${shortTime(closes, tz, withDay)}` }
+    return {
+      status: 'success',
+      text: `${EVENT_PHASE.live} · AI closes ${shortTime(closes, tz, withDay)}`,
+    }
   }
   if (event.status === 'upcoming') {
-    if (Number.isNaN(Date.parse(event.starts_at))) return { status: 'pending', text: 'Upcoming' }
+    if (Number.isNaN(Date.parse(event.starts_at)))
+      return { status: 'pending', text: EVENT_PHASE.upcoming }
     const starts = new Intl.DateTimeFormat('en-GB', {
       timeZone: tz,
       day: 'numeric',
@@ -107,5 +113,5 @@ export function eventStatus(event: EventItem, now = new Date()): { status: Statu
     }).format(new Date(event.starts_at))
     return { status: 'pending', text: `Starts ${starts}` }
   }
-  return { status: 'idle', text: 'Ended' }
+  return { status: 'idle', text: EVENT_PHASE.ended }
 }

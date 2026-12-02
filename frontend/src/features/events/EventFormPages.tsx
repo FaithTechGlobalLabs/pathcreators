@@ -32,6 +32,7 @@ import {
   type EventFormValues,
 } from './form'
 import { canCreateEvents, isAdmin } from './helpers'
+import { useNow } from './phase'
 import { preferredTimeZone } from './timezone'
 
 function useSaved() {
@@ -146,6 +147,7 @@ export function EditEventPage() {
   const user = useCurrentUser()
   const onSaved = useSaved()
   const { problem, run } = useSave()
+  const now = useNow()
 
   const crumbs = (name: string) => (
     <Breadcrumbs
@@ -200,6 +202,12 @@ export function EditEventPage() {
     .map(formFieldOf)
     .filter((field): field is EventFormField => field !== null)
 
+  // Once AI access opens, only an admin may raise the spend cap (R-20, #32).
+  const capCeiling =
+    !isAdmin(user) && now >= Date.parse(current.window_opens_at)
+      ? formValuesOf(current).spend_cap_usd
+      : undefined
+
   const submit = (values: EventFormValues, dirty: DirtyFields) =>
     run(async () => {
       onSaved(await updateEvent(client, current.id, toEventChanges(values, dirty)), 'updated')
@@ -212,7 +220,9 @@ export function EditEventPage() {
         title={`Edit ${current.name}`}
         description={
           locked.length > 0
-            ? "AI access has opened, so its times, time zone and default budgets can't change any more. You can still change the name, the team limits and the spend cap."
+            ? capCeiling === undefined
+              ? "AI access has opened, so its times, time zone and default budgets can't change any more. You can still change the name, the team limits and the spend cap."
+              : "AI access has opened, so its times, time zone and default budgets can't change any more. You can still change the name and the team limits, and lower the spend cap."
             : 'You can change all of it until AI access opens.'
         }
         actions={
@@ -228,6 +238,7 @@ export function EditEventPage() {
         savedOpening={Date.parse(current.window_opens_at)}
         lockedFields={locked}
         miroFrameAllowed={isAdmin(user) && current.miro_frame_mode_allowed}
+        spendCapCeiling={capCeiling}
         submitLabel="Save changes"
         pendingLabel="Saving…"
         onSubmit={submit}

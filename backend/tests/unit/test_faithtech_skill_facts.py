@@ -122,7 +122,7 @@ QUOTED = [
     ("Changing the database: migrations", "templates/team-repo/README.md"),
     ("Try it on your laptop", "templates/team-repo/README.md"),
     ("Size limit", "templates/team-repo/README.md"),
-    ("Deploying", "frontend/src/features/team-page/sections/_status-api.ts"),
+    ("Deploying", "frontend/src/lib/status-labels.ts"),
     ("See what happened", "frontend/src/features/team-page/sections/deployments.tsx"),
     ("your latest change is going live", "cli/internal/launch/format.go"),
     ("They have never built software before", "cli/internal/launch/hooks.go"),

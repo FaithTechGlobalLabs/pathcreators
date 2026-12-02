@@ -52,7 +52,15 @@ export interface EventFormProps {
    * admin (ADR-007, E08.S1). The API checks the same.
    */
   miroFrameAllowed?: boolean
+  /**
+   * The spend cap may only go down (an event manager after AI access opened; only an admin may
+   * raise it then, R-20): the saved cap, in dollars. The API checks the same.
+   */
+  spendCapCeiling?: number
 }
+
+const CAP_LOCKED_HELP =
+  'AI access has opened, so only an admin can raise the spend cap. You can still lower it.'
 
 /** Field order on the page, so the error summary lists problems top to bottom. */
 const ORDER: EventFormField[] = [
@@ -102,8 +110,12 @@ export function EventForm({
   savedOpening,
   lockedFields = [],
   miroFrameAllowed = false,
+  spendCapCeiling,
 }: EventFormProps) {
-  const schema = useMemo(() => eventFormSchema(savedOpening), [savedOpening])
+  const schema = useMemo(
+    () => eventFormSchema(savedOpening, spendCapCeiling),
+    [savedOpening, spendCapCeiling],
+  )
   const {
     register,
     handleSubmit,
@@ -291,7 +303,7 @@ export function EventForm({
             <span data-testid="time-zone-note">Times are in the event's time zone ({zone}).</span>{' '}
             {mode === 'create' &&
               'Set the start and we fill in a typical build night; change any of it.'}
-            {timesLocked && <LockedNote />}
+            {timesLocked && <LockedNote capCanRise={spendCapCeiling === undefined} />}
           </>
         }
       >
@@ -373,7 +385,9 @@ export function EventForm({
             'spend_cap_usd',
             'Spend cap per team',
             { prefix: '$', suffix: 'USD' },
-            "In US dollars. A hard limit on what one team can cost. It pays for the team's hosting, database and builds while AI access is open; what is left is its AI budget.",
+            spendCapCeiling !== undefined
+              ? CAP_LOCKED_HELP
+              : "In US dollars. A hard limit on what one team can cost. It pays for the team's hosting, database and builds while AI access is open; what is left is its AI budget.",
           )}
         </div>
       </SettingsSection>
@@ -425,12 +439,14 @@ export function EventForm({
   )
 }
 
-function LockedNote() {
+function LockedNote({ capCanRise }: { capCanRise: boolean }) {
   return (
     <span className="mt-2 flex items-start gap-1.5">
       <LockIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
       <span>
-        Locked because AI access has opened. The name, team limits and spend cap still change.
+        {capCanRise
+          ? 'Locked because AI access has opened. The name, team limits and spend cap still change.'
+          : 'Locked because AI access has opened. The name and team limits still change, and the spend cap can go down.'}
       </span>
     </span>
   )

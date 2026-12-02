@@ -21,7 +21,7 @@ const NOTICES: Record<NonNullable<TeamPageState['notice']>, { title: string; bod
   },
   joined: {
     title: 'You’ve joined the team.',
-    body: 'Tell your team whether you’ll build with Claude Code, in the Team tab.',
+    body: 'Tell your team whether you’ll build with Creator, in the Team tab.',
   },
 }
 

@@ -17,6 +17,7 @@ import {
 import { AppLayout } from '../../app/AppLayout'
 import { toast } from '../../components/ui/toast'
 import { axePage } from '../../test/axe'
+import { homeTeam, leaderHome } from '../home/testing'
 import { signInWithCode, signInWithLink } from './api'
 import { routes } from './routes'
 
@@ -386,6 +387,14 @@ describe('link confirm page', () => {
 })
 
 describe('account page', () => {
+  it('shows your role on your team, as the sidebar does (#20)', async () => {
+    stubApi(signedIn({ roles: ['participant'] }), leaderHome(homeTeam({ my_role: 'member' })))
+    renderAt('/account')
+    const roles = await screen.findByRole('list', { name: 'Your roles' })
+    expect(await within(roles).findByText('Builder on Lamplight')).toBeVisible()
+    expect(roles).toHaveTextContent('Participant')
+  })
+
   it('needs sign-in', async () => {
     stubApi(signedOut)
     renderAt('/account')

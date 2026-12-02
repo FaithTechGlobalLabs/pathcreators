@@ -243,7 +243,9 @@ async def test_a_setup_committed_just_before_the_owner_signs_in_is_reclaimed(
                 user = await create_invited_user(
                     other, VICTIM, "Squatter", address_named_by_organiser=False
                 )
-                await set_password_hash(other, user.id, hashing.hash_password_sync(PASSWORD))
+                await set_password_hash(
+                    other, user.id, hashing.hash_password_sync(PASSWORD), source="invite_setup"
+                )
                 await other.commit()
         return await real(db, identity, **kw)
 

@@ -377,6 +377,17 @@ describe('intake wizard', () => {
     await onStep('Your laptop', 'Laptop')
   })
 
+  it('a participant’s finish screen doesn’t ask them to bring a laptop (#13)', async () => {
+    const done = makeIntake({
+      is_builder: false,
+      answers: { skill_level: 'never_built', roles: ['design'] },
+    })
+    renderAt(`${WIZARD}?step=done`, intakeApi(done).handlers)
+    const finish = await screen.findByTestId('intake-done')
+    expect(finish).toHaveTextContent('You don’t need a laptop.')
+    expect(finish).not.toHaveTextContent('Bring your laptop')
+  })
+
   it('the finish screen only opens once everything is in', async () => {
     renderAt(`${WIZARD}?step=done`, intakeApi(makeIntake()).handlers)
     await onStep('About you', 'About you')

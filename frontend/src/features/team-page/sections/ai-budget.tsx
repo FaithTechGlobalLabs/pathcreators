@@ -9,6 +9,7 @@ import { errorMessage, useTeam } from '../../teams/api'
 import type { TeamPageSection, TeamPageSectionProps } from '../registry'
 import { SectionSkeleton } from './_skeleton'
 import { LIMIT_NAMES, useAIUsage, type TeamAIUsage } from './_status-api'
+import { AI_BUDGET_METER_TEXT } from '../../../lib/status-labels'
 
 export { AI_BUDGET_POLL_MS, aiBudgetQueryKey, useAIUsage, type TeamAIUsage } from './_status-api'
 
@@ -122,7 +123,7 @@ function AIBudget({ teamId }: TeamPageSectionProps) {
                 max={100}
                 valueText={`${limit.valueText} (${String(limit.used)}%)`}
                 thresholds={{ warn: 80, danger: 100 }}
-                stateText={{ warn: 'Getting close', danger: 'Limit reached' }}
+                stateText={AI_BUDGET_METER_TEXT}
               />
             </li>
           ))}

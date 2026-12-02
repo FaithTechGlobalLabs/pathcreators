@@ -122,6 +122,8 @@ describe('invite page', () => {
 
     expect(await screen.findByRole('heading', { name: 'Home page' })).toBeVisible()
     expect(router.state.location.pathname).toBe('/')
+    // A participant invite puts you on no team: home welcomes you with what to do next (#19).
+    expect(router.state.location.state).toMatchObject({ welcome: { event: 'Build Night' } })
     expect(toasted).toHaveBeenCalledWith('Your account is ready', {
       description: 'Welcome to PathCreators, Maya Cohen.',
     })

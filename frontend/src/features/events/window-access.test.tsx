@@ -206,7 +206,7 @@ describe('AI access window (EVT-03)', () => {
       },
     })
     expect(await screen.findByTestId('window-state')).toHaveTextContent(
-      'Builders can use Claude Code until Sun, 10 Mar 2030, 23:30.',
+      'Builders can use Claude until Sun, 10 Mar 2030, 23:30.',
     )
     expect(await axePage(container)).toHaveNoViolations()
 
@@ -326,19 +326,21 @@ describe('suspend and restore (GW-08)', () => {
     const row = within(marker.closest('tr') ?? marker)
     // Suspending a whole team is in its "…" menu.
     await userEvent.click(await row.findByRole('button', { name: 'More for Lamplight' }))
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Suspend AI access' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Suspend AI access for Lamplight?' })
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Pause AI…' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Pause AI for Lamplight?' })
     expect(dialog).toHaveTextContent('every builder on Lamplight')
     expect(dialog).toHaveTextContent(
-      'Visible to managers; deleted when the suspension is lifted or the account is deleted.',
+      'Visible to managers; deleted when the pause is lifted or the account is deleted.',
     )
     expect(await axePage(container)).toHaveNoViolations()
     await userEvent.type(within(dialog).getByLabelText(/Reason/), 'Shared their token')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Suspend AI access' }))
+    // A whole team loses AI: type its name first (#36).
+    const pause = within(dialog).getByRole('button', { name: 'Pause AI' })
+    expect(pause).toBeDisabled()
+    await userEvent.type(within(dialog).getByLabelText(/Type Lamplight to confirm/), 'Lamplight')
+    await userEvent.click(pause)
 
-    expect(
-      await screen.findByText(/AI access is paused for every builder on Lamplight/),
-    ).toBeVisible()
+    expect(await screen.findByText(/AI is paused for every builder on Lamplight/)).toBeVisible()
     expect(callTo(mock, '/api/events/ev-1/teams/team-1/suspend').body).toEqual({
       reason: 'Shared their token',
     })
@@ -347,7 +349,7 @@ describe('suspend and restore (GW-08)', () => {
       row.getByText('Paused by Sam Manager, Sun, 10 Mar 2030, 20:15. Reason: Shared their token'),
     ).toBeVisible()
     await userEvent.click(row.getByRole('button', { name: 'More for Lamplight' }))
-    expect(await screen.findByRole('menuitem', { name: 'Restore AI access' })).toBeVisible()
+    expect(await screen.findByRole('menuitem', { name: 'Restore AI…' })).toBeVisible()
     await userEvent.keyboard('{Escape}')
     expect(await axePage(container)).toHaveNoViolations()
   })
@@ -386,21 +388,21 @@ describe('suspend and restore (GW-08)', () => {
     ).toBeVisible()
     expect(await axePage(container)).toHaveNoViolations()
 
-    await userEvent.click(maya.getByRole('button', { name: 'Suspend AI for Maya' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Suspend AI access for Maya?' })
+    await userEvent.click(maya.getByRole('button', { name: 'Pause AI for Maya' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Pause AI for Maya?' })
     expect(dialog).toHaveTextContent('stays paused for this whole event')
     expect(await axePage(container)).toHaveNoViolations()
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Suspend AI access' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Pause AI' }))
     expect(callTo(mock, '/api/events/ev-1/teams/team-1/members/u-maya/suspend').body).toEqual({
       reason: null,
     })
     expect(await maya.findByText('AI paused')).toBeVisible()
 
     await userEvent.click(maya.getByRole('button', { name: 'Restore AI for Maya' }))
-    const restore = await screen.findByRole('dialog', { name: 'Restore AI access for Maya?' })
+    const restore = await screen.findByRole('dialog', { name: 'Restore AI for Maya?' })
     expect(within(restore).queryByLabelText(/Reason/)).toBeNull()
-    await userEvent.click(within(restore).getByRole('button', { name: 'Restore AI access' }))
-    expect(await screen.findByText('AI access is back on for Maya.')).toBeVisible()
+    await userEvent.click(within(restore).getByRole('button', { name: 'Restore AI' }))
+    expect(await screen.findByText('AI is back on for Maya.')).toBeVisible()
     expect(callTo(mock, '/api/events/ev-1/teams/team-1/members/u-maya/restore').count).toBe(1)
   })
 
@@ -421,9 +423,10 @@ describe('suspend and restore (GW-08)', () => {
       '/events/ev-1',
     )
     await userEvent.click(await screen.findByRole('button', { name: 'More for Lamplight' }))
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Suspend AI access' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Pause AI…' }))
     const dialog = await screen.findByRole('dialog')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Suspend AI access' }))
+    await userEvent.type(within(dialog).getByLabelText(/Type Lamplight to confirm/), 'Lamplight')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Pause AI' }))
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       "We can't find that team in this event.",
     )
@@ -450,11 +453,57 @@ describe('suspend and restore (GW-08)', () => {
     expect(screen.getByRole('heading', { name: 'Paused, not on a team now' })).toBeVisible()
     expect(omar.getByText('AI paused')).toBeVisible()
     await userEvent.click(omar.getByRole('button', { name: 'Restore AI for Omar' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Restore AI access for Omar?' })
+    const dialog = await screen.findByRole('dialog', { name: 'Restore AI for Omar?' })
     expect(await axePage(container)).toHaveNoViolations()
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Restore AI access' }))
-    expect(await screen.findByText('AI access is back on for Omar.')).toBeVisible()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Restore AI' }))
+    expect(await screen.findByText('AI is back on for Omar.')).toBeVisible()
     expect(callTo(mock, '/api/events/ev-1/teams/team-1/members/u-omar/restore').count).toBe(1)
     expect(screen.queryByTestId('off-team-u-omar')).toBeNull()
+  })
+})
+
+describe('spend cap after AI access opens (R-20, #32)', () => {
+  it('an event manager sees why the cap can only go down, and raising it is caught before saving', async () => {
+    const opened = makeEvent({
+      starts_at: '2020-03-10T16:00:00Z',
+      ends_at: '2020-03-10T22:00:00Z',
+      build_starts_at: '2020-03-10T16:30:00Z',
+      window_opens_at: '2020-03-10T16:00:00Z',
+      window_closes_at: '2020-03-10T21:30:00Z',
+      locked_fields: ['starts_at', 'window_opens_at'],
+    })
+    const { mock } = renderAt(
+      manager,
+      { 'GET /api/events/ev-1': () => ({ body: opened }) },
+      '/events/ev-1/edit',
+    )
+    const cap = await screen.findByLabelText(/Spend cap per team/)
+    expect(
+      screen.getByText(
+        'AI access has opened, so only an admin can raise the spend cap. You can still lower it.',
+      ),
+    ).toBeVisible()
+    await userEvent.clear(cap)
+    await userEvent.type(cap, '80')
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(
+      await screen.findAllByText('Only an admin can raise this now. You can still lower it.'),
+    ).not.toHaveLength(0)
+    expect(callTo(mock, '/api/events/ev-1').count).toBe(1)
+  })
+
+  it('an admin may still raise it', async () => {
+    const admin = signedIn({ roles: ['admin', 'participant'] })
+    const opened = makeEvent({
+      starts_at: '2020-03-10T16:00:00Z',
+      ends_at: '2020-03-10T22:00:00Z',
+      build_starts_at: '2020-03-10T16:30:00Z',
+      window_opens_at: '2020-03-10T16:00:00Z',
+      window_closes_at: '2020-03-10T21:30:00Z',
+      locked_fields: ['starts_at', 'window_opens_at'],
+    })
+    renderAt(admin, { 'GET /api/events/ev-1': () => ({ body: opened }) }, '/events/ev-1/edit')
+    await screen.findByLabelText(/Spend cap per team/)
+    expect(screen.queryByText(/only an admin can raise the spend cap/)).toBeNull()
   })
 })

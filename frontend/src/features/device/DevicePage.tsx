@@ -29,6 +29,7 @@ import {
   type Decision,
   type DeviceRequest,
 } from './api'
+import { formatWindow } from './format'
 
 /**
  * Read `#code=…` once and take it out of the address bar and the history. The page can mount
@@ -240,11 +241,6 @@ function minutesAgo(iso: string): string {
   return minutes === 1 ? '1 minute ago' : `${String(minutes)} minutes ago`
 }
 
-function formatWindow(opens: string, closes: string): string {
-  const fmt = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-  return `${fmt.format(new Date(opens))} to ${fmt.format(new Date(closes))}`
-}
-
 function blockedText(b: Blocked): string {
   switch (b.reason) {
     case 'team_pending':
@@ -252,7 +248,7 @@ function blockedText(b: Blocked): string {
     case 'team_rejected':
       return `${b.team_name} (${b.event_name}) wasn't approved by the event manager.`
     case 'not_builder':
-      return `You're not marked as a builder on ${b.team_name} (${b.event_name}). Builders are the people who use Claude Code; your team page shows who they are.`
+      return `You're not marked as a builder on ${b.team_name} (${b.event_name}). Builders are the people who use Creator; your team page shows who they are.`
     case 'event_over':
       return `${b.event_name} is over, so its AI access has ended.`
     case 'suspended':
@@ -498,7 +494,7 @@ function NotABuilder({
   return (
     <FocusedLayout
       title="This computer can't connect yet"
-      description="Only builders on an approved team can connect Claude Code."
+      description="Only builders on an approved team can connect Creator."
     >
       {error !== null && error !== undefined && (
         <Alert variant="destructive" role="alert" icon>

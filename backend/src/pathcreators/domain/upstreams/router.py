@@ -61,7 +61,7 @@ from pathcreators.domain.upstreams.service import (
 from pathcreators.domain.upstreams.spec import UpstreamType
 from pathcreators.domain.users.roles import Role
 from pathcreators.gateway.metering.views import EventRoutingUsageOut, event_routing_usage
-from pathcreators.gateway.providers.health import HealthState, RedisHealthStore
+from pathcreators.gateway.providers.health import HealthState, RedisHealthStore, status_label
 from pathcreators.gateway.providers.routing import bump_routing_version
 from pathcreators.gateway.providers.settings import GatewayProviderSettings
 from pathcreators.security.auth.dependencies import Db, problem, require_event_role, require_role
@@ -106,6 +106,12 @@ def _invalid(code: str, message: str, field: str = "") -> HTTPException:
     if field:
         detail["fields"] = {field: message}
     return HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=detail)
+
+
+def _error_field(error: Exception) -> str:
+    """The field a refusal is about: named by the spec's own error, else read from it."""
+    field = getattr(error, "field", None)
+    return field if isinstance(field, str) else _field_of(str(error))
 
 
 def _field_of(message: str) -> str:
@@ -175,9 +181,9 @@ async def _health(names: list[str]) -> dict[str, HealthState]:
 
 
 def _health_out(state: HealthState | None, now: float) -> HealthOut | None:
-    if state is None:
+    label = status_label(state, now)
+    if state is None or label is None:
         return None
-    label = "closed" if state.closed() else ("open" if state.is_open(now) else "half-open")
     return HealthOut(
         state=label, failures=state.failures, last_error=state.last_error, served=state.served
     )
@@ -281,7 +287,7 @@ async def create_upstream(body: UpstreamIn, user: Admin, db: Db, response: Respo
             actor=audit.Actor.user(user.user_id),
         )
     except (ValueError, TypeError) as error:
-        raise _invalid("invalid_upstream", str(error), _field_of(str(error))) from None
+        raise _invalid("invalid_upstream", str(error), _error_field(error)) from None
     await db.commit()
     await _changed()
     return (await _out(db, [row]))[0]
@@ -306,7 +312,7 @@ async def change_upstream(
     try:
         row = await update_upstream(db, name, changes, actor=audit.Actor.user(user.user_id))
     except (ValueError, TypeError) as error:
-        raise _invalid("invalid_upstream", str(error), _field_of(str(error))) from None
+        raise _invalid("invalid_upstream", str(error), _error_field(error)) from None
     await db.commit()
     await _changed()
     return (await _out(db, [row]))[0]

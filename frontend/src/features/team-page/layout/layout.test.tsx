@@ -173,7 +173,7 @@ describe('where the event is (the header)', () => {
     })
     expect(phaseOf(team, undefined, new Date('2030-03-10T18:00:00Z'))).toMatchObject({
       kind: 'live',
-      label: 'Live now',
+      label: 'Live',
     })
     expect(phaseOf(team, undefined, new Date('2030-03-11T00:00:00Z'))).toMatchObject({
       kind: 'ended',
@@ -193,7 +193,7 @@ describe('where the event is (the header)', () => {
     expect(phaseOf(team, window, new Date('2030-03-01T00:00:00Z'))).toEqual({
       kind: 'live',
       status: 'success',
-      label: 'Live now',
+      label: 'Live',
       closesAt: '2030-03-10T20:00:00Z',
     })
     expect(phaseOf(team, { ...window, state: 'closed', closed_early: true })).toMatchObject({

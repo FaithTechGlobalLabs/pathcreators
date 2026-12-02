@@ -36,6 +36,7 @@ from pathcreators.domain.users.service import (
     grants_of,
     set_display_name,
 )
+from pathcreators.gateway.access import revocations
 from pathcreators.security.auth.config import AuthConfig
 from pathcreators.security.auth.csrf import (
     csrf_ok,
@@ -230,6 +231,9 @@ async def start_session(
     token, session = await auth.sessions.create(db, user.id, session_issuer)
     grants = tuple(await grants_of(db, user.id))
     await db.commit()
+    # A reset link or an email reclaim revoked this account's builder tokens: every gateway
+    # replica drops them now, not in 45 s.
+    await revocations.announce(db)
 
     _cookie(response, config, config.session_cookie, token, auth.sessions.max_age_seconds)
     _drop_cookie(response, config, config.csrf_cookie)

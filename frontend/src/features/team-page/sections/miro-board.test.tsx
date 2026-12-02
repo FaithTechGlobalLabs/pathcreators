@@ -192,9 +192,25 @@ describe('Brainstorming board section (E08.S1)', () => {
       }),
     )
     const section = await boardSection()
-    expect(await section.findByText("We couldn't make your team's Miro board.")).toBeVisible()
+    expect(await section.findByText("Your team's Miro board isn't working.")).toBeVisible()
     expect(section.getByText('Miro had a server error (503)')).toBeVisible()
     expect(await axePage(container, AXE_OPTIONS)).toHaveNoViolations()
+  })
+
+  it('a board deleted or unshared in Miro shows our message, never Miro’s error page (#17)', async () => {
+    const { container } = renderTeam(approved, () => ({
+      body: makeBoard({
+        status: 'failed',
+        message:
+          "Your team's Miro board isn't there any more: it was deleted or its link sharing was turned off in Miro. Let your event manager know, so a FaithTech admin can make a new one.",
+        view_link: null,
+        embed_url: null,
+      }),
+    }))
+    const section = await boardSection()
+    expect(await section.findByText("Your team's Miro board isn't working.")).toBeVisible()
+    expect(section.getByText(/deleted or its link sharing was turned off/)).toBeVisible()
+    expect(container.querySelector('iframe')).toBeNull()
   })
 
   it('Miro not set up yet', async () => {
@@ -229,7 +245,7 @@ describe('Brainstorming board section (E08.S1)', () => {
       body: makeBoard({ embed_url: 'https://evil.example/miro', view_link: 'javascript:alert(1)' }),
     }))
     const section = await boardSection()
-    expect(await section.findByText("We couldn't make your team's Miro board.")).toBeVisible()
+    expect(await section.findByText("Your team's Miro board isn't working.")).toBeVisible()
     expect(container.querySelector('iframe')).toBeNull()
     expect(miroUrl('https://miro.com.evil.example/x')).toBeNull()
     expect(miroUrl('http://miro.com/app/board/x/')).toBeNull()

@@ -196,7 +196,7 @@ function Results({ results }: { results: InspirationResults }) {
 function SearchesLeft({ left, limit }: { left: number; limit: number }) {
   return (
     <p className="text-sm text-muted-foreground">
-      {left} of {limit} design searches left for your team. Searches here and from Claude Code share
+      {left} of {limit} design searches left for your team. Searches here and from Claude share
       them.
     </p>
   )

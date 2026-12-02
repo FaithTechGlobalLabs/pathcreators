@@ -13,7 +13,7 @@ const BUILD_STORY_PATH = '/how-this-was-built'
 
 const BENEFITS = [
   "Your team's page: who's on it, what's next and where your app is.",
-  'Claude Code for your builders, ready when your event opens.',
+  'Claude for your builders, ready when your event opens.',
   'Help from the organisers whenever you get stuck.',
 ] as const
 

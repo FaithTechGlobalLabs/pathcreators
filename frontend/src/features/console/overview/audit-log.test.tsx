@@ -275,7 +275,29 @@ describe('audit details', () => {
       ),
     ).toEqual([
       { label: 'Person', value: 'Maya' },
-      { label: 'Member user ids', value: 'Maya, Deleted account' },
+      { label: 'Members', value: 'Maya, Deleted account' },
+    ])
+    // Times in the zone, named; codes as words; ids nobody can read left out or counted (#37).
+    expect(
+      detailItems(
+        {
+          role: 'event_manager',
+          closes_at: '2030-03-10T19:00:00+00:00',
+          event_id: '0b6e4a52-2b8f-4f3c-9d55-3c1b8f2f1e11',
+          invite_ids: [
+            '1b6e4a52-2b8f-4f3c-9d55-3c1b8f2f1e11',
+            '2b6e4a52-2b8f-4f3c-9d55-3c1b8f2f1e11',
+          ],
+          reason: 'already_member',
+        },
+        {},
+        'Asia/Beirut',
+      ),
+    ).toEqual([
+      { label: 'Role', value: 'Event manager' },
+      { label: 'Closes at', value: 'Sun 10 Mar 2030, 21:00 (Asia/Beirut)' },
+      { label: 'Invites', value: '2' },
+      { label: 'Reason', value: 'Already member' },
     ])
     expect(detailItems({ name: 'bnb-x', on_behalf: true, secret_key: '[removed]' })).toEqual([
       { label: 'Name', value: 'bnb-x' },

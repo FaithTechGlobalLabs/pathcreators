@@ -1,0 +1,11 @@
+Hello,
+
+You asked to delete your PathCreators account. Your code is:
+
+    {{ code }}
+
+Type it on your account page to confirm. It works once, for the next {{ minutes }} minutes.
+
+Didn't ask for this? You can ignore this email: nothing is deleted without the code. If you didn't ask, someone may be signed in to your account: change your password from your account page.
+
+PathCreators, from FaithTech

@@ -18,6 +18,7 @@ import pytest
 from sqlalchemy import select, text
 
 from pathcreators import outbox
+from pathcreators.api.team_boards import forget_board_checks
 from pathcreators.domain.boards import service
 from pathcreators.domain.boards.models import EventMiroBoard, TeamBoard
 from pathcreators.domain.users.roles import Role
@@ -200,6 +201,42 @@ async def test_demo_approved_team_gets_its_board_and_only_it_sees_it(
         ).scalars()
         assert list(delivered) == ["team-board-create"]
         assert list(actions) == ["team_board.created"]
+
+
+async def test_a_board_deleted_or_unshared_in_miro_reads_as_gone(
+    auth: AuthHarness, people: People, fake: FakeMiro
+) -> None:
+    """#17: the embed would show Miro's own error page; the API says what happened instead."""
+    event_id = await make_event(auth)
+    team_id = await approved_team(auth, people, event_id, LEADER, "Lamplight")
+    [board] = fake.copies()
+    leader = await people(LEADER)
+    forget_board_checks()
+    assert (await board_api(leader, team_id))["status"] == "ready"
+
+    # Link sharing turned off in Miro.
+    board.sharing["access"] = "private"
+    forget_board_checks()
+    unshared = await board_api(leader, team_id)
+    assert unshared["status"] == "failed"
+    assert unshared["embed_url"] is None
+    assert unshared["view_link"] is None
+    assert "deleted or its link sharing was turned off" in unshared["message"]
+    assert unshared["problem"] is None  # the reason is for event managers
+    manager = await manager_of(auth, people, event_id)
+    assert (await board_api(manager, team_id))["problem"] is not None
+
+    # Deleted in Miro.
+    board.sharing["access"] = "edit"
+    del fake.state.boards[board.id]
+    forget_board_checks()
+    assert (await board_api(leader, team_id))["status"] == "failed"
+
+    # Miro down: no false alarm.
+    fake.state.boards[board.id] = board
+    forget_board_checks()
+    fake.fail_next("server_error", method="GET", count=10)
+    assert (await board_api(leader, team_id))["status"] == "ready"
 
 
 async def test_withdraw_archives_and_turns_off_the_link(

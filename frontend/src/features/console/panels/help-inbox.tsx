@@ -12,6 +12,7 @@ import { EmptyState } from '../../../components/ui/empty-state'
 import { FormField } from '../../../components/ui/form-field'
 import { Label } from '../../../components/ui/label'
 import { SegmentedControl } from '../../../components/ui/segmented-control'
+import { Select } from '../../../components/ui/select'
 import {
   Sheet,
   SheetContent,
@@ -77,19 +78,43 @@ function EventInbox({ eventId, timeZone }: { eventId: string; timeZone: string }
   const inbox = useInbox(eventId, filter)
   const counts = inbox.data?.counts
   const total = counts ? Object.values(counts).reduce((a, b) => a + b, 0) : undefined
+  const wide = useMediaQuery('(min-width: 40rem)')
+  const countOf = (value: Filter) =>
+    value === 'all' ? total : counts ? (counts[value] ?? 0) : undefined
 
   return (
     <div className="grid min-w-0 gap-4">
-      <SegmentedControl<Filter>
-        label="Show requests"
-        value={filter}
-        onValueChange={setFilter}
-        options={FILTERS.map(({ value, label }) => ({
-          value,
-          label,
-          count: value === 'all' ? total : counts ? (counts[value] ?? 0) : undefined,
-        }))}
-      />
+      {wide ? (
+        <SegmentedControl<Filter>
+          label="Show requests"
+          value={filter}
+          onValueChange={setFilter}
+          options={FILTERS.map(({ value, label }) => ({
+            value,
+            label,
+            count: countOf(value),
+          }))}
+        />
+      ) : (
+        // Four filters with counts don't fit a phone side by side: a list to pick from (#38).
+        <FormField label="Show requests">
+          <Select
+            value={filter}
+            onChange={(e) => {
+              setFilter(e.target.value as Filter)
+            }}
+          >
+            {FILTERS.map(({ value, label }) => {
+              const count = countOf(value)
+              return (
+                <option key={value} value={value}>
+                  {count === undefined ? label : `${label} (${String(count)})`}
+                </option>
+              )
+            })}
+          </Select>
+        </FormField>
+      )}
       <InboxBody inbox={inbox} filter={filter} timeZone={timeZone} />
     </div>
   )
@@ -573,11 +598,11 @@ function DetailView({ detail }: { detail: HelpDetail }) {
 
   return (
     <div className="grid gap-3 text-sm">
-      <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
+      <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1">
         {rows.map(([label, value]) => (
           <div key={label} className="contents">
             <dt className="text-muted-foreground">{label}</dt>
-            <dd className="break-words">{value.replaceAll('_', ' ')}</dd>
+            <dd className="min-w-0 [overflow-wrap:anywhere]">{value.replaceAll('_', ' ')}</dd>
           </div>
         ))}
       </dl>

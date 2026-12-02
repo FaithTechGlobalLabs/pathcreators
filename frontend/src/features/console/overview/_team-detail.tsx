@@ -26,6 +26,7 @@ import { LiveStatus, type Status } from '../../../components/ui/status-dot'
 import { focusRing } from '../../../components/ui/styles'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../components/ui/tabs'
 import { useTabParam } from '../../../components/ui/use-tab-param'
+import { formatAllowance, formatCost } from '../../../lib/money'
 import { useEventAccess, type TeamAccess } from '../../events/api'
 import { useTeamRepository, type InviteStatus, type TeamRepository } from '../../team-repo/api'
 import { useTeam } from '../../teams/api'
@@ -67,11 +68,11 @@ import {
   megabytes,
   STAGE_LABELS,
   STAGE_STATUS,
-  usd,
   type Attention,
   type EventOverview,
   type TeamOverview,
 } from './_team-overview-api'
+import { DEPLOY_STATUS } from '../../../lib/status-labels'
 
 const TABS = ['overview', 'members', 'quota', 'setup', 'activity'] as const
 
@@ -475,7 +476,7 @@ function OverviewTab({
             label="AI usage"
             value={team.ai.percent_used}
             max={100}
-            valueText={`${String(team.ai.percent_used)}% ${LIMITING_LABELS[team.ai.limiting ?? 'budget'] ?? ''} (${usd(team.ai.used_usd)} of ${usd(team.ai.budget_usd)})`}
+            valueText={`${String(team.ai.percent_used)}% ${LIMITING_LABELS[team.ai.limiting ?? 'budget'] ?? ''} (${formatCost(team.ai.used_usd)} of ${formatAllowance(team.ai.budget_usd)})`}
             thresholds={{ warn: 80, danger: 100 }}
           />
         )}
@@ -518,8 +519,8 @@ function OverviewTab({
           <dt className="text-muted-foreground">Last deploy</dt>
           <dd>
             {team.last_deploy
-              ? `${team.last_deploy.status === 'succeeded' ? 'Succeeded' : team.last_deploy.status === 'failed' ? 'Failed' : 'In progress'}, ${ago(team.last_deploy.finished_at ?? team.last_deploy.started_at, overview.generated_at)}`
-              : 'None yet'}
+              ? `${team.last_deploy.status === 'succeeded' ? 'Succeeded' : team.last_deploy.status === 'failed' ? DEPLOY_STATUS.failed : DEPLOY_STATUS.deploying}, ${ago(team.last_deploy.finished_at ?? team.last_deploy.started_at, overview.generated_at)}`
+              : DEPLOY_STATUS.never_deployed}
           </dd>
           <dt className="text-muted-foreground">Help</dt>
           <dd>
@@ -638,7 +639,7 @@ function QuotaTab({ team, approved }: { team: TeamOverview; approved: boolean })
   }
   const q = quota.data
   const rows: [string, string][] = [
-    ['Budget', `${usd(q.budget_usd)} (at most ${usd(q.max_budget_usd)})`],
+    ['Budget', `${formatAllowance(q.budget_usd)} (at most ${formatAllowance(q.max_budget_usd)})`],
     [
       'Tokens',
       `${q.used_tokens.toLocaleString('en-US')} of ${q.token_limit.toLocaleString('en-US')}`,
@@ -657,7 +658,7 @@ function QuotaTab({ team, approved }: { team: TeamOverview; approved: boolean })
         label="AI budget used"
         value={q.used_usd}
         max={Math.max(q.budget_usd, 0.01)}
-        valueText={`${usd(q.used_usd)} of ${usd(q.budget_usd)}`}
+        valueText={`${formatCost(q.used_usd)} of ${formatAllowance(q.budget_usd)}`}
         thresholds={{ warn: q.budget_usd * 0.8, danger: q.budget_usd }}
       />
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-sm">

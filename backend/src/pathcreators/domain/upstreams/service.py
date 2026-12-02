@@ -221,7 +221,8 @@ async def update_upstream(
 ) -> Upstream:
     """Change an upstream's editable fields (the name and type are fixed: register a new
     upstream instead). Validated as a whole before anything is written. The audit entry
-    names the fields that changed, never their values."""
+    names the fields that changed, never their values (only whether it is now enabled); a change
+    of ``enabled`` alone is recorded as ``upstream.enabled`` or ``upstream.disabled``."""
     unknown = set(changes) - EDITABLE_FIELDS
     if unknown:
         raise ValueError(f"these fields can't be changed: {', '.join(sorted(unknown))}")
@@ -259,13 +260,20 @@ async def update_upstream(
     row.limits = dict(spec.limits)
     row.settings = dict(spec.settings)
     await db.flush()
+    details: dict[str, Any] = {"name": name, "changed": changed}
+    action = "upstream.updated"
+    if changed == ["enabled"]:  # only switched on or off: say which (#43)
+        action = "upstream.enabled" if spec.enabled else "upstream.disabled"
+        details = {"name": name}
+    elif "enabled" in changed:
+        details["enabled"] = spec.enabled
     await audit.record(
         db,
         actor=actor,
-        action="upstream.updated",
+        action=action,
         target_type="upstream",
         target_id=row.id,
-        details={"name": name, "changed": changed},
+        details=details,
     )
     return row
 

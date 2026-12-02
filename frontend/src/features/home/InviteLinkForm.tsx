@@ -11,7 +11,8 @@ import { inviteDestination } from './invite-link'
  * "Got an invite link? Open it": paste the link from the email or message and go to it. Most
  * people just click the link; this is for a link that arrived somewhere else (a chat, a phone).
  */
-export function InviteLinkForm() {
+export function InviteLinkForm({ headingLevel = 3 }: { headingLevel?: 2 | 3 } = {}) {
+  const Heading = headingLevel === 2 ? 'h2' : 'h3'
   const navigate = useNavigate()
   const [value, setValue] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -37,12 +38,13 @@ export function InviteLinkForm() {
       className="grid scroll-mt-24 content-start gap-4 rounded-lg border bg-background p-5 sm:p-6"
     >
       <div className="grid gap-1">
-        <h3 id="invite-link-title" className="type-h3 flex items-center gap-2 text-foreground">
+        <Heading id="invite-link-title" className="type-h3 flex items-center gap-2 text-foreground">
           <LinkIcon aria-hidden="true" className="size-4 text-muted-foreground" />
           Got an invite link?
-        </h3>
+        </Heading>
         <p className="text-sm text-muted-foreground">
-          Clicking the link in your invite works best. If it came some other way, paste it here.
+          Clicking the link in your invite or from your team leader works best. If it came some
+          other way, paste it here.
         </p>
       </div>
       <FormField label="Invite link" error={error ?? undefined}>

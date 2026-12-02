@@ -129,7 +129,7 @@ export function approveAction(ctx: ActionContext, props: TeamActionProps): Actio
     config: {
       title: `Approve ${team.name}?`,
       description:
-        'Its builders get access to Claude Code and the team gets its own space. We email the team leader.',
+        'Its builders get access to Claude and the team gets its own space. We email the team leader.',
       reason: {
         label: 'Note for the team leader',
         help: 'Optional. It goes in the approval email.',
@@ -387,27 +387,29 @@ export function suspendAction(
   const who = member ? member.display_name : team.name
   return {
     label: 'Pause AI',
-    accessibleLabel: `Pause AI access for ${who}`,
+    accessibleLabel: `Pause AI for ${who}`,
     config: {
-      title: `Pause AI access for ${who}?`,
+      title: `Pause AI for ${who}?`,
       description: member
-        ? `${member.display_name}'s Claude Code stops working within seconds, for the whole event. The rest of ${team.name} carries on. You can restore it at any time.`
-        : `Claude Code stops working within seconds for everyone on ${team.name}. You can restore it at any time.`,
+        ? `Claude stops answering in ${member.display_name}'s Creator within seconds, for the whole event. The rest of ${team.name} carries on. You can restore it at any time.`
+        : `Claude stops answering in Creator within seconds for everyone on ${team.name}. You can restore it at any time.`,
       impact: member
         ? undefined
         : team.builders === undefined
           ? `Every builder on ${team.name} loses AI on their next prompt.`
-          : `${team.builders === 1 ? '1 builder' : `${String(team.builders)} builders`} on ${team.name} lose AI on their next prompt.`,
+          : team.builders === 1
+            ? `1 builder on ${team.name} loses AI on their next prompt.`
+            : `${String(team.builders)} builders on ${team.name} lose AI on their next prompt.`,
       // Pausing a whole team mid-event: type its name, so it is never a slip (C-09).
       confirmText: member ? undefined : team.name,
       reason: { label: 'Reason', help: SUSPEND_HELP, max: REASON_MAX },
-      confirmLabel: 'Pause AI access',
+      confirmLabel: 'Pause AI',
       pendingLabel: 'Pausing…',
       destructive: true,
       onConfirm: (reason) =>
         runner({
-          pending: `Pausing AI access for ${who}…`,
-          done: `AI access is paused for ${who}.`,
+          pending: `Pausing AI for ${who}…`,
+          done: `AI is paused for ${who}.`,
           optimistic: (c) => patchAccess(c, eventId, team.id, member?.user_id, pausedNow(reason)),
           call: () =>
             suspendAccess(client, { eventId, teamId: team.id, userId: member?.user_id }, reason),
@@ -426,16 +428,16 @@ export function restoreAction(
   const who = member ? member.display_name : team.name
   return {
     label: 'Restore AI',
-    accessibleLabel: `Restore AI access for ${who}`,
+    accessibleLabel: `Restore AI for ${who}`,
     config: {
-      title: `Restore AI access for ${who}?`,
-      description: "Claude Code works again within seconds. The pause's reason is deleted.",
-      confirmLabel: 'Restore AI access',
+      title: `Restore AI for ${who}?`,
+      description: "Claude works again in Creator within seconds. The pause's reason is deleted.",
+      confirmLabel: 'Restore AI',
       pendingLabel: 'Restoring…',
       onConfirm: () =>
         runner({
-          pending: `Restoring AI access for ${who}…`,
-          done: `AI access is back for ${who}.`,
+          pending: `Restoring AI for ${who}…`,
+          done: `AI is back on for ${who}.`,
           optimistic: (c) => patchAccess(c, eventId, team.id, member?.user_id, null),
           call: () => restoreAccess(client, { eventId, teamId: team.id, userId: member?.user_id }),
         }),

@@ -151,7 +151,7 @@ test('the summary flags a missing GitHub username; the reminder reaches Mailpit'
   await daniel.goto(`${joinUrl.pathname}${joinUrl.hash}`)
   await daniel.getByRole('button', { name: 'Join team' }).click()
   await expect(daniel.getByText('You’ve joined the team.')).toBeVisible()
-  await daniel.getByRole('checkbox', { name: "I'll build with Claude Code" }).click()
+  await daniel.getByRole('checkbox', { name: "I'll build with Creator" }).click()
   await expect(
     daniel.getByRole('listitem').filter({ hasText: 'Daniel Builder' }).getByText('Builder', {
       exact: true,

@@ -176,7 +176,7 @@ test('a builder fills the intake on a phone over two sessions; the leader sees i
   await first.goto(`${joinUrl.pathname}${joinUrl.hash}`)
   await first.getByRole('button', { name: 'Join team' }).click()
   await expect(first.getByText('You’ve joined the team.')).toBeVisible()
-  await first.getByRole('checkbox', { name: "I'll build with Claude Code" }).click()
+  await first.getByRole('checkbox', { name: "I'll build with Creator" }).click()
   await expect(
     first.getByRole('listitem').filter({ hasText: 'Daniel Builder' }).getByText('Builder', {
       exact: true,

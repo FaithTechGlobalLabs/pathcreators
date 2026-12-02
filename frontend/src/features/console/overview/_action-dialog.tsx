@@ -193,8 +193,11 @@ export function HostedActionDialog({
       await config.onConfirm(text.trim(), values)
       ok = true
     } catch (error) {
-      setProblem(actionErrorMessage(error))
-      setErrors(fieldErrors(error))
+      const message = actionErrorMessage(error)
+      const byField = fieldErrors(error)
+      // Said once: next to its field, or above the buttons when it belongs to no field (#34).
+      setProblem(Object.values(byField).includes(message) ? null : message)
+      setErrors(byField)
     } finally {
       setPending(false)
     }
@@ -248,6 +251,11 @@ export function HostedActionDialog({
               values={values}
               set={(changes) => {
                 setValues((current) => ({ ...current, ...changes }))
+                // A changed value is checked again on the next try: its error goes now (#34).
+                setErrors((current): FieldErrors =>
+                  current.reason === undefined ? {} : { reason: current.reason },
+                )
+                setProblem(null)
               }}
             />
           )}
@@ -264,6 +272,7 @@ export function HostedActionDialog({
                 maxLength={reason.max * 2}
                 onChange={(e) => {
                   setText(e.target.value)
+                  if (errors.reason) setErrors((current) => without(current, 'reason'))
                 }}
               />
             </FormField>
@@ -309,4 +318,9 @@ export function HostedActionDialog({
       </DialogContent>
     </Dialog>
   )
+}
+
+/** `errors` without `key`. */
+function without(errors: FieldErrors, key: string): FieldErrors {
+  return Object.fromEntries(Object.entries(errors).filter(([k]) => k !== key))
 }

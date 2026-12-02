@@ -40,6 +40,127 @@
         "title": "AccessChangeOut",
         "type": "object"
       },
+      "AdminPeopleOut": {
+        "properties": {
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/AdminPersonOut"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "truncated": {
+            "description": "There are more: search to narrow the list",
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "people",
+          "truncated"
+        ],
+        "title": "AdminPeopleOut",
+        "type": "object"
+      },
+      "AdminPersonGrantOut": {
+        "properties": {
+          "event_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None: every event",
+            "title": "Event Id"
+          },
+          "event_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Name"
+          },
+          "role": {
+            "enum": [
+              "admin",
+              "event-manager"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "event_id",
+          "event_name"
+        ],
+        "title": "AdminPersonGrantOut",
+        "type": "object"
+      },
+      "AdminPersonOut": {
+        "properties": {
+          "disabled": {
+            "title": "Disabled",
+            "type": "boolean"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "grants": {
+            "items": {
+              "$ref": "#/components/schemas/AdminPersonGrantOut"
+            },
+            "title": "Grants",
+            "type": "array"
+          },
+          "invite_unproven": {
+            "description": "Set up through an invite link and the address not proven by email yet: a grant is refused unless the account is wiped first (reclaim)",
+            "title": "Invite Unproven",
+            "type": "boolean"
+          },
+          "last_sign_in_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sign In At"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "email",
+          "display_name",
+          "last_sign_in_at",
+          "disabled",
+          "invite_unproven",
+          "grants"
+        ],
+        "title": "AdminPersonOut",
+        "type": "object"
+      },
       "AlertKind": {
         "description": "What went wrong. The subject says what about.",
         "enum": [
@@ -7867,6 +7988,19 @@
             "maxLength": 320,
             "title": "Email",
             "type": "string"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Event managers: the event the person takes part in (required for them; admins leave it out)",
+            "title": "Event Id"
           }
         },
         "required": [
@@ -9042,6 +9176,107 @@
           "changed"
         ],
         "title": "RevokeOut",
+        "type": "object"
+      },
+      "RoleGrantIn": {
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "title": "Email",
+            "type": "string"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "event-manager only; None: every event",
+            "title": "Event Id"
+          },
+          "reclaim": {
+            "default": false,
+            "description": "If an invite link set up the account and the address is unproven: remove its password and end its sessions, tokens and Creator approvals first",
+            "title": "Reclaim",
+            "type": "boolean"
+          },
+          "role": {
+            "enum": [
+              "admin",
+              "event-manager"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "role"
+        ],
+        "title": "RoleGrantIn",
+        "type": "object"
+      },
+      "RoleGrantOut": {
+        "properties": {
+          "created": {
+            "description": "A new account, theirs at their first sign-in",
+            "title": "Created",
+            "type": "boolean"
+          },
+          "granted": {
+            "description": "False: they already had it",
+            "title": "Granted",
+            "type": "boolean"
+          },
+          "person": {
+            "$ref": "#/components/schemas/AdminPersonOut"
+          },
+          "wiped": {
+            "description": "The invite-set password and sessions were removed first",
+            "title": "Wiped",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "person",
+          "granted",
+          "created",
+          "wiped"
+        ],
+        "title": "RoleGrantOut",
+        "type": "object"
+      },
+      "RoleRevokeIn": {
+        "properties": {
+          "event_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
+          },
+          "role": {
+            "enum": [
+              "admin",
+              "event-manager"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "title": "RoleRevokeIn",
         "type": "object"
       },
       "Service": {
@@ -13348,6 +13583,150 @@
         ]
       }
     },
+    "/api/admin/people": {
+      "get": {
+        "operationId": "read_people_api_admin_people_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPeopleOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "People and their granted roles",
+        "tags": [
+          "people"
+        ]
+      }
+    },
+    "/api/admin/people/grants": {
+      "post": {
+        "operationId": "create_grant_api_admin_people_grants_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleGrantIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleGrantOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Give someone a role",
+        "tags": [
+          "people"
+        ]
+      }
+    },
+    "/api/admin/people/{user_id}/revoke": {
+      "post": {
+        "operationId": "revoke_grant_api_admin_people__user_id__revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleRevokeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPersonOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Take a role away",
+        "tags": [
+          "people"
+        ]
+      }
+    },
     "/api/admin/routing/events/{event_id}/policy": {
       "delete": {
         "operationId": "reset_policy_api_admin_routing_events__event_id__policy_delete",
@@ -17547,7 +17926,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Admin: a password reset link for an existing account (shown once)",
+        "summary": "A password reset link for an existing account (shown once). Event managers: only for participants of an event they manage",
         "tags": [
           "invites"
         ]

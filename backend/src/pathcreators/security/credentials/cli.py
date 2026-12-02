@@ -9,7 +9,7 @@ from the command line (it would land in shell history and ``ps``), and never pri
     uv run python -m pathcreators.security.credentials rewrap     # master-key rotation, step 3
 
     # staging / production
-    kubectl -n pathcreators-system exec -i deploy/api -- \\
+    kubectl -n pathcreators-system exec -i deploy/pathcreators-api -- \\
         python -m pathcreators.security.credentials rewrap
 
 Master-key rotation: see ``crypto.py`` (new key in, previous kept, restart api + gateway,

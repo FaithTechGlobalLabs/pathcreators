@@ -133,7 +133,7 @@ describe('the Overview (audit T-01, T-03, T-07)', () => {
     expect(ai.getByText(/\$8\.84 of \$50\.94 spent \(17%\)/)).toBeVisible()
     // The window counts down; the header says the event is live, not when it "starts".
     expect(within(glance.getByTestId('status-window')).getAllByText(/left/)[0]).toBeInTheDocument()
-    expect(screen.getByText('Live now')).toBeVisible()
+    expect(screen.getByText('Live')).toBeVisible()
     expect(screen.queryByText(/^Starts/)).toBeNull()
     expect(within(glance.getByTestId('status-setup')).getByText('2 of 2 done')).toBeVisible()
     expect((await axePage(container)).violations).toEqual([])

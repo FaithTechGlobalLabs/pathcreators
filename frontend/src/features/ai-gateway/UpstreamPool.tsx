@@ -33,6 +33,10 @@ import {
   type Upstream,
 } from './api'
 
+/** What the address takes (#42): the API accepts http:// too, for local stand-ins. */
+const ADDRESS_HINT =
+  "The provider's API address, like https://api.anthropic.com. A real provider needs https://; http:// is only for a local test server."
+
 /**
  * The upstream pool (GW-12, GW-14, E12.S4): every upstream with its status and health, its
  * key and the key's version. Admins add, edit, disable, enable and remove upstreams, and
@@ -396,7 +400,7 @@ function EditUpstream({
       }}
     >
       <div className="grid max-h-[50vh] gap-3 overflow-y-auto p-1">
-        <FormField label="Address" description="The provider's API address." required>
+        <FormField label="Address" description={ADDRESS_HINT} required>
           <Input
             value={draft.baseUrl}
             inputMode="url"
@@ -622,12 +626,7 @@ function AddUpstream({ credentials }: { credentials: Credential[] }) {
             )}
           </>
         )}
-        <FormField
-          label="Address"
-          description="The provider's API address, starting with https://."
-          error={fields.base_url}
-          required
-        >
+        <FormField label="Address" description={ADDRESS_HINT} error={fields.base_url} required>
           <Input
             value={baseUrl}
             inputMode="url"

@@ -15,6 +15,7 @@ import { PageHeader } from '../../components/ui/page-header'
 import { SettingsSection } from '../../components/ui/settings-section'
 import { toast } from '../../components/ui/toast'
 import { ConnectedComputers } from '../device/ConnectedComputers'
+import { useHome } from '../home/api'
 import { DeleteAccount, DownloadData } from '../privacy/YourDataSection'
 import { errorMessage, updateName } from './api'
 
@@ -139,6 +140,23 @@ function SignInWay({
  * Your name, email and roles. Save (in the section's footer, outside the form: it submits the
  * form by id) works only once the name has changed; a toast confirms it.
  */
+/**
+ * Your role on your current team, as the sidebar shows it under your name (#20): a builder
+ * isn't only a "Participant".
+ */
+function TeamRole({ user }: { user: SessionUser }) {
+  const team = useHome(user).data?.team
+  if (!team) return null
+  const role = team.my_role === 'leader' ? 'leader' : team.is_builder ? 'builder' : 'member'
+  return (
+    <li>
+      <Badge variant="outline">
+        {roleLabel(role)} on {team.name}
+      </Badge>
+    </li>
+  )
+}
+
 function ProfileSection({ user }: { user: SessionUser }) {
   const client = useQueryClient()
   const [saved, setSaved] = useState(user.display_name)
@@ -223,6 +241,7 @@ function ProfileSection({ user }: { user: SessionUser }) {
               <Badge variant="outline">{roleLabel(role)} for one event</Badge>
             </li>
           ))}
+          <TeamRole user={user} />
         </ul>
       </div>
     </SettingsSection>

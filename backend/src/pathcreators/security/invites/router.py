@@ -3,13 +3,14 @@
 For organisers (``/api/invites``, signed in, CSRF on every POST):
 
 * ``POST /api/invites``                 make setup links; the URLs are in this answer only
-* ``POST /api/invites/reset``           admin: a password reset link for an existing account
+* ``POST /api/invites/reset``           a password reset link for an existing account
 * ``GET  /api/invites``                 the links you may see (never a token)
 * ``POST /api/invites/{id}/revoke``     stop a link working
 
 Admins may make participant and event-manager links (one event, or every event) and reset
 links. Event managers may make participant links for the events they manage, and see and
-revoke those. Nobody can make an admin link.
+revoke those, and reset links for the participants of those events (never for an admin or an
+event manager). Nobody can make an admin link.
 
 For the person with the link (anonymous forms, CSRF like the sign-in forms):
 
@@ -235,13 +236,24 @@ async def create_invites(
 @admin_router.post(
     "/reset",
     status_code=status.HTTP_201_CREATED,
-    summary="Admin: a password reset link for an existing account (shown once)",
+    summary="A password reset link for an existing account (shown once). Event managers: only "
+    "for participants of an event they manage",
     response_model=MadeInviteLinkOut,
 )
 async def create_reset_link(
-    body: PasswordResetLinkIn, principal: Admin, auth: Auth, db: Db, response: Response
+    body: PasswordResetLinkIn, principal: Organiser, auth: Auth, db: Db, response: Response
 ) -> MadeInviteLinkOut:
     response.headers["Cache-Control"] = "no-store"
+    participant_of: uuid.UUID | None = None
+    if not _is_admin(principal):
+        # The same check as their participant invite links.
+        if body.event_id is None:
+            raise _http(
+                InviteFieldError("Choose the event the person takes part in.", field="event_id")
+            )
+        if not _manages(principal, body.event_id):
+            raise _forbidden("You can only make reset links for events you manage.")
+        participant_of = body.event_id
     try:
         made = await make_reset_link(
             db,
@@ -249,6 +261,8 @@ async def create_reset_link(
             base_url=auth.config.public_base_url,
             email=body.email,
             created_by=principal.user_id,
+            participant_of=participant_of,
+            managed=None if participant_of is None else _managed(principal),
         )
     except InviteError as error:
         await db.rollback()

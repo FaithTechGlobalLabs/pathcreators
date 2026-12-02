@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -324,6 +324,8 @@ describe('team actions from the table', () => {
     expect(callTo(mock, `/api/teams/${PENDING}/reject`).count).toBe(0)
 
     await user.type(within(dialog).getByRole('textbox', { name: /Reason/ }), 'No project idea yet.')
+    // Fixed: the reason's error goes as they type (#34).
+    expect(within(dialog).queryByText(/Give a reason/)).toBeNull()
     await user.click(within(dialog).getByRole('button', { name: 'Reject team' }))
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('This event has ended.')
     expect(callTo(mock, `/api/teams/${PENDING}/reject`).body).toEqual({
@@ -374,6 +376,32 @@ describe('team actions from the table', () => {
   })
 })
 
+describe('a refused extension (#34)', () => {
+  it('says the problem once, next to the time, and clears it when the time changes', async () => {
+    const user = userEvent.setup()
+    const message = 'AI access can stay open until Mon, 11 Mar 2030, 00:00 at the latest.'
+    renderConsole(
+      {
+        [`POST /api/events/${EVENT}/window/extend`]: () => ({
+          status: 422,
+          body: {
+            detail: { code: 'invalid_window', message, fields: { closes_at: message } },
+          },
+        }),
+      },
+      [overviewPanel],
+    )
+    await user.click(await screen.findByRole('button', { name: 'Keep AI access open longer' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Keep AI access open longer' })
+    await user.click(within(dialog).getByRole('button', { name: 'Keep it open' }))
+    expect(await within(dialog).findAllByText(message)).toHaveLength(1)
+    const time = dialog.querySelector('input[type="datetime-local"]')
+    if (!(time instanceof HTMLInputElement)) throw new Error('no time input')
+    fireEvent.change(time, { target: { value: '2030-03-10T23:30' } })
+    expect(within(dialog).queryByText(message)).toBeNull()
+  })
+})
+
 describe("a team's drawer", () => {
   async function openDrawer(user: User, tab?: string) {
     await user.click(within(await row('Lamplight')).getByRole('button', { name: 'Lamplight' }))
@@ -407,7 +435,7 @@ describe("a team's drawer", () => {
     await user.click(within(maya).getByRole('button', { name: 'Actions for Maya' }))
     const menu = await screen.findByRole('menu')
     expect(within(menu).getByRole('menuitem', { name: 'Resend invite to Maya' })).toBeVisible()
-    expect(within(menu).getByRole('menuitem', { name: 'Pause AI access for Maya' })).toBeVisible()
+    expect(within(menu).getByRole('menuitem', { name: 'Pause AI for Maya' })).toBeVisible()
     await user.keyboard('{Escape}')
 
     await user.click(within(drawer).getByRole('tab', { name: 'Activity' }))
@@ -421,11 +449,11 @@ describe("a team's drawer", () => {
     const drawer = await openDrawer(user)
     await user.click(within(drawer).getByRole('button', { name: 'More' }))
     await user.click(await screen.findByRole('menuitem', { name: 'Pause AI…' }))
-    const confirm = await screen.findByRole('dialog', { name: 'Pause AI access for Lamplight?' })
+    const confirm = await screen.findByRole('dialog', { name: 'Pause AI for Lamplight?' })
     expect(
       within(confirm).getByText('2 builders on Lamplight lose AI on their next prompt.'),
     ).toBeVisible()
-    const pause = within(confirm).getByRole('button', { name: 'Pause AI access' })
+    const pause = within(confirm).getByRole('button', { name: 'Pause AI' })
     expect(pause).toBeDisabled()
     await user.type(within(confirm).getByRole('textbox', { name: /to confirm/ }), 'Lamplight')
     expect(pause).toBeEnabled()
@@ -439,12 +467,12 @@ describe("a team's drawer", () => {
       }),
     })
     const drawer = await openDrawer(user, 'Members')
-    await memberAction(user, drawer, 'Maya', 'Pause AI access for Maya')
-    const confirm = await screen.findByRole('dialog', { name: 'Pause AI access for Maya?' })
+    await memberAction(user, drawer, 'Maya', 'Pause AI for Maya')
+    const confirm = await screen.findByRole('dialog', { name: 'Pause AI for Maya?' })
     expect(within(confirm).getByText(/never kept in the audit log/)).toBeVisible()
     await user.type(within(confirm).getByRole('textbox', { name: /Reason/ }), 'Sharing her token')
-    await user.click(within(confirm).getByRole('button', { name: 'Pause AI access' }))
-    expect(await within(drawer).findByText('AI access is paused for Maya.')).toBeVisible()
+    await user.click(within(confirm).getByRole('button', { name: 'Pause AI' }))
+    expect(await within(drawer).findByText('AI is paused for Maya.')).toBeVisible()
     expect(
       callTo(mock, `/api/events/${EVENT}/teams/${ACTIVE}/members/${MAYA}/suspend`).body,
     ).toEqual({ reason: 'Sharing her token' })
@@ -479,6 +507,8 @@ describe("a team's drawer", () => {
     expect(within(form).getByText(/most AI budget Lamplight can have is \$41\.03/)).toBeVisible()
     await user.clear(budget)
     await user.type(budget, '40')
+    // Fixed: the budget's error goes once the value changes (#34).
+    expect(within(form).queryByText(/most AI budget Lamplight can have/)).toBeNull()
     const tokens = within(form).getByRole('spinbutton', { name: /Token limit/ })
     // Below what the team has used: allowed, with a warning that its AI pauses.
     await user.clear(tokens)
@@ -502,7 +532,7 @@ describe("a team's drawer", () => {
     const put = mock.mock.calls.find(([, init]) => init?.method === 'PUT')
     const sent = put?.[1]?.body
     expect(JSON.parse(typeof sent === 'string' ? sent : '{}')).toEqual({
-      budget_usd: '40',
+      budget_usd: '40.00',
       reason: 'Demo needs room',
     })
   })

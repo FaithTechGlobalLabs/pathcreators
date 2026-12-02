@@ -107,7 +107,7 @@ function MiroBoard({ teamId }: TeamPageSectionProps) {
         <AlertTitle>
           {data.status === 'not_set_up'
             ? "Your team's board isn't ready yet."
-            : "We couldn't make your team's Miro board."}
+            : "Your team's Miro board isn't working."}
         </AlertTitle>
         <AlertDescription>
           <p>

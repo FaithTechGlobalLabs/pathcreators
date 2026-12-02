@@ -188,6 +188,18 @@ for (const theme of THEMES) {
         '/teams/team-1/intake',
       )
       await expect(next.getByRole('img', { name: /3 members/ })).toBeVisible()
+      // The avatars overlap only a little, so nobody's initials are hidden (#7).
+      const overlaps = await next
+        .locator('[data-slot="avatar"]')
+        .evaluateAll((els) =>
+          els
+            .slice(1)
+            .map(
+              (e, i) =>
+                (els[i]?.getBoundingClientRect().right ?? 0) - e.getBoundingClientRect().left,
+            ),
+        )
+      for (const overlap of overlaps) expect(overlap).toBeLessThanOrEqual(4)
       await expect(
         page.getByRole('link', { name: 'Register a team for Build Night Amman' }),
       ).toBeVisible()
@@ -201,7 +213,7 @@ for (const theme of THEMES) {
       await page.route('**/api/teams/mine', (route) => route.fulfill({ json: [] }))
       await gotoReady(page, '/teams', theme)
       await expect(page.getByRole('heading', { name: "You're not on a team yet" })).toBeVisible()
-      await expect(page.getByRole('link', { name: 'Open an invite' })).toBeVisible()
+      await expect(page.getByRole('textbox', { name: 'Invite link' })).toBeVisible()
       expect((await scan(page)).violations).toEqual([])
     })
 
@@ -323,4 +335,38 @@ test('the "Your teams" link shows once you are signed in', async ({ page }, test
   const nav = await openNav(page, testInfo)
   await nav.getByRole('link', { name: 'Your teams' }).click()
   await expect(page.getByRole('heading', { name: 'Your teams', level: 1 })).toBeVisible()
+})
+
+test('a member leaves the team: it says so, and goes back to Your teams (#16)', async ({
+  page,
+}) => {
+  await preparePage(page, 'dark', { session: participant })
+  await mockTeams(page)
+  await page.route('**/api/teams/team-1', (route) =>
+    route.fulfill({
+      json: {
+        ...team,
+        leader_user_id: 'u-2',
+        members: [
+          member('u-2', 'Maya Cohen', { role: 'leader' }),
+          member(ME, 'Lina Haddad'),
+          member('u-3', 'Daniel Saad', { is_builder: true }),
+        ],
+        my_role: 'member',
+        permissions: { manage: false, edit_own_flag: true, leave: true, changes_open: true },
+      },
+    }),
+  )
+  await page.route('**/api/teams/team-1/members/*', (route) =>
+    route.fulfill({ json: { team_id: 'team-1', user_id: ME, join_link: null } }),
+  )
+  await gotoReady(page, '/teams/team-1?tab=team', 'dark')
+  await page.getByRole('button', { name: 'Actions for Lina Haddad' }).click()
+  await page.getByRole('menuitem', { name: 'Leave team' }).click()
+  await page
+    .getByRole('dialog', { name: 'Leave this team?' })
+    .getByRole('button', { name: 'Leave team' })
+    .click()
+  await expect(page).toHaveURL(/\/teams$/)
+  await expect(page.getByText('You left Lamplight')).toBeVisible()
 })

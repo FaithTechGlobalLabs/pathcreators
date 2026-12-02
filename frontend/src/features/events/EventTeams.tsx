@@ -76,7 +76,7 @@ interface Group {
  * The event's teams for its managers (E05.S4): those waiting for approval first, each with
  * Approve and Reject in reach (also on phones, where rows become cards: audit E-01), then the
  * approved ones, then the rest. Opening a team shows its members in a side panel, where managers
- * suspend and restore AI access for a builder (GW-08); the row's "…" menu has the rest.
+ * pause and restore AI for a builder (GW-08); the row's "…" menu has the rest.
  */
 export function EventTeams({ event }: { event: EventItem }) {
   const client = useQueryClient()
@@ -150,7 +150,7 @@ export function EventTeams({ event }: { event: EventItem }) {
     const open = decide && team.status !== 'withdrawn'
     if (ai && (team.status === 'approved' || ai.suspension)) {
       items.push({
-        label: ai.suspension ? 'Restore AI access' : 'Suspend AI access',
+        label: ai.suspension ? 'Restore AI…' : 'Pause AI…',
         icon: ai.suspension ? <PlayIcon aria-hidden="true" /> : <PauseIcon aria-hidden="true" />,
         destructive: !ai.suspension,
         run: () => {
@@ -178,7 +178,7 @@ export function EventTeams({ event }: { event: EventItem }) {
           ? "This event has ended, so teams can't be approved or rejected."
           : event.auto_approve_teams
             ? `Teams are approved automatically as they register, up to ${formatNumber(event.max_teams)}. You can still reject a team.`
-            : 'You approve each team. Its builders get access to Claude Code once it is approved.'}
+            : 'You approve each team. Its builders get access to Claude once it is approved.'}
       </p>
       {data.teams.length === 0 && (
         <EmptyState

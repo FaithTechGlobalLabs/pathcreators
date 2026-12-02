@@ -279,7 +279,12 @@ function InviteForm({ token, preview }: { token: string; preview: InvitePreview 
       } else {
         toast.success('Password saved', { description: "You're signed in." })
       }
-      void navigate('/', { replace: true, state: afterSignIn(result) })
+      // A participant invite puts you on no team: home then says what to do next (#19).
+      const welcome =
+        preview.purpose !== 'reset' && preview.role === 'participant'
+          ? { welcome: { event: preview.event_name ?? null } }
+          : {}
+      void navigate('/', { replace: true, state: { ...afterSignIn(result), ...welcome } })
     },
     onError: (error) => {
       if (error instanceof ApiError && error.code === 'invalid_invite') {

@@ -22,7 +22,7 @@ dashboards, the gateway pods) is in
 | Email *"An AI provider connection is failing (<name>)"* | Inbox (admins and every-event managers only, not chat) | One upstream failed 3+ times in a row |
 | An alert that AI requests are failing for your event | Email and chat | 10 % or more of at least 20 requests in 5 minutes failed |
 | **Alerts** shows **All events** · **Still happening** | Console | Same as the email above |
-| **AI upstreams and routing** → *Which upstream served each request*: **none available** · **capacity busy** | Console | Requests found no working upstream |
+| **AI routing** (**AI upstreams and routing**) → *Which upstream served each request*: **none available** · **capacity busy** | Console | Requests found no working upstream |
 | **AI gateway** → **Upstream pool**: **Failing, cooling down** or **Recovering** | Admin screen | Which upstream, and its **Last error** |
 | Several help requests about Claude in a few minutes | **Help requests** | |
 
@@ -80,7 +80,7 @@ These are admin actions in **AI gateway**, usually on the platform team's advice
 - Per-event routing, in the console's **AI upstreams and routing** (admins only): which
   upstreams serve this event and which models builders may use.
 
-If the gateway itself is down (no answers at all, **System health** not healthy), only the
+If the gateway itself is down (no answers at all, **Status** in the sidebar not healthy), only the
 platform team can act; their on-call path is in
 [observability.md](../engineering/observability.md#alerts).
 

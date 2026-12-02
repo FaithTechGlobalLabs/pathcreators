@@ -39,18 +39,21 @@ create events. A manager of one event can run it but not create it.
 
 ## Where things are in PathCreators
 
-The top bar has **Status**, **Your teams**, **Events**, **Console** and, for admins,
-**AI gateway**.
+The sidebar on the left has **Status**, **Your teams**, **Events**, **Console** and, for
+admins, **AI gateway**.
 
 - **Events** → your event: dates, budgets, **Spend per team**, **AI access** (close now /
-  keep open longer), **Teams** (approve, reject, **Suspend AI**), **Capacity**. Press
+  keep open longer), **Teams** (approve, reject, **Pause AI…**), **Capacity**. Press
   **Edit event** to change it.
-- **Console** (the **Event console**): one page for the event day, top to bottom:
-  - **Teams at a glance**: every team in one table (**Readiness and usage**), with
-    **Only teams that need attention**.
-  - **Who is coming**: intakes, laptops, GitHub usernames, **Who needs a nudge**.
-  - **System health**, **Alerts** (and **Chat alerts**), **Help requests**,
-    **Team environments**, **Spend**, **Close report**, **AI upstreams and routing**.
+- **Console**: the event day, in sections listed under **Console** in the sidebar (one
+  section at a time, each with its own page):
+  - **Overview**: what needs you (**Needs attention**) and what changed lately.
+  - **Teams**: every team in one table, with a **Needs attention** filter. Press a team to
+    open its drawer and act on it (**Pause AI**, **Change AI quota**, **Resend invite**…).
+  - **Help** (**Help requests**), **Alerts** (and **Chat alerts**), **Who is coming**
+    (intakes, laptops, GitHub usernames, **Who needs a nudge**), **Environments**
+    (**Team environments**), **Spend**, **Audit log**, **AI routing** (**AI upstreams and
+    routing**) and **Close-out**.
   - **Invite people**: links that let someone set up an account with a password, shown
     once ([how](support-playbook.md#giving-someone-an-invite-link-account-with-a-password)).
   - If you manage more than one event, pick it in **Event** at the top right.
@@ -65,14 +68,15 @@ team's AI budget. For a 3-hour build night the fixed costs were about **$8.94** 
 today's estimated prices, so the lowest cap the form accepts was **$10** (it needs at least
 $1 of AI budget). The form tells you the lowest cap that works. Prices are estimates until
 a FaithTech admin confirms them (**Estimate** badge). You can raise the cap after AI access
-opens; you can't change the times or default budgets then.
+opens only if you are a FaithTech admin; an event manager can still lower it. Nobody can
+change the times or default budgets then.
 
 **Budgets per team.** AI tokens, AI requests and design searches, for the whole event. `0`
 turns that service off. Budgets are shared by the whole team.
 
 **Capacity.** The event page checks whether all teams at full budget fit what our AI and
-design accounts can serve. **Capacity not checked** means a FaithTech admin hasn't entered
-the upstream limits (AI gateway → **Capacity** → **Edit limits**). It never blocks a save.
+design accounts can serve. **We couldn't check capacity for everything** means a FaithTech
+admin hasn't entered the upstream limits (AI gateway → **Capacity** → **Edit limits**). It never blocks a save.
 
 **Alerts.** PathCreators emails the event's managers, and posts to the event's chat channel
 if you set one, when: a team's setup fails, a team's repository has a problem, a team reaches
@@ -97,7 +101,7 @@ team-page search is switched off on staging and production until Mobbin confirms
 the team page then says **Not set up yet**.
 
 **Creator.** Builders install Creator (a terminal app that runs Claude Code) from their team
-page (**Install / connect Claude Code**), sign in with `creator login` (approved in the
+page (**Build** tab → **Creator on your laptop**), sign in with `creator login` (approved in the
 browser) and get their code with `creator setup`. `creator doctor` checks everything and
 `creator doctor --send` (or `/help-me` inside Claude Code) sends you a help request with the
 report attached.
@@ -112,7 +116,7 @@ report.
 **Close AI access now is final.** An hour after AI access closes (at its time or because you
 pressed it) every builder is signed out, repositories go read-only and the close-out timers
 start. Reopening means every builder runs `creator login` again. To stop one person or team,
-use **Suspend AI**.
+use **Pause AI**.
 
 **Not in the console yet.** Taking someone off a team during the event is a command, not a
 button (see [support playbook: Someone joins or leaves late](support-playbook.md#someone-joins-or-leaves-late)).

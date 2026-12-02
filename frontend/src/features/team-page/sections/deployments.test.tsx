@@ -134,7 +134,7 @@ describe('Your app section (E07.S4)', () => {
       body: deployments({ state: 'never_deployed', live: null, latest: null, recent: [] }),
     }))
     let section = await appSection()
-    expect(await section.findByText('Not live yet')).toBeVisible()
+    expect(await section.findByText('Not deployed yet')).toBeVisible()
     expect(section.getByText(/goes live here within a few minutes/)).toBeVisible()
     vi.unstubAllGlobals()
 

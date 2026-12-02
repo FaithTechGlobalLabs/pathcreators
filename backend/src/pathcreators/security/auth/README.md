@@ -30,11 +30,11 @@ and password** (X-8, below).
 | Link and code lifetime, single use | 15 minutes (maximum) | `AUTH_SIGN_IN_TTL_SECONDS` |
 | Emails per address, from one IP | 5 per hour | `AUTH_START_LIMIT_PER_EMAIL_IP` |
 | Emails per address, from anywhere | 20 per hour | `AUTH_START_LIMIT_PER_EMAIL` |
-| Sign-in requests per IP | 60 per hour (a build night shares one network) | `AUTH_START_LIMIT_PER_IP` |
+| Sign-in requests per IP | 1,000 per hour (a build night shares one network) | `AUTH_START_LIMIT_PER_IP` |
 | Code attempts per address, from one IP | 5 per hour, across emails | `AUTH_CODE_LIMIT_PER_EMAIL_IP` |
 | Code attempts per address, from anywhere | 20 per hour, across emails | `AUTH_CODE_LIMIT_PER_EMAIL` |
 | Wrong codes before one email's code stops (its link keeps working) | 10 | `AUTH_CODE_MAX_ATTEMPTS` |
-| Code and link attempts per IP | 100 per hour | `AUTH_VERIFY_LIMIT_PER_IP` |
+| Code and link attempts per IP | 3,000 per hour (a venue NAT; a link preview and its use count twice) | `AUTH_VERIFY_LIMIT_PER_IP` |
 | Session idle / absolute lifetime | 7 days / 30 days | `AUTH_SESSION_IDLE_SECONDS`, `AUTH_SESSION_ABSOLUTE_SECONDS` |
 
 A new email replaces earlier unused ones only from the same IP, and signing in closes every
@@ -73,7 +73,7 @@ person signs in with `POST /api/auth/sign-in/password`. Details and the security
 | Password | 12–128 characters, not the email, not a common password | — |
 
 ```sh
-# links on the command line (local; on Kubernetes: kubectl -n pathcreators-system exec deploy/api --)
+# links on the command line (local; on Kubernetes: kubectl -n pathcreators-system exec deploy/pathcreators-api --)
 uv run python -m pathcreators.domain.users invite --role participant --count 5
 uv run python -m pathcreators.domain.users invite --reset --email maya@example.org
 ```
@@ -137,7 +137,7 @@ uv run python -m pathcreators.domain.users revoke --email sam@example.org --role
 uv run python -m pathcreators.domain.users list
 
 # staging / production
-kubectl -n pathcreators-system exec deploy/api -- \
+kubectl -n pathcreators-system exec deploy/pathcreators-api -- \
   python -m pathcreators.domain.users grant --email you@example.org --role admin
 ```
 

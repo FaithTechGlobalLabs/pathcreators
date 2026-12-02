@@ -111,7 +111,7 @@ export const quickStart: QuickStartContent = {
     {
       id: 'help',
       name: 'Getting help',
-      what: 'A way to reach your event’s organizers from this page.',
+      what: 'A way to reach your event’s organisers from this page.',
       why: 'Getting stuck is normal. Someone can look at your team’s setup and help you move on.',
       doNow: 'Press Get help and say what you were trying to do.',
       section: 'get-help',

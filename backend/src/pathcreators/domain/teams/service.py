@@ -124,7 +124,15 @@ def _team_full(event: Event) -> TeamError:
     )
 
 
-def _rejected() -> TeamError:
+def _rejected(*, leader: bool = False) -> TeamError:
+    """``leader``: said to the team leader (inviting), who sees the reason on the team page,
+    rather than to someone trying to join."""
+    if leader:
+        return TeamError(
+            "team_rejected",
+            "The event manager didn't approve this team, so you can't invite anyone new right "
+            "now. Their reason is under Approval on your team page.",
+        )
     return TeamError(
         "team_rejected",
         "The event manager didn't approve this team, so it can't take new members right now. "
@@ -519,7 +527,7 @@ async def create_email_invite(
     if not registration_open(event, now):
         raise _closed(event)
     if team.status == TeamStatus.REJECTED.value:
-        raise _rejected()
+        raise _rejected(leader=True)
     await _check_invite_limits(db, team.id, now)
     already = await db.scalar(
         select(func.count())
@@ -684,7 +692,7 @@ async def create_join_link(
     if not registration_open(event, now):
         raise _closed(event)
     if team.status == TeamStatus.REJECTED.value:
-        raise _rejected()
+        raise _rejected(leader=True)
     link, token, replaced = await _new_join_link(
         db, team, event, actor_id=actor_id, now=now, ttl_hours=ttl_hours
     )

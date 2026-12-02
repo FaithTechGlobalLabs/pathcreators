@@ -2,7 +2,7 @@ Hello,
 
 A team leader invited you to join their team for {{ event_name }} on PathCreators, FaithTech's toolbox for build nights.
 
-Open this link to see the team and join it:
+Open this link to see which team it is and who leads it, then join it:
 
 {{ link }}
 

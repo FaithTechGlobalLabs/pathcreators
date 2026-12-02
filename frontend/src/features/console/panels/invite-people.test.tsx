@@ -207,13 +207,26 @@ describe('invite people panel (X-8)', () => {
     expect(callTo(mock, '/api/invites/reset').body).toEqual({ email: 'maya@example.org' })
   })
 
-  it('event managers: participant links for their events only, no reset', async () => {
-    renderPanel(['participant'], {
+  it('event managers: participant links and reset links for their event only (#18)', async () => {
+    const { mock } = renderPanel(['participant'], {
       'GET /api/invites': () => ({ body: { links: [], can_make_manager_links: false } }),
+      'POST /api/invites/reset': () => ({
+        status: 201,
+        body: made({ purpose: 'reset', role: null, role_label: null }),
+      }),
     })
     expect(await screen.findByRole('heading', { name: 'Make invite links' })).toBeVisible()
     expect(screen.queryByRole('combobox', { name: 'They join as' })).toBeNull()
-    expect(screen.queryByRole('heading', { name: "Reset someone's password" })).toBeNull()
+    const section = await screen.findByRole('region', { name: "Reset someone's password" })
+    expect(within(section).getByText(/For participants of this event/)).toBeVisible()
+    const user = userEvent.setup()
+    await user.type(within(section).getByRole('textbox'), 'maya@example.org')
+    await user.click(within(section).getByRole('button', { name: 'Make a reset link' }))
+    expect(await within(section).findByTestId('invite-url')).toHaveValue(URL)
+    expect(callTo(mock, '/api/invites/reset').body).toEqual({
+      email: 'maya@example.org',
+      event_id: EVENT_ID,
+    })
     expect(screen.queryByRole('radio', { name: 'No particular event' })).toBeNull()
     // The link is for the event chosen at the top of the console (one picker, C-06).
     expect(screen.getByText(/change the event at the top of the page/)).toBeVisible()

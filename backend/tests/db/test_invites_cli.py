@@ -54,7 +54,7 @@ async def test_it_prints_links_that_work_once(
     tokens = URL.findall(out)
     assert len(tokens) == 3
     assert "shown only now" in out
-    assert "3 setup links (participant, every event)" in out
+    assert "3 setup links (participant, no particular event)" in out
     assert await _accept(auth, tokens[0], "one@example.org") == 200
     assert await _accept(auth, tokens[0], "two@example.org") == 404
     assert await _accept(auth, tokens[1], "two@example.org") == 200

@@ -18,6 +18,7 @@ from pathcreators.domain.upstreams import (
     parse_upstream_type,
 )
 from pathcreators.domain.upstreams.models import Upstream
+from pathcreators.domain.upstreams.spec import UpstreamSpecError
 from pathcreators.gateway.providers.anthropic import AnthropicApiAdapter
 from pathcreators.gateway.providers.base import (
     AdapterContext,
@@ -86,10 +87,14 @@ async def test_build_adapter_per_type() -> None:
 
 
 def test_spec_validation() -> None:
-    with pytest.raises(ValueError, match="short lower-case id"):
+    # Plain words for the admin, with the field they are about (#42).
+    with pytest.raises(UpstreamSpecError, match="lower-case letters, digits") as named:
         UpstreamSpec(name="Bad Name", type=UpstreamType.ANTHROPIC_API, base_url="https://a.test")
-    with pytest.raises(ValueError, match="http"):
+    assert named.value.field == "name"
+    assert "short lower-case id" not in str(named.value)
+    with pytest.raises(UpstreamSpecError, match="https://") as address:
         UpstreamSpec(name="ab", type=UpstreamType.ANTHROPIC_API, base_url="ftp://a.test")
+    assert address.value.field == "base_url"
     with pytest.raises(ValueError, match="tier"):
         UpstreamSpec(name="ab", type=UpstreamType.ANTHROPIC_API, base_url="https://a", tier=0)
     with pytest.raises(ValueError, match="unknown capability"):

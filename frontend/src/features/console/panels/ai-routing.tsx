@@ -52,6 +52,18 @@ import {
  *   (`/admin/ai-gateway`, E12.S4); admins get a link.
  */
 
+/** "Not used", "Primary", "Fallback 1"… for any tier (an upstream's own tier may be higher). */
+function tierLabel(tier: number): string {
+  return tier <= 0 ? 'Not used' : tier === 1 ? 'Primary' : `Fallback ${String(tier - 1)}`
+}
+
+/** The roles to pick from, including `current` if it is beyond the usual four. */
+function tierOptions(current: number) {
+  return current > TIER_OPTIONS.length - 1
+    ? [...TIER_OPTIONS, { value: current, label: tierLabel(current) }]
+    : TIER_OPTIONS
+}
+
 const TIER_OPTIONS = [
   { value: 0, label: 'Not used' },
   { value: 1, label: 'Primary' },
@@ -309,14 +321,14 @@ function PolicyForm({
                         setChoice({ ...choice, [u.name]: Number(e.target.value) })
                       }}
                     >
-                      {TIER_OPTIONS.map((o) => (
+                      {tierOptions(choice[u.name] ?? 0).map((o) => (
                         <option key={o.value} value={o.value}>
                           {o.label}
                         </option>
                       ))}
                     </select>
                   ) : (
-                    (TIER_OPTIONS.find((o) => o.value === (status.tier ?? 0))?.label ?? '')
+                    tierLabel(status.serves ? (status.tier ?? 0) : 0)
                   )}
                 </TableCell>
                 <TableCell>

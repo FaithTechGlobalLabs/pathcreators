@@ -25,7 +25,7 @@ console showed (the **Last error** line, or the doctor report).
 
 Builders ask for help in three ways, and all three land in **Console** → **Help requests**:
 
-- **Get help** on the team page (**Send to the organizers**), with an optional message;
+- **Get help** on the team page (**Send to the organisers**), with an optional message;
 - `creator doctor --send` in the terminal, which attaches the doctor report;
 - `/help-me` inside Claude Code, which does the same.
 
@@ -136,12 +136,12 @@ signs them out everywhere else. Only the newest reset link works.
 **From a terminal** (staging or production, needs cluster access):
 
 ```sh
-kubectl -n pathcreators-system exec deploy/api -- \
+kubectl -n pathcreators-system exec deploy/pathcreators-api -- \
   python -m pathcreators.domain.users invite --role participant --count 5
-kubectl -n pathcreators-system exec deploy/api -- \
+kubectl -n pathcreators-system exec deploy/pathcreators-api -- \
   python -m pathcreators.domain.users invite --role event-manager --email sam@example.org \
   --event <event-id>
-kubectl -n pathcreators-system exec deploy/api -- \
+kubectl -n pathcreators-system exec deploy/pathcreators-api -- \
   python -m pathcreators.domain.users invite --reset --email maya@example.org
 ```
 
@@ -172,7 +172,7 @@ builder*, *event over*). Creator's own first lines name the failing check.
 
 ## A team's setup failed
 
-**Console shows:** **Setup failed** in **Teams at a glance**; an alert *"…: setting up the
+**Console shows:** **Setup failed** in **Console** → **Teams**; an alert *"…: setting up the
 team's tools failed"* by email and chat; **Team environments** → the team shows **Needs
 attention**, and the failed part (**Hosting space**, **Database**, **Web address**,
 **Repository**) has a **Last error** line.
@@ -195,7 +195,7 @@ not set up". The platform fix plus **Retry** brought both to **Ready** within 3 
 
 **They say:** "I never got the GitHub invite" / "`creator setup` can't get the code".
 
-**Check:** **Teams at a glance** → **Invites**; then the team page → **Repository** →
+**Check:** **Console** → **Teams** → the team → **Invites**; then the team page → **Repository** →
 **Invitations**.
 
 **Do:** follow [Invite chasing](timeline.md#invite-chasing). Also:
@@ -305,5 +305,5 @@ Their work stays.
   builder sign-ins stop before it returns; their repository access and the team's deploy
   credential follow within seconds. Their Claude Code says *"you are no longer a builder on
   this team"*. **A team leader can't be removed once the event has started**: reject or
-  withdraw the team instead. To stop someone without removing them, use **Suspend AI**.
+  withdraw the team instead. To stop someone without removing them, use **Pause AI**.
 - **A team drops out:** the leader presses **Withdraw team**. Everyone is emailed and leaves.

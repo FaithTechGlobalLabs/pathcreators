@@ -29,7 +29,7 @@ const COPY = {
     trigger: 'Approve',
     title: (team: string) => `Approve ${team}?`,
     description:
-      'Its builders get access to Claude Code and the team gets its own space. We email the team leader.',
+      'Its builders get access to Claude and the team gets its own space. We email the team leader.',
     label: 'Note for the team leader',
     help: 'Optional. It goes in the approval email.',
     confirm: 'Approve team',
@@ -89,15 +89,22 @@ export function DecisionDialog({
     setProblem(null)
   }
 
+  /** What is wrong with the reason, if anything (checked again as they type, once shown). */
+  const check = (value: string): string | undefined => {
+    const text = value.trim()
+    if (required && text.length < REASON_MIN)
+      return 'Tell the team leader why, in a sentence, so they know what to fix.'
+    if (text.length > REASON_MAX)
+      return `Keep the reason to ${String(REASON_MAX)} characters or fewer.`
+    return undefined
+  }
+
   const submit = async (event: SyntheticEvent) => {
     event.preventDefault()
     const text = reason.trim()
-    if (required && text.length < REASON_MIN) {
-      setFieldError('Tell the team leader why, in a sentence, so they know what to fix.')
-      return
-    }
-    if (text.length > REASON_MAX) {
-      setFieldError(`Keep the reason to ${String(REASON_MAX)} characters or fewer.`)
+    const wrong = check(reason)
+    if (wrong) {
+      setFieldError(wrong)
       return
     }
     setPending(true)
@@ -168,6 +175,8 @@ export function DecisionDialog({
               rows={4}
               onChange={(event) => {
                 setReason(event.target.value)
+                // Once fixed, the error goes (#34).
+                if (fieldError) setFieldError(check(event.target.value))
               }}
             />
           </FormField>

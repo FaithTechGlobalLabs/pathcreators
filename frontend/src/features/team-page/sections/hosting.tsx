@@ -5,6 +5,7 @@ import { ApiError } from '../../../app/auth/session'
 import { Button } from '../../../components/ui/button'
 import { CodeBlock } from '../../../components/ui/code-block'
 import { useTeam } from '../../teams/api'
+import { eventHasEnded } from '../layout/phase'
 import type { TeamPageSection, TeamPageSectionProps } from '../registry'
 import { SectionSkeleton } from './_skeleton'
 import {
@@ -203,7 +204,16 @@ function Database({ close, teamId }: { close: TeamClose; teamId: string }) {
   )
 }
 
-function BeforeTheClose({ close }: { close: TeamClose }) {
+function BeforeTheClose({ close, ended }: { close: TeamClose; ended: boolean }) {
+  if (ended) {
+    // The event is over but the close hasn't run yet: say so in the past tense (#28).
+    return (
+      <p className="text-muted-foreground">
+        The event has ended. We're closing your team's hosting now; this shows what happens to your
+        repository, your live app and its data, and how to keep them, as soon as that's done.
+      </p>
+    )
+  }
   if (close.scheduled_for) {
     return (
       <p>
@@ -236,7 +246,7 @@ function Hosting({ teamId }: TeamPageSectionProps) {
   if (!team || close.isError) return null
   if (close.isPending) return <SectionSkeleton label="Loading what happens after the event…" />
   const data = close.data
-  if (!data.closed) return <BeforeTheClose close={data} />
+  if (!data.closed) return <BeforeTheClose close={data} ended={eventHasEnded(team)} />
   return (
     <div className="grid gap-4 [&>div]:rounded-lg [&>div]:border [&>div]:bg-card [&>div]:p-5">
       <Repository close={data} teamId={teamId} />

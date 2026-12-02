@@ -32,7 +32,7 @@ const STATUS_DOT: Record<TeamHelpRequest['status'], Status> = {
 }
 
 /**
- * **Get help** (E11.S2, TBX-04): a member asks the event's organizers for help, and follows
+ * **Get help** (E11.S2, TBX-04): a member asks the event's organisers for help, and follows
  * the team's requests (audit T-06): their own in full, a teammate's by who asked and where it
  * is. Used in the team page's help drawer (from the header) and its Help tab. The
  * server adds the team's setup (hosting space, repository, app) to the request; `creator
@@ -70,7 +70,7 @@ export function HelpPanel({
       await askForHelp(client, teamId, message)
       setMessage('')
       setSent(true)
-      toast.success('Sent to the organizers')
+      toast.success('Sent to the organisers')
       onSent?.()
     } catch (error) {
       setProblem(errorMessage(error))
@@ -91,13 +91,13 @@ export function HelpPanel({
     <div className="grid gap-6">
       <div>
         <p className="text-[0.9375rem] leading-6">
-          Stuck? Ask your event's organizers. They see your message and how your team's setup is
+          Stuck? Ask your event's organisers. They see your message and how your team's setup is
           doing (hosting space, repository and app), so you don't have to explain it all.
         </p>
       </div>
 
       {sent && (
-        <Alert variant="success" icon title="Sent. Your event's organizers have your request.">
+        <Alert variant="success" icon title="Sent. Your event's organisers have your request.">
           <p className="col-start-2 text-muted-foreground">
             You'll see below when someone picks it up.
           </p>
@@ -107,8 +107,8 @@ export function HelpPanel({
       {!canAsk ? (
         <Alert variant="warning" icon>
           <p className="col-start-2">
-            You've sent several requests in a short time, and the organizers have them all. Find an
-            organizer in the room if it's urgent.
+            You've sent several requests in a short time, and the organisers have them all. Find an
+            organiser in the room if it's urgent.
           </p>
         </Alert>
       ) : (
@@ -139,7 +139,7 @@ export function HelpPanel({
               className="w-full max-sm:h-11 sm:w-auto"
             >
               <SendIcon aria-hidden="true" />
-              {sending ? 'Sending…' : 'Send to the organizers'}
+              {sending ? 'Sending…' : 'Send to the organisers'}
             </Button>
           </div>
         </form>
@@ -205,7 +205,7 @@ function progress(request: ListedRequest, timeZone: string): TimelineItem[] {
   if (request.status !== 'open') {
     items.push({
       id: 'picked-up',
-      title: who ? `${who} picked it up` : 'An organizer picked it up',
+      title: who ? `${who} picked it up` : 'An organiser picked it up',
       time: { dateTime: request.updated_at, label: formatWhen(request.updated_at, timeZone) },
       icon: <UserRoundIcon />,
       tone: 'info',
@@ -255,7 +255,7 @@ function RequestItem({ request, timeZone }: { request: ListedRequest; timeZone: 
       {request.note && (
         <div className="rounded-md border bg-subtle p-3">
           <p className="font-medium">
-            A note from {request.handled_by?.display_name ?? 'the organizers'}:
+            A note from {request.handled_by?.display_name ?? 'the organisers'}:
           </p>
           <p className="break-words whitespace-pre-line">{request.note}</p>
         </div>

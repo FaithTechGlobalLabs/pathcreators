@@ -33,7 +33,7 @@ export function PrivacyPage() {
             its repository.
           </p>
           <p>
-            When you use Claude Code through PathCreators, we count how much your team uses, to keep
+            When you use Claude through PathCreators, we count how much your team uses, to keep
             within its AI budget. Creator, the tool on your laptop, records only when a session
             started and stopped and its version, never your prompts or your code.
           </p>

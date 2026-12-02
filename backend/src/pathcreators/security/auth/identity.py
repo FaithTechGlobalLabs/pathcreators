@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Protocol, runtime_checkable
+from typing import Literal, Protocol, runtime_checkable
 
 from pathcreators.domain.users.identity import EMAIL_ISSUER, VerifiedIdentity
 
@@ -75,9 +75,16 @@ class IdentityProvider(Protocol):
     issuer: str
 
     async def start(
-        self, email: str, meta: RequestMeta, *, next_path: str | None = None
+        self,
+        email: str,
+        meta: RequestMeta,
+        *,
+        next_path: str | None = None,
+        purpose: Literal["sign_in", "delete_account"] = "sign_in",
     ) -> StartResult:
-        """Begin a sign-in (send the email). Never reveals whether the address is known."""
+        """Begin a sign-in (send the email). Never reveals whether the address is known.
+        ``delete_account``: the same code, in an email that says it is for deleting the
+        account (and carries no sign-in link)."""
         ...
 
     async def complete(

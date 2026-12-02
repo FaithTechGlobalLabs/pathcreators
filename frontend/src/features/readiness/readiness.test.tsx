@@ -131,7 +131,12 @@ describe('readiness checklist', () => {
     expect(list.getByTestId('environment')).toHaveTextContent('Set up after your team is approved')
     expect(await axePage(container)).toHaveNoViolations()
 
-    const link = next.getByRole('link', { name: 'Start your intake' })
+    // The next step opens the intake itself (#11); the checklist item goes to its section.
+    expect(next.getByRole('link', { name: 'Start your intake' })).toHaveAttribute(
+      'href',
+      '/teams/team-1/intake',
+    )
+    const link = within(items[0] as HTMLElement).getByRole('link')
     expect(link).toHaveAttribute('href', '?tab=team#section-intake')
     await user.click(link)
     await expectFocused('Intake and project')

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { cleanUsername } from './github'
 import { minutesLeft, stepFromParam, stepStates, stepsFor } from './steps'
-import { makeIntake } from './testing'
+import { DANIEL_GITHUB, MAC, makeIntake } from './testing'
 
 describe('intake steps', () => {
   const intake = makeIntake()
@@ -28,6 +28,54 @@ describe('intake steps', () => {
       'complete',
       'current',
     ])
+  })
+
+  it('never shows a step done before you reach it (#13, #30)', () => {
+    // A participant: laptop and GitHub aren't required of them, so they aren't "missing".
+    const participant = makeIntake({ is_builder: false })
+    const theirs = stepsFor(participant)
+    expect(stepStates(participant, theirs, 0)).toEqual([
+      'current',
+      'upcoming',
+      'upcoming',
+      'upcoming',
+      'upcoming',
+    ])
+    // A builder who just saved their GitHub username: everything required is in (complete),
+    // but "Anything else" and the review are still ahead.
+    const builder = makeIntake({
+      answers: {
+        skill_level: 'some_experience',
+        roles: ['design'],
+        device: MAC,
+        github: DANIEL_GITHUB,
+      },
+    })
+    expect(stepStates(builder, stepsFor(builder), 3)).toEqual([
+      'complete',
+      'complete',
+      'complete',
+      'current',
+      'upcoming',
+    ])
+    // Back on the first step to change it: answered steps ahead stay done; the rest don't.
+    expect(stepStates(builder, stepsFor(builder), 0)).toEqual([
+      'current',
+      'complete',
+      'complete',
+      'upcoming',
+      'upcoming',
+    ])
+    // Been to the review, then back to change the laptop: the review stays reachable.
+    expect(stepStates(builder, stepsFor(builder), 1, 4)).toEqual([
+      'complete',
+      'current',
+      'complete',
+      'complete',
+      'complete',
+    ])
+    // Finished: all done.
+    expect(stepStates(builder, stepsFor(builder), 5).every((s) => s === 'complete')).toBe(true)
   })
 
   it('reads a GitHub username however it is pasted', () => {

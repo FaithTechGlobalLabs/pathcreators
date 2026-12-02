@@ -13,6 +13,7 @@ import { ErrorState } from '../../components/ui/error-state'
 import { FocusedLayout } from '../../components/ui/focused-layout'
 import { Skeleton } from '../../components/ui/skeleton'
 import { DateBlock } from '../events/DateBlock'
+import { InviteLinkForm } from '../home/InviteLinkForm'
 import {
   acceptInvite,
   errorMessage,
@@ -51,6 +52,9 @@ export function JoinPage() {
   const [problem, setProblem] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
 
+  // A link pasted on this page (#10) arrives while it is already open: use it.
+  if (fromHash && fromHash !== token) setToken(fromHash)
+
   // Keep the token, then take it out of the address bar and the browser history.
   useEffect(() => {
     if (fromHash) {
@@ -85,13 +89,14 @@ export function JoinPage() {
           headingLevel={2}
           icon={<MailQuestionIcon />}
           title="Open the link from your invite"
-          description="To join a team, open the invite email your team leader sent, or the join link they shared with you."
+          description="To join a team, open the invite email your team leader sent, or the join link they shared with you. Or paste the link below."
           action={
             <Button asChild variant="outline">
               <Link to="/teams">Go to your teams</Link>
             </Button>
           }
         />
+        <InviteLinkForm />
       </FocusedLayout>
     )
   }

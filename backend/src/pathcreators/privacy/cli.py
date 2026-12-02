@@ -12,7 +12,7 @@ Run it where the API runs, with the same database settings::
     uv run python -m pathcreators.privacy retention [--policy intake.needs ...]
 
     # staging / production
-    kubectl -n pathcreators-system exec deploy/api -- \\
+    kubectl -n pathcreators-system exec deploy/pathcreators-api -- \\
         python -m pathcreators.privacy export --email maya@example.org --out - > maya.json
 
 ``export`` writes the file readable by you only (``--out -`` writes to stdout). ``delete`` does

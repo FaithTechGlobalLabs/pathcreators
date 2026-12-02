@@ -3,7 +3,6 @@ import {
   CalendarIcon,
   ChevronRightIcon,
   ClipboardListIcon,
-  MailOpenIcon,
   UsersIcon,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -21,6 +20,7 @@ import { focusRing } from '../../components/ui/styles'
 import { DateBlock } from '../events/DateBlock'
 import { formatShortRange, zoneLabel } from '../events/format'
 import { eventPhase, useNow, type EventPhase } from '../events/phase'
+import { InviteLinkForm } from '../home/InviteLinkForm'
 import {
   errorMessage,
   useMyTeams,
@@ -90,27 +90,22 @@ export function MyTeamsPage() {
         {hero ? (
           <NextStep team={hero} />
         ) : (
-          <EmptyState
-            headingLevel={2}
-            icon={<UsersIcon />}
-            title="You're not on a team yet"
-            description="Open the invite your team leader sent you, or register your own team for an event below."
-            action={
-              <>
-                {registerable.length > 0 ? (
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+            <EmptyState
+              headingLevel={2}
+              icon={<UsersIcon />}
+              title="You're not on a team yet"
+              description="Open the invite link your team leader sent you, or paste it here. Leading a team yourself? Register it for an event below."
+              action={
+                registerable.length > 0 ? (
                   <Button asChild>
-                    <a href="#register">Browse events</a>
+                    <a href="#register">Register a team</a>
                   </Button>
-                ) : null}
-                <Button asChild variant="outline">
-                  <Link to="/join">
-                    <MailOpenIcon aria-hidden="true" />
-                    Open an invite
-                  </Link>
-                </Button>
-              </>
-            }
-          />
+                ) : null
+              }
+            />
+            <InviteLinkForm />
+          </div>
         )}
       </div>
 
@@ -243,7 +238,7 @@ function nextStepOf(team: TeamSummary): {
 
 function detailFor(team: TeamSummary, kind: NextActionKind): string {
   if (kind === 'connect_creator')
-    return 'The event is on. Connect Creator on your laptop so Claude Code can work in your team’s repository.'
+    return 'The event is on. Connect Creator on your laptop so Claude can work in your team’s repository.'
   if (team.status === 'pending')
     return 'An event manager approves each team before the event. We’ll email you when they do.'
   if (team.status === 'rejected')

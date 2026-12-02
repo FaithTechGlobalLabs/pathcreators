@@ -2,6 +2,8 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 
 import type { Schemas } from '../../../api/client'
 import { ApiError } from '../../../app/auth/session'
+import { humanText } from '../../../lib/audit-format'
+import { formatAllowance } from '../../../lib/money'
 import { getJson } from './_intake-summary-api'
 
 /**
@@ -215,32 +217,52 @@ const KEY_LABELS: Record<string, string> = {
   previous_status: 'Before',
   part: 'Part',
   user_id: 'Person',
+  member_user_ids: 'Members',
+  invite_ids: 'Invites',
+  role: 'Role',
 }
 
 function words(key: string): string {
   const label = KEY_LABELS[key]
   if (label) return label
-  const text = key.replace(/_/g, ' ')
+  // "invite_ids" lists ids nobody reads: it is shown as how many ("Invites 2").
+  const text = key.replace(/_ids$/, 's').replace(/_/g, ' ')
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
 export type AuditPeople = AuditEntry['people']
 
-function show(key: string, value: unknown, people: AuditPeople): string {
+/**
+ * One stored value in plain words (#37, #44): people by name, times in the zone, codes as
+ * words. `null`: nothing worth showing (an id nobody can read).
+ */
+function show(key: string, value: unknown, people: AuditPeople, zone?: string): string | null {
   if (value === null || value === undefined) return '—'
   if (typeof value === 'boolean') return value ? 'yes' : 'no'
-  if (typeof value === 'number' && key === 'budget_usd') return `$${value.toFixed(2)}`
+  if (typeof value === 'number' && key === 'budget_usd') return formatAllowance(value)
   if (typeof value === 'number') return value.toLocaleString('en-US')
   // A user id the API named for us (person keys only, resolved on the server).
-  if (typeof value === 'string') return people[value]?.name ?? value
-  if (Array.isArray(value)) return value.map((v) => show(key, v, people)).join(', ')
+  if (typeof value === 'string') {
+    if (key === 'name' || key.endsWith('_name')) return value
+    return people[value]?.name ?? humanText(value, zone)
+  }
+  if (Array.isArray(value)) {
+    const shown = value.map((v) => show(key, v, people, zone))
+    const named = shown.filter((v): v is string => v !== null)
+    // Ids nobody can read: say how many.
+    if (named.length === 0) return value.length === 0 ? '—' : value.length.toLocaleString('en-US')
+    return named.join(', ')
+  }
   if (isRecord(value)) {
     // A change stored as {from, to} reads "no → yes"; anything else as "Key value, …" (C-07).
     if ('from' in value && 'to' in value) {
-      return `${show(key, value.from, people)} → ${show(key, value.to, people)}`
+      return `${show(key, value.from, people, zone) ?? '—'} → ${show(key, value.to, people, zone) ?? '—'}`
     }
     return Object.entries(value)
-      .map(([k, v]) => `${words(k)} ${show(k, v, people)}`)
+      .flatMap(([k, v]) => {
+        const shown = show(k, v, people, zone)
+        return shown === null ? [] : [`${words(k)} ${shown}`]
+      })
       .join(', ')
   }
   return typeof value === 'bigint' ? value.toString() : '—'
@@ -253,25 +275,30 @@ export interface DetailItem {
 
 /**
  * The details as label/value pairs, as stored. A change (`before` and `after`, as in
- * `quota.changed`) reads "from → to" per field; anything nested is shown as compact JSON.
+ * `quota.changed`) reads "from → to" per field; anything nested reads as "Key value, …".
+ * Times are shown in `timeZone` (the event's, or the browser's), named.
  */
 export function detailItems(
   details: Record<string, unknown>,
   people: AuditPeople = {},
+  timeZone?: string,
 ): DetailItem[] {
   const { before, after, ...rest } = details
   const items: DetailItem[] = []
   if (isRecord(after)) {
     const was = isRecord(before) ? before : {}
     for (const [key, value] of Object.entries(after)) {
-      const from = key in was ? `${show(key, was[key], people)} → ` : ''
-      items.push({ label: words(key), value: `${from}${show(key, value, people)}` })
+      const to = show(key, value, people, timeZone)
+      if (to === null) continue
+      const from = key in was ? `${show(key, was[key], people, timeZone) ?? '—'} → ` : ''
+      items.push({ label: words(key), value: `${from}${to}` })
     }
   } else if (before !== undefined) {
     rest.before = before
   }
   for (const [key, value] of Object.entries(rest)) {
-    items.push({ label: words(key), value: show(key, value, people) })
+    const shown = show(key, value, people, timeZone)
+    if (shown !== null) items.push({ label: words(key), value: shown })
   }
   return items
 }

@@ -244,6 +244,9 @@ async def test_demo_leader_invites_two_one_by_email_one_by_link(
         assert private not in mail.text
         assert private not in (mail.html or "")
     assert "/join#token=" in mail.text
+    # It says where the team and its leader are shown instead (#6).
+    assert "which team it is and who leads it" in mail.text
+    assert "which team it is and who leads it" in (mail.html or "")
 
     # Daniel by join link.
     link_token = await join_link(leader, team_id)

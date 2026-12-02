@@ -145,11 +145,11 @@ test('lift a quota and pause a builder from the console, then find both in the a
   const menu = members.getByRole('button', { name: /^Actions for / }).first()
   const builder = ((await menu.getAttribute('aria-label')) ?? '').replace('Actions for ', '')
   await menu.click()
-  await page.getByRole('menuitem', { name: `Pause AI access for ${builder}` }).click()
-  const confirm = page.getByRole('dialog', { name: `Pause AI access for ${builder}?` })
+  await page.getByRole('menuitem', { name: `Pause AI for ${builder}` }).click()
+  const confirm = page.getByRole('dialog', { name: `Pause AI for ${builder}?` })
   await confirm.getByRole('textbox', { name: /Reason/ }).fill('Token shared with another team')
-  await confirm.getByRole('button', { name: 'Pause AI access' }).click()
-  await expect(manage.getByText(`AI access is paused for ${builder}.`)).toBeVisible()
+  await confirm.getByRole('button', { name: 'Pause AI' }).click()
+  await expect(manage.getByText(`AI is paused for ${builder}.`)).toBeVisible()
   await expect(
     members.getByRole('listitem').filter({ hasText: builder }).getByText('Paused'),
   ).toBeVisible()

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { api, type Schemas } from '../../../api/client'
 import { ApiError } from '../../../app/auth/session'
+import { DEPLOY_STATUS } from '../../../lib/status-labels'
 
 /**
  * The live status the team page shows in more than one place (the Overview's status strip and
@@ -141,10 +142,10 @@ export const APP_STATE: Record<
   { label: string; status: 'idle' | 'pending' | 'running' | 'success' | 'failed' }
 > = {
   no_address: { label: 'Setting up', status: 'pending' },
-  never_deployed: { label: 'Not live yet', status: 'idle' },
-  deploying: { label: 'Deploying', status: 'running' },
-  live: { label: 'Live', status: 'success' },
-  failed: { label: 'Failed', status: 'failed' },
+  never_deployed: { label: DEPLOY_STATUS.never_deployed, status: 'idle' },
+  deploying: { label: DEPLOY_STATUS.deploying, status: 'running' },
+  live: { label: DEPLOY_STATUS.live, status: 'success' },
+  failed: { label: DEPLOY_STATUS.failed, status: 'failed' },
 }
 
 /** One deploy's state, in the same words (a succeeded deploy that is no longer live is
@@ -155,13 +156,13 @@ export function deployLabel(
 ): { label: string; status: 'running' | 'success' | 'failed' | 'idle' } {
   switch (deployment.status) {
     case 'in_progress':
-      return { label: 'Deploying', status: 'running' }
+      return { label: DEPLOY_STATUS.deploying, status: 'running' }
     case 'succeeded':
       return deployment.id === liveId
-        ? { label: 'Live', status: 'success' }
+        ? { label: DEPLOY_STATUS.live, status: 'success' }
         : { label: 'Deployed', status: 'idle' }
     case 'failed':
-      return { label: 'Failed', status: 'failed' }
+      return { label: DEPLOY_STATUS.failed, status: 'failed' }
     case 'stalled':
       return { label: 'Stopped', status: 'failed' }
   }

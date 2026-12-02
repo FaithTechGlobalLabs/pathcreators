@@ -12,7 +12,7 @@ Run it where the API runs, with the same database settings::
     uv run python -m pathcreators.domain.users list
 
     # staging / production
-    kubectl -n pathcreators-system exec deploy/api -- \\
+    kubectl -n pathcreators-system exec deploy/pathcreators-api -- \\
         python -m pathcreators.domain.users grant --email you@example.org --role admin
 
 If the person has never signed in, ``grant`` creates their account first; it becomes theirs
@@ -28,7 +28,7 @@ new one. Each link works once; the URLs are printed only now (only a hash is sto
     uv run python -m pathcreators.domain.users invite --reset --email maya@example.org
 
     # staging / production
-    kubectl -n pathcreators-system exec deploy/api -- \\
+    kubectl -n pathcreators-system exec deploy/pathcreators-api -- \\
         python -m pathcreators.domain.users invite --role participant --count 5
 """
 
@@ -57,6 +57,7 @@ from pathcreators.domain.users.service import (
     grant_role,
     revoke_role,
 )
+from pathcreators.gateway.access import revocations
 
 GRANTABLE = sorted(r.value for r in GRANTABLE_ROLES)
 
@@ -100,8 +101,9 @@ async def _grant(
     )
 
     email = normalise_email(email)
-    # Locks the account (if any) until the commit, so nobody signs in with the invite's
-    # password between this check and the grant.
+    # The account first (made if need be), then the check under its lock, held until the
+    # commit, so nobody signs in with the invite's password between the check and the grant.
+    user, created = await ensure_user_for_email(db, email)
     if await account_is_invite_tainted(db, email):
         if not reclaim:
             await db.rollback()
@@ -112,7 +114,6 @@ async def _grant(
             f"Removed the invite password of {email} and ended its sessions, Creator tokens and "
             "device approvals. Only an email sign-in opens it now."
         )
-    user, created = await ensure_user_for_email(db, email)
     try:
         granted = await grant_role(db, user.id, role, event_id=event_id)
     except IntegrityError as exc:
@@ -130,12 +131,22 @@ async def _grant(
     else:
         _out(f"{email} already has {role.value}. Nothing changed.")
     await db.commit()
+    await revocations.announce(db)  # a wipe's revoked tokens: every replica drops them now
     return 0
 
 
 async def _revoke(db: AsyncSession, email: str, role: Role, event_id: uuid.UUID | None) -> int:
+    from pathcreators.domain.users.people import PeopleError, refuse_last_admin
+
     email = normalise_email(email)
     user = await find_user_by_email(db, email)
+    if user is not None and role is Role.ADMIN:
+        try:
+            await refuse_last_admin(db, user.id)  # the same lock and rule as the People page
+        except PeopleError as error:
+            await db.rollback()
+            _out(error.message)
+            return 2
     if user is None or not await revoke_role(db, user.id, role, event_id=event_id):
         _out(f"{email} does not have {role.value}. Nothing changed.")
         return 1
@@ -215,7 +226,12 @@ async def _invite(db: AsyncSession, args: argparse.Namespace) -> int:
         return 2
     await db.commit()
     first = made[0].link
-    scope = f"event {first.event_id}" if first.event_id else "every event"
+    # The console's words (#45): a participant link for no event isn't "for every event".
+    scope = (
+        f"event {first.event_id}"
+        if first.event_id
+        else ("every event" if first.role == "event-manager" else "no particular event")
+    )
     who = f"only for {first.email}" if first.email else "for whoever opens it"
     noun = "link" if len(made) == 1 else "links"
     _out(

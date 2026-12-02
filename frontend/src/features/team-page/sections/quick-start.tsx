@@ -113,4 +113,6 @@ export const section: TeamPageSection = {
   order: 20,
   tab: 'overview',
   Component: QuickStart,
+  // A withdrawn team has nothing to get started with (#5).
+  visible: (team) => team.status !== 'withdrawn',
 }

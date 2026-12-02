@@ -152,6 +152,11 @@ test('invite → set up → signed in → sign out → sign in with the password
   page,
 }, testInfo) => {
   const state = await prepare(page, 'dark', preview())
+  await page.route('**/api/me/home', (route) =>
+    route.fulfill({
+      json: { role: 'participant', team: null, other_teams: 0, managed_events: null },
+    }),
+  )
   await gotoReady(page, `/invite#token=${TOKEN}`, 'dark')
   await page.getByRole('textbox', { name: 'Your name' }).fill('Maya Cohen')
   await page.getByRole('textbox', { name: 'Email address' }).fill(maya.email)
@@ -160,6 +165,13 @@ test('invite → set up → signed in → sign out → sign in with the password
 
   await expect(page).toHaveURL(/\/$/)
   await expect(page.getByText('Your account is ready')).toBeVisible() // a toast
+  // On no team yet: the welcome says what's next, with the link paste box (#19).
+  await expect(
+    page.getByRole('heading', {
+      name: 'Welcome. Next: register a team, or open a team link from your leader',
+    }),
+  ).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Invite link' })).toBeVisible()
   expect(state.signedIn).toBe(true)
   await signOut(page, testInfo, 'Maya Cohen')
   await expect(page.getByRole('heading', { name: 'Sign in to PathCreators' })).toBeVisible()
@@ -246,10 +258,13 @@ function listedLink() {
   }
 }
 
-async function mockConsole(page: Page, theme: Theme) {
+async function mockConsole(page: Page, theme: Theme, { asAdmin = true } = {}) {
   const admin = {
     ...eventManagerSession,
-    user: { ...eventManagerSession.user, roles: ['admin', 'event-manager', 'participant'] },
+    user: {
+      ...eventManagerSession.user,
+      roles: asAdmin ? ['admin', 'event-manager', 'participant'] : ['event-manager', 'participant'],
+    },
   }
   await preparePage(page, theme, { session: admin })
   const state = { links: [listedLink()], revoked: 0 }
@@ -303,4 +318,26 @@ test('console: make a link, copy it, revoke an open one', async ({ page, context
   await page.getByRole('dialog').getByRole('button', { name: 'Revoke the link' }).click()
   await expect(panel.getByText('Links you make show here until someone uses them.')).toBeVisible()
   expect(state.revoked).toBe(1)
+})
+
+test('console: an event manager makes a reset link for a participant of their event (#18)', async ({
+  page,
+}) => {
+  await mockConsole(page, 'dark', { asAdmin: false })
+  let sent: unknown = null
+  await page.route('**/api/invites/reset', (route) => {
+    sent = route.request().postDataJSON()
+    return route.fulfill({
+      status: 201,
+      json: { ...listedLink(), purpose: 'reset', role: null, role_label: null, url: URL },
+    })
+  })
+  await gotoReady(page, '/console/invites', 'dark')
+  const section = page.getByRole('region', { name: "Reset someone's password" })
+  await expect(section.getByText(/For participants of this event/)).toBeVisible()
+  await section.getByRole('textbox').fill(maya.email)
+  await section.getByRole('button', { name: 'Make a reset link' }).click()
+  await expect(section.getByTestId('invite-url')).toHaveValue(URL)
+  expect(sent).toEqual({ email: maya.email, event_id: EVENT })
+  expect((await scan(page)).violations).toEqual([])
 })

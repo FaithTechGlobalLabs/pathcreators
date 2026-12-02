@@ -446,7 +446,7 @@ describe('team environments panel', () => {
       }),
     })
     // One picker for the whole console (C-04/C-06), on the event that is on now.
-    const picker = await screen.findByRole('button', { name: /^Event: Build Night Beirut, Open/ })
+    const picker = await screen.findByRole('button', { name: /^Event: Build Night Beirut, Live/ })
     expect(await screen.findByRole('heading', { name: 'Lumen' })).toBeVisible()
     await user.click(picker)
     await user.click(await screen.findByRole('menuitemradio', { name: /Last Year/ }))

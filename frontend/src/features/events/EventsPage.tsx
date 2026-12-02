@@ -16,7 +16,7 @@ import { errorMessage, useEvents, type EventItem } from './api'
 import { DateBlock } from './DateBlock'
 import { EventPhaseBadge } from './EventPhaseBadge'
 import { formatNumber, formatShortRange, zoneLabel } from './format'
-import { canCreateEvents } from './helpers'
+import { canCreateEvents, overCapacity } from './helpers'
 import { eventPhase, useNow, type EventPhase } from './phase'
 
 const PHASES = ['live', 'upcoming', 'past'] as const
@@ -171,7 +171,7 @@ function EventRow({ event, phase }: { event: EventItem; phase: EventPhase }) {
               {formatNumber(help)} open help {help === 1 ? 'request' : 'requests'}
             </Badge>
           )}
-          {event.capacity.status === 'warning' && (
+          {overCapacity(event) && (
             <Badge variant="warning">
               <TriangleAlertIcon aria-hidden="true" />
               Over capacity

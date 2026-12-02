@@ -8,7 +8,7 @@ import { callTo, CSRF, signedIn, stubApi, type Reply } from '../../app/auth/test
 import { axe } from '../../test/axe'
 import { AiGatewayPage } from './AiGatewayPage'
 import type { Capacity, Change, Credential, Price, Upstream } from './api'
-import { usd } from './api'
+import { healthLabel, usd } from './api'
 import { nav } from './nav'
 import { routes } from './routes'
 
@@ -115,6 +115,28 @@ const changes: { entries: Change[] } = {
       event_id: null,
       team_id: null,
       details: { name: 'pool-1', version: 3 },
+    },
+    {
+      seq: 8,
+      at: '2030-01-02T09:00:00Z',
+      actor: { type: 'user', user_id: 'u-9', name: 'Amal Admin' },
+      action: 'upstream.updated',
+      target_type: 'upstream',
+      target_id: 'up-1',
+      event_id: null,
+      team_id: null,
+      details: { name: 'anthropic-1', changed: ['enabled'], enabled: false },
+    },
+    {
+      seq: 7,
+      at: '2030-01-02T08:00:00Z',
+      actor: { type: 'user', user_id: 'u-9', name: 'Amal Admin' },
+      action: 'upstream.updated',
+      target_type: 'upstream',
+      target_id: 'up-1',
+      event_id: null,
+      team_id: null,
+      details: { name: 'anthropic-1', changed: ['base_url', 'tier'] },
     },
   ],
 }
@@ -298,6 +320,8 @@ describe('AI gateway settings page', () => {
     await user.type(within(form).getByLabelText(/^Name/), 'bedrock-1')
     await user.selectOptions(within(form).getByLabelText(/^Kind/), 'cloud_claude')
     await user.type(within(form).getByLabelText(/^Region/), 'us-east-1')
+    // The hint says what the API accepts (#42).
+    expect(within(form).getByText(/http:\/\/ is only for a local test server/)).toBeVisible()
     await user.type(
       within(form).getByLabelText(/^Address/),
       'https://bedrock-runtime.us-east-1.amazonaws.com',
@@ -495,13 +519,24 @@ describe('AI gateway settings page', () => {
     renderPage()
     await openTab('Change log')
     const table = await screen.findByRole('table', { name: 'Latest changes' })
-    expect(within(table).getByText('Amal Admin')).toBeInTheDocument()
+    expect(within(table).getAllByText('Amal Admin')).toHaveLength(3)
     expect(within(table).getByText(/Rotated key/)).toBeInTheDocument()
     expect(within(table).getByText('pool-1 (now version 3)')).toBeInTheDocument()
+    // Switching one off says so, and changes name their fields in words (#43).
+    expect(within(table).getByText(/Disabled upstream/)).toBeInTheDocument()
+    expect(within(table).getByText('anthropic-1 (address, tier)')).toBeInTheDocument()
+    // Times name their zone, never raw ISO (#44).
+    expect(within(table).queryByText(/2030-01-02T/)).toBeNull()
+    expect(within(table).getAllByText(/2 Jan 2030, \d\d:\d\d \(/)).toHaveLength(3)
   })
 })
 
 describe('helpers', () => {
+  it('a new upstream, with no health yet, is not checked yet rather than healthy (#41)', () => {
+    expect(healthLabel({ enabled: true, state: null }).text).toBe('Not checked yet')
+    expect(healthLabel({ enabled: true, state: 'closed' }).text).toBe('Healthy')
+  })
+
   it('formats prices per million tokens', () => {
     expect(usd('3.000000')).toBe('$3.00')
     expect(usd('0.300000')).toBe('$0.30')

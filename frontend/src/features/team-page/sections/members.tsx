@@ -1,3 +1,4 @@
+import { type QueryClient } from '@tanstack/react-query'
 import {
   CheckIcon,
   CrownIcon,
@@ -43,6 +44,7 @@ import {
 } from '../../../components/ui/sheet'
 import { toast } from '../../../components/ui/toast'
 import { useMediaQuery } from '../../../components/ui/use-media-query'
+import { useNow } from '../../events/phase'
 import { useMyIntake, useTeamIntakes, type MemberIntake } from '../../intake/api'
 import { isFlagged } from '../../intake/device'
 import { roleLabels, skillLabel, STATUS_LABELS, STATUS_VARIANTS } from '../../intake/labels'
@@ -94,6 +96,15 @@ const shortDay = (iso: string, timeZone: string) =>
   new Intl.DateTimeFormat('en-GB', { timeZone, day: 'numeric', month: 'short' }).format(
     new Date(iso),
   )
+
+/**
+ * After a member change (builder flag, removal, hand-over), the intake statuses, the intake
+ * count and the GitHub column depend on who is on the team and who builds: refetch them.
+ */
+function refreshMemberData(client: QueryClient, teamId: string) {
+  void client.invalidateQueries({ queryKey: ['intake', teamId] })
+  void client.invalidateQueries({ queryKey: repositoryQueryKey(teamId) })
+}
 
 const rowName = (row: Row) => (row.kind === 'member' ? row.member.display_name : row.invite.email)
 
@@ -155,12 +166,17 @@ function Members({ teamId }: TeamPageSectionProps) {
           )}
         </div>
         {manage &&
-          (team.permissions.changes_open ? (
-            <InviteDialog team={team} invites={invites.data} />
-          ) : (
+          (!team.permissions.changes_open ? (
             <p className="text-sm text-muted-foreground">
               The event has started, so you can't invite anyone new.
             </p>
+          ) : team.status === 'rejected' ? (
+            <p className="max-w-xs text-sm text-muted-foreground">
+              Your team wasn't approved, so you can't invite anyone new. The reason is under
+              Approval, below.
+            </p>
+          ) : (
+            <InviteDialog team={team} invites={invites.data} />
           ))}
       </div>
 
@@ -187,9 +203,9 @@ function Members({ teamId }: TeamPageSectionProps) {
       />
 
       <p className="max-w-prose text-sm text-muted-foreground">
-        Builders use Claude Code on their own laptop. Participants use the team page, Miro and
-        design inspiration. Everyone can change their own choice until the event starts; the team
-        leader can change anyone's.
+        Builders use Creator on their own laptop. Participants use the team page, Miro and design
+        inspiration. Everyone can change their own choice until the event starts; the team leader
+        can change anyone's.
       </p>
       {intakes.data && <PrivacyNote data={intakes.data} />}
 
@@ -229,7 +245,13 @@ function MembersTable({
 }) {
   const { client, stored } = useTeamUpdate(team.id)
   const [saving, setSaving] = useState<string | null>(null)
+  const now = useNow()
   const leaderCanChange = team.permissions.manage && team.permissions.changes_open
+  // Handing over leadership works until the event ENDS, as the API allows (#9).
+  const leaderCanHandOver =
+    team.permissions.manage &&
+    team.status !== 'withdrawn' &&
+    now < new Date(team.event.ends_at).getTime()
   const tz = team.event.timezone
 
   const toggle = async (member: Member, next: boolean) => {
@@ -237,6 +259,7 @@ function MembersTable({
     onProblem(null)
     try {
       stored(await setBuilder(client, team.id, member.user_id, next))
+      refreshMemberData(client, team.id)
     } catch (error) {
       onProblem(errorMessage(error))
     } finally {
@@ -275,7 +298,7 @@ function MembersTable({
       sortValue: rowName,
       cell: (row) =>
         row.kind === 'member' ? (
-          <span className="flex min-w-0 items-center gap-3">
+          <span className="flex max-w-64 min-w-0 items-center gap-3">
             <Avatar name={row.member.display_name} src={row.member.avatar_url} size="sm" />
             <span className="min-w-0 truncate font-medium">
               {row.member.display_name}
@@ -285,14 +308,16 @@ function MembersTable({
             </span>
           </span>
         ) : (
-          <span className="flex min-w-0 items-center gap-3">
+          <span className="flex max-w-64 min-w-0 items-center gap-3">
             <span
               aria-hidden="true"
               className="flex size-8 shrink-0 items-center justify-center rounded-full border border-dashed text-muted-foreground"
             >
               <MailIcon className="size-4" />
             </span>
-            <span className="min-w-0 truncate">{row.invite.email}</span>
+            <span className="min-w-0 truncate" title={row.invite.email}>
+              {row.invite.email}
+            </span>
             <Badge variant="neutral">Pending</Badge>
           </span>
         ),
@@ -312,8 +337,11 @@ function MembersTable({
             <span className="text-muted-foreground">Member</span>
           )
         ) : (
-          <span className="whitespace-nowrap text-muted-foreground">
-            Invited · until {shortDay(row.invite.expires_at, tz)}
+          <span className="grid text-muted-foreground">
+            <span>Invited</span>
+            <span className="text-xs whitespace-nowrap">
+              until {shortDay(row.invite.expires_at, tz)}
+            </span>
           </span>
         ),
     },
@@ -335,9 +363,7 @@ function MembersTable({
               checked={member.is_builder}
               disabled={saving === member.user_id}
               aria-label={
-                isMe
-                  ? "I'll build with Claude Code"
-                  : `${member.display_name} will build with Claude Code`
+                isMe ? "I'll build with Creator" : `${member.display_name} will build with Creator`
               }
               onCheckedChange={(v) => void toggle(member, v === true)}
             />
@@ -357,7 +383,7 @@ function MembersTable({
         const { intake } = row
         const device = intake.answers.device
         return (
-          <span className="inline-flex flex-wrap items-center justify-end gap-1.5 whitespace-nowrap sm:flex-nowrap sm:justify-start">
+          <span className="inline-flex flex-wrap items-center justify-end gap-1.5 sm:justify-start">
             <Badge variant={STATUS_VARIANTS[intake.status]}>{STATUS_LABELS[intake.status]}</Badge>
             {isFlagged(device) && (
               <Badge variant="warning">
@@ -392,7 +418,7 @@ function MembersTable({
           )
         }
         return (
-          <span className="inline-flex flex-wrap items-center justify-end gap-1.5 whitespace-nowrap sm:flex-nowrap sm:justify-start">
+          <span className="inline-flex flex-wrap items-center justify-end gap-1.5 sm:justify-start">
             {login && <span className="font-mono text-[0.8125rem]">@{login}</span>}
             {status && row.github?.status !== 'accepted' && (
               <Badge variant={status.variant}>{status.label}</Badge>
@@ -443,7 +469,7 @@ function MembersTable({
         onSelect: () => void resend(member),
       })
     }
-    if (leaderCanChange && !isMe) {
+    if (leaderCanHandOver && !isMe) {
       actions.push({
         label: 'Make leader',
         icon: <CrownIcon aria-hidden="true" />,
@@ -595,6 +621,7 @@ function Confirm({
     try {
       if (pending.kind === 'leader') {
         stored(await makeLeader(client, team.id, member.user_id))
+        refreshMemberData(client, team.id)
         toast.success(`${member.display_name} leads the team now`)
       } else if (pending.kind === 'remove') {
         const removed = await removeMember(client, team.id, member.user_id)
@@ -605,10 +632,14 @@ function Confirm({
           })
         }
         void client.invalidateQueries({ queryKey: invitesQueryKey(team.id) })
+        refreshMemberData(client, team.id)
         refresh()
         toast.success(`${member.display_name} was removed from the team`)
       } else {
         await removeMember(client, team.id, member.user_id)
+        toast.success(`You left ${team.name}`, {
+          description: 'To come back, ask the team leader to invite you again.',
+        })
         // Not refetched: you can't see the team any more.
         void client.invalidateQueries({ queryKey: MY_TEAMS_QUERY_KEY })
         void client.invalidateQueries({ queryKey: OPEN_EVENTS_QUERY_KEY })

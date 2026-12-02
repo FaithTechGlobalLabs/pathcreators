@@ -81,7 +81,10 @@ class AuthHarness:
         return mails[-1]
 
     def code_for(self, email: str) -> str:
-        match = re.search(r"\b(\d{6})\b", self.last_mail(email).subject)
+        """The 6-digit code: in a sign-in email's subject, else in the body (deleting an
+        account, whose subject says what the code is for)."""
+        mail = self.last_mail(email)
+        match = re.search(r"\b(\d{6})\b", mail.subject) or re.search(r"\b(\d{6})\b", mail.text)
         assert match
         return match.group(1)
 

@@ -24,7 +24,7 @@ export function DeviceFlag({
             Participants use the team page, Miro and design inspiration in a browser, so you don’t
             need to install anything.
           </p>
-          <p>If you decide to build with Claude Code: {device.message}</p>
+          <p>If you decide to build with Creator: {device.message}</p>
         </AlertDescription>
       </Alert>
     )

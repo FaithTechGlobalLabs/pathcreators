@@ -33,9 +33,12 @@ export function Countdown({
   endedText = 'Time is up',
   warnBelowMinutes,
   className,
+  long = false,
   now: fixedNow,
 }: {
   to: Date | string
+  /** Spell the units out ("1 day 1 hour left"): for big type, where "1 d 1 h" reads as "1d1h". */
+  long?: boolean
   suffix?: string
   endedText?: string
   /** Turn amber below this many minutes. */
@@ -71,6 +74,8 @@ export function Countdown({
     >
       {ended ? (
         endedText
+      ) : long ? (
+        `${spokenRemaining(remaining)} ${suffix}`
       ) : (
         <>
           <span aria-hidden="true">

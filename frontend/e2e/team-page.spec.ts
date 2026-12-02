@@ -318,10 +318,12 @@ const BUILD: Record<Role, string[]> = {
   ],
 }
 
-const NEXT: Record<Role, { link: string; tab: string; lands: string }> = {
+/** Where the next step's link goes: a section (its tab opens, focus on its heading) or, for the
+ * intake, straight into the intake wizard (#11). */
+const NEXT: Record<Role, { link: string; tab?: string; lands?: string; page?: RegExp }> = {
   leader: { link: 'Create your repository', tab: 'Build', lands: 'Repository' },
-  builder: { link: 'Finish your intake', tab: 'Team', lands: 'Intake and project' },
-  participant: { link: 'Start your intake', tab: 'Team', lands: 'Intake and project' },
+  builder: { link: 'Finish your intake', page: /\/teams\/team-1\/intake$/ },
+  participant: { link: 'Start your intake', page: /\/teams\/team-1\/intake$/ },
 }
 
 function tabList(page: Page) {
@@ -376,16 +378,21 @@ for (const theme of THEMES) {
       }
 
       // Back to the Overview; the next step's link, by keyboard: its tab opens and focus
-      // lands on the section that does it.
+      // lands on the section that does it (or the intake opens).
       await tabList(page).getByRole('tab', { name: 'Overview' }).click()
       const link = page.getByTestId('next-step').getByRole('link', { name: NEXT[role].link })
       await link.focus()
       await page.keyboard.press('Enter')
-      await expect(tabList(page).getByRole('tab', { name: NEXT[role].tab })).toHaveAttribute(
+      const goes = NEXT[role]
+      if (goes.page) {
+        await expect(page).toHaveURL(goes.page)
+        return
+      }
+      await expect(tabList(page).getByRole('tab', { name: goes.tab })).toHaveAttribute(
         'aria-selected',
         'true',
       )
-      await expect(page.getByRole('heading', { name: NEXT[role].lands, level: 2 })).toBeFocused()
+      await expect(page.getByRole('heading', { name: goes.lands, level: 2 })).toBeFocused()
     })
   }
 }
@@ -505,4 +512,118 @@ test('the checklist updates by itself when something changes', async ({ page }) 
   await page.clock.fastForward(16_000)
   await expect(page.getByText('2 of 3 done').first()).toBeVisible()
   await expect(page.getByText('Nothing for you to do right now.')).toBeVisible()
+})
+
+test('the leader’s members table fits a laptop screen without sideways scrolling (#2)', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'desktop', 'phones show the members as cards')
+  await preparePage(page, 'dark')
+  await mockTeamPage(page, 'leader', () => readiness('leader', CHECKLISTS.leader))
+  const answers = {
+    skill_level: 'some',
+    roles: ['design'],
+    device: null,
+    github: null,
+    needs: null,
+    needs_hidden: false,
+    updated_at: null,
+  }
+  const memberIntake = (user_id: string, display_name: string, extra: object) => ({
+    user_id,
+    display_name,
+    role: 'member',
+    is_builder: false,
+    status: 'in_progress',
+    missing: [],
+    attention: [],
+    answers,
+    ...extra,
+  })
+  await page.route('**/api/intake/teams/team-1/members', (route) =>
+    route.fulfill({
+      json: {
+        team_id: 'team-1',
+        viewer: 'leader',
+        needs_visible: true,
+        team_open: true,
+        members: [
+          memberIntake(ME, 'Lina Haddad', { role: 'leader', status: 'complete' }),
+          memberIntake('u-daniel', 'Daniel Saad', {
+            is_builder: true,
+            answers: {
+              ...answers,
+              device: { key: 'chromebook', label: 'Chromebook', support: 'unsupported' },
+              github: { username: 'daniel-saad-builds', verified: false },
+            },
+            attention: ['github_username'],
+          }),
+        ],
+        counts: { complete: 1, in_progress: 1, not_started: 0, device_flags: 1 },
+      },
+    }),
+  )
+  await page.route('**/api/teams/team-1/invites', (route) =>
+    route.fulfill({
+      json: {
+        invites: [
+          {
+            id: 'inv-1',
+            email: 'someone.with.a.long.address@example.org',
+            created_at: '2030-01-03T10:00:00Z',
+            expires_at: '2030-01-10T10:00:00Z',
+          },
+        ],
+        join_link: null,
+      },
+    }),
+  )
+  await page.route('**/api/team-repository/teams/team-1', (route) =>
+    route.fulfill({
+      json: {
+        team_id: 'team-1',
+        stage: 'ready',
+        environment_state: 'ready',
+        can_create: false,
+        suggested_name: 'build-night-lamplight',
+        repository: null,
+        error: null,
+        missing_usernames: [],
+        members: [
+          {
+            user_id: 'u-daniel',
+            display_name: 'Daniel Saad',
+            github_login: 'daniel-saad-builds',
+            accepted_login: null,
+            status: 'expired',
+            can_resend: true,
+          },
+        ],
+        resends_per_day: 3,
+      },
+    }),
+  )
+  await gotoReady(page, '/teams/team-1?tab=team', 'dark')
+  const region = page.getByRole('region', { name: 'Team members' })
+  await expect(region.getByRole('columnheader', { name: /GitHub/ })).toBeVisible()
+  const overflow = await region.evaluate((el) => el.scrollWidth - el.clientWidth)
+  expect(overflow).toBeLessThanOrEqual(0)
+})
+
+test('the Creator install steps are numbered 1 to 4 (#27)', async ({ page }) => {
+  await preparePage(page, 'dark')
+  await mockTeamPage(page, 'builder', () => readiness('builder', CHECKLISTS.builder))
+  await gotoReady(page, '/teams/team-1?tab=build', 'dark')
+  const steps = page
+    .getByRole('region', { name: 'Creator on your laptop' })
+    .getByRole('listitem')
+    .filter({ visible: true })
+  await expect(steps.first()).toBeVisible()
+  // Every step is a list item, so each shows its own number.
+  const displays = await page
+    .locator('[data-section="install-claude"] ol > li')
+    .evaluateAll((lis) =>
+      lis.filter((li) => li.checkVisibility()).map((li) => getComputedStyle(li).display),
+    )
+  expect(displays).toEqual(['list-item', 'list-item', 'list-item', 'list-item'])
 })

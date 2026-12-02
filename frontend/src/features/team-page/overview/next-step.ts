@@ -12,8 +12,11 @@ export interface NextStep {
   tone: NextStepTone
   title: string
   text: string
-  /** The one thing to do: a section of the page to go to, with the link's words. */
-  action?: { label?: string; section: string }
+  /**
+   * The one thing to do: a section of the page to go to, with the link's words, or a page
+   * (`path`) when the section would only be one more click away (the intake wizard, #11).
+   */
+  action?: { label?: string; section: string; path?: string }
 }
 
 export interface NextStepInput {
@@ -112,12 +115,19 @@ export function decideNextStep({
   const next = readiness.items.find((i) => i.key === readiness.next_step)
   if (next) {
     const said = sentenceFor(next.key, next.reason, who)
+    // Intake answers are given in the wizard: open it, not the section that links to it.
+    const wizard =
+      next.key === 'intake'
+        ? `/teams/${team.id}/intake`
+        : next.key === 'github' && said.section === 'intake'
+          ? `/teams/${team.id}/intake?step=github`
+          : undefined
     return {
       kind: `checklist:${next.key}`,
       tone: next.status === 'problem' ? 'warning' : 'action',
       title: ITEMS[next.key].title,
       text: said.text,
-      action: { section: said.section, label: said.action },
+      action: { section: said.section, label: said.action, ...(wizard ? { path: wizard } : {}) },
     }
   }
   if (readiness.environment === 'problem') {
@@ -139,6 +149,16 @@ export function decideNextStep({
         ? CHECKLIST_COPY.allDoneBody
         : 'Everything on your checklist is done. Take a moment: who will this help?',
       action: live ? { section: 'deployments', label: 'Go to your app' } : undefined,
+    }
+  }
+  // The team board only exists once the team is approved (#12).
+  if (team.status !== 'approved') {
+    return {
+      kind: 'nothing',
+      tone: 'neutral',
+      title: CHECKLIST_COPY.nothingToDo,
+      text: 'Your checklist updates by itself as things happen. Your team board and the rest of the tools open once an event manager approves your team.',
+      action: { section: 'approval', label: 'See your team’s approval' },
     }
   }
   return {

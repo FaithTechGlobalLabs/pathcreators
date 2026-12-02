@@ -123,6 +123,10 @@ async def deletion(client: AuthHarness, email: str = QUINN, code: str | None = N
     if code is None:
         sent = await send(client, "POST", "/api/privacy/me/deletion/code")
         assert sent.status_code == 202, sent.text
+        mail = client.last_mail(email)
+        # Its own subject and no sign-in link: it's for deleting the account (#21).
+        assert mail.subject == "Your code to delete your PathCreators account"
+        assert "/sign-in/link" not in mail.text
         code = client.code_for(email)
     return await send(client, "POST", "/api/privacy/me/deletion", {"code": code})
 

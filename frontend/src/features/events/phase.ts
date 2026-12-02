@@ -12,13 +12,15 @@ interface Timed {
 }
 
 /**
- * Live from its start (or once AI access opens early for set-up) until its end; past after it.
+ * Live from its start (or once AI access opens early for set-up, even if it was then closed
+ * early, #33) until its end; past after it.
  * The API adds its own `phase` to some answers (X-10); this is the same rule, kept live here
  * as the clock moves.
  */
 export function eventPhase(event: Timed, now = Date.now()): EventPhase {
   if (now >= Date.parse(event.ends_at)) return 'past'
-  if (now >= Date.parse(event.starts_at) || event.status === 'open') return 'live'
+  const accessOpened = event.status === 'open' || event.status === 'ended'
+  if (now >= Date.parse(event.starts_at) || accessOpened) return 'live'
   return 'upcoming'
 }
 

@@ -64,25 +64,50 @@ export function resumeStep(intake: MyIntake, steps: StepDef[]): StepId {
   return intake.status === 'not_started' ? (steps[0]?.id ?? 'review') : 'review'
 }
 
-/** Is everything this step asks for answered? Steps with only optional answers: once passed. */
-function answered(intake: MyIntake, step: StepDef, passed: boolean): boolean {
-  if (step.fields.length === 0) return passed || intake.status === 'complete'
+/** Is everything this step REQUIRES of this person in (`missing` holds only what is required)? */
+function requiredIn(intake: MyIntake, step: StepDef): boolean {
   return step.fields.every((f) => !intake.missing.includes(f))
 }
 
+/** Has this person actually given this step's answer (required for them or not)? */
+function given(intake: MyIntake, step: StepDef): boolean {
+  const { answers } = intake
+  switch (step.id) {
+    case 'about':
+      return answers.skill_level !== null && answers.roles.length > 0
+    case 'device':
+      return answers.device !== null
+    case 'github':
+      return answers.github !== null
+    default:
+      // "Anything else" / the project and the review have no answer to point at.
+      return false
+  }
+}
+
 /**
- * Each step's state for the stepper. A step is done only when its answers are in, so the
- * progress never looks finished while something is missing (audit E-06); a step left behind
- * with a missing answer needs attention.
+ * Each step's state for the stepper (#13, #30). A step you have passed is done when what it
+ * requires of you is in, and needs attention when it isn't (audit E-06). A step you haven't
+ * reached is done only when you have really answered it: a participant's laptop and GitHub
+ * steps (not required of them) and the optional and review steps never look done ahead of you,
+ * unless you have already been there in this visit. The review is done once you've finished.
  */
-export function stepStates(intake: MyIntake, steps: StepDef[], current: number): StepState[] {
+export function stepStates(
+  intake: MyIntake,
+  steps: StepDef[],
+  current: number,
+  /** The furthest step reached in this visit (going back to change an answer keeps it). */
+  furthest = current,
+): StepState[] {
   return steps.map((step, i) => {
     if (i === current) return 'current'
-    // The review is reachable (and done) once every answer is in.
-    if (step.id === 'review')
-      return current >= steps.length || intake.status === 'complete' ? 'complete' : 'upcoming'
-    if (answered(intake, step, i < current)) return 'complete'
-    return i < current ? 'attention' : 'upcoming'
+    if (step.id === 'review') {
+      return current >= steps.length || (i <= furthest && intake.status === 'complete')
+        ? 'complete'
+        : 'upcoming'
+    }
+    if (i < current || i <= furthest) return requiredIn(intake, step) ? 'complete' : 'attention'
+    return given(intake, step) && requiredIn(intake, step) ? 'complete' : 'upcoming'
   })
 }
 

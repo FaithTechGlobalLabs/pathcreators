@@ -26,7 +26,14 @@ import {
  * name suggestion, the builders who still need a GitHub username, and every member's invitation
  * with "Resend".
  */
-export function RepositorySection({ team }: { team: Team }) {
+export function RepositorySection({
+  team,
+  hostingFrom,
+}: {
+  team: Team
+  /** When the team's hosting space gets set up, if that's still to come (a formatted day). */
+  hostingFrom?: string | null
+}) {
   const repo = useTeamRepository(team.id)
   if (repo.isPending) {
     return (
@@ -59,14 +66,22 @@ export function RepositorySection({ team }: { team: Team }) {
   const data = repo.data
   return (
     <div className="grid gap-4">
-      <Stage team={team} data={data} />
+      <Stage team={team} data={data} hostingFrom={hostingFrom} />
       <MissingUsernames data={data} />
       {data.stage === 'ready' && <Invitations team={team} data={data} />}
     </div>
   )
 }
 
-function Stage({ team, data }: { team: Team; data: TeamRepository }) {
+function Stage({
+  team,
+  data,
+  hostingFrom,
+}: {
+  team: Team
+  data: TeamRepository
+  hostingFrom?: string | null
+}) {
   switch (data.stage) {
     case 'not_approved':
       return (
@@ -75,6 +90,16 @@ function Stage({ team, data }: { team: Team; data: TeamRepository }) {
         </p>
       )
     case 'waiting_for_environment':
+      // Hosting waits until a few days before AI access opens: say when, as the Hosting
+      // section does (#8), rather than "now".
+      if (hostingFrom) {
+        return (
+          <p>
+            We set up your team's hosting space and database on {hostingFrom}. Your team leader can
+            create the repository from then.
+          </p>
+        )
+      }
       return (
         <p role="status">
           We're setting up your team's hosting space and database. Your team leader can create the

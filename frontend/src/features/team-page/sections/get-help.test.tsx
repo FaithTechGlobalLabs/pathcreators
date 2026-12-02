@@ -151,9 +151,9 @@ describe('Get help section (E11.S2)', () => {
     expect(await axePage(container)).toHaveNoViolations()
 
     await user.type(help.getByLabelText(/What's wrong/), "  We can't push to our repo.  ")
-    await user.click(help.getByRole('button', { name: 'Send to the organizers' }))
+    await user.click(help.getByRole('button', { name: 'Send to the organisers' }))
 
-    expect(await help.findByText("Sent. Your event's organizers have your request.")).toBeVisible()
+    expect(await help.findByText("Sent. Your event's organisers have your request.")).toBeVisible()
     // The POST among the reads of the team's list.
     const post = mock.mock.calls.findIndex(([, init]) => init?.method === 'POST')
     const sent = callTo(
@@ -168,7 +168,7 @@ describe('Get help section (E11.S2)', () => {
     const list = await help.findByRole('list', { name: "Your team's help requests" })
     expect(within(list).getByText('Open')).toBeVisible()
     expect(
-      within(list).getByText("Your event's organizers have it. Nobody has picked it up yet."),
+      within(list).getByText("Your event's organisers have it. Nobody has picked it up yet."),
     ).toBeVisible()
     expect(await axePage(container)).toHaveNoViolations()
   })
@@ -220,7 +220,7 @@ describe('Get help section (E11.S2)', () => {
       }),
     })
     let help = await helpSection()
-    await user.click(help.getByRole('button', { name: 'Send to the organizers' }))
+    await user.click(help.getByRole('button', { name: 'Send to the organisers' }))
     expect(await help.findByRole('alert')).toHaveTextContent('several help requests')
     unmount()
 
@@ -228,8 +228,8 @@ describe('Get help section (E11.S2)', () => {
       ...helpRoutes(() => [], { can_ask: false, retry_after_seconds: 600 }),
     })
     help = await helpSection()
-    expect(await help.findByText(/Find an organizer in the room/)).toBeVisible()
-    expect(help.queryByRole('button', { name: /Send to the organizers/ })).toBeNull()
+    expect(await help.findByText(/Find an organiser in the room/)).toBeVisible()
+    expect(help.queryByRole('button', { name: /Send to the organisers/ })).toBeNull()
   })
 
   it('the header’s Get help opens a drawer with the form, and counts open requests', async () => {
@@ -293,7 +293,7 @@ describe('Get help section (E11.S2)', () => {
     await user.click(box)
     await user.paste('x'.repeat(2001))
     expect(help.getByText('Keep it under 2000 characters.')).toBeVisible()
-    expect(help.getByRole('button', { name: 'Send to the organizers' })).toBeDisabled()
+    expect(help.getByRole('button', { name: 'Send to the organisers' })).toBeDisabled()
     expect(mock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
   })
 })

@@ -81,8 +81,19 @@ export function tiersFrom(choice: Record<string, number>): string[][] {
   return tiers.filter((t) => t.length > 0).map((t) => [...t].sort())
 }
 
+/**
+ * Each upstream's role as the form starts. With the default routing (no policy of its own) that
+ * is what actually serves: each upstream at its own tier, so the roles agree with "Serves this
+ * event?" (#40).
+ */
 export function choiceFrom(policy: Policy): Record<string, number> {
   const choice: Record<string, number> = {}
+  if (!policy.custom) {
+    for (const status of policy.effective) {
+      if (status.serves && status.tier !== null) choice[status.upstream] = status.tier
+    }
+    return choice
+  }
   policy.tiers.forEach((tier, i) => {
     for (const name of tier) choice[name] = i + 1
   })

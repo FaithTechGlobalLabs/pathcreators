@@ -200,7 +200,7 @@ describe("the event's teams", () => {
     expect(stats.getByText('5')).toBeVisible()
     expect(stats.getByText('2')).toBeVisible()
     expect(stats.getByText('23')).toBeVisible()
-    expect(stats.getByText('9 building with Claude Code')).toBeVisible()
+    expect(stats.getByText('9 building with Creator')).toBeVisible()
     expect(stats.getByRole('button', { name: 'Review teams' })).toBeVisible()
     expect(screen.getByRole('tab', { name: /Teams/ })).toHaveTextContent('Teams2 waiting')
   })

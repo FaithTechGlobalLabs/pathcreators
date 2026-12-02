@@ -10,6 +10,7 @@ import { useCreatorRelease, type CreatorRelease } from '../../device/api'
 import { guessOs, type Os } from '../../device/os'
 import { useReadiness } from '../../readiness/api'
 import { useTeam, type Team } from '../../teams/api'
+import { eventHasEnded } from '../layout/phase'
 import type { TeamPageSection, TeamPageSectionProps } from '../registry'
 import { SectionSkeleton } from './_skeleton'
 
@@ -42,6 +43,16 @@ function InstallClaude({ teamId }: TeamPageSectionProps) {
   if (!team) return null
 
   const signedIn = readiness.data?.items.find((i) => i.key === 'creator')?.reason === 'signed_in'
+
+  if (eventHasEnded(team)) {
+    // After the event: no installer, no "switch it on before the event" (#28).
+    return (
+      <p className="text-muted-foreground">
+        The event has ended, so Creator can't reach Claude for your team any more. Your code is safe
+        in your team's repository and on your laptop.
+      </p>
+    )
+  }
 
   if (release.isPending) return <SectionSkeleton label="Loading the installer…" lines={3} />
   const info = release.isError ? undefined : release.data
@@ -83,7 +94,7 @@ function InstallClaude({ teamId }: TeamPageSectionProps) {
     return (
       <Alert variant="info" icon title="The installer isn't ready on this server yet.">
         <p className="col-start-2 text-muted-foreground">
-          Your organizers will switch it on before the event; check back here then.
+          Your organisers will switch it on before the event; check back here then.
         </p>
       </Alert>
     )
@@ -135,35 +146,41 @@ function Installer({ release }: { release: CreatorRelease }) {
 function Steps({ os, release }: { os: Os; release: CreatorRelease }) {
   const command = (os === 'windows' ? release.windows_command : release.unix_command) ?? ''
   return (
+    // Each step keeps `display: list-item` (its content goes in a div), so every step keeps its
+    // number: a grid <li> loses its marker and the count skips it (#27).
     <ol className="grid list-decimal gap-4 pl-5 marker:text-muted-foreground">
       <li>{OPEN_TERMINAL[os]}</li>
-      <li className="grid gap-2">
-        <p>Paste this command and press Enter:</p>
-        <CodeBlock
-          code={command}
-          label={`Install command for ${os === 'macos' ? 'macOS' : os === 'windows' ? 'Windows' : 'Linux'}`}
-          title={os === 'windows' ? 'PowerShell' : 'Terminal'}
-          copyLabel="Copy the command"
-          copiedMessage="Copied. Paste it into the window you opened, then press Enter."
-        />
-        <p className="text-sm text-muted-foreground">
-          It downloads Creator, checks it hasn't been changed (its checksum and PathCreators'
-          signature), installs it and tells you what it changed.
-        </p>
+      <li>
+        <div className="grid gap-2">
+          <p>Paste this command and press Enter:</p>
+          <CodeBlock
+            code={command}
+            label={`Install command for ${os === 'macos' ? 'macOS' : os === 'windows' ? 'Windows' : 'Linux'}`}
+            title={os === 'windows' ? 'PowerShell' : 'Terminal'}
+            copyLabel="Copy the command"
+            copiedMessage="Copied. Paste it into the window you opened, then press Enter."
+          />
+          <p className="text-sm text-muted-foreground">
+            It downloads Creator, checks it hasn't been changed (its checksum and PathCreators'
+            signature), installs it and tells you what it changed.
+          </p>
+        </div>
       </li>
       <li>
         Your browser opens a PathCreators page with a code. Check it matches the code in the window,
         tick that you started it, and press Approve.
       </li>
-      <li className="grid gap-2">
-        <p>Check it worked: it shows your team.</p>
-        <CodeBlock
-          code="creator whoami"
-          label="Check which team Creator uses"
-          title="Terminal"
-          copyLabel="Copy creator whoami"
-          prompt
-        />
+      <li>
+        <div className="grid gap-2">
+          <p>Check it worked: it shows your team.</p>
+          <CodeBlock
+            code="creator whoami"
+            label="Check which team Creator uses"
+            title="Terminal"
+            copyLabel="Copy creator whoami"
+            prompt
+          />
+        </div>
       </li>
     </ol>
   )

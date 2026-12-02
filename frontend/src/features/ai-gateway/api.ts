@@ -113,7 +113,8 @@ export function healthLabel(upstream: Pick<Upstream, 'enabled'> & { state?: stri
   if (upstream.state === 'open') return { text: 'Failing, cooling down', variant: 'destructive' }
   if (upstream.state === 'half-open') return { text: 'Recovering', variant: 'warning' }
   if (upstream.state === 'closed') return { text: 'Healthy', variant: 'success' }
-  return { text: 'No traffic yet', variant: 'secondary' }
+  // Nothing served or failed yet: not "Healthy" before any traffic (#41).
+  return { text: 'Not checked yet', variant: 'secondary' }
 }
 
 export function formatDateTime(iso: string): string {

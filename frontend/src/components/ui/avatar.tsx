@@ -89,7 +89,7 @@ export function AvatarGroup({
       data-slot="avatar-group"
       role="img"
       aria-label={name}
-      className={cn('flex items-center -space-x-2', className)}
+      className={cn('flex items-center -space-x-1', className)}
     >
       {shown.map((person, i) => (
         <Avatar

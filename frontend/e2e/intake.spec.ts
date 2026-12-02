@@ -337,3 +337,26 @@ test('phone: Back and Continue stay in reach at the bottom of the screen', async
   await page.mouse.wheel(0, 2000)
   await expect(next).toBeInViewport({ ratio: 1 })
 })
+
+test('a participant’s stepper shows no step done before they reach it (#13)', async ({ page }) => {
+  await preparePage(page, 'dark', { session: leaderSession })
+  await mockIntake(page)
+  await page.route('**/api/intake/teams/team-1/me', (route) =>
+    route.fulfill({
+      json: {
+        ...myIntake,
+        is_builder: false,
+        is_leader: false,
+        status: 'not_started',
+        missing: ['skill_level', 'roles'],
+        answers: { skill_level: null, roles: [], device: null, github: null, needs: null },
+      },
+    }),
+  )
+  await gotoReady(page, '/teams/team-1/intake?step=about', 'dark')
+  await expect(page.getByRole('heading', { name: 'About you', level: 2 })).toBeVisible()
+  const states = await page
+    .locator('ol li[data-state]')
+    .evaluateAll((lis) => lis.map((li) => li.getAttribute('data-state')))
+  expect(states).toEqual(['current', 'upcoming', 'upcoming', 'upcoming', 'upcoming'])
+})

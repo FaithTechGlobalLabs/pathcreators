@@ -8,7 +8,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -242,9 +242,14 @@ async def grant_role(
 ) -> bool:
     """Grant a role. Returns False if the user already had it. Does not commit.
 
+    Every grant path comes here, so every grant first locks the account and revokes the
+    password reset links still open for it: a reset link made before (an event manager's for a
+    participant) must never set the password of someone who now holds a role.
+
     The grant is written to the audit log, by ``granted_by`` or, when that is None, by the
     system actor ``admin-command`` (the bootstrap command)."""
     _check_grantable(role, event_id)
+    await _close_reset_links(db, user_id)
     existing = await db.execute(
         select(RoleGrant.id).where(
             RoleGrant.user_id == user_id,
@@ -262,6 +267,32 @@ async def grant_role(
     await db.flush()
     await _audit_grant(db, "role.granted", user_id, role, event_id, granted_by)
     return True
+
+
+async def _close_reset_links(db: AsyncSession, user_id: uuid.UUID) -> int:
+    """Lock the account (the lock order: user, then invite links), then revoke every open
+    password reset link for its address. Returns how many."""
+    from pathcreators.security.invites.models import InviteLink, InvitePurpose
+    from pathcreators.security.revocation import lock_user
+
+    await lock_user(db, user_id)
+    user = await db.get(User, user_id)
+    if user is None:
+        return 0
+    closed = (
+        await db.execute(
+            update(InviteLink)
+            .where(
+                InviteLink.purpose == InvitePurpose.RESET.value,
+                func.lower(InviteLink.email) == user.email.lower(),
+                InviteLink.used_at.is_(None),
+                InviteLink.revoked_at.is_(None),
+            )
+            .values(revoked_at=func.now())
+            .returning(InviteLink.id)
+        )
+    ).all()
+    return len(closed)
 
 
 async def _audit_grant(

@@ -30,6 +30,7 @@ import {
   type TeamWindow,
 } from '../sections/_status-api'
 import { SectionLink } from '../layout/SectionLink'
+import { AI_BUDGET_METER_TEXT } from '../../../lib/status-labels'
 
 const ENV_STATUS: Record<Readiness['environment'], Status> = {
   not_approved: 'idle',
@@ -165,7 +166,7 @@ function AiCard({ usage }: { usage: TeamAIUsage }) {
             max={100}
             valueText={`${String(usage.percent_used)}% used`}
             thresholds={{ warn: 80, danger: 100 }}
-            stateText={{ warn: 'Getting close', danger: 'Paused' }}
+            stateText={AI_BUDGET_METER_TEXT}
           />
           <p className="text-muted-foreground tabular-nums">
             {money.format(usage.used_usd)} of {money.format(usage.budget_usd)} spent (
@@ -190,6 +191,7 @@ function WindowCard({ window }: { window: TeamWindow }) {
         <>
           <p className="type-h2 text-foreground">
             <Countdown
+              long
               to={window.closes_at}
               suffix="left"
               endedText="Closing now"
@@ -202,7 +204,7 @@ function WindowCard({ window }: { window: TeamWindow }) {
       {window.state === 'upcoming' && (
         <>
           <p className="type-h2 text-foreground">
-            <Countdown to={window.opens_at} suffix="to go" endedText="Opening now" />
+            <Countdown long to={window.opens_at} suffix="to go" endedText="Opening now" />
           </p>
           <p className="text-muted-foreground">Opens {inZone(window.opens_at, zone)}</p>
         </>

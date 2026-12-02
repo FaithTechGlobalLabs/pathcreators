@@ -5,8 +5,9 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Literal
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,20 +23,44 @@ class Credentials:
     password_hash: str | None
 
 
+PasswordSource = Literal["self", "invite_setup", "manager_reset", "admin_reset"]
+
+
 async def set_password_hash(
-    db: AsyncSession, user_id: uuid.UUID, password_hash: str, *, now: datetime | None = None
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    password_hash: str,
+    *,
+    source: PasswordSource,
+    now: datetime | None = None,
 ) -> None:
-    """Store (or replace) a user's password hash. Does not commit. The caller has checked
-    the policy and hashed it (``hashing.hash_password``)."""
+    """Store (or replace) a user's password: a NEW password, chosen through ``source``. Does
+    not commit. The caller has checked the policy and hashed it (``hashing.hash_password``).
+    An upgrade of the same password's hash is ``rehash_password``, which keeps both."""
     changed = now or datetime.now(UTC)
     statement = insert(UserPassword).values(
-        user_id=user_id, password_hash=password_hash, changed_at=changed
+        user_id=user_id, password_hash=password_hash, changed_at=changed, source=source
     )
     await db.execute(
         statement.on_conflict_do_update(
             index_elements=[UserPassword.user_id],
-            set_={"password_hash": statement.excluded.password_hash, "changed_at": changed},
+            set_={
+                "password_hash": statement.excluded.password_hash,
+                "changed_at": changed,
+                "source": source,
+            },
         )
+    )
+
+
+async def rehash_password(db: AsyncSession, user_id: uuid.UUID, password_hash: str) -> None:
+    """The same password under stronger hash parameters (sign-in's ``needs_rehash``): only the
+    hash changes. ``changed_at`` and ``source`` stay, so a password a manager's reset link set
+    stays marked as such (``security/invites/reclaim.py``)."""
+    await db.execute(
+        update(UserPassword)
+        .where(UserPassword.user_id == user_id)
+        .values(password_hash=password_hash)
     )
 
 

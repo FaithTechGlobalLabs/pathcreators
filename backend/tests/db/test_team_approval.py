@@ -694,10 +694,16 @@ async def test_rejected_teams_take_no_new_members(auth: AuthHarness, people: Peo
         "team_rejected",
     )
     assert "didn't approve this team" in message
-    problem(await send(leader, "POST", f"/api/teams/{team_id}/join-link"), 409, "team_rejected")
+    # Said to the leader, who can see the reason: not "ask the team leader" (#3).
+    assert "you can't invite anyone new" in message
+    assert "Ask the team leader" not in message
+    message = problem(
+        await send(leader, "POST", f"/api/teams/{team_id}/join-link"), 409, "team_rejected"
+    )
+    assert "Ask the team leader" not in message
     maya = await people(MAYA)
     preview = await send(maya, "POST", "/api/teams/invites/preview", {"token": token})
-    problem(preview, 409, "team_rejected")
+    assert "Ask the team leader" in problem(preview, 409, "team_rejected")
     problem(await accept(maya, token), 409, "team_rejected")
     # Approved again, the old link works again.
     await ok(sam, "POST", f"/api/teams/{team_id}/approve", {})

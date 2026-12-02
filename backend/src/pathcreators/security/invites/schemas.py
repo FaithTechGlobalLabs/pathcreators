@@ -29,6 +29,11 @@ class InviteLinksCreateIn(BaseModel):
 
 class PasswordResetLinkIn(BaseModel):
     email: str = Field(max_length=EMAIL_MAX_LENGTH)
+    event_id: uuid.UUID | None = Field(
+        default=None,
+        description="Event managers: the event the person takes part in (required for them; "
+        "admins leave it out)",
+    )
 
 
 class InviteLinkOut(BaseModel):

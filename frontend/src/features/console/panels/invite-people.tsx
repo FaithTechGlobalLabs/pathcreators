@@ -39,7 +39,8 @@ import {
  *   it; event-manager links always are. "Anyone you hand it to" makes unlocked links.
  * - A made link is shown once (only a hash is kept), with a copy button.
  * - Open links are listed (never their URLs) with Revoke.
- * - Admins can make a password reset link for an existing account.
+ * - Admins can make a password reset link for an existing account; event managers for the
+ *   participants of the console's event (#18).
  */
 function formatWhen(iso: string): string {
   return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -62,14 +63,16 @@ function InvitePeople() {
       >
         <OpenLinks />
       </SettingsSection>
-      {isAdmin && (
-        <SettingsSection
-          title="Reset someone's password"
-          description="They choose a new password with the link. Only the newest reset link works."
-        >
-          <ResetLink />
-        </SettingsSection>
-      )}
+      <SettingsSection
+        title="Reset someone's password"
+        description={
+          isAdmin
+            ? 'They choose a new password with the link. Only the newest reset link works.'
+            : 'For participants of this event. They choose a new password with the link. Only the newest reset link works.'
+        }
+      >
+        <ResetLink isAdmin={isAdmin} />
+      </SettingsSection>
     </div>
   )
 }
@@ -456,8 +459,9 @@ function OpenLinks() {
   )
 }
 
-function ResetLink() {
+function ResetLink({ isAdmin }: { isAdmin: boolean }) {
   const client = useQueryClient()
+  const current = useChosenEvent()
   const [email, setEmail] = useState('')
   const [problem, setProblem] = useState<string | undefined>()
   const [pending, setPending] = useState(false)
@@ -474,7 +478,7 @@ function ResetLink() {
     setProblem(undefined)
     setPending(true)
     try {
-      setMade(await makeResetLink(client, email.trim()))
+      setMade(await makeResetLink(client, email.trim(), isAdmin ? undefined : current.id))
       setEmail('')
     } catch (error) {
       setProblem(

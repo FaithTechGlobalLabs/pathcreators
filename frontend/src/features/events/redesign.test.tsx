@@ -2,8 +2,10 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
 
+import type { EventItem } from './api'
 import { AmountInput } from './AmountInput'
 import { formatShortRange, zoneLabel } from './format'
+import { overCapacity } from './helpers'
 import { eventPhase, relativeTime } from './phase'
 import { addMinutes, preferredTimeZone } from './timezone'
 
@@ -17,6 +19,22 @@ describe('event helpers for the redesign', () => {
     expect(eventPhase({ ...event, status: 'open' }, Date.parse('2030-03-09T00:00:00Z'))).toBe(
       'live',
     )
+    // ...and stays live when AI access was then closed early, before the start (#33).
+    expect(eventPhase({ ...event, status: 'ended' }, Date.parse('2030-03-09T00:00:00Z'))).toBe(
+      'live',
+    )
+  })
+
+  it('does not warn about capacity once AI access has closed (#33)', () => {
+    const capacity: EventItem['capacity'] = {
+      status: 'warning',
+      source: 'settings',
+      peak_factor: 2,
+      overlapping_events: 0,
+      checks: [],
+    }
+    expect(overCapacity({ capacity, status: 'open' })).toBe(true)
+    expect(overCapacity({ capacity, status: 'ended' })).toBe(false)
   })
 
   it('says times in short, plain words', () => {

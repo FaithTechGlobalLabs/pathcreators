@@ -8,6 +8,7 @@ import { callTo, signedIn, signedOut, stubApi, type Reply } from '../../app/auth
 import type { SessionState } from '../../app/auth/session'
 import { axePage } from '../../test/axe'
 import { normaliseCode, rememberCode, takeRememberedCode, type DeviceRequest } from './api'
+import { formatWindow } from './format'
 import { guessOs } from './os'
 import { routes } from './routes'
 
@@ -166,7 +167,7 @@ describe('device approval page', () => {
       '#code=WDJB-MJHT',
     )
     expect(
-      await screen.findByText('Only builders on an approved team can connect Claude Code.'),
+      await screen.findByText('Only builders on an approved team can connect Creator.'),
     ).toBeVisible()
     expect(screen.getByText(/Lamplight \(Build Night\) isn't approved yet/)).toBeVisible()
     expect(screen.getByText(/You're not marked as a builder on Orbit/)).toBeVisible()
@@ -265,5 +266,13 @@ describe('helpers', () => {
     expect(guessOs('Mozilla/5.0 (Windows NT 10.0; Win64; x64)')).toBe('windows')
     expect(guessOs('Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)')).toBe('macos')
     expect(guessOs('Mozilla/5.0 (X11; Linux x86_64)')).toBe('linux')
+  })
+})
+
+describe('the AI window on /device (#29)', () => {
+  it('names the time zone it is shown in', () => {
+    expect(formatWindow('2030-03-10T16:00:00Z', '2030-03-10T22:00:00Z', 'Asia/Beirut')).toBe(
+      '10 Mar 2030, 18:00 to 11 Mar 2030, 00:00, your time (Asia/Beirut)',
+    )
   })
 })

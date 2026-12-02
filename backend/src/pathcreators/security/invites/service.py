@@ -31,8 +31,9 @@ from sqlalchemy.orm import aliased
 
 from pathcreators.domain import audit
 from pathcreators.domain.events.models import Event
+from pathcreators.domain.teams.models import Membership
 from pathcreators.domain.users.identity import InvalidEmailError, normalise_email
-from pathcreators.domain.users.models import User
+from pathcreators.domain.users.models import RoleGrant, User
 from pathcreators.domain.users.roles import Role
 from pathcreators.domain.users.service import (
     VOUCHED_BY_INVITE,
@@ -45,7 +46,7 @@ from pathcreators.domain.users.service import (
 from pathcreators.security.auth.tokens import keyed_hash, new_link_token
 from pathcreators.security.device.models import RevokedReason
 from pathcreators.security.invites.models import InviteLink, InvitePurpose, InviteRole
-from pathcreators.security.passwords.service import set_password_hash
+from pathcreators.security.passwords.service import PasswordSource, set_password_hash
 from pathcreators.security.revocation import lock_user, revoke_all_credentials
 
 INVITE_PATH = "/invite"
@@ -245,14 +246,31 @@ async def make_reset_link(
     base_url: str,
     email: str,
     created_by: uuid.UUID | None,
+    participant_of: uuid.UUID | None = None,
+    managed: set[uuid.UUID] | None = None,
     now: datetime | None = None,
 ) -> MadeLink:
     """A link that sets a new password for the account of ``email``, for 24 hours. Earlier
-    open reset links for the address stop working, so only the newest one counts."""
+    open reset links for the address stop working, so only the newest one counts.
+
+    ``participant_of``: an event manager asking (``managed``: their events, None for every
+    event). The account must be a participant of that event, hold no organiser role, and have
+    nothing in an event they don't manage, so a manager can never take over an admin's,
+    another manager's or another event's account. Every refusal is the same answer, so the
+    form says nothing about who has an account. ``accept_link`` checks all this again when the
+    link is used."""
     address = clean_email(email)
     if address is None:
         raise InviteFieldError("Add the email address they sign in with.", field="email")
     user = await find_user_by_email(db, address)
+    if participant_of is not None and (
+        user is None or not await _resettable_participant(db, user.id, participant_of, managed)
+    ):
+        raise NoSuchAccountError(
+            "There's no participant of this event with that address. Check the address they "
+            "sign in with, or ask a FaithTech admin.",
+            field="email",
+        )
     if user is None:
         raise NoSuchAccountError(
             "There's no account for that address. Make a setup link for them instead.",
@@ -278,7 +296,7 @@ async def make_reset_link(
         token_hash=token_hash(key, token),
         purpose=InvitePurpose.RESET.value,
         role=None,
-        event_id=None,
+        event_id=participant_of,
         email=address,
         created_by_user_id=created_by,
         expires_at=now + RESET_TTL,
@@ -287,6 +305,57 @@ async def make_reset_link(
     await db.flush()
     await _audit(db, "invite.created", link, created_by, target_user=user.id)
     return MadeLink(link, invite_url(base_url, token))
+
+
+async def managed_events(db: AsyncSession, user_id: uuid.UUID | None) -> set[uuid.UUID] | None:
+    """The events ``user_id`` may act on as an organiser, from their grants now: None for every
+    event (an admin, or an event manager of every event), else the ids (maybe empty)."""
+    if user_id is None:
+        return set()
+    rows = (
+        await db.execute(
+            select(RoleGrant.role, RoleGrant.event_id).where(RoleGrant.user_id == user_id)
+        )
+    ).all()
+    if any(role == Role.ADMIN.value or event is None for role, event in rows):
+        return None
+    return {event for role, event in rows if role == Role.EVENT_MANAGER.value and event}
+
+
+async def _resettable_participant(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    event_id: uuid.UUID,
+    managed: set[uuid.UUID] | None,
+) -> bool:
+    """A participant of ``event_id`` (on one of its teams, or set up with a participant link
+    for it) with no role grant at all, and nothing in any event outside ``managed`` (the asking
+    manager's events): a manager can only reset an account that lives wholly in their events."""
+    if managed is not None and event_id not in managed:
+        return False
+    if await db.scalar(select(RoleGrant.id).where(RoleGrant.user_id == user_id).limit(1)):
+        return False
+    teams = set(
+        (
+            await db.execute(select(Membership.event_id).where(Membership.user_id == user_id))
+        ).scalars()
+    )
+    invited = set(
+        (
+            await db.execute(
+                select(InviteLink.event_id).where(
+                    InviteLink.used_by_user_id == user_id,
+                    InviteLink.purpose == InvitePurpose.SETUP.value,
+                    InviteLink.role == InviteRole.PARTICIPANT.value,
+                    InviteLink.event_id.is_not(None),
+                )
+            )
+        ).scalars()
+    )
+    events = {e for e in teams | invited if e is not None}
+    if event_id not in events:
+        return False
+    return managed is None or events <= managed
 
 
 async def _audit(
@@ -467,6 +536,25 @@ class Accepted:
     link: InviteLink
 
 
+async def _still_resettable(db: AsyncSession, link_id: uuid.UUID, user_id: uuid.UUID) -> None:
+    """A reset link an event manager made (it names their event): under the account lock, the
+    account must still be one they may reset (no role since, nothing outside their events,
+    and they still manage the event). Otherwise the link doesn't work: a manager can't hold a
+    link while an admin promotes the person, then set the new admin's password."""
+    link = (
+        await db.execute(
+            select(InviteLink.event_id, InviteLink.created_by_user_id).where(
+                InviteLink.id == link_id
+            )
+        )
+    ).first()
+    if link is None or link.event_id is None:
+        return  # an admin's (or the CLI's) reset link
+    managed = await managed_events(db, link.created_by_user_id)
+    if not await _resettable_participant(db, user_id, link.event_id, managed):
+        raise InvalidInviteError
+
+
 async def accept_link(
     db: AsyncSession,
     *,
@@ -496,6 +584,7 @@ async def accept_link(
         if target is None:
             raise InvalidInviteError
         await lock_user(db, target.id)
+        await _still_resettable(db, link_id, target.id)
     used = await use_link(db, key, token, now)
     if used is None or used.id != link_id:
         raise InvalidInviteError
@@ -531,7 +620,14 @@ async def accept_link(
             # the address's owner can still reclaim the account by email.
             identity.email_vouched_via = identity.email_vouched_via or VOUCHED_BY_INVITE
         user.last_sign_in_at = now
-    await set_password_hash(db, user.id, password_hash, now=now)
+    source: PasswordSource = (
+        "invite_setup"
+        if used.purpose == InvitePurpose.SETUP.value
+        else "manager_reset"
+        if used.event_id is not None
+        else "admin_reset"
+    )
+    await set_password_hash(db, user.id, password_hash, source=source, now=now)
     used.used_by_user_id = user.id
     await db.flush()
     await _audit(db, "invite.used", used, None, actor=audit.Actor.user(user.id))

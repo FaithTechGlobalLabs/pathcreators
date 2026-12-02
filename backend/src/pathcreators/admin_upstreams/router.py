@@ -56,7 +56,7 @@ from pathcreators.domain.pricing.models import ModelPriceRow
 from pathcreators.domain.pricing.service import list_prices
 from pathcreators.domain.upstreams.service import list_upstreams
 from pathcreators.domain.users.roles import Role
-from pathcreators.gateway.providers.health import HealthState, RedisHealthStore
+from pathcreators.gateway.providers.health import HealthState, RedisHealthStore, status_label
 from pathcreators.gateway.quota.capacity import pool_capacity
 from pathcreators.security.auth.dependencies import Db, problem, require_role
 from pathcreators.security.auth.roles import Principal
@@ -203,10 +203,7 @@ async def read_capacity(user: Admin, db: Db, response: Response) -> PoolCapacity
     now = time.time()
 
     def label(name: str) -> str | None:
-        state = health.get(name)
-        if state is None:
-            return None
-        return "closed" if state.closed() else ("open" if state.is_open(now) else "half-open")
+        return status_label(health.get(name), now)
 
     enabled = [s for s in specs if s.enabled]
     declared = {

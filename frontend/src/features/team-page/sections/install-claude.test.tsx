@@ -89,6 +89,15 @@ describe('Creator on your laptop section', () => {
     expect(await navigator.clipboard.readText()).toBe(RELEASE.unix_command)
   })
 
+  it('after the event ends, shows no installer (#28)', async () => {
+    const team = builderView()
+    renderTeam({ ...team, event: { ...team.event, ends_at: '2020-03-10T22:00:00Z' } })
+    expect(
+      await screen.findByText(/The event has ended, so Creator can't reach Claude/),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Paste this command/)).toBeNull()
+  })
+
   it('is hidden from people who are not builders', async () => {
     renderTeam(memberView({ status: 'approved' }))
     expect(await screen.findByRole('heading', { name: 'Lamplight', level: 1 })).toBeVisible()

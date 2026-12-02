@@ -2,6 +2,14 @@ import { useQuery, type QueryClient, type QueryKey } from '@tanstack/react-query
 
 import type { Schemas } from '../../../api/client'
 import { ApiError, sendJson } from '../../../app/auth/session'
+import {
+  allowanceCents,
+  centsInput,
+  costCents,
+  formatAllowance,
+  formatCost,
+  typedCents,
+} from '../../../lib/money'
 import { EVENTS_QUERY_KEY, eventAccessQueryKey, eventTeamsQueryKey } from '../../events/api'
 import { repositoryQueryKey } from '../../team-repo/api'
 import { environmentsQueryKey } from '../panels/_team-environments-api'
@@ -151,7 +159,8 @@ export type QuotaForm = Record<QuotaField, string>
 
 export function formOf(quota: TeamQuota): QuotaForm {
   return {
-    budget_usd: String(quota.budget_usd),
+    // In cents, rounded down like everywhere else: never 40.99432 (#35).
+    budget_usd: centsInput(allowanceCents(quota.budget_usd)),
     token_limit: String(quota.token_limit),
     request_limit: String(quota.request_limit),
     rate_per_minute: String(quota.rate_per_minute),
@@ -163,18 +172,18 @@ export function formOf(quota: TeamQuota): QuotaForm {
 /** The fields whose value changed, as the API takes them; problems by field. */
 /** E13.S3: the spend cap minus the team's fixed costs; the API refuses more. */
 export function maxBudgetWords(quota: TeamQuota): string {
-  return `The most AI budget ${quota.team_name} can have is $${quota.max_budget_usd.toFixed(2)}: the event's spend cap minus its hosting, database and build costs.`
+  return `The most AI budget ${quota.team_name} can have is ${formatAllowance(quota.max_budget_usd)}: the event's spend cap minus its hosting, database and build costs.`
 }
 
 /** Limits in the form at or below what the team has already used: saving pauses its AI. */
 export function belowUsage(quota: TeamQuota, form: QuotaForm): string[] {
   const found: string[] = []
-  const budget = Number(form.budget_usd)
+  const budget = typedCents(form.budget_usd)
   const tokens = Number(form.token_limit)
   const requests = Number(form.request_limit)
-  if (quota.used_usd > 0 && Number.isFinite(budget) && budget <= quota.used_usd) {
+  if (quota.used_usd > 0 && Number.isFinite(budget) && budget <= costCents(quota.used_usd)) {
     found.push(
-      `The budget is at or below what the team has already spent ($${quota.used_usd.toFixed(2)}).`,
+      `The budget is at or below what the team has already spent (${formatCost(quota.used_usd)}).`,
     )
   }
   if (quota.used_tokens > 0 && Number.isFinite(tokens) && tokens <= quota.used_tokens) {
@@ -207,10 +216,10 @@ export function quotaChanges(
     } else if (value < min) {
       problems[field] =
         min > 0 ? `${label} must be at least ${String(min)}.` : `${label} can't be negative.`
-    } else if (field === 'budget_usd' && value > quota.max_budget_usd) {
+    } else if (field === 'budget_usd' && typedCents(raw) > allowanceCents(quota.max_budget_usd)) {
       problems[field] = maxBudgetWords(quota)
     } else if (field === 'budget_usd') {
-      body.budget_usd = raw // sent as text, so cents stay exact
+      body.budget_usd = centsInput(typedCents(raw)) // text in whole cents, so it stays exact
     } else {
       body[field] = value
     }

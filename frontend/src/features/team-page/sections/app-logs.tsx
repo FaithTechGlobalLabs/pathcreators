@@ -109,8 +109,8 @@ function AppLogs({ teamId }: TeamPageSectionProps) {
   return (
     <div className="grid gap-4">
       <p className="text-sm text-muted-foreground">
-        Stuck? Ask Claude Code “Why did my deploy fail?” or “Why is my app crashing?”: it reads
-        these same logs. Passwords and keys are removed before anything is shown here.
+        Stuck? Ask Claude “Why did my deploy fail?” or “Why is my app crashing?”: it reads these
+        same logs. Passwords and keys are removed before anything is shown here.
       </p>
 
       {failed && data.latest && (

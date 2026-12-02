@@ -43,7 +43,7 @@ export function HelpSheet({ teamId, timeZone }: { teamId: string; timeZone: stri
         <SheetHeader>
           <SheetTitle>Get help</SheetTitle>
           <SheetDescription>
-            Ask your event's organizers, and follow your requests.
+            Ask your event's organisers, and follow your requests.
           </SheetDescription>
         </SheetHeader>
         <SheetBody>

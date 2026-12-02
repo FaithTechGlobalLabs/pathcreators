@@ -50,6 +50,7 @@ import {
   type TeamOverview,
   type TeamView,
 } from './_team-overview-api'
+import { DEPLOY_STATUS } from '../../../lib/status-labels'
 
 /** `?team=<id>`: the team open in the side drawer (C-05), so Back closes it and links open it. */
 export const TEAM_PARAM = 'team'
@@ -414,14 +415,14 @@ function columns(
                 ? 'Succeeded'
                 : t.last_deploy.status === 'failed'
                   ? 'Failed'
-                  : 'In progress'}
+                  : DEPLOY_STATUS.deploying}
             </span>
             <Muted>
               {ago(t.last_deploy.finished_at ?? t.last_deploy.started_at, overview.generated_at)}
             </Muted>
           </span>
         ) : (
-          <span className="text-muted-foreground">None yet</span>
+          <span className="text-muted-foreground">{DEPLOY_STATUS.never_deployed}</span>
         ),
       sortValue: (t) => (t.last_deploy ? Date.parse(t.last_deploy.started_at) : 0),
       hideOnPhone: true,
@@ -468,7 +469,14 @@ export function AttentionChips({
   max?: number
   className?: string
 }) {
-  if (t.attention.length === 0) return <span className="text-muted-foreground">On track</span>
+  if (t.attention.length === 0) {
+    // A rejected team isn't taking part: nothing to be on track for (#39).
+    return (
+      <span className="text-muted-foreground">
+        {t.stage === 'rejected' ? 'Not taking part' : 'On track'}
+      </span>
+    )
+  }
   const shown = t.attention.slice(0, max)
   const rest = t.attention.slice(max)
   return (

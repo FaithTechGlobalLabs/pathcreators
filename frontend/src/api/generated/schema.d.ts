@@ -159,6 +159,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** People and their granted roles */
+        get: operations["read_people_api_admin_people_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/people/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give someone a role */
+        post: operations["create_grant_api_admin_people_grants_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/people/{user_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take a role away */
+        post: operations["revoke_grant_api_admin_people__user_id__revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/routing/events/{event_id}/policy": {
         parameters: {
             query?: never;
@@ -1542,7 +1593,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Admin: a password reset link for an existing account (shown once) */
+        /** A password reset link for an existing account (shown once). Event managers: only for participants of an event they manage */
         post: operations["create_reset_link_api_invites_reset_post"];
         delete?: never;
         options?: never;
@@ -2353,6 +2404,54 @@ export interface components {
              * @description False if it already was that way (nothing was written)
              */
             changed: boolean;
+        };
+        /** AdminPeopleOut */
+        AdminPeopleOut: {
+            /** People */
+            people: components["schemas"]["AdminPersonOut"][];
+            /**
+             * Truncated
+             * @description There are more: search to narrow the list
+             */
+            truncated: boolean;
+        };
+        /** AdminPersonGrantOut */
+        AdminPersonGrantOut: {
+            /**
+             * Event Id
+             * @description None: every event
+             */
+            event_id: string | null;
+            /** Event Name */
+            event_name: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "admin" | "event-manager";
+        };
+        /** AdminPersonOut */
+        AdminPersonOut: {
+            /** Disabled */
+            disabled: boolean;
+            /** Display Name */
+            display_name: string;
+            /** Email */
+            email: string;
+            /** Grants */
+            grants: components["schemas"]["AdminPersonGrantOut"][];
+            /**
+             * Invite Unproven
+             * @description Set up through an invite link and the address not proven by email yet: a grant is refused unless the account is wiped first (reclaim)
+             */
+            invite_unproven: boolean;
+            /** Last Sign In At */
+            last_sign_in_at: string | null;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
         };
         /**
          * AlertKind
@@ -5719,6 +5818,11 @@ export interface components {
         PasswordResetLinkIn: {
             /** Email */
             email: string;
+            /**
+             * Event Id
+             * @description Event managers: the event the person takes part in (required for them; admins leave it out)
+             */
+            event_id?: string | null;
         };
         /** PasswordSignInIn */
         PasswordSignInIn: {
@@ -6114,6 +6218,56 @@ export interface components {
             changed: boolean;
             /** Signed Out */
             signed_out: boolean;
+        };
+        /** RoleGrantIn */
+        RoleGrantIn: {
+            /** Email */
+            email: string;
+            /**
+             * Event Id
+             * @description event-manager only; None: every event
+             */
+            event_id?: string | null;
+            /**
+             * Reclaim
+             * @description If an invite link set up the account and the address is unproven: remove its password and end its sessions, tokens and Creator approvals first
+             * @default false
+             */
+            reclaim: boolean;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "admin" | "event-manager";
+        };
+        /** RoleGrantOut */
+        RoleGrantOut: {
+            /**
+             * Created
+             * @description A new account, theirs at their first sign-in
+             */
+            created: boolean;
+            /**
+             * Granted
+             * @description False: they already had it
+             */
+            granted: boolean;
+            person: components["schemas"]["AdminPersonOut"];
+            /**
+             * Wiped
+             * @description The invite-set password and sessions were removed first
+             */
+            wiped: boolean;
+        };
+        /** RoleRevokeIn */
+        RoleRevokeIn: {
+            /** Event Id */
+            event_id?: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "admin" | "event-manager";
         };
         /**
          * Service
@@ -8133,6 +8287,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CredentialOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_people_api_admin_people_get: {
+        parameters: {
+            query?: {
+                search?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPeopleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_grant_api_admin_people_grants_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleGrantIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleGrantOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_grant_api_admin_people__user_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleRevokeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPersonOut"];
                 };
             };
             /** @description Validation Error */

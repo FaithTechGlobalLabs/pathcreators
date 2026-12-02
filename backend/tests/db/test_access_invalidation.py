@@ -33,6 +33,7 @@ from pathcreators.security.device.lookup import BuilderTokenVerifier
 from pathcreators.security.device.models import BuilderToken, RevokedReason
 from pathcreators.security.device.service import revoke_token
 from pathcreators.security.device.tokens import new_builder_token, token_digest
+from pathcreators.security.revocation import revoke_all_credentials
 from pathcreators.settings import get_settings
 
 
@@ -354,6 +355,64 @@ async def test_a_revoked_token_stops_on_every_replica_at_once(
         assert await _until(everywhere_refused) < 2
         for verifier, _, _ in made:
             assert await verifier.verify(tokens[1]) is not None  # only that token
+    finally:
+        for _, listener, client in made:
+            await listener.stop()
+            await client.aclose()
+
+
+async def test_a_commit_that_revokes_tokens_tells_every_replica_even_without_announce(
+    redis_url: str,
+    owner: async_sessionmaker[AsyncSession],
+    app_sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Wipe-and-grant, a reset link and an email reclaim all end in ``revoke_all_credentials``.
+    The commit itself announces what it revoked (``after_commit``), so a path that forgets
+    ``announce`` still has every replica refuse the token within moments, not 45 s."""
+    monkeypatch.setenv("PATHCREATORS_REDIS_URL", redis_url)
+    get_settings.cache_clear()
+    async with owner() as db:
+        event_id, team_id, user_id = await _seed(db)
+    pepper = secrets.token_bytes(32)
+    token = new_builder_token()
+    async with owner() as db:
+        db.add(
+            BuilderToken(
+                token_hash=token_digest(pepper, token),
+                user_id=user_id,
+                team_id=team_id,
+                event_id=event_id,
+                client_name="Creator test",
+                expires_at=datetime.now(UTC) + timedelta(hours=6),
+            )
+        )
+        await db.commit()
+
+    made: list[tuple[BuilderTokenVerifier, AccessCacheListener, Redis]] = []
+    for _ in range(2):
+        client = Redis.from_url(redis_url, socket_timeout=1, socket_connect_timeout=1)
+        verifier = BuilderTokenVerifier(app_sessions, pepper, ttl_seconds=60)
+        pipeline = standard_pipeline(
+            tokens=verifier,
+            builders=DbBuilderDirectory(app_sessions, ttl_seconds=60),
+            teams=DbTeamDirectory(app_sessions, ttl_seconds=60),
+            windows=DbEventWindows(app_sessions, ttl_seconds=60),
+        )
+        listener = AccessCacheListener.for_pipeline(client, pipeline)
+        await listener.start(ready_timeout=5)
+        made.append((verifier, listener, client))
+    try:
+        for verifier, _, _ in made:
+            assert await verifier.verify(token) is not None  # cached for a minute
+        async with owner() as db:
+            await revoke_all_credentials(db, user_id, RevokedReason.ADMIN, datetime.now(UTC))
+            await db.commit()  # and no announce()
+
+        async def everywhere_refused() -> bool:
+            return all([await v.verify(token) is None for v, _, _ in made])
+
+        assert await _until(everywhere_refused) < 2
     finally:
         for _, listener, client in made:
             await listener.stop()

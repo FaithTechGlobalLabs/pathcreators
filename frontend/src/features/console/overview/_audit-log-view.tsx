@@ -510,10 +510,10 @@ function Sentence({ entry, showTeam }: { entry: AuditEntry; showTeam: boolean })
 }
 
 /** Changes as "Budget $30.00 → $45.00" chips; everything else behind "View details". */
-function EntryDetails({ entry }: { entry: AuditEntry }) {
+function EntryDetails({ entry, timeZone }: { entry: AuditEntry; timeZone: string }) {
   const [open, setOpen] = useState(false)
   const id = useId()
-  const items = detailItems(entry.details, entry.people)
+  const items = detailItems(entry.details, entry.people, timeZone)
   const changes = items.filter((i) => i.value.includes(' → '))
   const kind = TARGET_WORDS[entry.target_type]
   if (items.length === 0 && !kind) return null
@@ -624,7 +624,7 @@ function EntryItem({
         {showEvent && entry.event_name && (
           <p className="text-xs text-muted-foreground">{entry.event_name}</p>
         )}
-        {details && <EntryDetails entry={entry} />}
+        {details && <EntryDetails entry={entry} timeZone={timeZone} />}
       </div>
     </li>
   )

@@ -59,6 +59,23 @@ describe('nav', () => {
 })
 
 describe('join page', () => {
+  it('with no invite, takes a pasted link and opens it on the same page (#10)', async () => {
+    const user = userEvent.setup()
+    const { container } = renderAt('/join', signedIn(), {
+      'POST /api/teams/invites/preview': () => ({ body: makePreview() }),
+    })
+    expect(
+      await screen.findByRole('heading', { name: 'Open the link from your invite' }),
+    ).toBeVisible()
+    expect((await axePage(container)).violations).toEqual([])
+    await user.type(
+      screen.getByRole('textbox', { name: 'Invite link' }),
+      `${window.location.origin}/join#token=${TOKEN}`,
+    )
+    await user.click(screen.getByRole('button', { name: 'Open invite link' }))
+    expect(await screen.findByRole('heading', { name: 'Join Lamplight' })).toBeInTheDocument()
+  })
+
   it('keeps the invite, drops it from the address bar, and sends signed-out people to sign in', async () => {
     const user = userEvent.setup()
     const { router, container } = renderAt(`/join#token=${TOKEN}`, signedOut, {
@@ -295,7 +312,8 @@ describe('your teams', () => {
       'GET /api/teams/open-events': () => ({ body: [] }),
     })
     expect(await screen.findByText("You're not on a team yet")).toBeVisible()
-    expect(screen.getByRole('link', { name: 'Open an invite' })).toHaveAttribute('href', '/join')
+    // The invite-link paste box is right here, not behind an empty page (#10).
+    expect(screen.getByRole('textbox', { name: 'Invite link' })).toBeVisible()
     expect(await screen.findByText('No events to register for right now')).toBeVisible()
   })
 })
@@ -322,7 +340,7 @@ describe('register a team', () => {
     expect(callTo(mock, '/api/teams').count).toBe(0)
 
     await user.type(screen.getByRole('textbox', { name: /Team name/ }), '  Lamplight ')
-    await user.click(screen.getByRole('checkbox', { name: "I'll build with Claude Code too" }))
+    await user.click(screen.getByRole('checkbox', { name: "I'll build with Creator too" }))
     await user.click(screen.getByRole('button', { name: 'Register team' }))
     expect(await screen.findByText('Your team is registered.')).toBeVisible()
     expect(router.state.location.pathname).toBe('/teams/team-1')
