@@ -1,45 +1,12 @@
-import { useQuery } from '@tanstack/react-query'
+import { ClockIcon } from 'lucide-react'
 
-import { api, type Schemas } from '../../../api/client'
-import { ApiError } from '../../../app/auth/session'
+import { Countdown } from '../../../components/ui/countdown'
 import { useTeam } from '../../teams/api'
 import type { TeamPageSection, TeamPageSectionProps } from '../registry'
+import { SectionSkeleton } from './_skeleton'
+import { useTeamWindow } from './_status-api'
 
-/** When the team's AI access opens and closes, as the API tells its members (E13.S1). */
-export type TeamWindow = Schemas['TeamWindowOut']
-
-/** Close early and extend show within a minute; the close reminders point here. */
-export const WINDOW_POLL_MS = 60_000
-
-export function windowQueryKey(teamId: string) {
-  return ['event-close', 'window', teamId] as const
-}
-
-async function getWindow(teamId: string): Promise<TeamWindow> {
-  const { data, error, response } = await api.GET('/api/event-close/teams/{team_id}/window', {
-    params: { path: { team_id: teamId } },
-    baseUrl: window.location.origin,
-    fetch: (request: Request) => fetch(request),
-  })
-  if (data) return data
-  const detail = (error as { detail?: { code?: string; message?: string } } | undefined)?.detail
-  throw new ApiError(
-    response.status,
-    detail?.code ?? `http_${String(response.status)}`,
-    detail?.message ?? `Request failed with status ${String(response.status)}`,
-    {},
-  )
-}
-
-export function useTeamWindow(teamId: string, enabled: boolean) {
-  return useQuery({
-    queryKey: windowQueryKey(teamId),
-    queryFn: () => getWindow(teamId),
-    enabled: enabled && teamId !== '',
-    refetchInterval: WINDOW_POLL_MS,
-    retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 1,
-  })
-}
+export { useTeamWindow, WINDOW_POLL_MS, windowQueryKey, type TeamWindow } from './_status-api'
 
 /** "Saturday 14 March at 10:00 pm", in the event's own time zone (the voice guide's clock). */
 export function inZone(iso: string, timeZone: string): string {
@@ -74,42 +41,64 @@ function zoneLabel(timeZone: string): string {
 
 /**
  * "AI access": when Creator (Claude Code through PathCreators) works for the team, in the
- * event's time zone. Read-only. Shows a close early or an extension within a minute, which is
- * what the close reminders promise.
+ * event's time zone, with the time left counting down (audit T-03). Read-only. Shows a close
+ * early or an extension within a minute, which is what the close reminders promise.
  */
 function AIAccessTimes({ teamId }: TeamPageSectionProps) {
   const team = useTeam(teamId).data
   const times = useTeamWindow(teamId, team !== undefined)
   if (!team || times.isError) return null
-  if (times.isPending) {
-    return (
-      <p role="status" className="text-muted-foreground">
-        Loading when AI access opens and closes…
-      </p>
-    )
-  }
+  if (times.isPending) return <SectionSkeleton label="Loading when AI access opens and closes…" />
   const w = times.data
   const zone = zoneLabel(w.timezone)
   const opens = inZone(w.opens_at, zone)
   const closes = inZone(w.closes_at, zone)
   return (
-    <div className="space-y-2">
-      {w.state === 'upcoming' && (
-        <p className="text-lg font-semibold">
-          AI access opens on {opens} and closes on {closes}.
-        </p>
-      )}
-      {w.state === 'open' && (
-        <p className="text-lg font-semibold">AI access is open until {closes}.</p>
-      )}
-      {w.state === 'closed' && (
-        <>
-          <p className="text-lg font-semibold">
-            AI access {w.closed_early ? 'was closed early' : 'closed'} on {closes}.
-          </p>
-          <p>Your code is safe in your repository and on your laptop.</p>
-        </>
-      )}
+    <div className="grid gap-3">
+      <div className="flex items-start gap-4 rounded-lg border bg-card p-5">
+        <span
+          aria-hidden="true"
+          className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted [&_svg]:size-5"
+        >
+          <ClockIcon />
+        </span>
+        <div className="grid min-w-0 gap-1">
+          {w.state === 'upcoming' && (
+            <>
+              <p className="type-h3 text-foreground">
+                AI access opens on {opens} and closes on {closes}.
+              </p>
+              <p className="text-sm text-muted-foreground">
+                Opens in <Countdown to={w.opens_at} suffix="" endedText="a moment" />
+              </p>
+            </>
+          )}
+          {w.state === 'open' && (
+            <>
+              <p className="type-h3 text-foreground">AI access is open until {closes}.</p>
+              <p className="text-sm text-muted-foreground">
+                <Countdown
+                  to={w.closes_at}
+                  suffix="left"
+                  endedText="Closing now"
+                  warnBelowMinutes={30}
+                  className="font-medium text-foreground"
+                />
+              </p>
+            </>
+          )}
+          {w.state === 'closed' && (
+            <>
+              <p className="type-h3 text-foreground">
+                AI access {w.closed_early ? 'was closed early' : 'closed'} on {closes}.
+              </p>
+              <p className="text-sm text-muted-foreground">
+                Your code is safe in your repository and on your laptop.
+              </p>
+            </>
+          )}
+        </div>
+      </div>
       <p className="text-sm text-muted-foreground">
         Times are in {zone} time. If the organisers change them, the new times show here.
       </p>
@@ -122,7 +111,8 @@ export const section: TeamPageSection = {
   title: 'AI access',
   linkLabel: 'Go to when AI access opens and closes',
   order: 45,
-  group: 'build',
+  tab: 'build',
+  column: 'side',
   Component: AIAccessTimes,
   visible: (team) => team.status === 'approved' && team.my_role !== 'viewer',
 }

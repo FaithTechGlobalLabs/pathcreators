@@ -46,7 +46,7 @@ function renderTeam(team: Team, routesOverride: Record<string, (init?: RequestIn
     ...routesOverride,
   })
   const router = createMemoryRouter(applyRouteGuards(routes, []), {
-    initialEntries: ['/teams/team-1'],
+    initialEntries: ['/teams/team-1?tab=help'],
   })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const view = render(
@@ -90,7 +90,6 @@ describe('Get help section (E11.S2)', () => {
     expect(help.getByText('creator doctor --send')).toBeVisible()
     expect(await axePage(container)).toHaveNoViolations()
 
-    await user.click(help.getByRole('button', { name: 'Get help' }))
     await user.type(help.getByLabelText(/What's wrong/), "  We can't push to our repo.  ")
     await user.click(help.getByRole('button', { name: 'Send to the organizers' }))
 
@@ -154,7 +153,6 @@ describe('Get help section (E11.S2)', () => {
       }),
     })
     let help = await helpSection()
-    await user.click(help.getByRole('button', { name: 'Get help' }))
     await user.click(help.getByRole('button', { name: 'Send to the organizers' }))
     expect(await help.findByRole('alert')).toHaveTextContent('several help requests')
     unmount()
@@ -164,7 +162,35 @@ describe('Get help section (E11.S2)', () => {
     })
     help = await helpSection()
     expect(await help.findByText(/Find an organizer in the room/)).toBeVisible()
-    expect(help.queryByRole('button', { name: 'Get help' })).toBeNull()
+    expect(help.queryByRole('button', { name: /Send to the organizers/ })).toBeNull()
+  })
+
+  it('the header’s Get help opens a drawer with the form, and counts open requests', async () => {
+    const user = userEvent.setup()
+    const { container } = renderTeam(memberView({ status: 'approved' }), {
+      [`GET ${MINE}`]: () => ({
+        body: mine([
+          makeRequest(),
+          makeRequest({ id: 'r3', status: 'resolved', resolved_at: '2030-03-10T19:00:00Z' }),
+        ]),
+      }),
+    })
+    // One still open: the button says so.
+    const button = await screen.findByRole('button', { name: 'Get help 1 open' })
+    await user.click(button)
+    const drawer = await screen.findByRole('dialog', { name: 'Get help' })
+    expect(within(drawer).getByLabelText(/What's wrong/)).toBeVisible()
+    const list = within(drawer).getByRole('list', { name: 'Your help requests' })
+    // Open first, then resolved, each with what happened to it.
+    expect(
+      within(list).getAllByRole('list', { name: 'What happened to this request' }),
+    ).toHaveLength(2)
+    expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('Open')
+    expect((await axePage(container)).violations).toEqual([])
+    await user.keyboard('{Escape}')
+    await vi.waitFor(() => {
+      expect(button).toHaveFocus()
+    })
   })
 
   it('refuses a message that is too long before sending it', async () => {
@@ -173,7 +199,6 @@ describe('Get help section (E11.S2)', () => {
       [`GET ${MINE}`]: () => ({ body: mine([]) }),
     })
     const help = await helpSection()
-    await user.click(help.getByRole('button', { name: 'Get help' }))
     const box = help.getByLabelText(/What's wrong/)
     await user.click(box)
     await user.paste('x'.repeat(2001))

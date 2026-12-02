@@ -1,14 +1,19 @@
-import { useId, useState, type KeyboardEvent } from 'react'
+import { ChevronRightIcon } from 'lucide-react'
+import { useState } from 'react'
 
-import { Button } from '../../../components/ui/button'
 import { cn } from '../../../components/cn'
+import { Alert } from '../../../components/ui/alert'
+import { CodeBlock } from '../../../components/ui/code-block'
 import { focusRing } from '../../../components/ui/styles'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../components/ui/tabs'
 import { useCreatorRelease, type CreatorRelease } from '../../device/api'
 import { guessOs, type Os } from '../../device/os'
+import { useReadiness } from '../../readiness/api'
 import { useTeam, type Team } from '../../teams/api'
 import type { TeamPageSection, TeamPageSectionProps } from '../registry'
+import { SectionSkeleton } from './_skeleton'
 
-const TABS: { id: Os; label: string }[] = [
+const OSES: { id: Os; label: string }[] = [
   { id: 'macos', label: 'macOS' },
   { id: 'windows', label: 'Windows' },
   { id: 'linux', label: 'Linux' },
@@ -25,46 +30,68 @@ function isBuilder(team: Team): boolean {
 }
 
 /**
- * "Install / connect Claude Code" (TBX-02, INS-01): the one-line installer per OS, and what
- * happens next. Shown to the team's builders only.
+ * "Creator on your laptop" (TBX-02, INS-01): the one-line installer per OS, and what happens
+ * next. Shown to the team's builders only. Once Creator is signed in on your laptop (the
+ * checklist says so), that comes first and the steps fold away, so the page never says "Done"
+ * and "the installer isn't ready" at once (audit T-07).
  */
 function InstallClaude({ teamId }: TeamPageSectionProps) {
   const team = useTeam(teamId).data
   const release = useCreatorRelease()
-  const [os, setOs] = useState<Os>(() => guessOs(navigator.userAgent))
-  const baseId = useId()
+  const readiness = useReadiness(teamId, team !== undefined && team.status !== 'withdrawn')
   if (!team) return null
 
-  if (release.isPending) {
+  const signedIn = readiness.data?.items.find((i) => i.key === 'creator')?.reason === 'signed_in'
+
+  if (release.isPending) return <SectionSkeleton label="Loading the installer…" lines={3} />
+  const info = release.isError ? undefined : release.data
+  const available = info?.available === true
+
+  if (signedIn) {
     return (
-      <p role="status" className="text-muted-foreground">
-        Loading the installer…
-      </p>
-    )
-  }
-  if (release.isError || !release.data.available) {
-    return (
-      <p>
-        The installer isn't ready on this server yet. Your organizers will switch it on before the
-        event; check back here then.
-      </p>
+      <div className="grid gap-4">
+        <Alert variant="success" icon title="Creator is signed in to your team on your laptop.">
+          <p className="col-start-2 text-muted-foreground">
+            Type <code className="font-mono">creator whoami</code> in your terminal to check which
+            team it uses.
+          </p>
+        </Alert>
+        {info && available && (
+          <details className="group rounded-lg border bg-card">
+            <summary
+              className={cn(
+                'flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-4 font-medium',
+                focusRing,
+              )}
+            >
+              <ChevronRightIcon
+                aria-hidden="true"
+                className="size-4 transition-transform group-open:rotate-90"
+              />
+              Install it on another computer
+            </summary>
+            <div className="border-t p-4">
+              <Installer release={info} />
+            </div>
+          </details>
+        )}
+      </div>
     )
   }
 
-  const onKey = (event: KeyboardEvent<HTMLButtonElement>) => {
-    const index = TABS.findIndex((t) => t.id === os)
-    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key]
-    if (step === undefined) return
-    event.preventDefault()
-    const next = TABS[(index + step + TABS.length) % TABS.length]
-    if (!next) return
-    setOs(next.id)
-    document.getElementById(`${baseId}-tab-${next.id}`)?.focus()
+  if (!info || !available) {
+    return (
+      <Alert variant="info" icon title="The installer isn't ready on this server yet.">
+        <p className="col-start-2 text-muted-foreground">
+          Your organizers will switch it on before the event; check back here then.
+        </p>
+      </Alert>
+    )
   }
 
   return (
-    <div className="max-w-2xl space-y-4">
-      <p>
+    <div className="grid gap-4">
+      <p className="text-[0.9375rem] leading-6">
         Creator sets up Claude Code on your computer and connects it to your team, so it uses the
         team's AI access. It runs Claude Code; you don't need an Anthropic account.
       </p>
@@ -73,71 +100,52 @@ function InstallClaude({ teamId }: TeamPageSectionProps) {
           You can install it now. Signing in works once your team is approved.
         </p>
       )}
-      <div role="tablist" aria-label="Your computer" className="flex gap-2">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            id={`${baseId}-tab-${t.id}`}
-            aria-selected={os === t.id}
-            aria-controls={`${baseId}-panel`}
-            tabIndex={os === t.id ? 0 : -1}
-            onClick={() => {
-              setOs(t.id)
-            }}
-            onKeyDown={onKey}
-            className={cn(
-              'rounded-md border px-3 py-1.5 text-sm',
-              os === t.id
-                ? 'border-transparent bg-accent text-accent-foreground'
-                : 'border-input bg-background text-foreground',
-              focusRing,
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-      <div
-        role="tabpanel"
-        id={`${baseId}-panel`}
-        aria-labelledby={`${baseId}-tab-${os}`}
-        className="space-y-4"
-      >
-        <Steps os={os} release={release.data} />
-      </div>
+      <Installer release={info} />
     </div>
+  )
+}
+
+function Installer({ release }: { release: CreatorRelease }) {
+  const [os, setOs] = useState<Os>(() => guessOs(navigator.userAgent))
+  return (
+    <Tabs
+      variant="segmented"
+      value={os}
+      onValueChange={(value) => {
+        const next = OSES.find((o) => o.id === value)
+        if (next) setOs(next.id)
+      }}
+    >
+      <TabsList aria-label="Your computer">
+        {OSES.map((o) => (
+          <TabsTrigger key={o.id} value={o.id} className="max-sm:h-10">
+            {o.label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      {OSES.map((o) => (
+        <TabsContent key={o.id} value={o.id}>
+          <Steps os={o.id} release={release} />
+        </TabsContent>
+      ))}
+    </Tabs>
   )
 }
 
 function Steps({ os, release }: { os: Os; release: CreatorRelease }) {
   const command = (os === 'windows' ? release.windows_command : release.unix_command) ?? ''
-  const [copied, setCopied] = useState<string | null>(null)
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(command)
-      setCopied('Copied. Paste it into the window you opened, then press Enter.')
-    } catch {
-      setCopied('We couldn’t copy it for you. Select the command above and copy it yourself.')
-    }
-  }
   return (
-    <ol className="list-decimal space-y-3 pl-5">
+    <ol className="grid list-decimal gap-4 pl-5 marker:text-muted-foreground">
       <li>{OPEN_TERMINAL[os]}</li>
-      <li className="space-y-2">
+      <li className="grid gap-2">
         <p>Paste this command and press Enter:</p>
-        <pre className="overflow-x-auto rounded-md border bg-muted p-3 font-mono text-sm whitespace-pre-wrap break-all">
-          <code>{command}</code>
-        </pre>
-        <Button variant="outline" size="sm" onClick={() => void copy()}>
-          Copy the command
-        </Button>
-        {copied && (
-          <p role="status" className="text-sm text-muted-foreground">
-            {copied}
-          </p>
-        )}
+        <CodeBlock
+          code={command}
+          label={`Install command for ${os === 'macos' ? 'macOS' : os === 'windows' ? 'Windows' : 'Linux'}`}
+          title={os === 'windows' ? 'PowerShell' : 'Terminal'}
+          copyLabel="Copy the command"
+          copiedMessage="Copied. Paste it into the window you opened, then press Enter."
+        />
         <p className="text-sm text-muted-foreground">
           It downloads Creator, checks it hasn't been changed (its checksum and PathCreators'
           signature), installs it and tells you what it changed.
@@ -147,8 +155,15 @@ function Steps({ os, release }: { os: Os; release: CreatorRelease }) {
         Your browser opens a PathCreators page with a code. Check it matches the code in the window,
         tick that you started it, and press Approve.
       </li>
-      <li>
-        Type <code className="font-mono">creator whoami</code>: it shows your team. You're ready.
+      <li className="grid gap-2">
+        <p>Check it worked: it shows your team.</p>
+        <CodeBlock
+          code="creator whoami"
+          label="Check which team Creator uses"
+          title="Terminal"
+          copyLabel="Copy creator whoami"
+          prompt
+        />
       </li>
     </ol>
   )
@@ -156,10 +171,10 @@ function Steps({ os, release }: { os: Os; release: CreatorRelease }) {
 
 export const section: TeamPageSection = {
   id: 'install-claude',
-  title: 'Install / connect Claude Code',
-  linkLabel: 'Go to Install Creator',
+  title: 'Creator on your laptop',
+  linkLabel: 'Go to Creator on your laptop',
   order: 10,
-  group: 'build',
+  tab: 'build',
   Component: InstallClaude,
   visible: (team) => team.status !== 'withdrawn' && isBuilder(team),
 }

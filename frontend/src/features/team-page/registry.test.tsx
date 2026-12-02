@@ -2,10 +2,11 @@ import { screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { renderWithQuery, stubFetch } from '../../test/utils'
+import { renderWithQuery } from '../../test/utils'
 import { makeTeam } from '../teams/testing'
 
 import { collectSections, teamPageSections, type TeamPageSectionProps } from './registry'
+import { stubTeamOnly } from './testing'
 import { TeamPage } from './TeamPage'
 
 afterEach(() => {
@@ -21,15 +22,21 @@ describe('team-page section registry', () => {
 
   it('sorts by order, then id', () => {
     const sections = collectSections({
-      './sections/b.tsx': { section: { id: 'b', title: 'B', order: 10, Component: Stub } },
-      './sections/a.tsx': { section: { id: 'a', title: 'A', order: 10, Component: Stub } },
-      './sections/z.tsx': { section: { id: 'z', title: 'Z', order: 1, Component: Stub } },
+      './sections/b.tsx': {
+        section: { id: 'b', title: 'B', order: 10, tab: 'overview' as const, Component: Stub },
+      },
+      './sections/a.tsx': {
+        section: { id: 'a', title: 'A', order: 10, tab: 'overview' as const, Component: Stub },
+      },
+      './sections/z.tsx': {
+        section: { id: 'z', title: 'Z', order: 1, tab: 'overview' as const, Component: Stub },
+      },
     })
     expect(sections.map((s) => s.id)).toEqual(['z', 'a', 'b'])
   })
 
   it('rejects duplicate ids', () => {
-    const s = { id: 'x', title: 'X', order: 0, Component: Stub }
+    const s = { id: 'x', title: 'X', order: 0, tab: 'overview' as const, Component: Stub }
     expect(() =>
       collectSections({ './sections/1.tsx': { section: s }, './sections/2.tsx': { section: s } }),
     ).toThrow(/used by/)
@@ -37,7 +44,7 @@ describe('team-page section registry', () => {
 
   it('skips "_" helpers and warns about (but survives) a file without `section`', () => {
     const warn = vi.fn()
-    const s = { id: 'ok', title: 'OK', order: 0, Component: Stub }
+    const s = { id: 'ok', title: 'OK', order: 0, tab: 'overview' as const, Component: Stub }
     const sections = collectSections(
       {
         './sections/_shared.tsx': {},
@@ -52,14 +59,18 @@ describe('team-page section registry', () => {
   })
 
   it('passes the team id from the URL to each section', async () => {
-    stubFetch(makeTeam({ id: 't-42' }))
+    stubTeamOnly(makeTeam({ id: 't-42' }))
     renderWithQuery(
       <MemoryRouter initialEntries={['/teams/t-42']}>
         <Routes>
           <Route
             path="/teams/:teamId"
             element={
-              <TeamPage sections={[{ id: 's', title: 'Stub', order: 0, Component: Stub }]} />
+              <TeamPage
+                sections={[
+                  { id: 's', title: 'Stub', order: 0, tab: 'overview' as const, Component: Stub },
+                ]}
+              />
             }
           />
         </Routes>
@@ -69,8 +80,15 @@ describe('team-page section registry', () => {
   })
 
   it('hides a section whose `visible` says no, heading included', async () => {
-    stubFetch(makeTeam({ id: 't-42' }))
-    const hidden = { id: 'h', title: 'Hidden', order: 1, Component: Stub, visible: () => false }
+    stubTeamOnly(makeTeam({ id: 't-42' }))
+    const hidden = {
+      id: 'h',
+      title: 'Hidden',
+      order: 1,
+      tab: 'overview' as const,
+      Component: Stub,
+      visible: () => false,
+    }
     renderWithQuery(
       <MemoryRouter initialEntries={['/teams/t-42']}>
         <Routes>
@@ -78,7 +96,10 @@ describe('team-page section registry', () => {
             path="/teams/:teamId"
             element={
               <TeamPage
-                sections={[{ id: 's', title: 'Shown', order: 0, Component: Stub }, hidden]}
+                sections={[
+                  { id: 's', title: 'Shown', order: 0, tab: 'overview' as const, Component: Stub },
+                  hidden,
+                ]}
               />
             }
           />

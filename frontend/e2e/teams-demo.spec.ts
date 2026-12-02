@@ -176,20 +176,26 @@ test('a leader invites two people: one joins by email, one by link, one becomes 
   await expect(lina.getByText('Waiting for approval')).toBeVisible()
   const teamUrl = lina.url()
 
-  // Invite Maya by email, and make a join link for Daniel.
-  await lina.getByRole('textbox', { name: 'Email address' }).fill(viaEmail)
-  await lina.getByRole('button', { name: 'Send invite' }).click()
-  await expect(lina.getByText(`Invite sent to ${viaEmail}.`)).toBeVisible()
-  await expect(lina.getByRole('list', { name: 'Open invites' })).toContainText(viaEmail)
-  await lina.getByRole('button', { name: 'Make a join link' }).click()
-  const joinLink = await lina.getByTestId('join-link-url').inputValue()
+  // Invite Maya by email, and make a join link for Daniel (Team tab, Invite teammate).
+  await lina.getByRole('tab', { name: 'Team' }).click()
+  await lina.getByRole('button', { name: 'Invite teammate' }).click()
+  const invite = lina.getByRole('dialog', { name: 'Invite a teammate' })
+  await invite.getByRole('textbox', { name: 'Email address' }).fill(viaEmail)
+  await invite.getByRole('button', { name: 'Send invite' }).click()
+  await expect(invite.getByText(`Invite sent to ${viaEmail}.`)).toBeVisible()
+  await invite.getByRole('tab', { name: 'With a link' }).click()
+  await invite.getByRole('button', { name: 'Make a join link' }).click()
+  const joinLink = await invite.getByRole('textbox', { name: "Your team's join link" }).inputValue()
+  await lina.keyboard.press('Escape')
+  // Maya waits as a Pending row in the members table.
+  await expect(lina.getByRole('rowheader', { name: new RegExp(viaEmail) })).toContainText('Pending')
   expect(joinLink).toMatch(/\/join#token=[A-Za-z0-9_-]+$/)
   expect((await scan(lina)).violations).toEqual([])
 
   // Maya opens the invite email. It names the event and nothing about the team or the leader.
-  const invite = await findMail(request, viaEmail, /invited to join a team/)
-  expect(invite.Subject).toContain(eventName)
-  const message = (await (await request.get(`${mailpit}/api/v1/message/${invite.ID}`)).json()) as {
+  const mail = await findMail(request, viaEmail, /invited to join a team/)
+  expect(mail.Subject).toContain(eventName)
+  const message = (await (await request.get(`${mailpit}/api/v1/message/${mail.ID}`)).json()) as {
     Text: string
   }
   expect(message.Text).not.toContain(teamName)
@@ -208,9 +214,10 @@ test('a leader invites two people: one joins by email, one by link, one becomes 
   // Back on the invite after signing in.
   await maya.getByRole('button', { name: 'Join team' }).click()
   await expect(maya.getByText('You’ve joined the team.')).toBeVisible()
-  await expect(maya.getByRole('list', { name: 'Team members' }).getByRole('listitem')).toHaveCount(
-    2,
-  )
+  await maya.getByRole('tab', { name: 'Team' }).click()
+  await expect(
+    maya.getByRole('table', { name: 'Team members' }).getByRole('rowheader'),
+  ).toHaveCount(2)
 
   // Daniel uses the join link, then marks himself as a builder.
   const [danielContext, daniel] = await newPerson(browser)
@@ -219,20 +226,24 @@ test('a leader invites two people: one joins by email, one by link, one becomes 
   await signIn(daniel, request, viaLink)
   await daniel.getByRole('button', { name: 'Join team' }).click()
   await expect(daniel.getByText('You’ve joined the team.')).toBeVisible()
+  await daniel.getByRole('tab', { name: 'Team' }).click()
   await daniel.getByRole('checkbox', { name: "I'll build with Claude Code" }).click()
-  const danielRow = daniel.getByRole('listitem').filter({ hasText: 'Daniel Builder' })
+  const danielRow = daniel.getByRole('row').filter({ hasText: 'Daniel Builder' })
   await expect(danielRow.getByText('Builder', { exact: true })).toBeVisible()
   expect((await scan(daniel)).violations).toEqual([])
 
   // The leader sees all three, with their roles.
-  await lina.goto(teamUrl)
-  const members = lina.getByRole('list', { name: 'Team members' }).getByRole('listitem')
+  await lina.goto(`${teamUrl}?tab=team`)
+  const members = lina
+    .getByRole('table', { name: 'Team members' })
+    .getByRole('row')
+    .filter({ has: lina.getByRole('rowheader') })
   await expect(members).toHaveCount(3)
   await expect(members.filter({ hasText: 'Lina Leader' })).toContainText('Team leader')
   await expect(members.filter({ hasText: 'Maya Member' })).toContainText('Participant')
   await expect(members.filter({ hasText: 'Daniel Builder' })).toContainText('Builder')
   // Maya's invite was used, so it no longer waits.
-  await expect(lina.getByRole('list', { name: 'Open invites' })).toHaveCount(0)
+  await expect(lina.getByText('Pending', { exact: true })).toHaveCount(0)
 
   // Every change is in the event's audit log, without anyone's address.
   const res = await sam.request.get(`/api/events/${eventId}/audit`)

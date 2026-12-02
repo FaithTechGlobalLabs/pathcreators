@@ -218,16 +218,24 @@ for (const theme of THEMES) {
       expect(overflow).toBeLessThanOrEqual(0)
     })
 
-    test('the team page Get help section: no axe violations', async ({ page }) => {
+    test('the team page Help tab and the header drawer: no axe violations', async ({ page }) => {
       await preparePage(page, theme, { session: participant })
       await mockTeamPage(page)
-      await gotoReady(page, '/teams/team-1', theme)
+      await gotoReady(page, '/teams/team-1?tab=help', theme)
       const help = page.locator('section', {
         has: page.getByRole('heading', { name: 'Get help', level: 2 }),
       })
       await expect(help.getByText('Ruth Manager marked it as resolved.')).toBeVisible()
-      await help.getByRole('button', { name: 'Get help' }).click()
       await expect(help.getByLabel(/What's wrong/)).toBeVisible()
+      await expect(
+        help.getByRole('list', { name: 'What happened to this request' }).getByRole('listitem'),
+      ).toHaveCount(3)
+      expect((await scan(page)).violations).toEqual([])
+
+      // The same, one press away from anywhere: the header's Get help drawer.
+      await page.getByRole('button', { name: 'Get help' }).click()
+      const drawer = page.getByRole('dialog', { name: 'Get help' })
+      await expect(drawer.getByText('Ruth Manager marked it as resolved.')).toBeVisible()
       expect((await scan(page)).violations).toEqual([])
     })
   })

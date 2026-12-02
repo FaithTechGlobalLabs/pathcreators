@@ -11,6 +11,7 @@ import { Label } from '../../../components/ui/label'
 import { focusRing } from '../../../components/ui/styles'
 import { errorMessage, useTeam } from '../../teams/api'
 import type { TeamPageSection, TeamPageSectionProps } from '../registry'
+import { SectionSkeleton } from './_skeleton'
 import {
   inspirationQueryKey,
   mobbinUrl,
@@ -236,13 +237,7 @@ function Inspiration({ teamId }: TeamPageSectionProps) {
 
   if (!team) return null
 
-  if (status.isPending) {
-    return (
-      <p role="status" className="text-muted-foreground">
-        Loading design inspiration…
-      </p>
-    )
-  }
+  if (status.isPending) return <SectionSkeleton label="Loading design inspiration…" />
   if (!data) {
     if (status.error instanceof ApiError && status.error.status === 404) {
       return (
@@ -431,7 +426,7 @@ export const section: TeamPageSection = {
   title: 'Design inspiration',
   linkLabel: 'Go to Design inspiration',
   order: 20,
-  group: 'ideas',
+  tab: 'ideas',
   Component: Inspiration,
   visible: (team) => team.status !== 'withdrawn',
 }

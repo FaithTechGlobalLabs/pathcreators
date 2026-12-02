@@ -81,7 +81,12 @@ export function useReadiness(teamId: string, enabled: boolean) {
       const before = seen.get(query)
       seen.set(query, data)
       if (before === undefined || before === data) return
-      void client.invalidateQueries({ queryKey: readinessQueryKey(teamId) })
+      // Several parts of the page keep the checklist (the Overview, the checklist itself, the
+      // guide): they all see the change, but one request is enough.
+      void client.invalidateQueries(
+        { queryKey: readinessQueryKey(teamId) },
+        { cancelRefetch: false },
+      )
     })
   }, [client, enabled, teamId])
 

@@ -88,6 +88,18 @@ async function checklist() {
   return within(await screen.findByTestId('readiness'))
 }
 
+/** The Overview's one "Your next step" card, above the checklist. */
+async function nextStep() {
+  return within(await screen.findByTestId('next-step'))
+}
+
+async function expectFocused(name: string) {
+  const heading = await screen.findByRole('heading', { name, level: 2 })
+  await waitFor(() => {
+    expect(heading).toHaveFocus()
+  })
+}
+
 describe('readiness checklist', () => {
   it('a brand-new participant: three items, the intake first, and a link that goes there', async () => {
     const user = userEvent.setup()
@@ -96,9 +108,10 @@ describe('readiness checklist', () => {
     })
     const list = await checklist()
     expect(list.getByText('0 of 3 done')).toBeVisible()
-    const next = within(list.getByTestId('next-step'))
-    expect(next.getByRole('heading', { name: 'Your intake' })).toBeVisible()
+    const next = await nextStep()
+    expect(next.getByText('Your intake')).toBeVisible()
     expect(next.getByText(/It takes about 3 minutes/)).toBeVisible()
+    expect(screen.getByRole('region', { name: 'Your next step' })).toBeVisible()
     // Participants never see the builder-only items.
     const items = within(list.getByRole('list', { name: 'Your checklist' })).getAllByRole(
       'listitem',
@@ -119,9 +132,9 @@ describe('readiness checklist', () => {
     expect(await axePage(container)).toHaveNoViolations()
 
     const link = next.getByRole('link', { name: 'Start your intake' })
-    expect(link).toHaveAttribute('href', '#section-intake')
+    expect(link).toHaveAttribute('href', '?tab=team#section-intake')
     await user.click(link)
-    expect(screen.getByRole('heading', { name: 'Intake and project', level: 2 })).toHaveFocus()
+    await expectFocused('Intake and project')
   })
 
   it('a builder waiting for approval has nothing to do, and can still install Creator', async () => {
@@ -139,12 +152,12 @@ describe('readiness checklist', () => {
     })
     const list = await checklist()
     expect(list.getByText('2 of 6 done')).toBeVisible()
-    expect(list.getByText('Nothing for you to do right now.')).toBeVisible()
+    expect((await nextStep()).getByText('Nothing for you to do right now.')).toBeVisible()
     const creator = within(list.getByTestId('readiness-creator'))
     expect(creator.getByText(/You can install Creator now/)).toBeVisible()
-    expect(creator.getByRole('link', { name: 'Go to Install Creator' })).toHaveAttribute(
+    expect(creator.getByRole('link', { name: 'Go to Creator on your laptop' })).toHaveAttribute(
       'href',
-      '#section-install-claude',
+      '?tab=build#section-install-claude',
     )
     // Done items don't link anywhere.
     expect(within(list.getByTestId('readiness-intake')).queryByRole('link')).toBeNull()
@@ -168,13 +181,11 @@ describe('readiness checklist', () => {
       }),
     })
     const list = await checklist()
-    const next = within(list.getByTestId('next-step'))
-    expect(next.getByRole('heading', { name: 'Your GitHub invitation' })).toBeVisible()
+    const next = await nextStep()
+    expect(next.getByText('Your GitHub invitation')).toBeVisible()
     expect(list.getByTestId('environment')).toHaveTextContent('Ready')
     await user.click(next.getByRole('link', { name: 'Accept your invitation' }))
-    expect(
-      screen.getByRole('heading', { name: "Your team's code on your computer", level: 2 }),
-    ).toHaveFocus()
+    await expectFocused("Your team's code on your computer")
   })
 
   it('the leader is told to create the repository; a failed deploy needs attention', async () => {
@@ -191,18 +202,19 @@ describe('readiness checklist', () => {
       }),
     })
     const list = await checklist()
-    const next = within(list.getByTestId('next-step'))
+    const next = await nextStep()
     expect(next.getByText(/Create your team’s repository/)).toBeVisible()
     expect(next.getByRole('link', { name: 'Create your repository' })).toHaveAttribute(
       'href',
-      '#section-repository',
+      '?tab=build#section-repository',
     )
     const deploy = within(list.getByTestId('readiness-deploy'))
     expect(deploy.getByText('Needs attention')).toBeVisible()
     expect(deploy.getByText(/The last try to put the app live didn’t work/)).toBeVisible()
   })
 
-  it('everything done: a short, kind word', async () => {
+  it('everything done: a short, kind word, and the list folds to one line', async () => {
+    const user = userEvent.setup()
     renderPage(memberView({ status: 'approved' }), {
       [`GET ${URL}`]: () => ({
         body: readiness(
@@ -216,8 +228,18 @@ describe('readiness checklist', () => {
       }),
     })
     const list = await checklist()
-    expect(list.getByText('You’re all set.')).toBeVisible()
-    expect(list.getByText(/who will this help\?/)).toBeVisible()
+    expect((await nextStep()).getByText('You’re all set.')).toBeVisible()
+    expect(list.getByText('3 of 3 done')).toBeVisible()
+    // Folded: the steps are a click away.
+    expect(list.queryByRole('list', { name: 'Your checklist' })).toBeNull()
+    const toggle = list.getByRole('button', { name: 'Show all 3 steps' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await user.click(toggle)
+    expect(list.getByRole('list', { name: 'Your checklist' })).toBeVisible()
+    expect(list.getByRole('button', { name: 'Hide the list' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
   })
 
   it('after the event: it says so, with no next step and no links', async () => {
@@ -238,8 +260,9 @@ describe('readiness checklist', () => {
     })
     const list = await checklist()
     expect(list.getByText(/Tonight’s event has ended. Your code is safe/)).toBeVisible()
-    expect(list.queryByTestId('next-step')).toBeNull()
+    expect((await nextStep()).getByText('The event has ended.')).toBeVisible()
     expect(list.getByTestId('environment')).toHaveTextContent('Closed: the event has ended')
+    await userEvent.click(list.getByRole('button', { name: 'Show all 6 steps' }))
     const deploy = within(list.getByTestId('readiness-deploy'))
     expect(deploy.getByText('The event has ended.')).toBeVisible()
     expect(deploy.queryByRole('link')).toBeNull()
@@ -286,8 +309,9 @@ describe('readiness checklist', () => {
 
   it('event managers looking in have no checklist; a member off the team sees a quiet note', async () => {
     renderPage(makeTeam({ my_role: 'viewer', my_user_id: 'manager-1' }))
-    expect(await screen.findByRole('heading', { name: 'Your team', level: 2 })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Getting started', level: 2 })).toBeVisible()
     expect(screen.queryByRole('heading', { name: 'Your checklist' })).toBeNull()
+    expect(screen.queryByTestId('next-step')).toBeNull()
   })
 
   it('says so, with a way to try again, when the checklist fails to load', async () => {

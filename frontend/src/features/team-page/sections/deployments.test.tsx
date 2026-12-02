@@ -53,7 +53,7 @@ function renderTeam(team: Team, reply: () => Reply) {
     'GET /api/deployments/teams/team-1': reply,
   })
   const router = createMemoryRouter(applyRouteGuards(routes, []), {
-    initialEntries: ['/teams/team-1'],
+    initialEntries: ['/teams/team-1?tab=build'],
   })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const view = render(
@@ -79,15 +79,17 @@ describe('Your app section (E07.S4)', () => {
   it('shows a live app with its address, the commit and a link to open it', async () => {
     const { container } = renderTeam(approved, () => ({ body: deployments() }))
     const section = await appSection()
-    expect(await section.findByText('Live', { selector: '[role=status] *' })).toBeVisible()
-    expect(section.getByText(APP)).toBeVisible()
+    expect(await section.findByText('Live', { selector: '[role=status]' })).toBeVisible()
+    expect(section.getByRole('textbox', { name: "Your team's web address" })).toHaveValue(APP)
+    expect(section.getByRole('button', { name: "Copy your app's address" })).toBeVisible()
     const open = section.getByRole('link', { name: /^Open your app/ })
     expect(open).toHaveAttribute('href', APP)
     expect(open).toHaveAttribute('target', '_blank')
     expect(open).toHaveAttribute('rel', 'noopener noreferrer')
-    const recent = section.getByRole('list')
+    const recent = section.getByRole('list', { name: 'Recent deploys' })
     expect(within(recent).getByText('c0ffee1')).toBeVisible()
-    expect(within(recent).getByText(/Sat, 5 Jan 2030, 12:00 · maya-builds/)).toBeVisible()
+    expect(within(recent).getByText('Sat, 5 Jan 2030, 12:00')).toBeVisible()
+    expect(within(recent).getByText('by maya-builds')).toBeVisible()
     expect(within(recent).getByRole('link', { name: /^Log/ })).toHaveAttribute('href', LOG)
     expect(await axePage(container)).toHaveNoViolations()
   })
@@ -98,7 +100,7 @@ describe('Your app section (E07.S4)', () => {
       body: deployments({ state: 'deploying', live: null, latest: running, recent: [running] }),
     }))
     const section = await appSection()
-    expect(await section.findByText('Deploying…')).toBeVisible()
+    expect(await section.findByText('Deploying', { selector: '[role=status]' })).toBeVisible()
     expect(section.getByText(/Commit/)).toHaveTextContent('Commit c0ffee1, started')
     expect(section.queryByRole('link', { name: /^Open your app/ })).toBeNull()
     expect(section.getByText(/Push a change to/)).toBeVisible()
@@ -111,7 +113,11 @@ describe('Your app section (E07.S4)', () => {
       body: deployments({ state: 'failed', live: good, latest: bad, recent: [bad, good] }),
     }))
     const section = await appSection()
-    expect(await section.findByText('Last deploy failed')).toBeVisible()
+    expect(await section.findByText('Failed', { selector: '[role=status]' })).toBeVisible()
+    // One word per state, the same in the history: the working deploy is the live one.
+    const recent = within(section.getByRole('list', { name: 'Recent deploys' }))
+    expect(recent.getByText('Live')).toBeVisible()
+    expect(recent.getByText('Failed')).toBeVisible()
     expect(section.getByText(/The deploy of commit/)).toHaveTextContent(
       'The deploy of commit bbbbbbb failed.',
     )
@@ -143,7 +149,7 @@ describe('Your app section (E07.S4)', () => {
       }),
     }))
     section = await appSection()
-    expect(await section.findByText('Getting your web address ready')).toBeVisible()
+    expect(await section.findByText('Setting up', { selector: '[role=status]' })).toBeVisible()
     expect(section.getByText(/setting up your team's web address/)).toBeVisible()
   })
 
@@ -164,7 +170,7 @@ describe('Your app section (E07.S4)', () => {
 
   it('is hidden before approval, and tells non-members it is the team’s', async () => {
     renderTeam(memberView(), () => ({ body: deployments() }))
-    await screen.findByRole('heading', { name: 'Approval' })
+    await screen.findByRole('heading', { name: 'Lamplight', level: 1 })
     expect(screen.queryByRole('heading', { name: 'Your app' })).toBeNull()
     vi.unstubAllGlobals()
 

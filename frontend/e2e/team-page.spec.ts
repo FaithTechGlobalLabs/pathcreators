@@ -3,12 +3,14 @@ import { expect, test, type Page } from '@playwright/test'
 import { eventManagerSession, gotoReady, preparePage, scan, THEMES } from './fixtures'
 
 /**
- * The team page as one page (E11.S1, TBX-01, TBX-03, TBX-05), with the API answered by the
- * test: for a leader, a builder and a participant, in both themes, at desktop and phone size.
- * Sections come in the order the role needs; the checklist shows the next step and its link
- * moves keyboard focus to the right section; there is no horizontal scrolling on a phone;
- * axe finds nothing. The checklist updating itself is checked by polling a changed answer.
- * The end-to-end demo against a real stack is readiness-demo.spec.ts.
+ * The team page (E11.S1, TBX-01, TBX-03, TBX-05; X-10 audit T-01, T-02, T-06), with the API
+ * answered by the test: for a leader, a builder and a participant, in both themes, at desktop
+ * and phone size. Tabs come in the order the role needs; the Overview's one next step links to
+ * the section that does it, in its tab, and keyboard focus lands on that section's heading;
+ * the tabs work by keyboard and keep the address; Get help opens a drawer that traps and
+ * returns focus; the landmarks and headings read well; no horizontal scrolling on a phone;
+ * axe finds nothing on any tab. The end-to-end demo against a real stack is
+ * readiness-demo.spec.ts.
  */
 
 const EVENT = '11111111-1111-4111-8111-111111111111'
@@ -256,82 +258,77 @@ async function mockTeamPage(page: Page, role: Role, checklist: () => unknown) {
   )
 }
 
-async function headings(page: Page) {
-  await expect(page.getByRole('heading', { name: 'Your checklist', level: 2 })).toBeVisible()
-  return page.getByRole('main').getByRole('heading', { level: 2 }).allTextContents()
+const TABS: Record<Role, string[]> = {
+  leader: ['Overview', 'Team', 'Build', 'Ideas', 'Help', 'Settings'],
+  builder: ['Overview', 'Build', 'Ideas', 'Team', 'Help'],
+  participant: ['Overview', 'Ideas', 'Team', 'Build', 'Help'],
 }
 
-const ORDER: Record<Role, string[]> = {
+/** The headings of each tab's sections, in order (main column first, then the side column). */
+const BUILD: Record<Role, string[]> = {
   leader: [
-    'Your checklist',
-    'Getting started',
-    'Approval',
-    'Your team',
-    'Invite people',
-    'Intake and project',
+    'Your app',
+    'App logs and errors',
     'Hosting and after the event',
     'Repository',
-    'Your app',
     'AI access',
     'AI budget',
-    'Brainstorming board',
-    'Design inspiration',
-    'App logs and errors',
-    'Get help',
-    'Withdraw your team',
   ],
   builder: [
-    'Your checklist',
-    'Getting started',
-    'Install / connect Claude Code',
+    'Creator on your laptop',
     "Your team's code on your computer",
-    'Repository',
     'Your app',
+    'App logs and errors',
+    'Hosting and after the event',
+    'Repository',
     'AI access',
     'AI budget',
-    'Brainstorming board',
-    'Design inspiration',
-    'Approval',
-    'Your team',
-    'Intake and project',
-    'Hosting and after the event',
-    'App logs and errors',
-    'Get help',
   ],
   participant: [
-    'Your checklist',
-    'Getting started',
-    'Brainstorming board',
-    'Design inspiration',
-    'Approval',
-    'Your team',
-    'Intake and project',
+    'Your app',
+    'App logs and errors',
     'Hosting and after the event',
     'Repository',
-    'Your app',
     'AI access',
     'AI budget',
-    'App logs and errors',
-    'Get help',
   ],
 }
 
-const NEXT: Record<Role, { link: string; lands: string }> = {
-  leader: { link: 'Create your repository', lands: 'Repository' },
-  builder: { link: 'Finish your intake', lands: 'Intake and project' },
-  participant: { link: 'Start your intake', lands: 'Intake and project' },
+const NEXT: Record<Role, { link: string; tab: string; lands: string }> = {
+  leader: { link: 'Create your repository', tab: 'Build', lands: 'Repository' },
+  builder: { link: 'Finish your intake', tab: 'Team', lands: 'Intake and project' },
+  participant: { link: 'Start your intake', tab: 'Team', lands: 'Intake and project' },
+}
+
+function tabList(page: Page) {
+  return page.getByRole('tablist', { name: 'Team page' })
+}
+
+async function noSidewaysScroll(page: Page) {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  )
+  expect(overflow).toBeLessThanOrEqual(0)
+}
+
+async function sectionHeadings(page: Page) {
+  return page.getByRole('tabpanel').getByRole('heading', { level: 2 }).allTextContents()
 }
 
 for (const theme of THEMES) {
   for (const role of ['leader', 'builder', 'participant'] as const) {
-    test(`${role}, ${theme} theme: one page, in their order, next step by keyboard, no axe violations`, async ({
+    test(`${role}, ${theme} theme: tabs in their order, the next step by keyboard, no axe violations on any tab`, async ({
       page,
-    }, testInfo) => {
+    }) => {
       await preparePage(page, theme)
       await mockTeamPage(page, role, () => readiness(role, CHECKLISTS[role]))
       await gotoReady(page, '/teams/team-1', theme)
-      expect(await headings(page)).toEqual(ORDER[role])
+      await expect(page.getByRole('heading', { name: 'Lamplight', level: 1 })).toBeVisible()
+      await expect(tabList(page).getByRole('tab')).toHaveText(TABS[role])
 
+      // The Overview: the one next step, then the checklist.
+      const next = page.getByTestId('next-step')
+      await expect(next).toBeVisible()
       const checklist = page.getByTestId('readiness')
       const items = checklist.getByRole('list', { name: 'Your checklist' }).getByRole('listitem')
       await expect(items).toHaveCount(CHECKLISTS[role].length)
@@ -339,33 +336,126 @@ for (const theme of THEMES) {
         await expect(checklist.getByText('Creator on your laptop')).toHaveCount(0)
       }
       expect((await scan(page)).violations).toEqual([])
+      await noSidewaysScroll(page)
 
-      // Nothing wider than the screen.
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      )
-      expect(overflow).toBeLessThanOrEqual(0)
+      // Every other tab: its sections, no axe violations, nothing wider than the screen.
+      for (const name of TABS[role].slice(1)) {
+        await tabList(page).getByRole('tab', { name }).click()
+        await expect(tabList(page).getByRole('tab', { name })).toHaveAttribute(
+          'aria-selected',
+          'true',
+        )
+        await expect(page).toHaveURL(new RegExp(`\\?tab=${name.toLowerCase()}`))
+        if (name === 'Build') expect(await sectionHeadings(page)).toEqual(BUILD[role])
+        expect((await scan(page)).violations, `${name} tab`).toEqual([])
+        await noSidewaysScroll(page)
+      }
 
-      // The next step's link, by keyboard: focus lands on the section that does it.
+      // Back to the Overview; the next step's link, by keyboard: its tab opens and focus
+      // lands on the section that does it.
+      await tabList(page).getByRole('tab', { name: 'Overview' }).click()
       const link = page.getByTestId('next-step').getByRole('link', { name: NEXT[role].link })
       await link.focus()
       await page.keyboard.press('Enter')
+      await expect(tabList(page).getByRole('tab', { name: NEXT[role].tab })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      )
       await expect(page.getByRole('heading', { name: NEXT[role].lands, level: 2 })).toBeFocused()
-
-      if (testInfo.project.name === 'phone') {
-        // On a phone the "On this page" list is one closed line until opened.
-        const toggle = page.getByText('On this page', { exact: true }).first()
-        await toggle.click()
-        await expect(
-          page.getByRole('navigation', { name: 'On this page' }).getByRole('link', {
-            name: 'Get help',
-          }),
-        ).toBeVisible()
-        expect((await scan(page)).violations).toEqual([])
-      }
     })
   }
 }
+
+test('keyboard: arrows move through the tabs and the address follows; Tab goes into the panel', async ({
+  page,
+}) => {
+  await preparePage(page, 'dark')
+  await mockTeamPage(page, 'builder', () => readiness('builder', CHECKLISTS.builder))
+  await gotoReady(page, '/teams/team-1', 'dark')
+  const overview = tabList(page).getByRole('tab', { name: 'Overview' })
+  await overview.focus()
+  await page.keyboard.press('ArrowRight')
+  const build = tabList(page).getByRole('tab', { name: 'Build' })
+  await expect(build).toBeFocused()
+  await expect(build).toHaveAttribute('aria-selected', 'true')
+  await expect(page).toHaveURL(/\?tab=build$/)
+  await page.keyboard.press('End')
+  await expect(tabList(page).getByRole('tab', { name: 'Help' })).toBeFocused()
+  await page.keyboard.press('Home')
+  await expect(overview).toBeFocused()
+  await expect(page).toHaveURL(/\/teams\/team-1$/)
+  // Tab leaves the tab list for the open panel's content.
+  await page.keyboard.press('ArrowRight')
+  const panel = page.getByRole('tabpanel', { name: 'Build' })
+  await expect(panel.getByRole('heading', { level: 2 }).first()).toBeVisible()
+  await page.keyboard.press('Tab')
+  expect(
+    await panel.evaluate((p) => p.contains(document.activeElement) || p === document.activeElement),
+  ).toBe(true)
+  // A reload lands on the same tab.
+  await page.reload()
+  await expect(tabList(page).getByRole('tab', { name: 'Build' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+})
+
+for (const theme of THEMES) {
+  test(`the Get help drawer, ${theme} theme: opens by keyboard, keeps focus, gives it back`, async ({
+    page,
+  }) => {
+    await preparePage(page, theme)
+    await mockTeamPage(page, 'participant', () => readiness('participant', CHECKLISTS.participant))
+    await gotoReady(page, '/teams/team-1', theme)
+    const button = page.getByRole('button', { name: 'Get help' })
+    await button.focus()
+    await page.keyboard.press('Enter')
+    const drawer = page.getByRole('dialog', { name: 'Get help' })
+    await expect(drawer).toBeVisible()
+    await expect(drawer.getByLabel(/What's wrong/)).toBeVisible()
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press('Tab')
+      expect(await drawer.evaluate((d) => d.contains(document.activeElement))).toBe(true)
+    }
+    expect((await scan(page)).violations).toEqual([])
+    await page.keyboard.press('Escape')
+    await expect(drawer).toBeHidden()
+    await expect(button).toBeFocused()
+  })
+}
+
+test('screen readers: landmarks, one h1, tabs named, sections are named regions', async ({
+  page,
+}) => {
+  await preparePage(page, 'dark')
+  await mockTeamPage(page, 'leader', () => readiness('leader', CHECKLISTS.leader))
+  await gotoReady(page, '/teams/team-1', 'dark')
+  const main = page.getByRole('main')
+  await expect(main.getByRole('heading', { level: 1 })).toHaveText('Lamplight')
+  await expect(main.getByRole('heading', { level: 1 })).toHaveCount(1)
+  await expect(main.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible()
+  await expect(main.getByRole('tablist', { name: 'Team page' })).toBeVisible()
+  await expect(main.getByRole('tabpanel', { name: 'Overview' })).toBeVisible()
+  await expect(main.getByRole('region', { name: 'Your next step' })).toBeVisible()
+  await expect(main.getByRole('region', { name: 'Your team at a glance' })).toBeAttached()
+  await expect(main.getByRole('region', { name: 'Your checklist' })).toBeVisible()
+  // The checklist says each item's state in words, not only with an icon.
+  await expect(page.getByRole('list', { name: 'Your checklist' })).toContainText(/To do|Done/)
+  // No heading level is skipped.
+  const levels = await main
+    .locator('h1, h2, h3, h4')
+    .evaluateAll((hs) => hs.filter((h) => h.checkVisibility()).map((h) => Number(h.tagName[1])))
+  levels.reduce((previous, level) => {
+    expect(level).toBeLessThanOrEqual(previous + 1)
+    return level
+  }, 1)
+  await main.getByRole('tab', { name: 'Team' }).click()
+  await expect(
+    main
+      .getByRole('table', { name: 'Team members' })
+      .or(main.getByRole('list', { name: 'Team members' })),
+  ).toBeVisible()
+})
 
 test('the checklist updates by itself when something changes', async ({ page }) => {
   await preparePage(page, 'dark')
@@ -384,9 +474,9 @@ test('the checklist updates by itself when something changes', async ({ page }) 
   )
   await page.clock.install()
   await gotoReady(page, '/teams/team-1', 'dark')
-  await expect(page.getByText('0 of 3 done')).toBeVisible()
+  await expect(page.getByText('0 of 3 done').first()).toBeVisible()
   stage = 1
   await page.clock.fastForward(16_000)
-  await expect(page.getByText('2 of 3 done')).toBeVisible()
+  await expect(page.getByText('2 of 3 done').first()).toBeVisible()
   await expect(page.getByText('Nothing for you to do right now.')).toBeVisible()
 })

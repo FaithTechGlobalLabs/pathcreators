@@ -35,7 +35,7 @@ function renderTeam(team: Team, times: () => Reply) {
     'GET /api/event-close/teams/team-1/window': times,
   })
   const router = createMemoryRouter(applyRouteGuards(routes, []), {
-    initialEntries: ['/teams/team-1'],
+    initialEntries: ['/teams/team-1?tab=build'],
   })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const view = render(

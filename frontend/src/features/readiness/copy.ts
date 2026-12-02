@@ -37,6 +37,9 @@ export const CHECKLIST_COPY = {
   nothingToDo: 'Nothing for you to do right now.',
   allDone: 'You’re all set.',
   allDoneBody: 'Your app is live. Take a moment: who will this help?',
+  /** Under the folded checklist when every item is done (says nothing about the app: the
+   * "Your next step" card above says whether it is live right now). */
+  allDoneList: 'Everything on your list is done. It opens again if something needs you.',
   environment: 'Hosting space and database',
   error: 'We couldn’t load your checklist.',
   membersOnly: 'Only the team’s members have a checklist.',

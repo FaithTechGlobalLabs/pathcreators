@@ -612,7 +612,11 @@ export async function announcements(page: Page): Promise<string[]> {
 export async function keyPageReady(page: Page, heading: string | RegExp) {
   await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible()
   if (page.url().includes('/teams/') && !page.url().includes('/intake')) {
-    await expect(page.getByRole('heading', { name: 'Your checklist', level: 2 })).toBeVisible()
+    // The team page: its tabs, and the open tab's first section.
+    await expect(page.getByRole('tablist', { name: 'Team page' })).toBeVisible()
+    await expect(
+      page.getByRole('tabpanel').getByRole('heading', { level: 2 }).first(),
+    ).toBeVisible()
   }
   if (page.url().endsWith('/console')) {
     await expect(page.getByRole('heading', { name: 'Needs attention', level: 2 })).toBeVisible()

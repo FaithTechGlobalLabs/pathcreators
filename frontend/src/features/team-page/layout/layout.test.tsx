@@ -1,14 +1,16 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { axe } from '../../../test/axe'
-import { renderWithQuery, stubFetch } from '../../../test/utils'
+import { renderWithQuery } from '../../../test/utils'
 import type { Team } from '../../teams/api'
 import { DANIEL, makeTeam, memberView } from '../../teams/testing'
 import type { TeamPageSection, TeamPageSectionProps } from '../registry'
+import { stubTeamOnly } from '../testing'
 import { TeamPage } from '../TeamPage'
+import { phaseOf } from './phase'
 import { SectionLink } from './SectionLink'
 
 afterEach(() => {
@@ -23,13 +25,16 @@ const LinkToBoard = () => (
   </p>
 )
 
-/** Shows the address's hash, and changes it the way Back, Forward or a typed link would. */
-const HashTools = () => {
+/** Shows the address, and changes it the way Back, Forward or a typed link would. */
+const AddressTools = () => {
   const location = useLocation()
   const navigate = useNavigate()
   return (
     <p>
-      <span data-testid="hash">{location.hash}</span>
+      <span data-testid="address">
+        {location.search}
+        {location.hash}
+      </span>
       <button type="button" onClick={() => void navigate({ hash: '#section-help' })}>
         Jump to help
       </button>
@@ -41,22 +46,22 @@ const HashTools = () => {
 }
 
 const SECTIONS: TeamPageSection[] = [
-  { id: 'checklist', title: 'Your checklist', order: 0, group: 'start', Component: LinkToBoard },
-  { id: 'members', title: 'Your team', order: 10, group: 'team', Component: Stub },
-  { id: 'code', title: 'Your code', order: 10, group: 'build', Component: Stub },
+  { id: 'checklist', title: 'Your checklist', order: 0, tab: 'overview', Component: LinkToBoard },
+  { id: 'members', title: 'Your team', order: 10, tab: 'team', Component: AddressTools },
+  { id: 'code', title: 'Your code', order: 10, tab: 'build', Component: Stub },
   {
     id: 'board',
     title: 'Brainstorming board',
     linkLabel: 'Go to your team board',
     order: 10,
-    group: 'ideas',
-    Component: Stub,
+    tab: 'ideas',
+    Component: AddressTools,
   },
-  { id: 'help', title: 'Get help', order: 10, group: 'help', Component: HashTools },
+  { id: 'help', title: 'Get help', order: 10, tab: 'help', Component: AddressTools },
 ]
 
 function renderTeamPage(team: Team, path = '/teams/team-1') {
-  stubFetch(team)
+  stubTeamOnly(team)
   return renderWithQuery(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
@@ -66,86 +71,134 @@ function renderTeamPage(team: Team, path = '/teams/team-1') {
   )
 }
 
-async function sectionHeadings() {
-  await screen.findByRole('heading', { name: 'Your checklist', level: 2 })
-  return screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+/** Focus lands on the section's heading once its tab is showing (a moment after it opens). */
+async function expectFocused(name: string) {
+  const heading = await screen.findByRole('heading', { name, level: 2 })
+  await waitFor(() => {
+    expect(heading).toHaveFocus()
+  })
+}
+
+async function tabNames() {
+  const list = await screen.findByRole('tablist', { name: 'Team page' })
+  return within(list)
+    .getAllByRole('tab')
+    .map((t) => t.textContent)
 }
 
 describe('team page layout', () => {
-  it('orders the groups for the leader, a builder and a participant', async () => {
+  it('orders the tabs for the leader, a builder and a participant', async () => {
     const view = renderTeamPage(makeTeam())
-    expect(await sectionHeadings()).toEqual([
-      'Your checklist',
-      'Your team',
-      'Your code',
-      'Brainstorming board',
-      'Get help',
-    ])
+    expect(await tabNames()).toEqual(['Overview', 'Team', 'Build', 'Ideas', 'Help'])
     view.unmount()
 
     const builder = makeTeam({ my_user_id: DANIEL.user_id, my_role: 'member' })
     const second = renderTeamPage(builder)
-    expect(await sectionHeadings()).toEqual([
-      'Your checklist',
-      'Your code',
-      'Brainstorming board',
-      'Your team',
-      'Get help',
-    ])
+    expect(await tabNames()).toEqual(['Overview', 'Build', 'Ideas', 'Team', 'Help'])
     second.unmount()
 
     renderTeamPage(memberView())
-    expect(await sectionHeadings()).toEqual([
-      'Your checklist',
-      'Brainstorming board',
-      'Your team',
-      'Your code',
-      'Get help',
-    ])
+    expect(await tabNames()).toEqual(['Overview', 'Ideas', 'Team', 'Build', 'Help'])
   })
 
-  it('lists every section, grouped, under "On this page"', async () => {
-    const { container } = renderTeamPage(memberView())
-    await sectionHeadings()
-    const [nav] = screen.getAllByRole('navigation', { name: 'On this page', hidden: true })
-    const groups = within(nav as HTMLElement).getAllByRole('list', { hidden: true })
-    expect(groups[1]).toHaveAccessibleName('Start here')
-    expect(
-      within(nav as HTMLElement)
-        .getAllByRole('link', { hidden: true })
-        .map((a) => a.textContent),
-    ).toEqual(['Your checklist', 'Brainstorming board', 'Your team', 'Your code', 'Get help'])
+  it('shows one tab at a time, keeps it in the address, and has no axe violations', async () => {
+    const user = userEvent.setup()
+    const { container } = renderTeamPage(memberView(), '/teams/team-1?tab=build')
+    expect(await screen.findByRole('tab', { name: 'Build', selected: true })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Your code', level: 2 })).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Your checklist' })).toBeNull()
     expect(await axe(container)).toHaveNoViolations()
+
+    // Arrow keys move between tabs (WAI-ARIA tabs), and the address follows.
+    screen.getByRole('tab', { name: 'Build' }).focus()
+    await user.keyboard('{ArrowRight}')
+    expect(screen.getByRole('tab', { name: 'Help' })).toHaveFocus()
+    expect(await screen.findByRole('heading', { name: 'Get help', level: 2 })).toBeVisible()
+    expect(screen.getByTestId('address')).toHaveTextContent('?tab=help')
+    expect(screen.queryByRole('heading', { name: 'Your code' })).toBeNull()
   })
 
-  it('a link to another section moves focus to its heading', async () => {
+  it('an unknown or hidden tab in the address opens the Overview', async () => {
+    renderTeamPage(memberView(), '/teams/team-1?tab=settings')
+    expect(await screen.findByRole('tab', { name: 'Overview', selected: true })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Your checklist', level: 2 })).toBeVisible()
+  })
+
+  it('a link to a section on another tab opens that tab and moves focus to its heading', async () => {
     const user = userEvent.setup()
     renderTeamPage(memberView())
-    await sectionHeadings()
+    await screen.findByRole('heading', { name: 'Your checklist', level: 2 })
     expect(screen.queryByText('never shown')).toBeNull()
     const link = screen.getByRole('link', { name: 'Go to your team board' })
-    expect(link).toHaveAttribute('href', '#section-board')
+    expect(link).toHaveAttribute('href', '?tab=ideas#section-board')
     await user.click(link)
-    expect(screen.getByRole('heading', { name: 'Brainstorming board', level: 2 })).toHaveFocus()
+    await expectFocused('Brainstorming board')
+    expect(screen.getByRole('tab', { name: 'Ideas', selected: true })).toBeVisible()
     // The address records it, so Back and Forward work.
-    expect(screen.getByTestId('hash')).toHaveTextContent('#section-board')
+    expect(screen.getByTestId('address')).toHaveTextContent('?tab=ideas#section-board')
   })
 
-  it('a change of address to a section (Back, Forward, a typed link) moves focus there', async () => {
+  it('a change of address to a section (Back, Forward, a typed link) opens it', async () => {
     const user = userEvent.setup()
     renderTeamPage(memberView())
-    await sectionHeadings()
+    await screen.findByRole('heading', { name: 'Your checklist', level: 2 })
     await user.click(screen.getByRole('link', { name: 'Go to your team board' }))
+    await screen.findByRole('heading', { name: 'Brainstorming board', level: 2 })
     await user.click(screen.getByRole('button', { name: 'Jump to help' }))
-    expect(screen.getByRole('heading', { name: 'Get help', level: 2 })).toHaveFocus()
-    await user.click(screen.getByRole('button', { name: 'Back' }))
-    expect(screen.getByTestId('hash')).toHaveTextContent('#section-board')
-    expect(screen.getByRole('heading', { name: 'Brainstorming board', level: 2 })).toHaveFocus()
+    await expectFocused('Get help')
+    expect(screen.getByRole('tab', { name: 'Help', selected: true })).toBeVisible()
   })
 
   it('follows a #section-… link from outside the page once it has loaded', async () => {
     renderTeamPage(memberView(), '/teams/team-1#section-help')
-    await sectionHeadings()
-    expect(screen.getByRole('heading', { name: 'Get help', level: 2 })).toHaveFocus()
+    await expectFocused('Get help')
+    expect(screen.getByRole('tab', { name: 'Help', selected: true })).toBeVisible()
+  })
+
+  it('shows a page-shaped placeholder while the team loads, then the team', async () => {
+    renderTeamPage(memberView())
+    expect(screen.getByRole('heading', { name: 'Your team page', level: 1 })).toBeVisible()
+    expect(screen.getByRole('status')).toHaveTextContent('Loading your team…')
+    expect(await screen.findByRole('heading', { name: 'Lamplight', level: 1 })).toBeVisible()
+    expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument()
+  })
+})
+
+describe('where the event is (the header)', () => {
+  const team = makeTeam()
+  it('before, during and after the event, from its own times', () => {
+    expect(phaseOf(team, undefined, new Date('2030-03-01T00:00:00Z'))).toMatchObject({
+      kind: 'before',
+      label: 'Starts',
+    })
+    expect(phaseOf(team, undefined, new Date('2030-03-10T18:00:00Z'))).toMatchObject({
+      kind: 'live',
+      label: 'Live now',
+    })
+    expect(phaseOf(team, undefined, new Date('2030-03-11T00:00:00Z'))).toMatchObject({
+      kind: 'ended',
+    })
+  })
+
+  it('AI access times win when the team has them (never "starts at…" while live)', () => {
+    const window = {
+      team_id: 'team-1',
+      event_name: 'Build Night Beirut',
+      timezone: 'Asia/Beirut',
+      opens_at: '2030-03-10T16:00:00Z',
+      closes_at: '2030-03-10T20:00:00Z',
+      closed_early: false,
+      state: 'open' as const,
+    }
+    expect(phaseOf(team, window, new Date('2030-03-01T00:00:00Z'))).toEqual({
+      kind: 'live',
+      status: 'success',
+      label: 'Live now',
+      closesAt: '2030-03-10T20:00:00Z',
+    })
+    expect(phaseOf(team, { ...window, state: 'closed', closed_early: true })).toMatchObject({
+      kind: 'ended',
+      label: 'AI access closed early',
+    })
   })
 })

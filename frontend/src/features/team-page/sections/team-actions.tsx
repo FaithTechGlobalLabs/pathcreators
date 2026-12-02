@@ -9,24 +9,26 @@ function WithdrawTeam({ teamId }: TeamPageSectionProps) {
   const { client, stored } = useTeamUpdate(teamId)
   if (!team) return null
   return (
-    <div className="max-w-2xl space-y-3">
+    <div className="grid gap-4 rounded-lg border border-destructive-border p-5">
       <p>
         If your team can't take part after all, withdraw it. Everyone leaves the team, its invites
         stop working, and we email each member to let them know. They can join or register another
         team until the event starts. This can't be undone.
       </p>
-      <ConfirmDialog
-        trigger="Withdraw team"
-        triggerVariant="destructive"
-        title={`Withdraw ${team.name}?`}
-        description="Everyone leaves the team and gets an email about it. You can't undo this."
-        confirmLabel="Withdraw team"
-        pendingLabel="Withdrawing…"
-        destructive
-        onConfirm={async () => {
-          stored(await withdrawTeam(client, teamId))
-        }}
-      />
+      <div>
+        <ConfirmDialog
+          trigger="Withdraw team"
+          triggerVariant="destructive"
+          title={`Withdraw ${team.name}?`}
+          description="Everyone leaves the team and gets an email about it. You can't undo this."
+          confirmLabel="Withdraw team"
+          pendingLabel="Withdrawing…"
+          destructive
+          onConfirm={async () => {
+            stored(await withdrawTeam(client, teamId))
+          }}
+        />
+      </div>
     </div>
   )
 }
@@ -36,7 +38,7 @@ export const section: TeamPageSection = {
   title: 'Withdraw your team',
   linkLabel: 'Go to Withdraw your team',
   order: 10,
-  group: 'settings',
+  tab: 'settings',
   Component: WithdrawTeam,
   visible: (team) => team.permissions.manage && team.permissions.changes_open,
 }

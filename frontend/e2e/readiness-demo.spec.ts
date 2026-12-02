@@ -113,18 +113,19 @@ function item(page: Page, key: string): Locator {
   return checklist(page).getByTestId(`readiness-${key}`)
 }
 
+/** The Overview's one "Your next step" card: `null` when the checklist has nothing to do. */
 async function expectNext(page: Page, title: string | null, options = {}) {
-  const next = checklist(page).getByTestId('next-step')
+  const next = page.getByTestId('next-step')
   if (title === null) {
-    await expect(next).toHaveCount(0, options)
+    await expect(next).toHaveAttribute('data-kind', /^(nothing|all_done)$/, options)
   } else {
-    await expect(next.getByRole('heading', { name: title })).toBeVisible(options)
+    await expect(next.getByText(title, { exact: true })).toBeVisible(options)
   }
 }
 
-/** Follow the next step's link: focus lands on the section that does it. */
+/** Follow the next step's link: its tab opens and focus lands on the section that does it. */
 async function followNext(page: Page, link: string, section: string) {
-  await checklist(page).getByTestId('next-step').getByRole('link', { name: link }).click()
+  await page.getByTestId('next-step').getByRole('link', { name: link }).click()
   const heading = page.getByRole('heading', { name: section, level: 2 })
   await expect(heading).toBeFocused()
   return page.locator('section', { has: heading })
@@ -220,14 +221,16 @@ test('a new participant and a new builder follow the checklist to a live app', a
   await expect(item(daniel, 'intake')).toHaveAttribute('data-status', 'done')
   await expect(item(daniel, 'github')).toHaveAttribute('data-status', 'done')
   await expectNext(daniel, null)
-  await expect(checklist(daniel).getByText('Nothing for you to do right now.')).toBeVisible()
+  await expect(
+    daniel.getByTestId('next-step').getByText('Nothing for you to do right now.'),
+  ).toBeVisible()
 
   // The event manager approves; the hosting space is set up. Daniel's page moves on by itself.
   seed('approve', teamId)
   await expectNext(daniel, 'Creator on your laptop', LIVE)
   await expect(checklist(daniel).getByTestId('environment')).toHaveText('Ready')
   await shot(daniel, '4-builder-approved')
-  await followNext(daniel, 'Install Creator', 'Install / connect Claude Code')
+  await followNext(daniel, 'Install Creator', 'Creator on your laptop')
   await creatorLogin(daniel, request)
   await daniel.goto(teamUrl)
   await expect(item(daniel, 'creator')).toHaveAttribute('data-status', 'done')
@@ -253,7 +256,7 @@ test('a new participant and a new builder follow the checklist to a live app', a
   seed('deploy', teamId, 'in_progress', '1')
   await expect(item(daniel, 'deploy')).toContainText('going live now', LIVE)
   seed('deploy', teamId, 'succeeded', '1')
-  await expect(checklist(daniel).getByText('You’re all set.')).toBeVisible(LIVE)
+  await expect(daniel.getByTestId('next-step').getByText('You’re all set.')).toBeVisible(LIVE)
   await expect(checklist(daniel).getByText('6 of 6 done')).toBeVisible()
   expect((await scan(daniel)).violations).toEqual([])
   await shot(daniel, '7-builder-all-done')

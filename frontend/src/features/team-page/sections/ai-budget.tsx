@@ -1,49 +1,16 @@
-import { useQuery } from '@tanstack/react-query'
+import { RotateCwIcon } from 'lucide-react'
 
-import { api, type Schemas } from '../../../api/client'
 import { ApiError } from '../../../app/auth/session'
-import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert'
+import { Alert } from '../../../components/ui/alert'
+import { Badge } from '../../../components/ui/badge'
 import { Button } from '../../../components/ui/button'
-import { Progress } from '../../../components/ui/progress'
+import { Meter } from '../../../components/ui/meter'
 import { errorMessage, useTeam } from '../../teams/api'
 import type { TeamPageSection, TeamPageSectionProps } from '../registry'
+import { SectionSkeleton } from './_skeleton'
+import { LIMIT_NAMES, useAIUsage, type TeamAIUsage } from './_status-api'
 
-/** The team's AI usage as the API tells its members (E06.S3, GW-09, D-06). */
-export type TeamAIUsage = Schemas['TeamAIUsageOut']
-
-/** The gateway writes usage every few seconds; looking again each minute is plenty. */
-export const AI_BUDGET_POLL_MS = 60_000
-
-export function aiBudgetQueryKey(teamId: string) {
-  return ['ai-usage', teamId] as const
-}
-
-async function getUsage(teamId: string): Promise<TeamAIUsage> {
-  const { data, error, response } = await api.GET('/api/ai-usage/teams/{team_id}', {
-    params: { path: { team_id: teamId } },
-    // An absolute same-origin URL, and the current `fetch` (so tests' stubs are used too).
-    baseUrl: window.location.origin,
-    fetch: (request: Request) => fetch(request),
-  })
-  if (data) return data
-  const detail = (error as { detail?: { code?: string; message?: string } } | undefined)?.detail
-  throw new ApiError(
-    response.status,
-    detail?.code ?? `http_${String(response.status)}`,
-    detail?.message ?? `Request failed with status ${String(response.status)}`,
-    {},
-  )
-}
-
-export function useAIUsage(teamId: string, enabled: boolean) {
-  return useQuery({
-    queryKey: aiBudgetQueryKey(teamId),
-    queryFn: () => getUsage(teamId),
-    enabled: enabled && teamId !== '',
-    refetchInterval: AI_BUDGET_POLL_MS,
-    retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 1,
-  })
-}
+export { AI_BUDGET_POLL_MS, aiBudgetQueryKey, useAIUsage, type TeamAIUsage } from './_status-api'
 
 const dollars = new Intl.NumberFormat('en-US', {
   style: 'currency',
@@ -51,39 +18,53 @@ const dollars = new Intl.NumberFormat('en-US', {
   minimumFractionDigits: 2,
 })
 const count = new Intl.NumberFormat('en-US')
+const percent = (used: number, limit: number) => (limit > 0 ? Math.round((used / limit) * 100) : 0)
+
+type LimitKey = 'spend' | 'tokens' | 'requests'
+
+function bindingLimit(usage: TeamAIUsage): LimitKey | null {
+  switch (usage.limiting) {
+    case 'budget':
+    case 'spend_cap':
+      return 'spend'
+    case 'tokens':
+      return 'tokens'
+    case 'requests':
+      return 'requests'
+    default:
+      return null
+  }
+}
 
 /**
- * "AI budget": how much of the team's shared AI budget is used (D-06: shown as a share of a
- * budget, not in tokens). One bar for the whole team, the plain message from the API, and a
- * warning from 80 %. Shown to approved teams.
+ * "AI budget" (E06.S3, D-06, audit T-03): the team's three limits as meters (spend, tokens and
+ * requests), with the one the team will hit first named, so "95 %" and "$8.84 of $50.94" never
+ * read as a contradiction. The plain message from the API, and a warning from 80 %.
  */
 function AIBudget({ teamId }: TeamPageSectionProps) {
   const team = useTeam(teamId).data
   const usage = useAIUsage(teamId, team !== undefined)
   if (!team) return null
 
-  if (usage.isPending) {
-    return (
-      <p role="status" className="text-muted-foreground">
-        Loading your team's AI budget…
-      </p>
-    )
-  }
+  if (usage.isPending) return <SectionSkeleton label="Loading your team's AI budget…" lines={3} />
   if (usage.isError) {
     if (usage.error instanceof ApiError && usage.error.status === 404) {
       return <p className="text-muted-foreground">Only the team's members can see its budget.</p>
     }
     return (
-      <Alert variant="destructive" role="alert">
-        <AlertTitle>We couldn't load your team's AI budget.</AlertTitle>
-        <AlertDescription>
-          <p>{errorMessage(usage.error)}</p>
-          <div>
-            <Button variant="outline" size="sm" onClick={() => void usage.refetch()}>
-              Try again
-            </Button>
-          </div>
-        </AlertDescription>
+      <Alert
+        variant="destructive"
+        role="alert"
+        icon
+        title="We couldn't load your team's AI budget."
+        action={
+          <Button variant="outline" size="sm" onClick={() => void usage.refetch()}>
+            <RotateCwIcon aria-hidden="true" />
+            Try again
+          </Button>
+        }
+      >
+        <p>{errorMessage(usage.error)}</p>
       </Alert>
     )
   }
@@ -92,38 +73,78 @@ function AIBudget({ teamId }: TeamPageSectionProps) {
   if (data.status === 'not_set_up') {
     return <p className="text-muted-foreground">{data.message}</p>
   }
-  const labelId = `ai-budget-label-${teamId}`
+  const binding = bindingLimit(data)
+  const limits: { key: LimitKey; label: string; used: number; valueText: string }[] = [
+    {
+      key: 'spend',
+      label: 'Spend',
+      used: data.budget_percent_used,
+      valueText: `${dollars.format(data.used_usd)} of ${dollars.format(data.budget_usd)}`,
+    },
+    {
+      key: 'tokens',
+      label: 'Tokens',
+      used: percent(data.tokens_used, data.tokens_limit),
+      valueText: `${count.format(data.tokens_used)} of ${count.format(data.tokens_limit)}`,
+    },
+    {
+      key: 'requests',
+      label: 'Requests',
+      used: percent(data.requests_used, data.requests_limit),
+      valueText: `${count.format(data.requests_used)} of ${count.format(data.requests_limit)}`,
+    },
+  ]
   return (
-    <div className="space-y-3">
-      <p id={labelId} className="text-lg font-semibold">
-        {data.percent_used}% of your AI budget used
-      </p>
-      <Progress value={data.percent_used} aria-labelledby={labelId} />
-      <p className="text-sm text-muted-foreground">
-        {dollars.format(data.used_usd)} of {dollars.format(data.budget_usd)} ·{' '}
-        {count.format(data.requests_used)} of {count.format(data.requests_limit)} requests ·{' '}
-        {count.format(data.tokens_used)} of {count.format(data.tokens_limit)} tokens
-      </p>
+    <div className="grid gap-5">
+      <div className="grid gap-4 rounded-lg border bg-card p-5">
+        <div className="grid gap-1">
+          <p className="type-h2 text-foreground tabular-nums">
+            {data.percent_used}% of your AI budget used
+          </p>
+          {binding && (
+            <p className="text-sm text-muted-foreground">
+              That's your {LIMIT_NAMES[data.limiting ?? 'budget'].toLowerCase()}, the limit your
+              team will reach first.
+            </p>
+          )}
+        </div>
+        <ul className="grid gap-4" aria-label="Your team's AI limits">
+          {limits.map((limit) => (
+            <li key={limit.key} data-binding={limit.key === binding || undefined}>
+              <Meter
+                label={
+                  <span className="inline-flex items-center gap-2">
+                    {limit.label}
+                    {limit.key === binding && <Badge variant="neutral">Closest limit</Badge>}
+                  </span>
+                }
+                value={limit.used}
+                max={100}
+                valueText={`${limit.valueText} (${String(limit.used)}%)`}
+                thresholds={{ warn: 80, danger: 100 }}
+                stateText={{ warn: 'Getting close', danger: 'Limit reached' }}
+              />
+            </li>
+          ))}
+        </ul>
+      </div>
       {data.status === 'ok' && <p>{data.message}</p>}
       {data.status === 'near_limit' && (
-        <Alert variant="warning" role="status">
-          <AlertTitle>Your team is close to its AI budget.</AlertTitle>
-          <AlertDescription>
-            <p>{data.message}</p>
-          </AlertDescription>
+        <Alert variant="warning" icon title="Your team is close to its AI budget.">
+          <p className="col-start-2 text-muted-foreground">{data.message}</p>
         </Alert>
       )}
       {data.status === 'reached' && (
-        <Alert variant="destructive" role="status">
-          <AlertTitle>AI is paused for your team.</AlertTitle>
-          <AlertDescription>
+        <Alert variant="destructive" icon title="AI is paused for your team.">
+          <div className="col-start-2 grid gap-1 text-muted-foreground">
             <p>{data.message}</p>
             <p>Your code is safe in your team repo.</p>
-          </AlertDescription>
+          </div>
         </Alert>
       )}
       <p className="text-sm text-muted-foreground">
-        The budget is shared by everyone on the team. It updates every minute.
+        The budget is shared by everyone on the team. It updates every minute. Up to{' '}
+        {count.format(data.rate_per_minute)} requests a minute and {data.max_concurrent} at once.
       </p>
     </div>
   )
@@ -134,7 +155,8 @@ export const section: TeamPageSection = {
   title: 'AI budget',
   linkLabel: 'Go to your AI budget',
   order: 50,
-  group: 'build',
+  tab: 'build',
+  column: 'side',
   Component: AIBudget,
   visible: (team) => team.status === 'approved',
 }

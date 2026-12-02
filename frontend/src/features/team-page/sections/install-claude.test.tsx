@@ -42,7 +42,7 @@ function renderTeam(team: Team, release: Reply = { body: RELEASE }) {
     'GET /api/creator/release': () => release,
   })
   const router = createMemoryRouter(applyRouteGuards(routes, []), {
-    initialEntries: ['/teams/team-1'],
+    initialEntries: ['/teams/team-1?tab=build'],
   })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
@@ -54,9 +54,9 @@ function renderTeam(team: Team, release: Reply = { body: RELEASE }) {
   )
 }
 
-const heading = { name: 'Install / connect Claude Code' }
+const heading = { name: 'Creator on your laptop' }
 
-describe('Install / connect Claude Code section', () => {
+describe('Creator on your laptop section', () => {
   it('shows builders the one-liner for their OS, with tabs for the others', async () => {
     const user = userEvent.setup()
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Windows NT 10.0)')
@@ -87,7 +87,6 @@ describe('Install / connect Claude Code section', () => {
     await screen.findByText(RELEASE.unix_command)
     await user.click(screen.getByRole('button', { name: 'Copy the command' }))
     expect(await navigator.clipboard.readText()).toBe(RELEASE.unix_command)
-    expect(screen.getByText(/Copied\. Paste it/)).toBeVisible()
   })
 
   it('is hidden from people who are not builders', async () => {
@@ -99,6 +98,39 @@ describe('Install / connect Claude Code section', () => {
   it('says sign-in waits for approval on a pending team', async () => {
     renderTeam(builderView({ status: 'pending' }))
     expect(await screen.findByText(/Signing in works once your team is approved/)).toBeVisible()
+  })
+
+  it('once Creator is signed in, says so first and folds the steps away', async () => {
+    stubApi(signedIn({ id: DANIEL.user_id }), {
+      'GET /api/teams/team-1': () => ({ body: builderView() }),
+      'GET /api/creator/release': () => ({ body: { available: false, binaries: [] } }),
+      'GET /api/team-readiness/teams/team-1': () => ({
+        body: {
+          team_id: 'team-1',
+          role: 'builder',
+          is_leader: false,
+          environment: 'ready',
+          items: [{ key: 'creator', status: 'done', reason: 'signed_in' }],
+          next_step: null,
+          done: 1,
+          total: 1,
+        },
+      }),
+    })
+    const router = createMemoryRouter(applyRouteGuards(routes, []), {
+      initialEntries: ['/teams/team-1?tab=build'],
+    })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    )
+    expect(
+      await screen.findByText('Creator is signed in to your team on your laptop.'),
+    ).toBeVisible()
+    // Never "Done" and "the installer isn't ready" at once (audit T-07).
+    expect(screen.queryByText(/The installer isn't ready/)).toBeNull()
   })
 
   it('says when the installer is not ready on this server', async () => {

@@ -1,8 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { CheckIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 
 import { Badge } from '../../../components/ui/badge'
 import { Button } from '../../../components/ui/button'
+import { CodeBlock } from '../../../components/ui/code-block'
+import { CopyField } from '../../../components/ui/copy-button'
 import {
   repoErrorMessage,
   repositoryQueryKey,
@@ -13,12 +16,13 @@ import {
 } from '../../team-repo/api'
 import { useTeam, type Team } from '../../teams/api'
 import type { TeamPageSection, TeamPageSectionProps } from '../registry'
+import { SectionSkeleton } from './_skeleton'
 
 function isBuilder(team: Team): boolean {
   return team.members.some((m) => m.user_id === team.my_user_id && m.is_builder)
 }
 
-const link = 'font-medium text-primary underline underline-offset-4'
+const link = 'font-medium text-link underline underline-offset-4'
 
 /**
  * A builder's own two steps to the team's code (E07.S3, INS-06): accept the GitHub invitation,
@@ -29,20 +33,14 @@ function BuilderRepo({ teamId }: TeamPageSectionProps) {
   const team = useTeam(teamId).data
   const repo = useTeamRepository(teamId, Boolean(team))
   if (!team) return null
-  if (repo.isPending) {
-    return (
-      <p role="status" className="text-muted-foreground">
-        Loading your steps…
-      </p>
-    )
-  }
+  if (repo.isPending) return <SectionSkeleton label="Loading your steps…" lines={3} />
   if (repo.isError) {
     return <p role="alert">{repoErrorMessage(repo.error)}</p>
   }
   const me = repo.data.members.find((m) => m.user_id === team.my_user_id)
   const accepted = me?.status === 'accepted'
   return (
-    <ol className="max-w-2xl space-y-4" aria-label="Your steps to your team's code">
+    <ol className="grid gap-3" aria-label="Your steps to your team's code">
       <Step number={1} title="Accept your GitHub invitation" done={accepted}>
         <InviteStep team={team} data={repo.data} me={me} />
       </Step>
@@ -65,14 +63,27 @@ function Step({
   children: ReactNode
 }) {
   return (
-    <li className="grid gap-2 rounded-lg border bg-card p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className="font-semibold">
-          <span className="text-muted-foreground">{number}.</span> {title}
-        </h3>
-        {done && <Badge variant="success">Done</Badge>}
+    <li className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3 gap-y-2 rounded-lg border bg-card p-4 sm:p-5">
+      <span
+        aria-hidden="true"
+        className={
+          done
+            ? 'flex size-8 items-center justify-center rounded-full bg-success text-success-foreground [&_svg]:size-4'
+            : 'flex size-8 items-center justify-center rounded-full border border-border-strong text-sm font-medium'
+        }
+      >
+        {done ? <CheckIcon /> : number}
+      </span>
+      <div className="grid min-w-0 gap-2">
+        <div className="flex min-h-8 flex-wrap items-center gap-2">
+          <h3 className="type-h4">
+            <span className="sr-only">Step {number}: </span>
+            {title}
+          </h3>
+          {done && <Badge variant="success">Done</Badge>}
+        </div>
+        {children}
       </div>
-      {children}
     </li>
   )
 }
@@ -192,18 +203,55 @@ function CloneStep({ data, accepted }: { data: TeamRepository; accepted: boolean
     )
   }
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-3">
       <p>In your terminal, run:</p>
-      <pre className="overflow-x-auto rounded-md border bg-muted p-3 font-mono text-sm">
-        <code>creator setup</code>
-      </pre>
+      <CodeBlock
+        code="creator setup"
+        label="Download your team's code"
+        title="Terminal"
+        copyLabel="Copy creator setup"
+        copiedMessage="Command copied. Paste it into your terminal."
+        prompt
+      />
       <p className="text-sm text-muted-foreground">
         It signs git in to GitHub as you (your browser opens if it needs to) and downloads the
         repository into <span className="font-mono">PathCreators/{name}</span> in your home folder.
-        Prefer another folder? Run <code className="font-mono">creator repo folder</code> followed
-        by the folder first. <code className="font-mono">creator doctor</code> checks it all.
         PathCreators never sees your GitHub password.
       </p>
+      {data.repository?.full_name && (
+        <div className="grid gap-1.5">
+          <p className="text-sm font-medium">Your team's repository</p>
+          <CopyField
+            value={data.repository.full_name}
+            label="Your team's repository"
+            copyLabel="Copy the repository name"
+            copiedMessage="Repository name copied"
+          />
+        </div>
+      )}
+      <details className="group text-sm">
+        <summary className="w-fit cursor-pointer rounded-sm text-muted-foreground hover:text-foreground">
+          Prefer another folder, or want to check everything?
+        </summary>
+        <div className="mt-3 grid gap-2">
+          <p>Choose the folder first (put the folder after it):</p>
+          <CodeBlock
+            code="creator repo folder"
+            label="Choose the folder for your team's code"
+            title="Terminal"
+            copyLabel="Copy creator repo folder"
+            prompt
+          />
+          <p>Check that Creator, git and the repository are all set up:</p>
+          <CodeBlock
+            code="creator doctor"
+            label="Check your setup"
+            title="Terminal"
+            copyLabel="Copy creator doctor"
+            prompt
+          />
+        </div>
+      </details>
     </div>
   )
 }
@@ -213,7 +261,7 @@ export const section: TeamPageSection = {
   title: "Your team's code on your computer",
   linkLabel: 'Go to your team’s code',
   order: 20,
-  group: 'build',
+  tab: 'build',
   Component: BuilderRepo,
   visible: (team) => team.status === 'approved' && isBuilder(team),
 }

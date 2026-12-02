@@ -85,8 +85,11 @@ test('a builder sees the install command and approves creator login', async ({
   await shot(page, 'device-approved')
 
   // The team page shows builders the install command for their computer.
-  await page.goto(`/teams/${teamId}`)
-  await expect(page.getByRole('heading', { name: 'Install / connect Claude Code' })).toBeVisible()
+  await page.goto(`/teams/${teamId}?tab=build`)
+  await expect(page.getByRole('heading', { name: 'Creator on your laptop' })).toBeVisible()
+  // Signed in already: the steps are folded under "Install it on another computer".
+  const another = page.getByText('Install it on another computer')
+  if (await another.isVisible()) await another.click()
   await expect(page.getByText(/curl -fsSL .*\/api\/creator\/install\.sh \| sh/)).toBeVisible()
   await page.getByRole('tab', { name: 'Windows' }).click()
   await expect(page.getByText(/irm .*\/api\/creator\/install\.ps1 \| iex/)).toBeVisible()

@@ -3,8 +3,10 @@ import { useState } from 'react'
 
 import { ApiError } from '../../../app/auth/session'
 import { Button } from '../../../components/ui/button'
+import { CodeBlock } from '../../../components/ui/code-block'
 import { useTeam } from '../../teams/api'
 import type { TeamPageSection, TeamPageSectionProps } from '../registry'
+import { SectionSkeleton } from './_skeleton'
 import {
   cancelTransfer,
   databaseLink,
@@ -179,9 +181,17 @@ function Database({ close, teamId }: { close: TeamClose; teamId: string }) {
             {sending ? 'Getting the download…' : 'Download the database'}
           </Button>
           <p className="text-sm text-muted-foreground">
-            It's a Postgres backup file. Load it into any Postgres database with{' '}
-            <code>pg_restore --no-owner -d your-database-url file.dump</code>. Each link works once.
+            It's a Postgres backup file. Each link works once. Load it into any Postgres database
+            with:
           </p>
+          <CodeBlock
+            code="pg_restore --no-owner -d your-database-url file.dump"
+            label="Load the backup into a database"
+            title="Terminal"
+            copyLabel="Copy the command"
+            copiedMessage="Command copied"
+            prompt
+          />
         </>
       )}
       {problem && (
@@ -224,17 +234,11 @@ function Hosting({ teamId }: TeamPageSectionProps) {
   const team = useTeam(teamId).data
   const close = useTeamClose(teamId, team !== undefined)
   if (!team || close.isError) return null
-  if (close.isPending) {
-    return (
-      <p role="status" className="text-muted-foreground">
-        Loading what happens after the event…
-      </p>
-    )
-  }
+  if (close.isPending) return <SectionSkeleton label="Loading what happens after the event…" />
   const data = close.data
   if (!data.closed) return <BeforeTheClose close={data} />
   return (
-    <div className="space-y-4">
+    <div className="grid gap-4 [&>div]:rounded-lg [&>div]:border [&>div]:bg-card [&>div]:p-5">
       <Repository close={data} teamId={teamId} />
       <App close={data} />
       <Database close={data} teamId={teamId} />
@@ -247,7 +251,7 @@ export const section: TeamPageSection = {
   title: 'Hosting and after the event',
   linkLabel: 'Go to your hosting and what happens after the event',
   order: 90,
-  group: 'team',
+  tab: 'build',
   Component: Hosting,
   visible: (team) => team.status === 'approved' && team.my_role !== 'viewer',
 }

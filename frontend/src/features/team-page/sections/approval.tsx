@@ -11,7 +11,7 @@ function Approval({ teamId }: TeamPageSectionProps) {
   const reason = team.decision_reason ?? null
   if (team.status === 'approved') {
     return (
-      <div className="space-y-3">
+      <div className="grid gap-3 rounded-lg border bg-card p-5">
         <p>
           Your team is approved
           {team.decided_at ? ` (${formatWhen(team.decided_at, event.timezone)})` : ''}. Builders can
@@ -41,7 +41,7 @@ function Approval({ teamId }: TeamPageSectionProps) {
     )
   }
   return (
-    <p>
+    <p className="rounded-lg border bg-card p-5">
       An event manager will look at your team before the event. Builders get access to Claude Code
       once it's approved; until then everyone can get the team ready here.
     </p>
@@ -52,8 +52,9 @@ export const section: TeamPageSection = {
   id: 'approval',
   title: 'Approval',
   linkLabel: 'Go to your team’s approval',
-  order: 5,
-  group: 'team',
+  order: 40,
+  tab: 'team',
+  column: 'side',
   Component: Approval,
   visible: (team: Team) => team.status !== 'withdrawn',
 }

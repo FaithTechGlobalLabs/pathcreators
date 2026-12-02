@@ -69,7 +69,7 @@ function renderTeam(team: Team, routesMap: Record<string, (init?: RequestInit) =
     ...routesMap,
   })
   const router = createMemoryRouter(applyRouteGuards(routes, []), {
-    initialEntries: ['/teams/team-1'],
+    initialEntries: ['/teams/team-1?tab=build'],
   })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const view = render(

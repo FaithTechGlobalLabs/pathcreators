@@ -46,7 +46,7 @@ function renderTeam(team: Team, usage: () => Reply) {
     'GET /api/ai-usage/teams/team-1': usage,
   })
   const router = createMemoryRouter(applyRouteGuards(routes, []), {
-    initialEntries: ['/teams/team-1'],
+    initialEntries: ['/teams/team-1?tab=build'],
   })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const view = render(
@@ -73,11 +73,26 @@ describe('AI budget section (E06.S3, GW-09)', () => {
     const { container } = renderTeam(approved, () => ({ body: makeUsage() }))
     const section = await budgetSection()
     expect(await section.findByText('32% of your AI budget used')).toBeInTheDocument()
-    const bar = section.getByRole('progressbar', { name: '32% of your AI budget used' })
-    expect(bar).toHaveAttribute('aria-valuenow', '32')
+    // Three meters, one per limit, each with its value in words.
+    const limits = within(section.getByRole('list', { name: "Your team's AI limits" }))
+    expect(limits.getAllByRole('meter')).toHaveLength(3)
+    expect(limits.getByRole('meter', { name: /Spend/ })).toHaveAttribute(
+      'aria-valuetext',
+      '$12.80 of $40.00 (32%)',
+    )
+    expect(limits.getByRole('meter', { name: /Requests/ })).toHaveAttribute(
+      'aria-valuetext',
+      '120 of 2,000 (6%)',
+    )
+    expect(limits.getByRole('meter', { name: /Tokens/ })).toHaveAttribute(
+      'aria-valuetext',
+      '123,456 of 2,000,000 (6%)',
+    )
+    // The limit the team reaches first is named, so 32% never contradicts the numbers.
+    expect(limits.getByRole('meter', { name: /Spend.*Closest limit/ })).toBeInTheDocument()
     expect(
-      section.getByText(/\$12\.80 of \$40\.00 · 120 of 2,000 requests · 123,456 of 2,000,000/),
-    ).toBeInTheDocument()
+      section.getByText(/That's your spend, the limit your team will reach first/),
+    ).toBeVisible()
     expect(section.getByText('Your team has used 32% of its AI budget.')).toBeInTheDocument()
     expect(await axePage(container)).toHaveNoViolations()
   })
@@ -95,13 +110,17 @@ describe('AI budget section (E06.S3, GW-09)', () => {
     const reached = makeUsage({
       status: 'reached',
       percent_used: 100,
+      budget_percent_used: 100,
       message: 'Your team has used all of its AI budget, so AI is paused.',
     })
     const { container } = renderTeam(approved, () => ({ body: reached }))
     const section = await budgetSection()
     expect(await section.findByText('AI is paused for your team.')).toBeInTheDocument()
     expect(section.getByText('Your code is safe in your team repo.')).toBeInTheDocument()
-    expect(section.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100')
+    expect(section.getByRole('meter', { name: /Spend/ })).toHaveAttribute(
+      'aria-valuetext',
+      expect.stringMatching(/Limit reached/) as string,
+    )
     expect(await axePage(container)).toHaveNoViolations()
   })
 
@@ -111,7 +130,7 @@ describe('AI budget section (E06.S3, GW-09)', () => {
     }))
     const section = await budgetSection()
     expect(await section.findByText('Being set up.')).toBeInTheDocument()
-    expect(section.queryByRole('progressbar')).not.toBeInTheDocument()
+    expect(section.queryByRole('meter')).not.toBeInTheDocument()
   })
 
   it('offers to try again when the budget cannot be loaded', async () => {

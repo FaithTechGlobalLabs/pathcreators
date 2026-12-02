@@ -43,7 +43,7 @@ function renderTeam(team: Team, board: () => Reply) {
     'GET /api/team-boards/team-1': board,
   })
   const router = createMemoryRouter(applyRouteGuards(routes, []), {
-    initialEntries: ['/teams/team-1'],
+    initialEntries: ['/teams/team-1?tab=ideas'],
   })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const view = render(

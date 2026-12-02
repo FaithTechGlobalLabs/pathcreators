@@ -2,12 +2,13 @@ import { useQuery } from '@tanstack/react-query'
 
 import type { Schemas } from '../../../api/client'
 import { ApiError } from '../../../app/auth/session'
-import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert'
+import { Alert } from '../../../components/ui/alert'
 import { Badge } from '../../../components/ui/badge'
 import { Button } from '../../../components/ui/button'
 import { errorMessage, useTeam } from '../../teams/api'
 import { formatWhen } from '../../teams/format'
 import type { TeamPageSection, TeamPageSectionProps } from '../registry'
+import { SectionSkeleton } from './_skeleton'
 
 /** A failed deploy's output and the app's recent logs, as the API gives them to members
  * (E10.S2, HOST-05, GIT-09). Bounded and with secrets removed on the server. */
@@ -75,28 +76,24 @@ function AppLogs({ teamId }: TeamPageSectionProps) {
   const query = useDiagnostics(teamId, team !== undefined)
   if (!team) return null
 
-  if (query.isPending) {
-    return (
-      <p role="status" className="text-muted-foreground">
-        Loading your app's logs…
-      </p>
-    )
-  }
+  if (query.isPending) return <SectionSkeleton label="Loading your app's logs…" lines={4} />
   if (query.isError) {
     if (query.error instanceof ApiError && query.error.status === 404) {
       return <p className="text-muted-foreground">Only the team's members can see its logs.</p>
     }
     return (
-      <Alert variant="destructive" role="alert">
-        <AlertTitle>We couldn't load your app's logs.</AlertTitle>
-        <AlertDescription>
-          <p>{errorMessage(query.error)}</p>
-          <div>
-            <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
-              Try again
-            </Button>
-          </div>
-        </AlertDescription>
+      <Alert
+        variant="destructive"
+        role="alert"
+        icon
+        title="We couldn't load your app's logs."
+        action={
+          <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
+            Try again
+          </Button>
+        }
+      >
+        <p>{errorMessage(query.error)}</p>
       </Alert>
     )
   }
@@ -110,7 +107,7 @@ function AppLogs({ teamId }: TeamPageSectionProps) {
   const failed = data.latest?.status === 'failed'
 
   return (
-    <div className="space-y-4">
+    <div className="grid gap-4">
       <p className="text-sm text-muted-foreground">
         Stuck? Ask Claude Code “Why did my deploy fail?” or “Why is my app crashing?”: it reads
         these same logs. Passwords and keys are removed before anything is shown here.
@@ -186,10 +183,9 @@ export const section: TeamPageSection = {
   id: 'app-logs',
   title: 'App logs and errors',
   linkLabel: 'Go to your app logs and errors',
-  // "Get help": where a stuck team looks, first in that group. (The "build" group's sections
-  // are pinned by the shell's arrange test, fe-team-page-shell.)
-  order: 5,
-  group: 'help',
+  // Right after "Your app": a failed deploy's "Read the error here" lands on it.
+  order: 35,
+  tab: 'build',
   Component: AppLogs,
   visible: (team) => team.status === 'approved',
 }

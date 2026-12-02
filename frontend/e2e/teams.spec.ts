@@ -210,19 +210,33 @@ for (const theme of THEMES) {
     test("the leader's team page: no axe violations", async ({ page }) => {
       await preparePage(page, theme, { session: participant })
       await mockTeams(page)
-      await gotoReady(page, '/teams/team-1', theme)
+      await gotoReady(page, '/teams/team-1?tab=team', theme)
       await expect(page.getByRole('heading', { name: 'Lamplight', level: 1 })).toBeVisible()
-      await expect(page.getByRole('list', { name: 'Team members' })).toBeVisible()
+      // One members table (cards on a phone), invites as Pending rows.
+      await expect(
+        page
+          .getByRole('table', { name: 'Team members' })
+          .or(page.getByRole('list', { name: 'Team members' })),
+      ).toBeVisible()
       await expect(page.getByText('grace@example.org')).toBeVisible()
-      await expect(page.getByText(/We only show it once/)).toBeVisible()
+      expect((await scan(page)).violations).toEqual([])
+      // Invite teammate: a dialog with the email form and the join link.
+      await page.getByRole('button', { name: 'Invite teammate' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Invite a teammate' })
+      await dialog.getByRole('tab', { name: 'With a link' }).click()
+      await expect(dialog.getByText(/We only show it once/)).toBeVisible()
+      await page.waitForFunction(() =>
+        document.getAnimations().every((animation) => animation.playState !== 'running'),
+      )
       expect((await scan(page)).violations).toEqual([])
     })
 
     test('a confirm dialog on the team page: no axe violations', async ({ page }) => {
       await preparePage(page, theme, { session: participant })
       await mockTeams(page)
-      await gotoReady(page, '/teams/team-1', theme)
-      await page.getByRole('button', { name: 'Remove Maya Cohen' }).click()
+      await gotoReady(page, '/teams/team-1?tab=team', theme)
+      await page.getByRole('button', { name: 'Actions for Maya Cohen' }).click()
+      await page.getByRole('menuitem', { name: 'Remove from team' }).click()
       // Scan at rest: the pointer would otherwise sit on the dialog's button, and the shared
       // destructive button's dark-theme hover colour is 4.21:1 (reported to fe-components).
       await page.mouse.move(0, 0)

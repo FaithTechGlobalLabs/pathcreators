@@ -7,11 +7,12 @@ import type { Team } from '../teams/api'
  * Team-page section extension point.
  *
  * A story adds a section by adding ONE file, `sections/<name>.tsx`, that exports
- * `section: TeamPageSection`. It appears on every team page, sorted by `order` then `id`.
- * Nothing else is edited. Example:
+ * `section: TeamPageSection`. It appears on every team page, in its tab, sorted by `order`
+ * then `id`. Nothing else is edited. Example:
  *
  *   export const section: TeamPageSection = {
- *     id: 'install-claude', title: 'Install Claude Code', order: 30, Component: InstallClaude,
+ *     id: 'install-claude', title: 'Install Creator', tab: 'build', order: 30,
+ *     Component: InstallClaude,
  *     visible: (team) => team.members.some((m) => m.user_id === team.my_user_id && m.is_builder),
  *   }
  *
@@ -19,19 +20,19 @@ import type { Team } from '../teams/api'
  * The section reads the team itself with `useTeam(teamId)` from `features/teams/api`: the page
  * has already loaded it, so that is a cache read, not a second request.
  *
- * `group` (optional) puts the section in one of the page's groups (`layout/arrange.ts`): the
- * page orders the groups for the person reading it (a participant sees ideas before code, a
- * builder sees code first, the leader sees the team first). Within a group, sections sort by
- * `order`, or by `orderFor[role]` when that is set. Without a group a section goes in "More",
- * near the end. Each section's heading has the id `section-<id>`, which other sections link to
- * with `layout/SectionLink`.
+ * `tab` puts the section in one of the page's tabs (`layout/arrange.ts`): Overview, Build,
+ * Ideas, Team, Help and, for the leader, Settings. The tabs are ordered for the person reading
+ * (a participant sees Ideas before Build, a builder Build first, the leader Team first); a tab
+ * with no section for this person isn't shown. Within a tab, sections sort by `order`, or by
+ * `orderFor[role]` when that is set. Each section's heading has the id `section-<id>`, which
+ * other sections link to with `layout/SectionLink` (it opens the right tab first).
  */
 export interface TeamPageSectionProps {
   teamId: string
 }
 
-/** The page's groups, in no particular order (the order depends on the reader's role). */
-export type TeamPageGroup = 'start' | 'team' | 'build' | 'ideas' | 'more' | 'help' | 'settings'
+/** The page's tabs, in no particular order (the order depends on the reader's role). */
+export type TeamPageTab = 'overview' | 'build' | 'ideas' | 'team' | 'help' | 'settings'
 
 /** Whom the page is arranged for: the leader (or an event manager looking in), a builder, or a
  * participant. */
@@ -49,9 +50,14 @@ export interface TeamPageSection {
   Component: ComponentType<TeamPageSectionProps>
   /** Show the section to this person for this team? Omit to show it to everyone. */
   visible?: (team: Team) => boolean
-  /** Which group the section belongs to. Omit for "More". */
-  group?: TeamPageGroup
-  /** A different `order` within the group for one role. */
+  /** Which tab the section is in. */
+  tab: TeamPageTab
+  /**
+   * `side` puts the section in the tab's narrow right-hand column on wide screens (status and
+   * reference: the AI budget, the repository); it comes after the main column on phones.
+   */
+  column?: 'main' | 'side'
+  /** A different `order` within the tab for one role. */
   orderFor?: Partial<Record<TeamPageRole, number>>
 }
 

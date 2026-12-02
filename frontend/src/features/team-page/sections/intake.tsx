@@ -13,8 +13,9 @@ export const section: TeamPageSection = {
   id: 'intake',
   title: 'Intake and project',
   linkLabel: 'Go to your intake',
-  order: 30,
-  group: 'team',
+  order: 20,
+  tab: 'team',
+  column: 'side',
   Component: Intake,
   visible: (team) => team.status !== 'withdrawn',
 }

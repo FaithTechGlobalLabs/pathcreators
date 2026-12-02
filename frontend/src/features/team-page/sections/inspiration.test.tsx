@@ -72,7 +72,7 @@ function renderTeam(team: Team, routesFor: NonNullable<Parameters<typeof stubApi
     ...routesFor,
   })
   const router = createMemoryRouter(applyRouteGuards(routes, []), {
-    initialEntries: ['/teams/team-1'],
+    initialEntries: ['/teams/team-1?tab=ideas'],
   })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const view = render(

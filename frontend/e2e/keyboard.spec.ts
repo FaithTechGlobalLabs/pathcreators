@@ -254,10 +254,18 @@ test.describe('keyboard only', () => {
   test('a dialog takes focus, keeps it, and gives it back', async ({ page }) => {
     await preparePage(page, 'dark', { mockApi: false })
     await mockKeyFlows(page, { role: 'leader' })
-    await gotoReady(page, `/teams/${TEAM}`, 'dark')
+    await gotoReady(page, `/teams/${TEAM}?tab=team`, 'dark')
     await keyPageReady(page, 'Lamplight')
-    const remove = page.getByRole('button', { name: 'Remove Daniel Saad' })
+    // The row's "…" menu, by keyboard: Enter opens it, arrows pick "Remove from team".
+    const remove = page.getByRole('button', { name: 'Actions for Daniel Saad' })
     await tabTo(page, remove, { max: 120 })
+    await page.keyboard.press('Enter')
+    const item = page.getByRole('menuitem', { name: 'Remove from team' })
+    await expect(item).toBeVisible()
+    for (let i = 0; i < 5 && !(await item.evaluate((el) => el === document.activeElement)); i++) {
+      await page.keyboard.press('ArrowDown')
+    }
+    await expect(item).toBeFocused()
     await page.keyboard.press('Enter')
     const dialog = page.getByRole('dialog', { name: 'Remove Daniel Saad from the team?' })
     await expect(dialog).toBeVisible()

@@ -8,10 +8,12 @@ import { quickStart } from './content'
 import { QuickStart } from './QuickStart'
 
 function renderQuickStart(
-  who: { isBuilder: boolean; isLeader?: boolean },
+  who: { isBuilder: boolean; isLeader?: boolean; unavailable?: string[] },
   onPage: [string, string][] = [],
 ) {
-  const sections = new Map(onPage.map(([id, linkLabel]) => [id, { title: id, linkLabel }]))
+  const sections = new Map(
+    onPage.map(([id, linkLabel]) => [id, { title: id, linkLabel, tab: 'ideas' as const }]),
+  )
   return render(
     <MemoryRouter>
       <SectionsOnPage value={sections}>
@@ -37,7 +39,7 @@ describe('quick-start', () => {
       'Your live app',
       'Your database',
       'Miro (your team board)',
-      'Design inspiration (coming soon)',
+      'Design inspiration',
       'Your AI budget',
       'Getting help',
     ])
@@ -60,6 +62,14 @@ describe('quick-start', () => {
     expect(card(/repository/).getByText(/one click, and everyone is invited/)).toBeVisible()
   })
 
+  it('says what to do with a tool only when it is switched on (never “coming soon”)', () => {
+    const { unmount } = renderQuickStart({ isBuilder: true })
+    expect(card(/Design inspiration/).getByText(/Search for a screen like/)).toBeVisible()
+    unmount()
+    renderQuickStart({ isBuilder: true, unavailable: ['inspiration'] })
+    expect(card(/Design inspiration/).getByText(/it isn’t switched on for your team/)).toBeVisible()
+  })
+
   it('links only to sections on this person’s page', () => {
     renderQuickStart({ isBuilder: false }, [
       ['miro-board', 'Go to your team board'],
@@ -67,7 +77,7 @@ describe('quick-start', () => {
     ])
     expect(card(/Miro/).getByRole('link', { name: 'Go to your team board' })).toHaveAttribute(
       'href',
-      '#section-miro-board',
+      '?tab=ideas#section-miro-board',
     )
     expect(card(/Creator/).queryByRole('link')).toBeNull()
   })
@@ -77,7 +87,15 @@ describe('quick-start', () => {
     const { tools, ...page } = quickStart
     const words = JSON.stringify([
       page,
-      tools.map((t) => [t.name, t.what, t.why, t.doNow, t.doNowParticipant, t.doNowLeader]),
+      tools.map((t) => [
+        t.name,
+        t.what,
+        t.why,
+        t.doNow,
+        t.doNowParticipant,
+        t.doNowLeader,
+        t.doNowUnavailable,
+      ]),
     ]).toLowerCase()
     for (const avoid of ['provision', 'namespace', 'deploy', 'token', 'quota', 'oops', '!']) {
       expect(words).not.toContain(avoid)

@@ -20,7 +20,7 @@ function renderTeam(team: Team) {
     'GET /api/teams/team-1/invites': () => ({ body: makeInvites() }),
   })
   const router = createMemoryRouter(applyRouteGuards(routes, []), {
-    initialEntries: ['/teams/team-1'],
+    initialEntries: ['/teams/team-1?tab=team'],
   })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(

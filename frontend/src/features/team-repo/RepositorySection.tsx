@@ -1,62 +1,25 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState, type SyntheticEvent } from 'react'
 
+import { ExternalLinkIcon } from 'lucide-react'
+
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
-import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
+import { buttonVariants } from '../../components/ui/button-variants'
+import { CopyField } from '../../components/ui/copy-button'
 import { FormField } from '../../components/ui/form-field'
 import { Input } from '../../components/ui/input'
+import { Skeleton } from '../../components/ui/skeleton'
+import { SectionLink } from '../team-page/layout/SectionLink'
 import type { Team } from '../teams/api'
+import { linkClass } from '../teams/format'
 import {
   createRepository,
   repoErrorMessage,
   repositoryQueryKey,
-  resendInvite,
   useTeamRepository,
-  type InviteStatus,
-  type MemberInvite,
   type TeamRepository,
 } from './api'
-
-type BadgeVariant = 'outline' | 'info' | 'success' | 'warning' | 'destructive'
-
-/** What each invitation status looks like (GIT-05: not invited / pending / accepted). */
-const STATUS: Record<InviteStatus, { label: string; variant: BadgeVariant; help: string }> = {
-  no_username: {
-    label: 'No GitHub username yet',
-    variant: 'outline',
-    help: 'Invited automatically once they add their GitHub username in their intake.',
-  },
-  username_unconfirmed: {
-    label: 'Username not confirmed',
-    variant: 'outline',
-    help: 'Invited automatically once they confirm their GitHub username in their intake.',
-  },
-  not_invited: {
-    label: 'Not invited yet',
-    variant: 'outline',
-    help: 'Their invitation goes out within a minute.',
-  },
-  pending: {
-    label: 'Invitation sent',
-    variant: 'info',
-    help: 'GitHub emailed them an invitation. They need to open it and accept it.',
-  },
-  accepted: { label: 'Joined', variant: 'success', help: '' },
-  expired: {
-    label: 'Invitation expired',
-    variant: 'warning',
-    help: 'GitHub invitations last 7 days. Send a new one.',
-  },
-  failed: { label: "Couldn't invite", variant: 'destructive', help: '' },
-  removed_on_github: { label: 'Removed on GitHub', variant: 'destructive', help: '' },
-  removing: { label: 'Leaving', variant: 'outline', help: 'Their access is being removed.' },
-  account_gone: {
-    label: 'GitHub account gone',
-    variant: 'destructive',
-    help: 'That GitHub account no longer exists. They need to add their current GitHub username in their intake.',
-  },
-}
 
 /**
  * The team's GitHub repository on the team page (E07.S2): the leader's Create repository with a
@@ -67,29 +30,35 @@ export function RepositorySection({ team }: { team: Team }) {
   const repo = useTeamRepository(team.id)
   if (repo.isPending) {
     return (
-      <p role="status" className="text-muted-foreground">
-        Loading your repository…
-      </p>
+      <div aria-busy="true" className="grid gap-3 rounded-lg border bg-card p-5">
+        <span role="status" className="sr-only">
+          Loading your repository…
+        </span>
+        <Skeleton className="h-5 w-48" />
+        <Skeleton className="h-10 w-full" />
+      </div>
     )
   }
   if (repo.isError) {
     return (
-      <Alert variant="destructive" role="alert">
-        <AlertTitle>We couldn't load your repository.</AlertTitle>
-        <AlertDescription>
-          <p>{repoErrorMessage(repo.error)}</p>
-          <div>
-            <Button variant="outline" size="sm" onClick={() => void repo.refetch()}>
-              Try again
-            </Button>
-          </div>
-        </AlertDescription>
+      <Alert
+        variant="destructive"
+        role="alert"
+        icon
+        title="We couldn't load your repository."
+        action={
+          <Button variant="outline" size="sm" onClick={() => void repo.refetch()}>
+            Try again
+          </Button>
+        }
+      >
+        <p>{repoErrorMessage(repo.error)}</p>
       </Alert>
     )
   }
   const data = repo.data
   return (
-    <div className="space-y-4">
+    <div className="grid gap-4">
       <Stage team={team} data={data} />
       <MissingUsernames data={data} />
       {data.stage === 'ready' && <Invitations team={team} data={data} />}
@@ -216,50 +185,60 @@ function CreateForm({
 
 function Ready({ data }: { data: TeamRepository }) {
   const repo = data.repository
+  const url = repo?.url && /^https:\/\//.test(repo.url) ? repo.url : null
   return (
-    <div className="space-y-2">
-      <p>
-        Your team's repository is ready
-        {repo?.full_name ? (
-          <>
-            : <span className="font-mono text-sm">{repo.full_name}</span>
-          </>
-        ) : (
-          '.'
-        )}{' '}
-        Every change pushed to its main branch goes live on your team's web address.
-      </p>
+    <div className="grid gap-3">
+      <div className="grid gap-3 rounded-lg border bg-card p-5">
+        <p>
+          Your team's repository is ready. Every change pushed to its main branch goes live on your
+          team's web address.
+        </p>
+        {repo?.full_name && (
+          <div className="grid gap-2">
+            <CopyField
+              value={repo.full_name}
+              label="Repository"
+              copyLabel="Copy the repository name"
+              copiedMessage="Repository name copied"
+            />
+            {url && (
+              <a
+                className={buttonVariants({
+                  variant: 'outline',
+                  className: 'max-sm:h-11 w-full sm:w-fit',
+                })}
+                href={url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open the repository on GitHub
+                <ExternalLinkIcon aria-hidden="true" />
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            )}
+          </div>
+        )}
+        {!repo?.full_name && url && (
+          <p>
+            <a className={linkClass} href={url} target="_blank" rel="noreferrer">
+              Open the repository on GitHub
+            </a>
+          </p>
+        )}
+      </div>
       {data.orphaned_repository && (
-        <Alert variant="warning">
-          <AlertTitle>An earlier attempt left a repository behind.</AlertTitle>
-          <AlertDescription>
-            <p>
-              <span className="font-mono text-sm">{data.orphaned_repository}</span> was made by an
-              earlier attempt under another name and isn't used by this team. Archive or delete it
-              on GitHub.
-            </p>
-          </AlertDescription>
+        <Alert variant="warning" icon title="An earlier attempt left a repository behind.">
+          <p className="col-start-2 text-muted-foreground">
+            <span className="font-mono text-sm">{data.orphaned_repository}</span> was made by an
+            earlier attempt under another name and isn't used by this team. Archive or delete it on
+            GitHub.
+          </p>
         </Alert>
       )}
       {data.deploy_secret_warning && (
-        <Alert variant="warning">
-          <AlertTitle>Any branch can read this team&apos;s deploy credential.</AlertTitle>
-          <AlertDescription>
-            <p>{data.deploy_secret_warning}</p>
-          </AlertDescription>
+        <Alert variant="warning" icon title="Any branch can read this team's deploy credential.">
+          <p className="col-start-2 text-muted-foreground">{data.deploy_secret_warning}</p>
         </Alert>
-      )}
-      {repo?.url && (
-        <p>
-          <a
-            className="font-medium text-primary underline underline-offset-4"
-            href={repo.url}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Open the repository on GitHub
-          </a>
-        </p>
       )}
     </div>
   )
@@ -298,106 +277,30 @@ function MissingUsernames({ data }: { data: TeamRepository }) {
   )
 }
 
-function Invitations({ team, data }: { team: Team; data: TeamRepository }) {
-  const [problem, setProblem] = useState<string | null>(null)
+/**
+ * Who has joined the repository on GitHub, in one line (audit T-09: the people are listed once,
+ * in the Team tab's members table, which has each person's GitHub status and "Resend").
+ */
+function Invitations({ data }: { team: Team; data: TeamRepository }) {
+  const joined = data.members.filter((m) => m.status === 'accepted').length
+  const waiting = data.members.length - joined
   return (
-    <div className="space-y-3">
-      <h3 className="font-semibold">Invitations</h3>
-      {problem && (
-        <p role="alert" className="text-sm font-medium text-destructive">
-          {problem}
-        </p>
-      )}
-      <ul className="grid gap-3" aria-label="GitHub invitations">
-        {data.members.map((member) => (
-          <InviteRow
-            key={member.user_id}
-            team={team}
-            member={member}
-            resendsPerDay={data.resends_per_day}
-            onProblem={setProblem}
-          />
-        ))}
-      </ul>
-    </div>
-  )
-}
-
-function InviteRow({
-  team,
-  member,
-  resendsPerDay,
-  onProblem,
-}: {
-  team: Team
-  member: MemberInvite
-  resendsPerDay: number
-  onProblem: (message: string | null) => void
-}) {
-  const client = useQueryClient()
-  const [pending, setPending] = useState(false)
-  const [sent, setSent] = useState(false)
-  const status = STATUS[member.status]
-  const isMe = member.user_id === team.my_user_id
-
-  const resend = async () => {
-    setPending(true)
-    setSent(false)
-    onProblem(null)
-    try {
-      client.setQueryData(
-        repositoryQueryKey(team.id),
-        await resendInvite(client, team.id, member.user_id),
-      )
-      setSent(true)
-    } catch (error) {
-      onProblem(repoErrorMessage(error))
-    } finally {
-      setPending(false)
-    }
-  }
-
-  const help =
-    member.status === 'accepted'
-      ? member.accepted_login
-        ? `Joined as @${member.accepted_login} on GitHub.`
-        : ''
-      : member.status === 'pending' && isMe
-        ? 'Check your email for an invitation from GitHub and accept it. You can also find it at github.com/notifications.'
-        : (member.error ?? status.help)
-
-  return (
-    <li className="grid gap-2 rounded-lg border bg-card p-4 sm:grid-cols-[1fr_auto] sm:items-center">
-      <div className="grid gap-1">
-        <p className="font-medium">
-          {member.display_name}
-          {isMe && <span className="font-normal text-muted-foreground"> (you)</span>}
-          {member.github_login && (
-            <span className="font-normal text-muted-foreground"> · @{member.github_login}</span>
-          )}
-        </p>
-        <Badge variant={status.variant}>{status.label}</Badge>
-        {help && <p className="text-sm text-muted-foreground">{help}</p>}
-        {sent && (
-          <p role="status" className="text-sm">
-            A new invitation is on its way.
-          </p>
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border bg-card px-5 py-4">
+      <p data-testid="github-joined">
+        <span className="font-medium tabular-nums">
+          {joined} of {data.members.length}
+        </span>{' '}
+        {data.members.length === 1 ? 'person has' : 'people have'} joined on GitHub
+        {waiting > 0 && (
+          <span className="text-muted-foreground">
+            {' '}
+            · {waiting} still {waiting === 1 ? 'needs' : 'need'} to accept
+          </span>
         )}
-      </div>
-      {member.can_resend && (
-        <div>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={pending}
-            aria-label={`Resend invitation to ${member.display_name}`}
-            title={`At most ${String(resendsPerDay)} a day`}
-            onClick={() => void resend()}
-          >
-            {pending ? 'Sending…' : 'Resend invite'}
-          </Button>
-        </div>
-      )}
-    </li>
+      </p>
+      <SectionLink to="members" className="text-sm">
+        See everyone’s GitHub invitation
+      </SectionLink>
+    </div>
   )
 }

@@ -5,7 +5,9 @@
  * pattern": what it is (one sentence, no jargon), why you'd use it tonight, what to do now.
  *
  * `doNow` is for builders (people building with Claude Code on their laptop); `doNowParticipant`,
- * if given, is for everyone else; `doNowLeader`, if given, is for the team leader. `section` is the team-page section to link to (its id in
+ * if given, is for everyone else; `doNowLeader`, if given, is for the team leader;
+ * `doNowUnavailable`, if given, while the tool isn't switched on. `section` is the team-page
+ * section to link to (its id in
  * `team-page/sections/*.tsx`); the link only shows when that section is on the reader's page.
  */
 
@@ -17,6 +19,8 @@ export interface QuickStartTool {
   doNow: string
   doNowParticipant?: string
   doNowLeader?: string
+  /** What to do now while this tool isn't switched on for the team (the page knows which). */
+  doNowUnavailable?: string
   section?: string
 }
 
@@ -88,10 +92,12 @@ export const quickStart: QuickStartContent = {
     },
     {
       id: 'inspiration',
-      name: 'Design inspiration (coming soon)',
+      name: 'Design inspiration',
       what: 'A library of real app screens from well-known apps.',
       why: 'To see how others designed the same kind of screen before you design yours.',
-      doNow: 'Nothing yet: it isn’t switched on. Sketch your first screen on your team board.',
+      doNow: 'Search for a screen like the one you want to make, such as “sign up”.',
+      doNowUnavailable:
+        'Nothing yet: it isn’t switched on for your team. Sketch your first screen on your team board.',
       section: 'inspiration',
     },
     {

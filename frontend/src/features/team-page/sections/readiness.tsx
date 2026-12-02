@@ -10,8 +10,8 @@ export const section: TeamPageSection = {
   id: 'readiness',
   title: 'Your checklist',
   linkLabel: 'Go to your checklist',
-  order: 0,
-  group: 'start',
+  order: 10,
+  tab: 'overview',
   Component: Readiness,
   // It's each member's own list: an event manager looking in has none.
   visible: (team) => team.my_role !== 'viewer' && team.status !== 'withdrawn',

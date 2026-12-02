@@ -246,14 +246,18 @@ test('team page: sections are named regions, the next step moves the reading pos
   await mockKeyFlows(page, { role: 'participant' })
   await gotoReady(page, `/teams/${TEAM}`, 'dark')
   await keyPageReady(page, 'Lamplight')
-  // Each section is a region named by its heading, listed in "On this page".
-  const regions = page.getByRole('main').getByRole('region')
-  expect(await regions.count()).toBeGreaterThan(5)
+  // The page is in named tabs; each section is a region named by its heading.
+  await expect(page.getByRole('tablist', { name: 'Team page' })).toBeVisible()
+  const regions = page.getByRole('tabpanel').getByRole('region')
+  expect(await regions.count()).toBeGreaterThanOrEqual(3)
+  await expect(page.getByRole('region', { name: 'Your next step' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Your checklist' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Intake and project' })).toBeVisible()
   // The checklist says each item's state in words, not only with an icon.
   await expect(page.getByRole('list', { name: 'Your checklist' })).toContainText(/To do|Done/)
+  // The next step moves the reading position: its tab opens, focus lands on its heading.
   await page.getByTestId('next-step').getByRole('link', { name: 'Start your intake' }).click()
+  await expect(page.getByRole('tab', { name: 'Team', selected: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Intake and project' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Intake and project', level: 2 })).toBeFocused()
 })
 

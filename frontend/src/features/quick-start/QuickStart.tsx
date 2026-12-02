@@ -8,20 +8,23 @@ import { quickStart, type QuickStartContent } from './content'
 export function QuickStart({
   isBuilder,
   isLeader = false,
+  unavailable = [],
   content = quickStart,
 }: {
   isBuilder: boolean
   isLeader?: boolean
+  /** Tools (by id) that aren't switched on for this team right now. */
+  unavailable?: readonly string[]
   content?: QuickStartContent
 }) {
   return (
-    <div className="space-y-4">
-      <p>{content.intro}</p>
-      <ul className="grid gap-4 md:grid-cols-2" aria-label="Your tools">
+    <div className="grid gap-4">
+      <p className="max-w-prose">{content.intro}</p>
+      <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-4" aria-label="Your tools">
         {content.tools.map((tool) => (
-          <li key={tool.id} className="space-y-2 rounded-lg border bg-card p-4">
-            <h3 className="font-semibold">{tool.name}</h3>
-            <dl className="space-y-2 text-sm">
+          <li key={tool.id} className="grid content-start gap-2 rounded-lg border bg-card p-4">
+            <h3 className="type-h4">{tool.name}</h3>
+            <dl className="grid gap-2 text-sm text-muted-foreground [&_dt]:text-foreground">
               <div>
                 <dt className="sr-only">{content.whatLabel}</dt>
                 <dd>{tool.what}</dd>
@@ -33,7 +36,8 @@ export function QuickStart({
               <div>
                 <dt className="inline font-medium">{content.doNowLabel}: </dt>
                 <dd className="inline">
-                  {(isLeader ? tool.doNowLeader : undefined) ??
+                  {(unavailable.includes(tool.id) ? tool.doNowUnavailable : undefined) ??
+                    (isLeader ? tool.doNowLeader : undefined) ??
                     (isBuilder ? tool.doNow : (tool.doNowParticipant ?? tool.doNow))}
                 </dd>
               </div>

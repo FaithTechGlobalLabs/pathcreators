@@ -76,7 +76,7 @@ function renderPage(team: Team, routesExtra: Parameters<typeof stubApi>[1] = {})
     ...routesExtra,
   })
   const router = createMemoryRouter(applyRouteGuards(routes, []), {
-    initialEntries: ['/teams/team-1'],
+    initialEntries: ['/teams/team-1?tab=build'],
   })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const view = render(
@@ -126,10 +126,16 @@ describe("Your team's code on your computer", () => {
     const list = await steps()
     expect(list.getByText('You joined as @daniel-dev on GitHub.')).toBeVisible()
     expect(list.getByText('Done')).toBeVisible()
-    expect(list.getByText('creator setup')).toBeVisible()
+    // Every command can be copied (audit T-05).
+    expect(list.getByRole('region', { name: "Download your team's code" })).toHaveTextContent(
+      'creator setup',
+    )
+    expect(list.getByRole('button', { name: 'Copy creator setup' })).toBeVisible()
     expect(list.getByText('PathCreators/build-night-lamplight-3f2a9c')).toBeVisible()
-    expect(list.getByText('creator repo folder')).toBeVisible()
-    expect(list.queryByRole('button')).toBeNull()
+    // The less common commands are one click away.
+    await userEvent.click(list.getByText(/Prefer another folder/))
+    expect(list.getByRole('button', { name: 'Copy creator repo folder' })).toBeVisible()
+    expect(list.queryByRole('button', { name: /Send me a new invitation/ })).toBeNull()
     expect(await axePage(container)).toHaveNoViolations()
   })
 

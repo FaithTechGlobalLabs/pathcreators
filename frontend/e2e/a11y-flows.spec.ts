@@ -173,9 +173,10 @@ for (const theme of THEMES) {
     test('team page: a confirmation dialog open', async ({ page }) => {
       await preparePage(page, theme, { mockApi: false })
       await mockKeyFlows(page, { role: 'leader' })
-      await gotoReady(page, `/teams/${TEAM}`, theme)
+      await gotoReady(page, `/teams/${TEAM}?tab=team`, theme)
       await keyPageReady(page, 'Lamplight')
-      await page.getByRole('button', { name: 'Remove Daniel Saad' }).click()
+      await page.getByRole('button', { name: 'Actions for Daniel Saad' }).click()
+      await page.getByRole('menuitem', { name: 'Remove from team' }).click()
       await expect(page.getByRole('dialog')).toBeVisible()
       await noViolations(page, 'remove dialog')
       // The destructive button, hovered, keeps AA contrast (it was reported at 4.2:1 in the

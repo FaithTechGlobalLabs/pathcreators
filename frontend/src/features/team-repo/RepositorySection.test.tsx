@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -82,14 +82,18 @@ const READY = repository({
   ],
 })
 
-function renderPage(team: Team, routesExtra: Parameters<typeof stubApi>[1] = {}) {
+function renderPage(
+  team: Team,
+  routesExtra: Parameters<typeof stubApi>[1] = {},
+  tab: 'build' | 'team' = 'build',
+) {
   const mock = stubApi(signedIn({ id: team.my_user_id }), {
     'GET /api/teams/team-1': () => ({ body: team }),
     'GET /api/teams/team-1/invites': () => ({ body: makeInvites() }),
     ...routesExtra,
   })
   const router = createMemoryRouter(applyRouteGuards(routes, []), {
-    initialEntries: ['/teams/team-1'],
+    initialEntries: [`/teams/team-1?tab=${tab}`],
   })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const view = render(
@@ -162,7 +166,26 @@ describe('repository section', () => {
     expect(screen.queryByRole('button', { name: 'Create repository' })).toBeNull()
   })
 
-  it('lists invitations, and the leader resends an expired one', async () => {
+  it('sums up who has joined on GitHub, with a link to the members table', async () => {
+    const { container } = renderPage(approved, { [`GET ${REPO_URL}`]: () => ({ body: READY }) })
+    expect(await screen.findByTestId('github-joined')).toHaveTextContent(
+      '1 of 3 people have joined on GitHub · 2 still need to accept',
+    )
+    expect(screen.getByRole('link', { name: 'See everyone’s GitHub invitation' })).toHaveAttribute(
+      'href',
+      '?tab=team#section-members',
+    )
+    expect(screen.getByRole('textbox', { name: 'Repository' })).toHaveValue(
+      'faithtech-builds/build-night-lamplight-3f2a9c',
+    )
+    expect(screen.getByRole('link', { name: /^Open the repository on GitHub/ })).toHaveAttribute(
+      'href',
+      'https://github.com/faithtech-builds/build-night-lamplight-3f2a9c',
+    )
+    expect(await axePage(container)).toHaveNoViolations()
+  })
+
+  it('each person’s invitation is in the members table; the leader resends an expired one', async () => {
     const user = userEvent.setup()
     const resent = {
       ...READY,
@@ -170,55 +193,40 @@ describe('repository section', () => {
         m.user_id === 'user-1' ? { ...m, status: 'pending' as const } : m,
       ),
     }
-    const { container, mock } = renderPage(approved, {
-      [`GET ${REPO_URL}`]: () => ({ body: READY }),
-      [`POST ${REPO_URL}/members/user-1/resend`]: () => ({ body: resent }),
-    })
-    const list = await screen.findByRole('list', { name: 'GitHub invitations' })
-    const rows = within(list).getAllByRole('listitem')
-    expect(rows).toHaveLength(3)
-    const row = (i: number): HTMLElement => {
-      const found = rows[i]
-      if (!found) throw new Error(`no row ${String(i)}`)
-      return found
-    }
-    expect(within(row(0)).getByText('Joined')).toBeVisible()
-    expect(within(row(0)).getByText('Joined as @lina-h on GitHub.')).toBeVisible()
-    expect(within(row(1)).getByText('Invitation expired')).toBeVisible()
-    expect(within(row(2)).getByText('No GitHub username yet')).toBeVisible()
-    expect(screen.getByRole('link', { name: 'Open the repository on GitHub' })).toHaveAttribute(
-      'href',
-      'https://github.com/faithtech-builds/build-night-lamplight-3f2a9c',
+    const { mock } = renderPage(
+      approved,
+      {
+        [`GET ${REPO_URL}`]: () => ({ body: READY }),
+        [`POST ${REPO_URL}/members/user-1/resend`]: () => ({ body: resent }),
+      },
+      'team',
     )
-    expect(screen.getAllByRole('button', { name: /Resend invitation/ })).toHaveLength(1)
-    expect(await axePage(container)).toHaveNoViolations()
+    await screen.findByRole('table', { name: 'Team members' })
+    const row = (name: string) =>
+      within(screen.getByRole('rowheader', { name: new RegExp(name) }).closest('tr') as HTMLElement)
+    expect(await row('Lina Haddad').findByText('Joined')).toBeInTheDocument()
+    expect(row('Lina Haddad').getByText('@lina-h')).toBeVisible()
+    expect(row('Maya Cohen').getByText('Invitation expired')).toBeVisible()
+    expect(row('Daniel Saad').getByText('Not added yet')).toBeVisible()
 
-    await user.click(screen.getByRole('button', { name: 'Resend invitation to Maya Cohen' }))
-    expect(await screen.findByText('A new invitation is on its way.')).toBeVisible()
-    expect(within(row(1)).getByText('Invitation sent')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Actions for Maya Cohen' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Resend GitHub invitation' }))
+    await waitFor(() => {
+      expect(row('Maya Cohen').getByText('Invitation sent')).toBeVisible()
+    })
     expect(callTo(mock, `${REPO_URL}/members/user-1/resend`).count).toBe(1)
   })
 
-  it('flags a gone GitHub account and, for managers, an orphaned repository and a repo-wide deploy secret', async () => {
+  it('flags an orphaned repository and a repo-wide deploy secret', async () => {
     const view = {
       ...READY,
       orphaned_repository: 'faithtech-builds/old-attempt',
       deploy_secret_warning:
         "The GitHub org's plan has no deployment environments for private repositories.",
-      members: [
-        invite({
-          status: 'account_gone',
-          can_resend: false,
-          error:
-            'That GitHub account no longer exists. They need to add their current GitHub username in their intake.',
-        }),
-      ],
+      members: [invite({ status: 'account_gone', can_resend: false })],
     }
     const { container } = renderPage(approved, { [`GET ${REPO_URL}`]: () => ({ body: view }) })
-    expect(await screen.findByText('GitHub account gone')).toBeVisible()
-    expect(screen.getByText(/That GitHub account no longer exists/)).toBeVisible()
-    expect(screen.queryByRole('button', { name: /Resend invitation/ })).toBeNull()
-    expect(screen.getByText('An earlier attempt left a repository behind.')).toBeVisible()
+    expect(await screen.findByText('An earlier attempt left a repository behind.')).toBeVisible()
     expect(screen.getByText("Any branch can read this team's deploy credential.")).toBeVisible()
     expect(screen.getByText(/has no deployment environments/)).toBeVisible()
     expect(await axePage(container)).toHaveNoViolations()
@@ -226,11 +234,16 @@ describe('repository section', () => {
 
   it('says plainly when a resend is refused', async () => {
     const user = userEvent.setup()
-    renderPage(approved, {
-      [`GET ${REPO_URL}`]: () => ({ body: READY }),
-      [`POST ${REPO_URL}/members/user-1/resend`]: () => problem(429, 'resend_limit'),
-    })
-    await user.click(await screen.findByRole('button', { name: 'Resend invitation to Maya Cohen' }))
+    renderPage(
+      approved,
+      {
+        [`GET ${REPO_URL}`]: () => ({ body: READY }),
+        [`POST ${REPO_URL}/members/user-1/resend`]: () => problem(429, 'resend_limit'),
+      },
+      'team',
+    )
+    await user.click(await screen.findByRole('button', { name: 'Actions for Maya Cohen' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Resend GitHub invitation' }))
     expect(await screen.findByText('resend_limit')).toHaveAttribute('role', 'alert')
   })
 
@@ -262,7 +275,7 @@ describe('repository section', () => {
 
   it('is not on the page of a team that is not approved', async () => {
     renderPage(makeTeam())
-    expect(await screen.findByRole('heading', { name: 'Approval' })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Lamplight', level: 1 })).toBeVisible()
     expect(screen.queryByRole('heading', { name: 'Repository' })).toBeNull()
   })
 })
