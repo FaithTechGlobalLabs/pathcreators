@@ -1,6 +1,6 @@
 # How to join a team from an invite link
 
-Join your team when your team leader sends you an invite email or shares the team's [join link](../../glossary.md).
+Join your team when your team leader sends you an invite email or shares the team's [join link](../../glossary.md#join-link).
 
 **Who can do this:** anyone with an invite, before the event starts.
 
@@ -27,7 +27,7 @@ Join your team when your team leader sends you an invite email or shares the tea
 
 ### If you lost the link
 
-If the link came some other way than an email (a chat, a document), go to **Home** and paste it into **Invite link** under **Got an invite link?**, then select **Open invite link**.
+If the link came some other way than an email (a chat, a document), go to **Home** or **Your teams** and paste it into **Invite link** under **Got an invite link?**, then select **Open invite link**.
 
 To leave an invite for later, select **Not now**. To come back to it, open the link again.
 
@@ -39,10 +39,10 @@ To leave an invite for later, select **Not now**. To come back to it, open the l
 | "This invite was sent to …. Sign in with that address to accept it, or ask your team leader to invite the address you use." | You're signed in with a different email address from the one invited. | Sign out and sign in with the invited address, or ask your leader to invite the address you use. |
 | "You're already on a team for …: …. You can only be on one team per event. Leave that team first if you want to change." | You're on another team at this event. | [Leave your other team](leave-a-team.md) first, then open the invite again. |
 | "This team is full right now." | The team has as many people as the event allows. | Ask the team leader to make room, then open the page again. |
-| "… has started, so teams can't change any more. Ask your event manager if something needs fixing." | The event has started. Nobody can join a team after that. | Ask an organiser at the event. |
-| "The event manager didn't approve this team, so it can't take new members right now. Ask the team leader, who can see why on the team page." | The team was rejected. | Ask your team leader. |
+| "… has started, so teams can't change any more. Ask an organiser if something needs fixing." | The event has started. Nobody can join a team after that. | Ask an organiser at the event. |
+| "The organisers didn't approve this team, so it can't take new members right now. Ask the team leader, who can see why on the team page." | The team was rejected. | Ask your team leader. |
 | "This team was withdrawn, so it can't change any more." | Your leader withdrew the team. | Ask your leader which team to join now. |
-| "Open the link from your invite" | You opened `/join` without a link, for example from **Open an invite** on **Your teams**. | Open the link in your invite email or message, or paste it on **Home**. |
+| "Open the link from your invite" | You opened `/join` without a link. | Open the link in your invite email or message, or paste it under **Got an invite link?** on the same page. |
 
 ## Related
 

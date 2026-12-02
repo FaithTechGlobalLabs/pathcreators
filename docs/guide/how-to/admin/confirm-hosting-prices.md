@@ -50,7 +50,7 @@ Replace PathCreators' estimated hosting, database and build prices with the real
 4. Type `y` and press Enter to save, or press Enter to keep things as they are ("Nothing changed.").
 5. Repeat for each price on the invoice.
 
-**Result:** "Set ci_usd_per_minute to 0.008 (USD per build minute)." The price shows as `(confirmed)` in `list`. Events already open keep the prices they started with. The change is in [the audit log](read-the-audit-log.md).
+**Result:** "Set ci_usd_per_minute to 0.008 (USD per build minute)." The price shows as `(confirmed)` in `list`. Events already open keep the prices they started with. The change is in [the audit log](../organiser/read-the-audit-log.md).
 
 ## If something goes wrong
 

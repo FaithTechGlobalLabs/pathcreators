@@ -1,8 +1,8 @@
 # How to see who has finished their intake
 
-Check which teammates have filled in their [intake](../../glossary.md), and read their answers, so you can nudge anyone who hasn't before the event.
+Check which teammates have filled in their [intake](../../glossary.md#intake), and read their answers, so you can nudge anyone who hasn't before the event.
 
-**Who can do this:** the team leader and the event's managers. Other members see only their own intake.
+**Who can do this:** the [team leader](../../glossary.md#team-leader) and the event's [organisers](../../glossary.md#organiser). Other members see only their own intake.
 
 ## Before you start
 
@@ -14,7 +14,7 @@ Check which teammates have filled in their [intake](../../glossary.md), and read
 2. Select the **Team** tab.
 3. Under **Your team**, check the **Intake** column for each person. The line above the table counts them, for example **1 of 4 intakes done**.
 
-   ![The team table with the line 1 of 4 intakes done and the Intake column highlighted.](../../images/team-leader/see-who-has-finished-their-intake-1.png)
+   ![The team table with the line 1 of 3 intakes done and the Intake column highlighted.](../../images/team-leader/see-who-has-finished-their-intake-1.png)
 
 4. To read one person's answers, select **…** > **See intake answers** in their row.
 
@@ -33,9 +33,9 @@ On a narrow window the table scrolls sideways: scroll it to see the **Intake** a
 | **Done** | Every answer their role needs is in. |
 | **Started** | Some answers are missing. Builders also need a laptop and a GitHub username. |
 | **Not started** | They haven't opened their intake. |
-| **Check laptop** or **Laptop not supported** | Their laptop may not run Creator. Talk to them, or to your event manager about a loan laptop. |
+| **Check laptop** or **Laptop not supported** | Their laptop may not run [Creator](../../glossary.md#creator). Talk to them, or ask an organiser about a loan laptop. |
 
-Support needs are private: only the member, the team leader and the event managers can see them.
+Support needs are private: only the member, the team leader and the organisers can see them.
 
 ## If something goes wrong
 

@@ -2,9 +2,9 @@
 
 Change your team's project summary, or find the other things only the team leader can change.
 
-**Who can do this:** the team leader, until the event starts.
+**Who can do this:** the [team leader](../../glossary.md#team-leader), until the event starts.
 
-The **Settings** tab of your team page holds one thing: [withdrawing the team](withdraw-your-team.md). The team's other settings are in the **Team** tab. You can't rename a team after registering it.
+The **Settings** tab of your [team page](../../glossary.md#team-page) holds one thing: [withdrawing the team](withdraw-your-team.md). The team's other settings are in the **Team** tab. You can't rename a team after registering it.
 
 | To change | Go to |
 | --- | --- |
@@ -16,7 +16,7 @@ The **Settings** tab of your team page holds one thing: [withdrawing the team](w
 
 ## Change the project summary
 
-The project summary tells your team and the event managers what you plan to build. Only the team leader can write it.
+The project summary tells your team and the [organisers](../../glossary.md#organiser) what you plan to build. Only the team leader can write it.
 
 1. Open your team page from **Your teams** in the sidebar.
 2. Select the **Team** tab.
@@ -36,8 +36,8 @@ The project summary tells your team and the event managers what you plan to buil
 | You see | What it means | What to do |
 | --- | --- | --- |
 | No **Add a project summary** link, and "Your team leader hasn’t added a project summary yet." | You aren't the team leader. | Ask your leader to add it. |
-| No **Settings** tab | The event has started, or you aren't the team leader. | Ask your event manager if something needs fixing. |
-| "… has started, so your answers can’t change." | The event has started. | Ask your event manager if the summary must change. |
+| No **Settings** tab | The event has started, or you aren't the team leader. | Ask an organiser if something needs fixing. |
+| "… has started, so your answers can’t change." | The event has started. | Ask an organiser if the summary must change. |
 
 ## Related
 

@@ -4,8 +4,8 @@ PathCreators accounts are tied to an email address. You can sign in with a code 
 
 ## Two kinds of invitation
 
-- An **invite link** (`/invite#token=…`) comes from an organiser or an admin. It sets up an account with a password, or (a **reset link**) sets a new password on an account. It doesn't put you on a team.
-- A **team invite** comes from a team leader: an email invite or a join link (`/join…`). It puts you on that team. If you don't have an account yet, you sign in first.
+- An [**invite link**](../glossary.md#invite-link) (`/invite#token=…`) comes from an organiser or an admin. It sets up an account with a password, or (a [**reset link**](../glossary.md#reset-link)) sets a new password on an account. It doesn't put you on a team.
+- A [**team invite**](../glossary.md#team-invite) comes from a team leader: an email invite or a [join link](../glossary.md#join-link) (`/join…`). It puts you on that team. If you don't have an account yet, you sign in first.
 
 Home's **Invite link** box accepts both: paste whichever link you were sent.
 
@@ -15,7 +15,7 @@ An invite link is as good as a key to a new account. Anyone holding it can use i
 
 - works **once**: if two people open it at the same moment, only one gets it;
 - **expires**: setup links after 7 days by default (up to 30), reset links after 24 hours;
-- can be **revoked** by the organiser who made it, from **Console** > **Invite people**;
+- can be **revoked** by the organiser who made it, from **Console** > **Invite people** (see [How to revoke an unused invite link](../how-to/admin/revoke-an-invite-link.md));
 - is shown **only once**, when it's made. PathCreators keeps only a scrambled form of it, so nobody can read it back later, not even an admin.
 
 The secret part of the link sits after `#`, which browsers never send to a server, and the page removes it from the address bar as soon as it opens.
@@ -26,20 +26,20 @@ A link that has been used, has expired or was revoked shows the same page, **Thi
 
 When an organiser makes a link, they choose:
 
-- **Someone specific (recommended)**: the link is **locked** to one email address. The form shows that address with a lock, and refuses any other.
+- **Someone specific (recommended)**: the link is [**locked**](../glossary.md#locked-link) to one email address. The form shows that address with a lock, and refuses any other.
 - **Anyone you hand it to**: the link is **unlocked**. Whoever opens it first types an address of their choice.
 
-Links for event organisers are always locked. Unlocked links are handy for handing out at a table, but a forwarded one sets up an account for whoever opens it first.
+Links that make someone an organiser (**Organiser** links) are always locked. Unlocked links are handy for handing out at a table, but a forwarded one sets up an account for whoever opens it first.
 
 ## Vouched is not verified
 
-PathCreators keeps track of how sure it is that an address belongs to the person using it:
+PathCreators keeps track of how sure it is ([verified or vouched](../glossary.md#verified-vouched)) that an address belongs to the person using it:
 
 - **Verified by email**: someone proved they can read that inbox, by signing in with a code or link we sent there. This is the strongest proof.
 - **Verified by an invite**: an organiser locked a link to the address. That is the organiser's word for it, but the link itself could have been forwarded.
 - **Vouched**: someone used an unlocked link and typed the address themselves. Nobody has checked it. A reset link never verifies an address either.
 
-Vouched is enough to take part: register a team, join one, build. It's never treated as proof that the address is yours. Before an admin gives such an account a role, its owner must sign in by email once.
+Vouched is enough to take part: register a team, join one, build. It's never treated as proof that the address is yours. Before an admin gives such an account a role, its owner must sign in by email once, or the admin removes its password first. An account whose password was set through an organiser's reset link is treated the same way, because the organiser may know that password: there, only removing the password helps. See [How to give someone a role](../how-to/admin/give-someone-a-role.md#when-their-password-may-not-be-theirs).
 
 ## Why an email sign-in can remove an invite password
 
@@ -62,7 +62,7 @@ If you'd like a password again, ask for a reset link. It only has to happen once
 
 ## Reset links
 
-There is no "email me a new password". A reset link is the only way to set the password of an existing account, and only a FaithTech admin can make one, from **Console** > **Invite people** or the command line. A new reset link for an address replaces any earlier one. Using it signs you out everywhere else.
+There is no "email me a new password". A reset link is the only way to set the password of an existing account. An organiser can make one for someone taking part in their event, and an admin for anyone, from **Console** > **Invite people** (admins also from the command line). See [How to make a password reset link](../how-to/admin/make-a-password-reset-link.md). A new reset link for an address replaces any earlier one. Using it signs you out everywhere else.
 
 If you're locked out and in a hurry, you don't need a reset: sign in with an email code. That works for every account.
 

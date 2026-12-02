@@ -2,13 +2,13 @@
 
 End the event cleanly: teams keep their work, nothing is kept longer than promised, and you have a record of what happened to each team.
 
-**Who can do this:** event managers of the event, and FaithTech admins.
+**Who can do this:** [organisers](../../glossary.md#organiser) of the event, and admins.
 
-Most of the close-out runs by itself once AI access closes. Your job is to warn teams, then read the **Close-out** page and act on failures. What happens to each team's repository, app and database, and when, is in the runbook's [Close-out](../../../runbook/close-out.md).
+Most of the [close-out](../../glossary.md#close-out) runs by itself once [AI access](../../glossary.md#access-window) closes. Your job is to warn teams, then read the **Close-out** page and act on failures. What happens to each team's repository, app and database, and when, is in the runbook's [Close-out](../../../runbook/close-out.md).
 
 ## Before you start
 
-- About 15 minutes before AI access closes, remind teams to commit and push (`git push`) and to export anything from Miro they want to keep. PathCreators also emails every member an hour before AI access closes.
+- About 15 minutes before AI access closes, remind teams to commit and push (`git push`) and to export anything from their [team board](../../glossary.md#team-board) (Miro) they want to keep. PathCreators also emails every member an hour before AI access closes.
 - Let AI access close at its time. Close it early only to end the event early ([how](close-ai-access-early.md)).
 
 ## Steps

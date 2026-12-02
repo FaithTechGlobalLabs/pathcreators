@@ -8,7 +8,7 @@ To open the account page, select your name at the bottom of the sidebar, then **
 
 ## Change your name
 
-Your team and event organisers see this name.
+Your team and your event's [organisers](../glossary.md#organiser) see this name.
 
 1. In the account menu, select **Account**.
 2. Under **Profile**, in **Your name**, enter your name (up to 100 characters).
@@ -18,9 +18,9 @@ Your team and event organisers see this name.
 
 **Result:** you see "Name saved". Your team sees the new name.
 
-**Roles** under your name lists the roles your account holds across PathCreators, such as **Participant**, **Event manager** or **FaithTech admin**. Your role on a team (builder, team leader) shows on the team page and under your name in the sidebar. See [Roles and permissions](../reference/roles-and-permissions.md).
+**Roles** under your name lists the roles your account holds across PathCreators, such as **Participant**, **Organiser** or **FaithTech admin**, and your role on your team, such as **Builder on Lamplight**. See [Roles and permissions](../reference/roles-and-permissions.md).
 
-**Sign-in and security** says how you can sign in: **Email code or link** is always **On**. **Password** works if you chose one from an [invite link](../glossary.md#invite-link). To change your password, ask for a reset link: see [If you forgot your password](sign-in.md#if-you-forgot-your-password).
+**Sign-in and security** says how you can sign in: **Email code or link** is always **On**. **Password** works if you chose one from an [invite link](../glossary.md#invite-link). To change your password, ask for a [reset link](../glossary.md#reset-link): see [If you forgot your password](sign-in.md#if-you-forgot-your-password).
 
 ## Sign a computer out of Creator
 
@@ -75,7 +75,7 @@ Deleting takes you off your teams and deletes your intake answers and your sign-
 | --- | --- | --- |
 | **Before you can delete your account**: "You lead … Make someone else the team leader on the team page first, then delete your account." | You lead a team that has other members. | Open the team page, make someone else the leader, then try again. |
 | "You're the only member of … Withdraw the team on the team page first, then delete your account." | You're alone on a team for an event that hasn't started. | Withdraw the team on its team page, then try again. |
-| "You're an event manager. Ask a FaithTech admin to hand your events to someone else and remove your event-manager role first." | Event organisers can't delete their own account. | Ask a FaithTech admin. |
+| "You're an organiser. Ask a FaithTech admin to hand your events to someone else and remove your event-manager role first." | Organisers can't delete their own account. | Ask an admin. |
 | "You're a FaithTech admin. Another admin needs to take your admin role away first, so PathCreators always has someone in charge." | Admins can't delete their own account. | Ask another admin. |
 | "That code didn't work. Check it, or send a new email. Codes work once, for 15 minutes." | The code is wrong or too old. | Close the dialog, open it again and select **Email me a code**. |
 | "Too many codes were tried. Try again in an hour." | Too many wrong codes. | Wait an hour. |
@@ -84,7 +84,7 @@ Deleting takes you off your teams and deletes your intake answers and your sign-
 | "We couldn't load your computers. Check your internet connection, then try again." | The list didn't load. | Select **Try again**. |
 | **This account is yours now.** at the top of the page | You signed in by email to an account that was set up from an invite link, so its invite password was removed. | Nothing, unless you want a password: then ask for a reset link. [Why](../explanation/invite-links-and-accounts.md#why-an-email-sign-in-can-remove-an-invite-password). |
 
-The email with the deletion code has the subject "… is your PathCreators sign-in code". That is expected: it's the same kind of code.
+The email with the deletion code has the subject "Your code to delete your PathCreators account". If you didn't ask for it, ignore it: nothing is deleted without the code.
 
 ## Related
 

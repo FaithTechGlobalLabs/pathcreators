@@ -2,7 +2,7 @@
 
 Add a model price so PathCreators counts AI spend correctly, now or from a later date (for example, when the provider's price changes on the 1st of the month). Team AI budgets and spend caps are counted with these prices.
 
-**Who can do this:** FaithTech admins.
+**Who can do this:** [admins](../../glossary.md#admin).
 
 ## Before you start
 

@@ -54,3 +54,6 @@ kubeconfig*
 .cadence/
 .claude/settings.local.json
 .worktrees/
+
+# --- User guide site (just guide) ---------------------------------------
+docs/guide/_site/

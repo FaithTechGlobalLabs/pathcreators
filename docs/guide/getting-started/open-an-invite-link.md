@@ -1,6 +1,6 @@
 # How to open an invite link
 
-Use the link an organiser sent you to set up your PathCreators account, or to choose a new password.
+Use the link an [organiser](../glossary.md#organiser) sent you to set up your PathCreators account, or to choose a new password.
 
 **Who can do this:** anyone who was sent an [invite link](../glossary.md#invite-link)
 
@@ -30,7 +30,9 @@ The page tells you which kind you opened. A link to join a team (`/join`) is dif
 
 **Result:** you see "Your account is ready" and land on your home page, signed in. From now on, [sign in](sign-in.md) with your email address and this password.
 
-A setup link makes your account; it doesn't put you on a team. To join a team, open the team invite your team leader sends you, or [register a team](../explanation/how-a-build-night-works.md#2-teams-register) if you're leading one.
+A setup link makes your account; it doesn't put you on a team. Home says what to do next: "Welcome. Next: register a team, or open a team link from your leader". To join a team, open the [team invite](../glossary.md#team-invite) your team leader sends you, or paste it under **Got an invite link?** (see [How to join a team](../how-to/team-member/join-a-team.md)). If you're leading a team, select **Register a team** (see [How to register a team](../how-to/team-leader/register-a-team.md)).
+
+![Home after setting up an account: Welcome. Next: register a team, or open a team link from your leader, and Got an invite link?](../images/shared/open-an-invite-link-4.png)
 
 ## Choose a new password (reset link)
 

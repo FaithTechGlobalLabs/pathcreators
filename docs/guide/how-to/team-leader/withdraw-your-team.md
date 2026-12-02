@@ -2,7 +2,7 @@
 
 Withdraw your team if it can't take part after all, so its place goes to another team and its members are free to join one.
 
-**Who can do this:** the team leader, until the event starts. You can withdraw a team that's waiting, approved or not approved.
+**Who can do this:** the [team leader](../../glossary.md#team-leader), until the event starts. You can withdraw a team that's waiting, approved or not approved.
 
 **This can't be undone.** Everyone leaves the team, its invites and join link stop working, and we email each member to let them know. They can join or register another team until the event starts.
 
@@ -12,7 +12,7 @@ Withdraw your team if it can't take part after all, so its place goes to another
 
 ## Steps
 
-1. Open your team page from **Your teams** in the sidebar.
+1. Open your [team page](../../glossary.md#team-page) from **Your teams** in the sidebar.
 2. Select the **Settings** tab.
 3. Under **Withdraw your team**, select **Withdraw team**.
 
@@ -30,8 +30,8 @@ Withdraw your team if it can't take part after all, so its place goes to another
 
 | You see | What it means | What to do |
 | --- | --- | --- |
-| No **Settings** tab | The event has started, or you aren't the team leader. | Ask your event manager for help. |
-| "… has started, so the team can't be withdrawn any more. Ask your event manager for help." | The event started while the page was open. | Ask your event manager. |
+| No **Settings** tab | The event has started, or you aren't the team leader. | Ask an organiser for help. |
+| "… has started, so the team can't be withdrawn any more. Ask an organiser for help." | The event started while the page was open. | Ask an organiser. |
 | "This team was withdrawn, so it can't change any more." | It's already withdrawn. | Nothing to do. |
 
 ## Related

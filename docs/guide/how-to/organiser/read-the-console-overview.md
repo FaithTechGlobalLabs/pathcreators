@@ -2,7 +2,7 @@
 
 Use the [console](../../glossary.md#console) overview during the event to see, in one screen, what needs you now.
 
-**Who can do this:** event managers of the event, and FaithTech admins.
+**Who can do this:** [organisers](../../glossary.md#organiser) of the event, and admins.
 
 ## Before you start
 
@@ -10,14 +10,14 @@ Use the [console](../../glossary.md#console) overview during the event to see, i
 
 ## Steps
 
-1. In the sidebar, select **Console**. The console opens on **Overview**. If you manage more than one event, pick yours in the event menu at the top right.
+1. In the sidebar, select **Console**. It opens on **Overview**. If you manage more than one event, pick yours in the event menu at the top right.
 2. Read the five cards. Each opens its own section when you select it:
    - **Teams**: how many teams, and how many need attention.
    - **To approve**: teams waiting for you.
    - **Open help**: help requests nobody has resolved, and how long the oldest has waited.
    - **AI spend**: what teams have spent on AI so far, against their caps.
    - **Alerts**: problems still happening.
-3. Under **Needs attention**, select a team. Its panel opens.
+3. Under [**Needs attention**](../../glossary.md#needs-attention), select a team. Its panel opens.
 
    ![The console overview: the AI access line, five cards, the Needs attention list and Recent activity.](../../images/organiser/read-the-console-overview-1.png)
 
@@ -36,7 +36,7 @@ Use the [console](../../glossary.md#console) overview during the event to see, i
 | **AI budget 80%+** | The team has used most of its AI budget. | **Change AI quota** ([how](open-a-team-and-change-its-ai-quota.md)) |
 | **Asked for help** | A help request is open. | **Open the help inbox** ([how](answer-help-requests.md)) |
 | **GitHub username missing** | A builder hasn't given a GitHub username in the intake. | **See who is missing**, then nudge them. |
-| **Builder not signed in** | A builder hasn't signed in with Creator yet. | **See members** |
+| **Builder not signed in** | A builder hasn't signed in with [Creator](../../glossary.md#creator) yet. | **See members** |
 | **Invite failed** or **Invite waiting over 24 h** | A GitHub invitation to the repository failed or wasn't accepted. | **See members**, then **Resend invite** in the member's **⋯** menu. |
 | **No repository** | The team has no repository yet. | **Create repository** |
 | **Repository problem**, **Not deployed yet** or **Last deploy failed** | Something is wrong with the code or the app. | **See repo and deploy** |
@@ -48,7 +48,7 @@ For the full list of statuses, see [Statuses and badges](../../reference/statuse
 
 | You see | What it means | What to do |
 | --- | --- | --- |
-| The console isn't in the sidebar | Your account isn't an event manager. | Ask a FaithTech admin for the role. |
+| **Console** isn't in the sidebar | Your account doesn't have the **Organiser** role. | Ask an admin for the role. |
 | The cards show another event | The console remembers the last event you looked at. | Pick your event in the event menu at the top right. |
 | Numbers look old | The teams list refreshes every 30 seconds. | Reload the page. |
 

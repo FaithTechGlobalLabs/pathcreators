@@ -1,8 +1,8 @@
 # How to remove a teammate or cancel an invite
 
-Take someone off your team, or stop an invite nobody will use, so the place is free for someone else.
+Take someone off your team, or stop a [team invite](../../glossary.md#team-invite) nobody will use, so the place is free for someone else.
 
-**Who can do this:** the team leader, until the event starts. After that, only an event manager can take someone off a team.
+**Who can do this:** the [team leader](../../glossary.md#team-leader), until the event starts. After that, only an organiser can take someone off a team ([how](../organiser/remove-a-member-during-the-event.md)).
 
 ## Before you start
 
@@ -40,8 +40,8 @@ If your team had a join link, it stops working so they can't use it to come back
 
 | You see | What it means | What to do |
 | --- | --- | --- |
-| No **Remove from team** or **Cancel invite** in the menu | The event has started. | Ask your event manager. |
-| "… has started, so teams can't change any more. Ask your event manager if something needs fixing." | The event started while the page was open. | Ask your event manager. |
+| No **Remove from team** or **Cancel invite** in the menu | The event has started. | Ask an organiser. |
+| "… has started, so teams can't change any more. Ask an organiser if something needs fixing." | The event started while the page was open. | Ask an organiser. |
 | "That invite has already been used or cancelled." | They joined, or the invite was already cancelled. | Reload the page. |
 | "The team leader can't leave. Make someone else the leader first, or withdraw the team." | You tried to leave while you lead the team. | [Hand over leadership](hand-over-leadership.md) or [withdraw the team](withdraw-your-team.md). |
 

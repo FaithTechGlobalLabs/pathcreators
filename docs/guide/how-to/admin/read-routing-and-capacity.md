@@ -1,8 +1,8 @@
 # How to read the routing and capacity tabs
 
-Check where an event's Claude requests go, and whether the AI accounts can serve every team at full budget. Do this before each event and when organisers see a capacity warning.
+Check where an event's Claude requests go (its [routing](../../glossary.md#routing)), and whether the AI accounts can serve every team at full budget. Do this before each event and when organisers see a capacity warning.
 
-**Who can do this:** FaithTech admins. Event managers can read an event's routing but not change it.
+**Who can do this:** [admins](../../glossary.md#admin). [Organisers](../../glossary.md#organiser) can read an event's routing but not change it.
 
 ## Before you start
 
@@ -14,15 +14,15 @@ Check where an event's Claude requests go, and whether the AI accounts can serve
 2. At the top right of the page, choose the event.
 3. Under **Which upstream served each request**, read **Served by**. A request that failed over shows "after:" and the upstreams it tried first, with why they failed. **Usage per upstream** totals requests, tokens and cost.
 
-   ![The latest requests of an event, each with its time, team, the upstream that served it, the result and the cost; the Served by column is highlighted.](../../images/admin/read-routing-and-capacity-1.png)
+   ![No requests counted per upstream yet, then the latest requests with time, team, upstream, result and cost; Served by highlighted.](../../images/admin/read-routing-and-capacity-1.png)
 
 4. Under **Routing for <event>**, read **Serves this event?**: "Yes, tier 1" for the primary, higher tiers for fallbacks, or "No:" and the reason.
 
-   ![The event's routing table: two upstreams, each with a Role list and, highlighted, Serves this event? showing Yes, tier 1 and Yes, tier 2.](../../images/admin/read-routing-and-capacity-2.png)
+   ![An event's routing: roles Primary and Fallback 1, with Serves this event? highlighted, showing Yes, tier 1 and Yes, tier 2.](../../images/admin/read-routing-and-capacity-2.png)
 
 **Result:** you know which upstreams serve the event, in what order. "This event uses the default: every enabled upstream serves at its own tier." means nobody set routing for it.
 
-With the default routing, every **Role** list shows **Not used** even though the upstreams serve. Trust **Serves this event?**.
+With the default routing, each **Role** shows what serves now: the upstream at tier 1 as **Primary**, the next as **Fallback 1**, and so on. Saving the form gives the event its own routing.
 
 ## Change an event's routing
 
@@ -41,7 +41,7 @@ With the default routing, every **Role** list shows **Not used** even though the
 
    ![The Capacity tab: AI requests and tokens per hour come from upstream limits; builders at the same time and design calls per hour are not set.](../../images/admin/read-routing-and-capacity-3.png)
 
-**Result:** event pages check each event against these figures, counting the busiest hour as 2× the average. Organisers see "Capacity looks fine", or "This event may need more than our AI and design accounts can serve". When a measure is "not set", they see "We couldn't check capacity for everything" and are told to ask a FaithTech admin. Enter the upstream limits below. A measure no upstream limit covers, such as design calls per hour, comes from the server settings, which the platform team sets.
+**Result:** event pages check each event against these figures, counting the busiest hour as 2× the average. Organisers see "Capacity looks fine", or "This event may need more than our AI and design accounts can serve". When a measure is "not set", they see "We couldn't check capacity for everything" and are told to ask an admin. Enter the upstream limits below. A measure no upstream limit covers, such as design calls per hour, comes from the server settings, which the platform team sets.
 
 ## Enter an upstream's limits
 
@@ -59,9 +59,10 @@ With the default routing, every **Role** list shows **Not used** even though the
 | --- | --- | --- |
 | "No: …" under **Serves this event?** | The upstream doesn't serve this event, for the reason shown (for example, it's disabled or its kind isn't allowed). | Fix the reason, or leave it if that's intended. |
 | "Allow at least one model." | **Models builders may use** is empty. | Enter at least one pattern, for example `claude-*`. |
-| "No AI requests yet" | Nobody at this event has used Claude yet. | Nothing to do. |
+| "No requests yet" | Nobody at this event has used Claude yet. | Nothing to do. |
+| "No requests counted per upstream yet" | The gateway hasn't served a request for this event yet. Requests it didn't serve itself, such as demo data, aren't counted. | Nothing to do. |
 | "Use a whole number, or leave it empty." | A limit has letters, decimals or spaces. | Enter a whole number. |
-| "Only FaithTech admins can change the AI gateway." | You're signed in as an event manager. | Ask a FaithTech admin. |
+| "Only FaithTech admins can change the AI gateway." | You're signed in as an organiser, not an admin. | Ask an admin. |
 
 ## Related
 

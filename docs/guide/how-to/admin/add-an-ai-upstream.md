@@ -1,8 +1,8 @@
 # How to add an AI upstream
 
-Add an [upstream](../../glossary.md#upstream) to send builders' Claude requests to a provider account: a new Anthropic key, Claude on Amazon Bedrock or Google Vertex AI, or another provider.
+Add an [upstream](../../glossary.md#upstream) to send builders' [Claude](../../glossary.md#claude) requests to a provider account: a new Anthropic key, Claude on Amazon Bedrock or Google Vertex AI, or another provider.
 
-**Who can do this:** FaithTech admins.
+**Who can do this:** [admins](../../glossary.md#admin).
 
 ## Before you start
 
@@ -12,10 +12,10 @@ Add an [upstream](../../glossary.md#upstream) to send builders' Claude requests 
 
 ## Steps
 
-1. In the sidebar, select **AI gateway**, then select **Add upstream** on the **Upstream pool** tab.
+1. In the sidebar, select **AI gateway** > **Upstream pool** > **Add upstream**.
 2. Enter a **Name**: a short lower-case id such as `bedrock-1`, with no spaces.
 3. In **Kind**, choose **Anthropic API key**, **Claude through a cloud provider** or **Another AI provider (translated)**. For a cloud provider, choose the **Cloud** and enter the **Region** (and **Google Cloud project**).
-4. Enter the **Address**.
+4. Enter the **Address**. A real provider needs `https://`; `http://` is only for a local test server.
 5. In **Key**, choose the stored key. Only keys of the matching kind are listed.
 6. Enter the **Tier**. For any kind except an Anthropic API key, also enter **Model it serves**: the provider's model id.
 7. Select **Add upstream**, then select **Add upstream** again in the confirm box.
@@ -39,11 +39,14 @@ This guide's screenshots use a test upstream, `guide-demo-upstream`, pointing at
 | You see | What it means | What to do |
 | --- | --- | --- |
 | "Give the upstream a short name, for example bedrock-1." | **Name** is empty. | Enter a name. |
-| "upstream name '…' must be a short lower-case id" | The name has capitals, spaces or other characters. | Use lower-case letters, digits and hyphens, for example `bedrock-eu-2`. |
+| "Use 2 to 64 lower-case letters, digits, hyphens or underscores for the name, like anthropic-1." | The name has capitals, spaces or other characters. | Use lower-case letters, digits and hyphens, for example `bedrock-eu-2`. |
 | "Enter the provider's API address." | **Address** is empty. | Enter the address. |
-| "upstream …: base_url must be an http(s) URL" | **Address** isn't a web address. | Enter the full address, starting with `https://`. |
+| "Give the provider's address starting with https://, like https://api.anthropic.com." | **Address** isn't a web address. | Enter the full address, starting with `https://`. |
+| "Use tier 1 or more: tier 1 is tried first." | **Tier** is 0 or empty. | Enter 1 or more. |
+| "“…” isn't a model id this upstream could serve. Use the provider's own model id." | **Model it serves** isn't a model id. | Copy the model id from the provider's documentation. |
 | "An upstream with this name already exists. Pick another name." | The name is taken. | Pick another name. |
 | The **Key** list is empty | No stored key has the kind this upstream needs. | [Add a key](add-an-ai-key.md) of the right kind. |
+| **Status** shows **Not checked yet** | It hasn't served or failed a request yet. | Nothing. It changes after its first request. |
 | **Status** shows **Failing, cooling down** and a "Last error" | Requests to it fail (wrong key, address or region). | Select **⋯** > **Edit…** to fix it, or **Disable…** it. |
 
 ## Related

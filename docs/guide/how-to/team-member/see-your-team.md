@@ -1,6 +1,6 @@
 # How to see who is on your team and what they're doing
 
-Check who is on your team, who builds, and what your team plans to build, from the **Team** tab of your [team page](../../glossary.md).
+Check who is on your team, who builds, and what your team plans to build, from the **Team** tab of your [team page](../../glossary.md#team-page).
 
 **Who can do this:** anyone on the team.
 
@@ -25,7 +25,7 @@ Check who is on your team, who builds, and what your team plans to build, from t
 **Result:** you know who is on the team and what everyone is doing:
 
 - **Role**: **Team leader** or **Member**. The leader invites people and manages the team.
-- **Builds**: a **Builder** uses Creator, the AI pair-builder, on their laptop and writes the code. A **Participant** uses the team page, the Miro board and design inspiration.
+- **Builds**: a [**Builder**](../../glossary.md#builder) writes the code with [Claude Code](../../glossary.md#claude-code) on their laptop. A [**Participant**](../../glossary.md#participant) uses the team page, the Miro board and design inspiration.
 - **GitHub**: whether a builder has joined your team's code repository. Participants can leave it blank.
 - The line above the table, like **5 of 6 people · 4 builders**, says how many places are taken.
 

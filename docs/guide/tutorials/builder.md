@@ -28,11 +28,11 @@ Your invite brings you to your team's join page, where you sign in and join.
 
    ![The join page again, now signed in, with the Join team button highlighted.](../images/builder/tutorial-join-2.png)
 
-Your [team page](../glossary.md) opens and says **You've joined the team.** PathCreators names you after your email address. To change your name, see [Your account](../getting-started/your-account.md). If your invite was a "Set up your account" link instead, see [Open an invite link](../getting-started/open-an-invite-link.md).
+Your [team page](../glossary.md#team-page) opens and says **You've joined the team.** PathCreators names you after your email address. To change your name, see [Your account](../getting-started/your-account.md). If your invite was a "Set up your account" link instead, see [Open an invite link](../getting-started/open-an-invite-link.md).
 
 ## 2. Say you're a builder and do your intake
 
-Your team needs to know you'll write code with Claude, and the [intake](../glossary.md) tells your team and the event managers about you and your laptop.
+Your team needs to know you'll write code with [Claude Code](../glossary.md#claude-code), and the [intake](../glossary.md#intake) tells your team and the organisers about you and your laptop.
 
 1. On your team page, select the **Team** tab.
 2. Tick the box in the **Builds** column on your row. It changes from **Participant** to **Builder**.
@@ -52,10 +52,10 @@ Your team page is where everything for your team is. Here is the **Overview** ta
 ![The whole Overview tab of a team page on a computer: the header with Get help, the tabs, Your next step, and four cards under Your team at a glance.](../images/builder/tutorial-team-page-1.png)
 
 - **Your next step** says the one thing to do now. Follow it when you're not sure what's next.
-- **Your team at a glance** shows your app, your [AI budget](../glossary.md), how long AI access stays open, and your setup.
-- **Build** has Creator, your team's code, your app, its logs, the repository and the AI budget. **Ideas** has your team's Miro board and design inspiration. **Team** has the members and the intake. **Help** is for getting help.
+- **Your team at a glance** shows your app, your [AI budget](../glossary.md#ai-budget), how long AI access stays open, and your setup.
+- The tabs, in order: **Overview**, **Build** (Creator, your team's code, your app, its logs, the repository and the AI budget), **Ideas** (your team's Miro board and design inspiration), **Team** (the members and the intake) and **Help**.
 
-Before the event, **Your checklist** on the **Overview** tab shows what's left. It updates by itself as things happen, for example when an event manager approves your team and the header changes from **Waiting for approval** to **Approved**.
+Before the event, **Your checklist** on the **Overview** tab shows what's left. It updates by itself as things happen, for example when an organiser approves your team and the header changes from **Waiting for approval** to **Approved**.
 
 It works on a phone too:
 
@@ -63,7 +63,7 @@ It works on a phone too:
 
 ## 4. Install Creator and sign in
 
-[Creator](../glossary.md) runs Claude Code on your laptop and connects it to your team's AI access. Do this once your team is approved, on the laptop you'll build with.
+[Creator](../glossary.md#creator) runs Claude Code on your laptop and connects it to your team's AI access. Do this once your team is approved, on the laptop you'll build with.
 
 1. On your team page, select the **Build** tab.
 2. Under **Creator on your laptop**, select your computer, then select the copy button next to the command.
@@ -82,7 +82,7 @@ It works on a phone too:
    To connect this computer to your PathCreators team:
 
      1. Open    https://<your PathCreators address>/device
-     2. Check that the page shows this code:  MNLJ-HKLM
+     2. Check that the page shows this code:  DXRD-BHRX
      3. Approve it, if you started this sign-in yourself.
    ```
 
@@ -98,7 +98,7 @@ For Windows and Linux, and what to do if it doesn't work, see [How to install Cr
 
 ## 5. Get your team's code
 
-Your team's code lives in a [repository](../glossary.md) on GitHub. Once your team leader creates it, GitHub emails you an invitation.
+Your team's code lives in a [repository](../glossary.md#repository) on GitHub. Once your team leader creates it, GitHub emails you an invitation.
 
 1. On the **Build** tab, under **Your team's code on your computer**, select **Open your invitation on GitHub**, then select **Accept invitation** on GitHub.
 2. In your terminal, run:
@@ -113,7 +113,7 @@ Setup ends with "Your computer is ready." Your team's code is now in the `PathCr
 
 ## 6. Build with Claude
 
-Now the fun part. Claude is your pair-builder: you describe what you want in plain words, and it writes, runs and explains the code.
+[Claude](../glossary.md#claude) is your pair-builder: you describe what you want in plain words, and it writes, runs and explains the code.
 
 1. In your terminal, run:
 
@@ -139,7 +139,7 @@ Two commands help while you build. Type them in Claude Code:
 
 ## 7. Push and see your app go live
 
-Every push to `main` puts your app live at your team's web address. Let's do the first one.
+Every push to `main` [deploys](../glossary.md#deploy) your app to your team's web address. Do the first one now.
 
 1. In Claude Code, type: `Commit and push my changes`.
 2. Claude asks before pushing, because it puts the app live. Say yes.
@@ -160,21 +160,21 @@ Your whole team shares one AI budget for the night.
 
    ![The AI budget section: 95% used, three limits, and a warning that the team is close to its AI budget.](../images/builder/check-your-ai-budget-1.png)
 
-2. Read the headline. Near the limit, the page says **Your team is close to its AI budget.**
+2. Read the headline. Each limit says **OK** until it reaches 80%, then **Getting close**, and the page says **Your team is close to its AI budget.**
 
 When it's close, commit and push what works, and ask Claude for one small thing at a time. See [How to check your AI budget](../how-to/builder/check-your-ai-budget.md).
 
 ## 9. Get help
 
-Getting stuck is normal. A person on the event team can look at your team's setup and help you move on.
+Getting stuck is normal. An organiser can look at your team's setup and help you move on.
 
 1. On your team page, select **Get help** at the top.
 
    ![The team page header with the Get help button highlighted.](../images/builder/ask-for-help-1.png)
 
-2. Say what you were trying to do and what happened, then select **Send to the organizers**.
+2. Say what you were trying to do and what happened, then select **Send to the organisers**.
 
-Your request shows as **Open** until an organiser picks it up. See [How to ask for help and follow your request](../how-to/builder/ask-for-help.md).
+Your [help request](../glossary.md#help-request) shows as **Open** until an organiser picks it up. See [How to ask for help and follow your request](../how-to/team-member/ask-for-help.md).
 
 ## 10. After the event
 
@@ -183,6 +183,7 @@ When the event ends, AI access closes and Creator stops working with your team's
 ![Your next step after the event: The event has ended, with See what happens after the event.](../images/builder/tutorial-after-1.png)
 
 - Your code is safe in your team's repository and on your laptop. Plain git keeps working, so you can keep committing and pushing.
+- On the **Build** tab, **Creator on your laptop** now says "The event has ended, so Creator can't reach Claude for your team any more." There's nothing to install or fix.
 - Select **See what happens after the event** to see, under **Hosting and after the event**, what happens to your repository, your live app and its data. Your team leader can move the repository to their own GitHub account for a while after the event.
 - Your app stays online for a while for demos, then it's removed. The section says until when, and how to download a copy of its database.
 
@@ -193,8 +194,8 @@ You joined your team, did your intake, installed Creator, built with Claude, put
 ## Next
 
 - [How to open your team's repository](../how-to/builder/open-your-team-repository.md)
-- [How to use design inspiration](../how-to/builder/use-design-inspiration.md)
-- [How to open your team's Miro board](../how-to/builder/open-your-team-miro-board.md)
+- [How to search design inspiration](../how-to/team-member/search-design-inspiration.md)
+- [How to use the team board (Miro)](../how-to/team-member/use-the-team-board.md)
 - [How to sign out a computer](../how-to/builder/sign-out-a-computer.md)
 - [How a build night works](../explanation/how-a-build-night-works.md)
 - [Find your way around](../getting-started/find-your-way-around.md)

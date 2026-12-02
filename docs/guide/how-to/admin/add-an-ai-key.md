@@ -1,8 +1,8 @@
 # How to add an AI provider key
 
-Store an AI provider's key in PathCreators so an [upstream](../../glossary.md#upstream) can use it. Builders never see keys: the [AI gateway](../../glossary.md#ai-gateway) signs their requests for them.
+Store an AI [provider key](../../glossary.md#provider-key) in PathCreators so an [upstream](../../glossary.md#upstream) can use it. Builders never see keys: the [AI gateway](../../glossary.md#ai-gateway) signs their requests for them.
 
-**Who can do this:** FaithTech admins.
+**Who can do this:** [admins](../../glossary.md#admin).
 
 ## Before you start
 

@@ -60,7 +60,7 @@ The same email has a link. Use it on the device where you want to be signed in.
 There is no "email me a new password". Instead:
 
 - Sign in now with an [email code](#sign-in-with-an-email-code). You don't need a password for that.
-- If you want a password again, ask your event organiser for a **reset link**. Only a FaithTech admin can make reset links, so your organiser may pass your request on. A reset link works once, for 24 hours. See [How to open an invite link](open-an-invite-link.md#choose-a-new-password-reset-link).
+- If you want a password again, ask your organiser for a [**reset link**](../glossary.md#reset-link). Your organiser can make one if you take part in their event; for an organiser's or an admin's account, an admin makes it. A reset link works once, for 24 hours. See [How to open an invite link](open-an-invite-link.md#choose-a-new-password-reset-link).
 
 On the **Password** tab, **Forgot password?** opens a panel that says the same, with **Email me a code instead**.
 

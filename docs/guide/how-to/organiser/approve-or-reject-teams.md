@@ -1,12 +1,12 @@
 # How to approve or reject teams
 
-Approve each team that registers for your event. Until you do, the team gets no repository, no hosting and no AI.
+Approve each team that registers for your event. Until you do, the team gets no [repository](../../glossary.md#repository), no [hosting space](../../glossary.md#hosting-space) and no AI.
 
-**Who can do this:** event managers of the event, and FaithTech admins.
+**Who can do this:** [organisers](../../glossary.md#organiser) of the event, and admins.
 
 ## Before you start
 
-- At least one team leader has registered a team. Teams waiting for you show under **Waiting for approval** on the event page, and in **To approve** on the console overview.
+- At least one [team leader](../../glossary.md#team-leader) has registered a team. Teams waiting for you show under **Waiting for approval** on the event page, and in **To approve** on the [console](../../glossary.md#console) overview.
 - Teams can be approved or rejected until the event ends.
 
 ## Approve a team
@@ -18,9 +18,9 @@ Approve each team that registers for your event. Until you do, the team gets no 
 
 3. Optional: write a **Note for the team leader**. It goes in the approval email. Then select **Approve team**.
 
-   ![The Approve Guide Lantern dialog with a short note for the team leader and the Approve team button.](../../images/organiser/approve-or-reject-teams-2.png)
+   ![The Approve Guide Harbor dialog with a short note for the team leader and the Approve team button.](../../images/organiser/approve-or-reject-teams-2.png)
 
-**Result:** you see "… is approved. We've emailed the team leader." The team moves to **Approved**, its space starts being set up, and its builders can use Claude Code once AI access opens.
+**Result:** you see "… is approved. We've emailed the team leader." The team moves to **Approved**, its space starts being set up, and its builders can use [Claude](../../glossary.md#claude) once [AI access](../../glossary.md#access-window) opens.
 
 ## Reject a team
 
@@ -30,7 +30,7 @@ Reject a team that can't take part as it is. The leader gets your reason by emai
 2. Enter a **Reason**, in a sentence or two.
 3. Select **Reject team**.
 
-   ![The Reject Guide Draft Team dialog with a reason that says what to fix, and the red Reject team button.](../../images/organiser/approve-or-reject-teams-3.png)
+   ![The Reject Guide Harbor dialog with a reason that says what to fix, and the red Reject team button.](../../images/organiser/approve-or-reject-teams-3.png)
 
 **Result:** you see "… was rejected. We've emailed the team leader your reason." The team moves to **Not approved or withdrawn**, still registered. You can approve it later with **Approve** on the same row.
 

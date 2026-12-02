@@ -2,7 +2,7 @@
 
 In this tutorial you go from your invite to the end of your first build night. You're on the team as a **participant**: you design, write, research, pray with people or shape the idea, and the builders write the code.
 
-By the end you'll have joined your team, done your [intake](../glossary.md), used the team board and design inspiration, seen your team's app go live, and asked for help.
+By the end you'll have joined your team, done your intake, used the [team board](../glossary.md#team-board) and design inspiration, seen your team's app go live, and asked for help.
 
 **What you need:**
 
@@ -14,7 +14,7 @@ By the end you'll have joined your team, done your [intake](../glossary.md), use
 Your team leader invites you in one of two ways:
 
 - **An email** with the subject "You're invited to join a team for" and the event's name.
-- **A join link** they paste into a chat or a message.
+- **A [join link](../glossary.md#join-link)** they paste into a chat or a message.
 
 1. Open the link from the email or the message.
 
@@ -38,35 +38,33 @@ How you sign in the first time depends on what you were sent:
 
 - **You only have the team invite**: on the sign-in page, use the **Email me a link or code** tab with the address your leader invited. Opening the link, or typing the code, signs you in and creates your account. See [Sign in](../getting-started/sign-in.md).
 
-After signing in with an email link or code, you're back on the invite. After setting up an account from a setup link, you land on **Home**: open your team invite again, or paste it under **Got an invite link?**.
+After signing in with an email link or code, you're back on the invite. After setting up an account from a setup link, you land on **Home**, which says **Welcome. Next: register a team, or open a team link from your leader**. Open your team invite again, or paste it under **Got an invite link?**.
 
 Select **Join team**. Your team page opens with "You’ve joined the team."
 
 ![The team page right after joining, with the green You’ve joined the team message.](../images/team-member/join-a-team-3.png)
 
-You join as a **Participant**, which is right for you: participants don't run Creator, the AI pair-builder, on their laptop. Builders do.
+You join as a [**Participant**](../glossary.md#participant), which is right for you: participants don't build with [Claude Code](../glossary.md#claude-code) on their laptop. [Builders](../glossary.md#builder) do.
 
 ## 3. Do your intake
 
-The intake is five short screens that tell your team leader and the event managers what you're bringing. It takes about 3 minutes, and each screen saves when you continue.
+The [intake](../glossary.md#intake) is five short screens that tell your team leader and the organisers what you're bringing. It takes about 3 minutes, and each screen saves when you continue.
 
-1. On your team page, under **Your next step**, select **Start your intake**. The page moves to **Your intake** on the **Team** tab.
-2. Select **Start your intake** again to open the questions.
-3. On **About you**, pick how much you've built before and what you'd like to work on, like **Design** or **Content**. Select **Continue**.
-4. On **Your laptop**, select **Skip this step**. As a participant you don't need a laptop that runs Creator.
-5. On **Your GitHub username**, select **Skip this step**, unless you'd like to see or change your team's code.
-6. On **Anything we should know**, add anything that helps the organisers support you, like access or food needs. Select **Continue**.
-7. On **Check your answers**, select **Finish**.
+1. On your team page, under **Your next step**, select **Start your intake**. The intake opens at its first screen.
+2. On **About you**, pick how much you've built before and what you'd like to work on, like **Design** or **Content**. Select **Continue**.
+3. On **Your laptop** and **Your GitHub username**, select **Skip this step**. As a participant you don't need either.
+4. On **Anything we should know**, add anything that helps the organisers support you, like access or food needs. Select **Continue**.
+5. On **Check your answers**, select **Finish**.
 
-You see "You’re all set". You can change your answers until the event starts.
+You see "You’re all set" and "Come along on the night": you don't need a laptop. You can change your answers until the event starts. For each screen in detail, see [How to complete your intake as a non-builder](../how-to/team-member/complete-your-intake.md).
 
-![The intake finish screen on a phone: You’re all set, with Go to your team page.](../images/team-member/complete-your-intake-6.png)
+![The intake finish screen on a phone: You’re all set, Come along on the night, and Go to your team page.](../images/team-member/complete-your-intake-5.png)
 
 ## 4. Get to know your team page
 
-Your [team page](../glossary.md) is your home for the night. Select **Your teams** in the sidebar, then your team, to get back to it.
+Your [team page](../glossary.md#team-page) is your home for the night. Select **Your teams** in the sidebar, then your team, to get back to it.
 
-Until an event manager approves your team, the page is quiet: the status says **Waiting for approval** and the board and design inspiration wait too. Once it's approved, and on the night, it looks like this:
+Until an organiser approves your team, the page is quiet: the status says **Waiting for approval** and the board and design inspiration wait too. Once it's approved, and on the night, it looks like this:
 
 ![Lamplight's team page on the night: Your next step, then Your app, AI budget, AI access and Setup cards.](../images/team-member/team-member-2.png)
 
@@ -95,7 +93,7 @@ Your team has its own Miro board for sketches, sticky notes and screen ideas. Yo
 
 ![The Brainstorming board section, with Open in Miro highlighted under the board.](../images/team-member/use-the-team-board-2.png)
 
-Anyone with the board's link can edit it, so share it only with your team.
+Anyone with the board's link can edit it, so share it only with your team. See [How to use the team board (Miro)](../how-to/team-member/use-the-team-board.md).
 
 ## 6. Find design inspiration
 
@@ -106,13 +104,13 @@ Before you sketch a screen, see how well-known apps designed the same kind of sc
 
 ![Search results for sign up: four screen cards with their app names.](../images/team-member/search-design-inspiration-2.png)
 
-Each search uses one of your team's design searches, shared with your builders. Talk about the ideas and make them your own; don't copy the images into your app.
+Each search uses one of your team's design searches, shared with your builders. Talk about the ideas and make them your own; don't copy the images into your app. See [How to search design inspiration](../how-to/team-member/search-design-inspiration.md).
 
 ## 7. Follow your team's app as it goes live
 
 Every time a builder saves a change, the app redeploys at your team's web address. You can watch and test it.
 
-1. On the **Overview** tab, look at the **Your app** card under **Your team at a glance**. It says **Live**, **Deploying**, **Failed** or **Not live yet**.
+1. On the **Overview** tab, look at the **Your app** card under **Your team at a glance**. It says **Live**, **Deploying**, **Failed** or **Not deployed yet**.
 2. To try the app, select the **Build** tab, then **Open your app**.
 
 ![The Your app card on the Build tab, with the web address and Open your app highlighted.](../images/team-member/see-your-teams-app-3.png)
@@ -124,12 +122,12 @@ If it says **Failed**, the app still shows the last version that worked, and you
 When you're stuck, the organisers are one button away. They see how your team's setup is doing, so you don't have to explain it all.
 
 1. At the top of your team page, select **Get help**.
-2. In **What's wrong? (optional)**, say what you were trying to do and what happened.
-3. Select **Send to the organizers**.
+2. In **What's wrong? (optional)**, say what you were trying to do and what happened. Never paste a password or key.
+3. Select **Send to the organisers**.
 
 ![The Get help drawer after sending: the green Sent message, and the request marked Open below.](../images/team-member/ask-for-help-3.png)
 
-Your request shows under **Your team's requests**, and you see when someone picks it up. Never paste a password or key.
+Your request shows under **Your team's requests**, and you see when an organiser picks it up. See [How to ask for help and follow your request](../how-to/team-member/ask-for-help.md).
 
 ## 9. After the event
 
@@ -146,6 +144,7 @@ You joined a team, set up your account, did your intake, used the team board and
 ## Next steps
 
 - [How to see who is on your team and what they're doing](../how-to/team-member/see-your-team.md)
+- [How to see your team's live app](../how-to/team-member/see-your-teams-app.md)
 - [How to leave a team](../how-to/team-member/leave-a-team.md)
 - [How a build night works](../explanation/how-a-build-night-works.md)
 - [Getting help on the night](../explanation/getting-help.md)

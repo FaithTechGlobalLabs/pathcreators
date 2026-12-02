@@ -1,6 +1,6 @@
 # How to open your team's repository
 
-Your team's [repository](../../glossary.md) on GitHub is the shared folder for your team's code. Accept GitHub's invitation, then let Creator download the code onto your laptop.
+Your team's [repository](../../glossary.md#repository) on GitHub is the shared folder for your team's code. Accept GitHub's invitation, then let Creator download the code onto your laptop.
 
 **Who can do this:** builders on an approved team
 
@@ -12,7 +12,7 @@ Your team's [repository](../../glossary.md) on GitHub is the shared folder for y
 
 ## Get the code onto your laptop
 
-1. On the **Build** tab of your [team page](../../glossary.md), under **Your team's code on your computer**, select **Open your invitation on GitHub**. You can also use the invitation GitHub emailed you.
+1. On the **Build** tab of your [team page](../../glossary.md#team-page), under **Your team's code on your computer**, select **Open your invitation on GitHub**. You can also use the invitation GitHub emailed you.
 2. On GitHub, signed in with the username from your intake, select **Accept invitation**.
 3. Back on the **Build** tab, step 1 shows **Done**. Under step 2, select the copy button next to `creator setup`.
 
@@ -50,7 +50,7 @@ PathCreators never sees your GitHub password. Running `creator setup` again is s
 | "Your invitation goes out within a minute." | The invitation is on its way. | Check your email from GitHub in a minute. |
 | "Your invitation expired (they last 7 days). Send yourself a new one." | You didn't accept it in time. | Select **Send me a new invitation**, then accept the new one. |
 | "Once you've accepted, run creator setup again in your terminal." | Setup can't download the code until you accept. | Accept the invitation (steps 1 and 2), then run `creator setup` again. |
-| `git push` says permission denied | You haven't accepted the invitation, or git is signed in as another GitHub account. | Run `creator doctor`: it checks Creator, git and the repository. If it doesn't help, [ask for help](ask-for-help.md). |
+| `git push` says permission denied | You haven't accepted the invitation, or git is signed in as another GitHub account. | Run `creator doctor`: it checks Creator, git and the repository. If it doesn't help, [ask for help](../team-member/ask-for-help.md). |
 
 To use another folder for your team's code, run `creator repo folder` with the folder after it, before `creator setup`.
 

@@ -2,16 +2,22 @@
 
 Every status PathCreators shows, with its exact label and what it means. Badges are small coloured labels; status pills have a coloured dot (green: good, blue: in progress, amber: needs a look, red: failed, grey: waiting or over).
 
-Some things are worded differently on different pages. Where that happens, each wording is listed.
+Three sets of words are used the same way on every screen:
+
+| What | Labels |
+| --- | --- |
+| Your app's latest deploy | **Not deployed yet**, **Deploying**, **Live**, **Failed** |
+| Your team's AI budget | **OK**, **Getting close**, **Limit reached** (the meter says it before the percentage, for example "OK · 12% used") |
+| An event | **Upcoming**, **Live**, **Ended**. Where AI access is shows on its own line: "AI opens …", "AI open until 18:30", "AI closed" or "AI closed early". |
 
 ## Team status
 
-Whether an event organiser has accepted the team.
+Whether an [organiser](../glossary.md#organiser) has accepted the team.
 
 | Label | Colour | Meaning |
 | --- | --- | --- |
-| **Waiting for approval** | Blue (amber on Home) | Registered. An event organiser hasn't decided yet. |
-| **Approved** | Green | Accepted. The team gets its hosting space, database and AI budget. Builders can use Creator once AI access opens. |
+| **Waiting for approval** | Blue (amber on Home) | Registered. An organiser hasn't decided yet. |
+| **Approved** | Green | Accepted. The team gets its hosting space, database and AI budget. Builders can use [Creator](../glossary.md#creator) once AI access opens. |
 | **Not approved** | Red | Rejected, with a reason the leader can see. The leader can fix it; the organiser can still approve it later. Nobody gets AI access. |
 | **Withdrawn** | Grey | The leader withdrew the team before the event. |
 
@@ -19,11 +25,11 @@ On an event's page, organisers see teams grouped under **Waiting for approval**,
 
 ## Your next step
 
-The card at the top of the team page shows the most important thing to do now. In order of priority:
+The [Your next step](../glossary.md#your-next-step) card at the top of the [team page](../glossary.md#team-page) shows the most important thing to do now. In order of priority:
 
 | Title | Colour | When |
 | --- | --- | --- |
-| **Your event manager didn't approve this team.** | Red | The team is **Not approved**. |
+| **The organisers didn’t approve this team.** | Red | The team is **Not approved**. |
 | **The event has ended.** | Grey | After the event. |
 | **Your latest change didn't go live.** | Red | The last deploy failed. |
 | **AI is paused for your team.** | Red | The team used all of its AI budget. |
@@ -54,7 +60,7 @@ Your team's hosting space, database and web address, set up after approval.
 | **Starting soon** | **Starting soon** | Approved; setup starts up to 3 days before AI access opens. |
 | **Being set up now** | **Being set up** | Setup is running. |
 | **Ready** | **Ready** | Everything is set up. |
-| "Something went wrong. Your event manager can see it and will sort it out." (status strip: **Needs attention**) | **Needs attention** | A setup step failed. |
+| "Something went wrong. An organiser can see it and will sort it out." (status strip: **Needs attention**) | **Needs attention** | A setup step failed. |
 | **Closed: the event has ended** | **Closed** | The event is over. |
 
 Organisers see more detail in **Console** > **Environments**:
@@ -79,15 +85,16 @@ Database size: **Database nearly full** (80% of its limit), **Database full** (r
 
 ## Your app and deploys
 
-| Team page | Home | Console | Meaning |
-| --- | --- | --- | --- |
-| **Setting up** | — | — | The web address isn't ready yet. |
-| **Not live yet** | **Not deployed yet** | **None yet** | Nothing has been pushed to `main`. |
-| **Deploying** | **Deploying** | **In progress** | A deploy is running. |
-| **Live** | **Live** | **Succeeded** | The latest deploy worked and the app is online. |
-| **Failed** | **Last deploy failed** | **Failed** | The latest deploy failed or stopped. An older version may still be online. |
+The team page, Home and the console use the same four labels for the latest [deploy](../glossary.md#deploy):
 
-In the deploy history, each deploy is **Deploying**, **Live** (the one online now), **Deployed** (an older one that worked), **Failed** or **Stopped** (it started and never finished).
+| Label | Colour | Meaning |
+| --- | --- | --- |
+| **Not deployed yet** | Grey | Nothing has been pushed to `main`. |
+| **Deploying** | Blue | A deploy is running. |
+| **Live** | Green | The latest deploy worked and the app is online. |
+| **Failed** | Red | The latest deploy failed or stopped. An older version may still be online. |
+
+Before the web address exists, the team page shows **Setting up**. In the deploy history, an older deploy that worked shows **Deployed**, and one that started and never finished shows **Stopped**.
 
 ## AI budget
 
@@ -96,20 +103,21 @@ Your team shares one [AI budget](../glossary.md#ai-budget), measured three ways:
 | Label | Where | Meaning |
 | --- | --- | --- |
 | **Closest limit** | Next to the spend, tokens or requests meter | The one your team will reach first. The percentage shown is this one. |
+| **OK** | Meter | Less than 80% used, for example "OK · 12% used". |
 | **Getting close** | Meter | 80% or more used. |
-| **Limit reached** (team page AI budget section), **Paused** (status strip) | Meter | 100% used. AI is paused for the whole team. |
+| **Limit reached** | Meter | 100% used. AI is paused for the whole team. |
 | **AI budget 80%+** | Console | The team has used 80% or more. |
 
-## AI access and event phase
+## Events and AI access
 
 | Label | Where | Meaning |
 | --- | --- | --- |
-| **Live**, **Upcoming**, **Past** | Events list and event page | Whether the event is on now (or AI access opened early), still to come, or over. |
-| **Live now**, a date, **Ended** with a date | Home | The same, for each team or event. |
-| **Open · AI closes** with a time, **Starts** with a date, **Ended** | Console event picker | Based on AI access: **Ended** once AI access closes. |
-| **AI opens** with a time, **Starts** with a time, **Ended**, **AI access closed early** | Team page header | Where the event is now. **Live now** is followed by a countdown to when AI closes. |
-| **Open** with time left, **Closing now**, **Closed**, **Closed early** | Team page status strip, Home | Your team's AI access. |
-| **AI paused** | Event page, console | An organiser paused AI for this team or builder (**Suspend AI**). |
+| **Upcoming** | Events list, event page, Home, console event picker, team page header | The event hasn't started yet, even if AI access opened early for setup. Some places add the start date. |
+| **Live** | Events list, event page, Home, console event picker, team page header | The event is on now, or AI access was kept open past its end. |
+| **Ended** | Events list (the **Ended** tab), event page, Home, console event picker, team page header | The event is over. Closing AI access early doesn't end the event. |
+| **AI opens** *time*, **AI open until** *time*, **AI closed**, **AI closed early** | Next to the event's phase: team page header, Home, console event picker | Where AI access is, on its own line. |
+| Time left (for example **3 hours 10 minutes left**), **Closing now**, **Closed**, **Closed early** | Team page status strip | Your team's AI access. Home shows the AI line instead. See [access window](../glossary.md#access-window). |
+| **AI paused** | Event page, console | An organiser paused AI for this team or builder with [Pause AI](../glossary.md#pause-ai). |
 
 ## Intake
 
@@ -126,11 +134,11 @@ Organisers see these flags in **Console** > **Who is coming**: **No GitHub usern
 
 | Label | Colour | What the member reads |
 | --- | --- | --- |
-| **Open** | Amber | "Your event's organizers have it. Nobody has picked it up yet." |
+| **Open** | Amber | "Your event's organisers have it. Nobody has picked it up yet." |
 | **In progress** | Blue | "… is looking at it." |
 | **Resolved** | Green | "… marked it as resolved." |
 
-The **Get help** button shows how many of your team's requests aren't resolved yet (for example **2 open**). Organisers filter their inbox by **All**, **Open**, **In progress** and **Resolved**. See [Getting help](../explanation/getting-help.md).
+The **Get help** button shows how many of your team's requests aren't resolved yet (for example **2 open**). Organisers filter **Console** > **Help** by **All**, **Open**, **In progress** and **Resolved**. See [Getting help](../explanation/getting-help.md).
 
 ## After the event (close-out)
 
@@ -180,8 +188,12 @@ The number next to **Console** in the sidebar counts teams to approve and open h
 | **On** | Account > Sign-in and security | Email code or link sign-in. Always on. |
 | **Active** | Account > Your devices | The computer can use Creator now. |
 | **Access ended** | Account > Your devices | The event's AI access has ended for it. |
-| **Participant**, **Event manager**, **FaithTech admin**, **… for one event** | Account > Profile > Roles | Roles your account holds. |
-| **Participant**, **Event manager** | Console > Invite people > Open links | Which role an open invite link gives. |
+| **Participant**, **Organiser**, **FaithTech admin**, **… for one event** | Account > Profile > Roles | Roles your account holds. |
+| **Builder on …**, **Team leader on …**, **Team member on …** | Account > Profile > Roles | Your role on your team. |
+| **Organiser · every event**, **Organiser · …** (one event), **FaithTech admin** | People and roles | The roles a person holds. Someone with none shows **Participant**. |
+| **Address not proven** | People and roles | An invite link set this account up, and nobody has signed in to it by email yet. Giving it a role first removes its password. |
+| **Deleted** | People and roles | The account was deleted. |
+| **Participant**, **Organiser** | Console > Invite people > Open links | Which role an open invite link gives. |
 | **Pending** | Team page members table | A team email invite nobody has accepted yet. |
 
 Used, expired and withdrawn invite links aren't listed: they disappear from **Open links**, and opening one shows **This link doesn't work**.
@@ -194,4 +206,4 @@ Used, expired and withdrawn invite links aren't listed: they disappear from **Op
 
 - [Screens](screens.md)
 - [Limits and timings](limits-and-timings.md)
-- [Glossary](../glossary.md)
+- [Glossary](../glossary.md#glossary)

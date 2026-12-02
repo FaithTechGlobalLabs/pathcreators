@@ -2,9 +2,9 @@
 
 Take someone off a team yourself, for example when they joined the wrong team. There is no button for this in the console yet: it is a command, run in a terminal.
 
-**Who can do this:** event managers of the event and FaithTech admins, from a computer that can reach the platform's database (usually the platform team's).
+**Who can do this:** [organisers](../../glossary.md#organiser) of the event and admins, from a computer that can reach the platform's database (usually the platform team's).
 
-Usually you don't need this: the team leader can remove a member with **Remove** on the team page, and anyone can **Leave team**. To stop someone using AI without taking them off the team, [pause their AI](pause-ai-for-a-team-or-builder.md) instead.
+Usually you don't need this: the team leader can [remove a member](../team-leader/remove-a-teammate-or-cancel-an-invite.md) from the team page, and anyone can **Leave team**. To stop someone using AI without taking them off the team, [pause their AI](pause-ai-for-a-team-or-builder.md) instead.
 
 ## Before you start
 
@@ -24,9 +24,9 @@ Usually you don't need this: the team leader can remove a member with **Remove**
        --team <team ID> --user <their email> --as <your email> --reason "<why, in a sentence>"
    ```
 
-3. Check that it prints *"Removed … from the team … their tokens are revoked and their repository access is being taken back."*
+3. Check that it prints "Removed … from the team. Delivered … outbox event(s): their tokens are revoked and their repository access is being taken back."
 
-**Result:** the person is off the team. Their Claude Code sign-ins stop before the command returns, and their repository access follows within seconds. The audit log shows the removal under your name, with your reason. A person you paused stays paused, even on another team of the same event.
+**Result:** the person is off the team. Their [Claude Code](../../glossary.md#claude-code) sign-ins stop before the command returns, and their repository access follows within seconds. The [audit log](../../glossary.md#audit-log) shows the removal under your name, with your reason. A person you paused stays paused, even on another team of the same event.
 
 ## If something goes wrong
 
@@ -34,7 +34,7 @@ Usually you don't need this: the team leader can remove a member with **Remove**
 | --- | --- | --- |
 | "Not removed (leader_cannot_leave): The team leader can't be removed. Ask them to hand leadership to someone else first, or withdraw the team." | The person is the team leader. | Ask the leader to hand over leadership, or reject the team. |
 | "Not removed (not_found): That person isn't on this team." | Wrong email or wrong team ID. | Check both in the team's panel (**Members** tab). |
-| "Not removed (forbidden): Only an event manager can remove people from a team this way." | The `--as` account doesn't manage this event. | Use your own email, or ask a FaithTech admin to run it. |
+| "Not removed (forbidden): Only an organiser can remove people from a team this way." | The `--as` account doesn't manage this event. | Use your own email, or ask an admin to run it. |
 | "Not removed (reason_required): Say why, in a sentence. It goes in the event's audit log." | `--reason` is empty. | Add a reason. |
 | "No working account with the --as email address." | Your email is wrong or your account is turned off. | Use the email you sign in with. |
 | "database_url is not set. Run `just init-secrets`." | The machine can't reach the platform's database. | Run it where the secret is set up, or ask the platform team. |

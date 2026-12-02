@@ -1,8 +1,8 @@
 # How to make a password reset link for someone
 
-Make a reset link when someone with an account forgot their password. PathCreators doesn't email password resets: you make the link and send it to them privately.
+Make a [reset link](../../glossary.md#reset-link) when someone with an account forgot their password. PathCreators doesn't email password resets: you make the link and send it to them privately.
 
-**Who can do this:** FaithTech admins.
+**Who can do this:** admins, for any account. [Organisers](../../glossary.md#organiser) can make one in the same section for someone taking part in an event they run, but not for an organiser or an admin.
 
 ## Before you start
 
@@ -57,6 +57,7 @@ Use this if you can't reach the console.
 | You see | What it means | What to do |
 | --- | --- | --- |
 | "Add the email address they sign in with." | The address is empty or not an address. | Enter the address they sign in with. |
+| "There's no participant of this event with that address. Check the address they sign in with, or ask a FaithTech admin." | (Organisers) The person isn't taking part in the event chosen at the top right, also takes part in an event you don't run, or has an organiser or admin role. | Check the event and the address, or ask an admin to make the link. |
 | "There's no account for that address. Make a setup link for them instead." | Nobody has an account with that address. | Check the spelling, or make them an invite link: [organiser](invite-an-organiser.md) or [participant](../organiser/make-invite-links.md). |
 | "That account has been turned off, so it can't get a reset link." | The account was turned off, so nobody can sign in to it. | Ask the platform team. |
 | "A reset link needs --email: the address the person signs in with." | On the command line, `--email` is missing. | Add `--email` and the address. |

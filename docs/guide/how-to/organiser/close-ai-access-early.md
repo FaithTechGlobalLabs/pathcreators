@@ -1,14 +1,14 @@
 # How to close AI access early
 
-End AI access for the whole event now, before its closing time. Use it only to end the event early: at the planned time AI access closes by itself.
+End [AI access](../../glossary.md#access-window) for the whole event now, before its closing time. Use it only to end the event early: at the planned time AI access closes by itself.
 
-**Who can do this:** event managers of the event, and FaithTech admins.
+**Who can do this:** [organisers](../../glossary.md#organiser) of the event, and admins.
 
 ## Before you start
 
 - AI access is open.
 - Tell teams first: they should commit and push their code (`git push`). Their code stays safe in their team repositories either way.
-- Closing early is final in the same way as the planned close: **an hour later**, every builder is signed out, every repository becomes read-only, and the close-out starts. To stop one team or one person instead, [pause their AI](pause-ai-for-a-team-or-builder.md).
+- Closing early is final in the same way as the planned close: **an hour later**, every builder is signed out, every repository becomes read-only, and the [close-out](../../glossary.md#close-out) starts. To stop one team or one person instead, [pause their AI](pause-ai-for-a-team-or-builder.md).
 
 ## Steps
 
@@ -23,7 +23,7 @@ End AI access for the whole event now, before its closing time. Use it only to e
 
    ![The Close AI access dialog: what builders will see, an optional reason, the event's name typed to confirm, and the red Close AI access button.](../../images/organiser/close-ai-access-early-2.png)
 
-**Result:** you see "AI access is closed. Builders see "event closed" on their next prompt." The line above the cards says "AI access was closed early, …" and the event menu at the top right shows **Ended**. Builders keep their code and can still `git push`.
+**Result:** you see "AI access is closed. Builders see "event closed" on their next prompt." The line above the cards says "AI access was closed early, …" and the event menu at the top right shows **AI closed early** beside the event's phase. The event itself stays **Live** until its end time. Builders keep their code and can still `git push`.
 
 You can do the same from the event page: on the **Schedule** tab, under **AI access**, select **Close AI access now**. That dialog doesn't ask you to type the event's name, so check you are on the right event.
 
@@ -42,5 +42,5 @@ Select **Keep AI access open longer** and pick a new closing time: it reopens AI
 ## Related
 
 - [How to close out an event](close-out-an-event.md)
-- [AI budget and the AI access window](../../explanation/ai-budget-and-access-window.md)
+- [AI budget and access window](../../explanation/ai-budget-and-access-window.md)
 - Organisers' runbook: [Close](../../../runbook/timeline.md#close) and [Close-out](../../../runbook/close-out.md)

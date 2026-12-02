@@ -10,21 +10,21 @@ In this short tour you sign in, read your home page, use the sidebar and the acc
 
 ## 1. Read your home page
 
-Sign in. You land on **Home**, which shows what matters to you right now. What you see depends on your role.
+Sign in. You land on [**Home**](../glossary.md#home), which shows what matters to you right now. What you see depends on your role.
 
 **On a team (builder, team member or team leader).** Your team's home shows one next step, your team's status and shortcuts.
 
-![Home for a builder: Your next step (Connect Creator), the team card with Approved, Your app, Hosting space and database, AI budget and AI access, then shortcuts.](../images/shared/find-your-way-around-1.png)
+![Home for a builder: Your next step (Connect Creator), then the team card with status, app, hosting, AI budget and AI access, and shortcuts.](../images/shared/find-your-way-around-1.png)
 
-- **Your next step**: the one thing to do now, with a button that takes you there.
+- [**Your next step**](../glossary.md#your-next-step): the one thing to do now, with a button that takes you there.
 - The team card: your team's [status](../reference/statuses-and-badges.md#team-status), your app, your hosting space, your [AI budget](../glossary.md#ai-budget) and when [AI access](../glossary.md#access-window) is open.
-- Shortcuts: **Team page**, **Your checklist**, **Install Creator** (builders), **Design inspiration** and **Get help**. Which ones show depends on your team and role.
+- Shortcuts: **Team page**, **Your checklist**, **Install Creator** (builders; [Creator](../glossary.md#creator) is the terminal app that runs Claude Code), **Design inspiration** and **Get help**. Which ones show depends on your team and role.
 
-**Running events (event organiser or admin).** Home lists **Events you run**, each with what needs you, and **Open console**. **Invite people** and **Create event** sit at the top. The second line counts everything that needs you across your events.
+**Running events ([organiser](../glossary.md#organiser) or admin).** Home lists **Events you run**, each with what needs you, and **Open console**. **Invite people** and **Create event** sit at the top. The second line counts everything that needs you across your events.
 
-![Home for an event organiser: Events you run, with Live now, open help requests, teams to approve and Open console.](../images/shared/find-your-way-around-2.png)
+![Home for an organiser: Events you run, each with teams to approve, open help requests and Open console.](../images/shared/find-your-way-around-2.png)
 
-**Not on a team yet.** Home says **You're not on a team yet**. Open the team invite your team leader sent, paste it into **Invite link**, or select **Register a team** if you lead one.
+**Not on a team yet.** Home says **You're not on a team yet** (or, right after you set up your account from an invite link, **Welcome. Next: register a team, or open a team link from your leader**). Open the [team invite](../glossary.md#team-invite) your team leader sent, paste it into **Invite link**, or select **Register a team** if you lead one.
 
 ![Home with no team: You're not on a team yet, Register a team, and Got an invite link? with an Invite link field.](../images/shared/find-your-way-around-3.png)
 
@@ -32,15 +32,16 @@ Sign in. You land on **Home**, which shows what matters to you right now. What y
 
 On a computer, the sidebar on the left takes you everywhere. Everyone has **Home** and **Your teams**. Organisers also get a **Manage** group, and admins an **Admin** group.
 
-![The sidebar for each role side by side: builder and team leader see Home and Your teams; the organiser adds Console with its sections and Events; the admin adds AI gateway and System status.](../images/shared/find-your-way-around-4.png)
+![Each role's sidebar side by side: organisers add Console and Events; admins add People and roles, AI gateway and System status.](../images/shared/find-your-way-around-4.png)
 
 | Item | Who sees it | What it opens |
 | --- | --- | --- |
 | **Home** | Everyone | Your home page |
 | **Your teams** | Everyone | Every team you're on, and **Register a team** |
-| **Console** | Event organisers and admins | The [console](../glossary.md#console) for one event. Its sections appear under it while you're in it. The number is how many things need you. |
-| **Events** | Event organisers and admins | Every event you run, and **New event** |
-| **AI gateway** | Admins | AI providers, keys, prices and capacity |
+| **Console** | Organisers and admins | The [console](../glossary.md#console) for one event. Its sections appear under it while you're in it: **Overview**, **Teams**, **Help**, **Alerts**, **Who is coming**, **Environments**, **Spend**, **Invite people**, **Audit log**, **AI routing** and **Close-out**. The number is how many things need you. |
+| **Events** | Organisers and admins | Every event you run, and **New event** |
+| **People and roles** | Admins | Who is an organiser or an admin. See [How to give someone a role](../how-to/admin/give-someone-a-role.md) |
+| **AI gateway** | Admins | The [AI gateway](../glossary.md#ai-gateway)'s upstreams, keys, prices and capacity |
 | **System status** | Admins | Whether PathCreators and its database are working |
 | **Pathfinder** ↗ | Everyone | FaithTech's Pathfinder site |
 
@@ -71,11 +72,11 @@ Select your name at the bottom of the sidebar (or the phone menu). The account m
 
 ## 6. Find Get help
 
-If you're on a team and stuck, ask your event's organisers. On your team page, select **Get help** at the top right. The number next to it is how many of your team's requests are still open.
+If you're on a team and stuck, ask your event's organisers. On your [team page](../glossary.md#team-page), select [**Get help**](../glossary.md#get-help) at the top right. It's there on every tab: **Overview**, **Build**, **Ideas**, **Team**, **Help** and, for the leader, **Settings**. The number next to it is how many of your team's requests are still open.
 
 ![The team page header with the Get help button and a 2 open badge.](../images/shared/find-your-way-around-7.png)
 
-A panel opens where you describe the problem and follow your team's requests. Home also has a **Get help** shortcut. How requests reach the organisers: [Getting help](../explanation/getting-help.md).
+A panel opens where you describe the problem and follow your team's requests. Step by step: [How to ask for help](../how-to/team-member/ask-for-help.md). Home also has a **Get help** shortcut. How requests reach the organisers: [Getting help](../explanation/getting-help.md).
 
 ## What you've learned
 
@@ -84,4 +85,4 @@ You can now find your next step on **Home**, move around with the sidebar or the
 ## Next
 
 - [Screens](../reference/screens.md): every page and what it's for
-- Your role's tutorial: [builder](../tutorials/builder.md), [team member](../tutorials/team-member.md), [team leader](../tutorials/team-leader.md), [event organiser](../tutorials/organiser.md), [admin](../tutorials/admin.md)
+- Your role's tutorial: [builder](../tutorials/builder.md), [team member](../tutorials/team-member.md), [team leader](../tutorials/team-leader.md), [organiser](../tutorials/organiser.md), [admin](../tutorials/admin.md)

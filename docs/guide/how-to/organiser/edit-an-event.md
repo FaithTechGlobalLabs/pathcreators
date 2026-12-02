@@ -1,8 +1,8 @@
 # How to edit an event
 
-Change an event's name, times, team limits or budgets. You can change everything until AI access opens; after that, some fields are locked.
+Change an [event](../../glossary.md#event)'s name, times, team limits or budgets. You can change everything until [AI access](../../glossary.md#access-window) opens; after that, some fields are locked.
 
-**Who can do this:** event managers of the event, and FaithTech admins.
+**Who can do this:** [organisers](../../glossary.md#organiser) of the event, and admins.
 
 ## Steps
 
@@ -25,11 +25,11 @@ Once AI access opens, builders are already working with the times and budgets yo
 - the default budgets (**AI tokens per team**, **AI requests per team**, **Design searches per team**);
 - **Miro boards**.
 
-A locked field says **Locked: AI access has opened.** and the **Schedule** section shows a lock note.
+A locked field says **Locked: AI access has opened.** and the **Schedule** section shows a lock note. For an organiser, the lock note reads "Locked because AI access has opened. The name and team limits still change, and the spend cap can go down."
 
 ![The Schedule section after AI access has opened: every time is read-only and a lock note explains why.](../../images/organiser/edit-an-event-3.png)
 
-You can still change the **Event name**, **Most teams**, **Most people per team** and **Approve teams automatically** (keep it off). You can lower the **Spend cap per team**, but only a FaithTech admin can raise it.
+You can still change the **Event name**, **Most teams**, **Most people per team** and **Approve teams automatically** (keep it off). You can lower the **Spend cap per team**, but only an admin can raise it.
 
 To change times or budgets once AI access is open, use the tools made for it:
 
@@ -41,7 +41,7 @@ To change times or budgets once AI access is open, use the tools made for it:
 
 | You see | What it means | What to do |
 | --- | --- | --- |
-| "AI access for this event has opened, so only an admin can raise the spend cap. You can still lower it." | You tried to raise the cap after AI access opened. | Ask a FaithTech admin to raise it, or change one team's AI quota instead. |
+| "Only an admin can raise this now. You can still lower it." under **Spend cap per team** | You tried to raise the cap after AI access opened. | Ask an admin to raise it, or change one team's AI quota instead. |
 | "We couldn't save the event." | PathCreators refused the change; the reason is underneath. | Fix what it says and save again. |
 | "AI access has to open in the future." | You changed **AI access opens** to a time that has passed. | Pick a later time. |
 
@@ -50,5 +50,5 @@ The time rules are the same as when you [create an event](create-an-event.md#if-
 ## Related
 
 - [How to create an event](create-an-event.md)
-- [AI budget and the AI access window](../../explanation/ai-budget-and-access-window.md)
+- [AI budget and access window](../../explanation/ai-budget-and-access-window.md)
 - [Limits and timings](../../reference/limits-and-timings.md)

@@ -10,7 +10,7 @@ When a push doesn't go live, your team page says **Your latest change didn't go 
 
 ## Steps
 
-1. On the **Overview** tab of your [team page](../../glossary.md), in **Your next step**, select **See what went wrong**.
+1. On the **Overview** tab of your [team page](../../glossary.md#team-page), in **Your next step**, select **See what went wrong**.
 
    ![Your next step in red: Your latest change didn't go live, naming the failed commit and the one still live, with See what went wrong highlighted.](../../images/builder/fix-a-failed-deploy-1.png)
 
@@ -29,24 +29,26 @@ When a push doesn't go live, your team page says **Your latest change didn't go 
 
 **App logs and errors**, on the **Build** tab, shows what your app printed recently and, after a failed deploy, the end of its log:
 
-![App logs and errors: a tip to ask Claude Code, and What your app printed recently.](../../images/builder/fix-a-failed-deploy-3.png)
+![App logs and errors: a tip to ask Claude, and What your app printed recently.](../../images/builder/fix-a-failed-deploy-3.png)
 
-## What the run says
+## If something goes wrong
 
-| The run says | What it means | What to do |
+The failed run, or **The step that failed**, says one of these:
+
+| You see | What it means | What to do |
 | --- | --- | --- |
 | "A password, token or key is in your code" | The deploy's secret check found one. The value is hidden in the log. | Ask Claude to take it out, then push again. Tell whoever made the key so they can replace it: it stays in the history. |
 | "The secret check couldn't run" | A hiccup in the check, not your code. | On GitHub, in your repository's **Actions** tab, select **deploy**, then **Run workflow**. |
 | "A database migration failed, so the new version didn't start" | A file in `migrations/` didn't work. Nothing in that file was kept. | Ask Claude to fix that file, try it on your laptop, then push again. |
 | "Your app didn't start" | The new version crashed or never answered. The run shows the last lines it printed. | Paste those lines into Claude Code. Its migrations did run, so further database changes go in a new file. |
-| "read-only transaction" | Your app's database is over its size limit. | [Ask for help](ask-for-help.md): the event manager can arrange a cleanup or a higher limit. |
-| "missing the Actions secret PC_KUBECONFIG" | Your repository is missing a setting from PathCreators. It's not your code. | [Ask for help](ask-for-help.md). |
+| "read-only transaction" | Your app's database is over its size limit. | [Ask for help](../team-member/ask-for-help.md): an organiser can arrange a cleanup or a higher limit. |
+| "missing the Actions secret PC_KUBECONFIG" | Your repository is missing a setting from PathCreators. It's not your code. | [Ask for help](../team-member/ask-for-help.md). |
 | "stopped without finishing" (team page) | The run was cancelled or lost its connection. | Open the run. If nothing in it failed, run it again: **Actions** > **deploy** > **Run workflow**. |
 
-If you've tried twice and it still fails, [ask for help](ask-for-help.md). In Claude Code, `/help-me` sends your request with a report of your setup.
+If you've tried twice and it still fails, [ask for help](../team-member/ask-for-help.md). In Claude Code, `/help-me` sends your request with a report of your setup.
 
 ## Related
 
 - [How to deploy your app and find its address](deploy-your-app.md)
-- [How to ask for help and follow your request](ask-for-help.md)
+- [How to ask for help and follow your request](../team-member/ask-for-help.md)
 - [Getting help](../../explanation/getting-help.md)

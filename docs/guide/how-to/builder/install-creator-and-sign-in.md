@@ -1,6 +1,6 @@
 # How to install Creator and sign in
 
-Install [Creator](../../glossary.md) on your laptop and connect it to your team, so Claude Code uses your team's AI access. You do this once per laptop. You don't need an Anthropic account.
+Install [Creator](../../glossary.md#creator) on your laptop and connect it to your team, so Claude Code uses your team's AI access. You do this once per laptop. You don't need an Anthropic account.
 
 **Who can do this:** builders on an approved team
 
@@ -13,7 +13,7 @@ Install [Creator](../../glossary.md) on your laptop and connect it to your team,
 
 ## Steps
 
-1. On your [team page](../../glossary.md), select the **Build** tab.
+1. On your [team page](../../glossary.md#team-page), select the **Build** tab.
 2. Under **Creator on your laptop**, select your computer (**macOS**, **Windows** or **Linux**), then select the copy button next to the command.
 
    ![The Creator on your laptop section with the macOS tab open, the install command, and its copy button highlighted.](../../images/builder/install-creator-and-sign-in-1.png)
@@ -52,18 +52,18 @@ Install [Creator](../../glossary.md) on your laptop and connect it to your team,
    To connect this computer to your PathCreators team:
 
      1. Open    https://<your PathCreators address>/device
-     2. Check that the page shows this code:  MNLJ-HKLM
+     2. Check that the page shows this code:  DXRD-BHRX
      3. Approve it, if you started this sign-in yourself.
 
    Your browser should open now. If it doesn't, open the address above yourself.
    Waiting for you to approve (the code works for 10 minutes; press Ctrl+C to stop)...
    ```
 
-4. In the browser page that opens, check that the code matches the code in your terminal, letter by letter.
+4. In the browser page that opens, check that the code matches the code in your terminal, letter by letter. The page also names your team and its AI window, in your computer's time zone.
 5. Tick **I started this sign-in myself, on my own computer**.
 6. Select **Approve**.
 
-   ![The Connect this computer to your team? page: the code in large letters, the program and computer name, the tick box and the Approve button.](../../images/builder/install-creator-and-sign-in-2.png)
+   ![Connect this computer to your team?: the code in large letters, the computer name, the AI window in your time zone, the tick box and Approve.](../../images/builder/install-creator-and-sign-in-2.png)
 
    The page says **You're connected**:
 
@@ -100,7 +100,7 @@ Next, get your team's code onto your laptop: see [How to open your team's reposi
 | You see | What it means | What to do |
 | --- | --- | --- |
 | **The installer isn't ready on this server yet.** on the **Build** tab | The organisers haven't switched the installer on yet. | Check back closer to the event. |
-| **This computer can't connect yet** in the browser, with "… isn't approved yet. Builders can connect once an event manager approves the team." | Your team isn't approved yet. | Wait for the approval email, then run `creator login` in your terminal. |
+| **This computer can't connect yet** in the browser, with "… isn't approved yet. Builders can connect once an organiser approves the team." | Your team isn't approved yet. | Wait for the approval email, then run `creator login` in your terminal. |
 | **This computer can't connect yet**, with "You're not marked as a builder on …" | You're on the team as a participant. | On the **Team** tab, tick the **Builds** box on your row, then run `creator login` again. |
 | "We can't find that code. Check it against the one in your terminal, letter by letter." | The code you typed on the `/device` page doesn't match a sign-in. | Type the 8 letters your terminal shows. Capitals and the dash don't matter. |
 | "That code has expired. Run creator login again in your terminal to get a new one." or, in the terminal, "The code expired before it was approved." | Codes work for 10 minutes. | Run `creator login` and approve the new code. |

@@ -2,7 +2,7 @@
 
 Check whether PathCreators is up and can reach its database, for example when people report errors or before an event starts.
 
-**Who can do this:** FaithTech admins.
+**Who can do this:** admins.
 
 ## Steps
 
@@ -15,19 +15,19 @@ Check whether PathCreators is up and can reach its database, for example when pe
 
 **Result:** "API: healthy · DB: connected" means PathCreators is up. The page checks again every 15 seconds, so you can leave it open.
 
-## What the status means
+## If something goes wrong
 
 | You see | What it means | What to do |
 | --- | --- | --- |
-| "API: healthy · DB: connected" | Everything this page checks is working. | Nothing. If people still see errors, check the console's **Alerts** and [the audit log](read-the-audit-log.md). |
+| "API: healthy · DB: connected" | Everything this page checks is working. | Nothing. If people still see errors, check **Console** > **Alerts** and [the audit log](../organiser/read-the-audit-log.md). |
 | "API: degraded · DB: unavailable" | The API is up but can't reach its database. Most pages fail until it's back. | Tell the platform team at once. |
 | "API: degraded · DB: not configured" | The API has no database settings. | Tell the platform team. |
 | "API: unreachable · DB: unknown" and "The API didn’t answer, so there are no details to show." | The API didn't answer at all, or your connection dropped. | Check your own connection first, then tell the platform team. |
 
-This page checks the API and its database only. Problems with an AI provider show on the **AI gateway** **Upstream pool** tab (**Failing, cooling down**) and reach admins by email ("An AI provider connection is failing").
+This page checks the API and its database only. Problems with an AI provider show on the [AI gateway](../../glossary.md#ai-gateway)'s **Upstream pool** tab (**Failing, cooling down**) and reach admins by email ("An AI provider connection is failing").
 
 ## Related
 
 - [How to read the routing and capacity tabs](read-routing-and-capacity.md)
-- [How to read the audit log across events](read-the-audit-log.md)
+- [How to read the audit log](../organiser/read-the-audit-log.md)
 - [Getting help](../../explanation/getting-help.md)

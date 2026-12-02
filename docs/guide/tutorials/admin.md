@@ -1,6 +1,6 @@
 # Set up PathCreators for your organisation's events
 
-In this tutorial you get PathCreators ready for your organisation's build nights, as a FaithTech admin. You sign in, invite an organiser, connect Claude through the AI gateway, set prices, check routing and capacity, make invite links, watch system status, and read the spend and close-out report after an event.
+In this tutorial you get PathCreators ready for your organisation's build nights, as a FaithTech [admin](../glossary.md#admin). You sign in, invite an organiser, connect [Claude](../glossary.md#claude) through the AI gateway, set prices, check routing and capacity, make invite links, watch system status, and read the spend and close-out report after an event.
 
 It takes about an hour the first time. At the end, organisers can run events and builders' Claude requests go through accounts you control, at prices you set.
 
@@ -14,7 +14,7 @@ It takes about an hour the first time. At the end, organisers can run events and
 
 ## 1. Sign in to your admin account
 
-Admin can't be given with an invite link. The platform team gives your address the role with one command:
+Admin can't be given with an invite link. Another admin gives it to you on the **People and roles** page. For the very first admin, the platform team runs one command:
 
 ```sh
 kubectl -n pathcreators-system exec deploy/pathcreators-api -- \
@@ -22,24 +22,24 @@ kubectl -n pathcreators-system exec deploy/pathcreators-api -- \
 ```
 
 1. Open PathCreators and select **Email me a link or code**.
-2. Enter your email address and sign in with the link or 6-digit code from the email. See [Sign in](../getting-started/sign-in.md).
-3. Check the sidebar. Under **Admin**, you see **AI gateway** and **System status**.
+2. Enter your email address, then sign in with the link or 6-digit code from the email. See [Sign in](../getting-started/sign-in.md).
+3. Check the sidebar. Under **Admin**, you see **People and roles**, **AI gateway** and **System status**.
 
-![The admin's home page: events they run, Invite people and Create event buttons, and the Admin section of the sidebar with AI gateway and System status.](../images/admin/admin-1.png)
+![The admin's home page: events they run, and the sidebar's Admin group with People and roles, AI gateway and System status.](../images/admin/admin-1.png)
 
 Your home page lists every event, with what needs you. As an admin you can do everything an organiser can, too: [Roles and permissions](../reference/roles-and-permissions.md).
 
 ## 2. Invite an organiser
 
-Organisers (event managers) create and run events from the [console](../glossary.md#console). You invite them with an event-manager [invite link](../glossary.md#invite-link) that only they can use.
+[Organisers](../glossary.md#organiser) create and run events from the [console](../glossary.md#console); the app calls their role **Organiser**. You invite them with an **Organiser** [invite link](../glossary.md#invite-link) that only they can use.
 
 1. In the sidebar, select **Console** > **Invite people**.
-2. In **They join as**, choose **Event manager**.
+2. In **They join as**, choose **Organiser**.
 3. Enter **Their email address**.
 4. Under **Event**, choose **Every event**, so they can create events.
 5. Select **Make the link**, then **Copy link**, and send it to them in a private message.
 
-The organiser opens the link, chooses a password, and is ready. Details and choices: [How to invite an organiser](../how-to/admin/invite-an-organiser.md). Someone who already has an account gets the role from the command line instead: [How to give someone a role from the command line](../how-to/admin/grant-a-role-from-the-command-line.md).
+The organiser opens the link, chooses a password, and is ready. Details and choices: [How to invite an organiser](../how-to/admin/invite-an-organiser.md). Someone who already has an account gets the role on the **People and roles** page instead: [How to give someone a role](../how-to/admin/give-someone-a-role.md).
 
 ## 3. Connect Claude: keys and upstreams
 
@@ -47,7 +47,7 @@ Builders never get an AI key. Their requests go through the [AI gateway](../glos
 
 1. In the sidebar, select **AI gateway**.
 
-   ![The AI gateway page on the Upstream pool tab, with two upstreams at tiers 1 and 2, both Healthy, and the Add upstream button.](../images/admin/admin-2.png)
+   ![The AI gateway page on the Upstream pool tab, with two upstreams at tiers 1 and 2, both Not checked yet, and the Add upstream button.](../images/admin/admin-2.png)
 
 2. On the **Keys** tab, select **Add key**, and save your first provider key. See [How to add an AI provider key](../how-to/admin/add-an-ai-key.md).
 3. On the **Upstream pool** tab, select **Add upstream**, and add an upstream that uses that key at **Tier** 1. See [How to add an AI upstream](../how-to/admin/add-an-ai-upstream.md).
@@ -77,7 +77,7 @@ Each event uses every enabled upstream at its own tier until you give it its own
 
 ## 6. Make invite links for participants
 
-Organisers usually invite their own participants, but you can too, for any event or none.
+Organisers usually invite their own participants, but you can too, for any event or none. The form is the same one organisers use: [How to make invite links for people](../how-to/organiser/make-invite-links.md).
 
 1. In the sidebar, select **Console** > **Invite people**, and choose the event at the top right.
 2. Keep **They join as** on **Participant**.
@@ -95,7 +95,7 @@ Links you lose or no longer need can be revoked: [How to revoke an unused invite
 
 ![The System status page: API healthy and DB connected, with the version, environment and database schema revision.](../images/admin/admin-5.png)
 
-Keep it open on event nights: it checks every 15 seconds. See [How to check system status](../how-to/admin/check-system-status.md). For who did what, use [the audit log](../how-to/admin/read-the-audit-log.md).
+Keep it open on event nights: it checks every 15 seconds. See [How to check system status](../how-to/admin/check-system-status.md). For who did what, use [the audit log](../how-to/organiser/read-the-audit-log.md).
 
 ## 8. After the event: spend and the close report
 
@@ -104,7 +104,7 @@ Keep it open on event nights: it checks every 15 seconds. See [How to check syst
 
    ![The Spend page of an event: the spend cap, an Estimate badge, and AI, hosting, database and build costs for each team and the whole event.](../images/admin/admin-6.png)
 
-3. When the event has ended, select **Close-out**.
+3. When the event has ended, in the sidebar, select **Console** > **Close-out**.
 4. Check what happened to each team's repository, app and database. A failed step shows under **Problems** with **Retry**.
 5. Select **Export as CSV** to keep a copy.
 
@@ -112,7 +112,7 @@ Keep it open on event nights: it checks every 15 seconds. See [How to check syst
 
 ## What you did
 
-You signed in as an admin, invited an organiser, connected Claude through your own keys and upstreams, set prices and capacity, checked an event's routing, made invite links, and know where to look during and after an event.
+You signed in as an admin, invited an organiser (or gave someone the role), connected Claude through your own keys and upstreams, set prices and capacity, checked an event's routing, made invite links, and know where to look during and after an event.
 
 ## Next
 

@@ -102,6 +102,12 @@ release-device-matrix *args:
 compat-smoke:
     ./cli/release/compat-smoke.sh
 
+# --- User guide (docs/guide/README.md) ---------------------------------------------------
+
+# Build the user guide into a static site at docs/guide/_site/ (open docs/guide/_site/index.html)
+guide *args:
+    python3 docs/guide/tools/build_site.py {{ args }}
+
 # --- Quality ----------------------------------------------------------------------------
 
 # Lint and type-check backend, frontend and CLI

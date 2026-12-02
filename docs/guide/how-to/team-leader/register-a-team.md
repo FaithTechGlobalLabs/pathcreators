@@ -1,6 +1,6 @@
 # How to register a team for an event
 
-Register your team when you'll lead a group at an event: you become its team leader and get a team page to invite people to.
+Register your team when you'll lead a group at an [event](../../glossary.md#event): you become its [team leader](../../glossary.md#team-leader) and get a [team page](../../glossary.md#team-page) to invite people to.
 
 **Who can do this:** anyone signed in to PathCreators who isn't already on a team for that event.
 
@@ -18,12 +18,12 @@ Register your team when you'll lead a group at an event: you become its team lea
    ![The Register a team list with two events, and Register a team highlighted next to the Amman event.](../../images/team-leader/register-a-team-1.png)
 
 3. In **Team name**, type a name your team will recognise, up to 80 characters.
-4. If you'll write code with Claude Code yourself, select **I'll build with Claude Code too**. You can change this later.
+4. If you'll write code yourself, with [Creator](../../glossary.md#creator) on your laptop, select **I'll build with Creator too**. You can change this later.
 5. Select **Register team**.
 
    ![The Register a team form with the team name, the builder checkbox and Register team highlighted.](../../images/team-leader/register-a-team-2.png)
 
-**Result:** your team page opens with **Your team is registered.** The team's status is **Waiting for approval** until an event manager approves it, and we email you when they do. Next, [invite your teammates](invite-teammates.md).
+**Result:** your team page opens with **Your team is registered.** The team's status is **Waiting for approval** until an [organiser](../../glossary.md#organiser) approves it, and we email you when they do. Next, [invite your teammates](invite-teammates.md).
 
 ![The new team page with the notice Your team is registered and the status Waiting for approval.](../../images/team-leader/register-a-team-3.png)
 
@@ -40,7 +40,7 @@ If the event approves teams automatically and has room, the status is **Approved
 | "You're already on a team for … You can only be on one team per event. Leave that team first if you want to change." | You joined or registered another team for this event. | Leave that team, or ask its leader to hand it over to you. |
 | "… already has as many teams as it can take (…). Ask a team that's already registered if you can join them." | The last place was taken while you were filling in the form. | Ask a registered team if you can join them. |
 | "This event isn't open for registration. It may have started already, or the link may be wrong." | The event has started, or the address is wrong. | Go back to **Your teams** and pick the event from the list. |
-| "This didn't work, and it's on our side. Try again in a minute." | Something failed on the server. | Try again in a minute. If it keeps happening, ask your event organiser. |
+| "This didn't work, and it's on our side. Try again in a minute." | Something failed on the server. | Try again in a minute. If it keeps happening, ask an organiser. |
 
 ## Related
 

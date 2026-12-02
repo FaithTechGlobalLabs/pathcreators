@@ -2,7 +2,7 @@
 
 Revoke an [invite link](../../glossary.md#invite-link) that was lost, sent to the wrong person, or is no longer needed, so nobody can use it.
 
-**Who can do this:** FaithTech admins (any link), and event managers (links for the events they manage).
+**Who can do this:** admins (any link), and [organisers](../../glossary.md#organiser) (participant links for the events they run).
 
 ## Before you start
 
@@ -14,7 +14,7 @@ Revoke an [invite link](../../glossary.md#invite-link) that was lost, sent to th
 2. Under **Open links**, find the link. Each row shows the address, the role, the event, when it stops working and who made it.
 3. Select **Revoke** next to it.
 
-   ![The Open links list with an event-manager link for guide-admin-organiser@example.org and its Revoke button highlighted.](../../images/admin/revoke-an-invite-link-1.png)
+   ![The Open links list with an Organiser link for guide-admin-organiser@example.org and its Revoke button highlighted.](../../images/admin/revoke-an-invite-link-1.png)
 
 4. Select **Revoke the link**.
 
@@ -34,4 +34,4 @@ Revoke an [invite link](../../glossary.md#invite-link) that was lost, sent to th
 
 - [How to invite an organiser](invite-an-organiser.md)
 - [How to make invite links for people](../organiser/make-invite-links.md)
-- [How to read the audit log across events](read-the-audit-log.md): every link made, revoked and used is recorded
+- [How to read the audit log](../organiser/read-the-audit-log.md): every link made, revoked and used is recorded

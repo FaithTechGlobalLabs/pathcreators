@@ -2,7 +2,7 @@
 
 Rotate a key to replace it with a new one from the provider, for example on a schedule or after a leak. Retire a key you no longer use. Builders keep working while you rotate.
 
-**Who can do this:** FaithTech admins.
+**Who can do this:** [admins](../../glossary.md#admin).
 
 ## Before you start
 
@@ -47,4 +47,4 @@ Rotate a key to replace it with a new one from the provider, for example on a sc
 
 - [How to add an AI provider key](add-an-ai-key.md)
 - [How to remove an upstream safely](remove-an-upstream.md)
-- [How to read the audit log across events](read-the-audit-log.md): every rotation is recorded
+- [How to read the audit log](../organiser/read-the-audit-log.md): every rotation is recorded

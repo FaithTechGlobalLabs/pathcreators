@@ -8,15 +8,15 @@ This page explains the journey and why it's shaped this way. For the buttons, se
 
 ## 1. The organiser sets up the event
 
-An [event organiser](../reference/roles-and-permissions.md#the-roles) creates the event: its dates and time zone, when [AI access](../glossary.md#access-window) opens and closes, how many teams and people it takes, and each team's [AI budget](../glossary.md#ai-budget) and spend cap.
+An [organiser](../glossary.md#organiser) creates the [event](../glossary.md#event): its dates and time zone, when [AI access](../glossary.md#access-window) opens and closes, how many teams and people it takes, and each team's [AI budget](../glossary.md#ai-budget) and [spend cap](../glossary.md#spend-cap).
 
 AI access is separate from the event's own times on purpose. It can open up to 7 days early, so builders can set up at home, and it can stay open a little after the end. Once it opens, the times and default budgets lock, so nobody's limits change in the middle of the night.
 
 ## 2. Teams register
 
-A team leader registers the team for the event and becomes its leader. They invite the others by email or with a join link. Everyone joins with their own email address, so each person has their own sign-in and their own record.
+A [team leader](../glossary.md#team-leader) registers the team for the event and becomes its leader. They invite the others by email or with a [join link](../glossary.md#join-link). Everyone joins with their own email address, so each person has their own sign-in and their own record.
 
-Each member says whether they'll **build with Claude Code**. Builders use Creator on a laptop; the others (team members) design, research, write and test on the team page, the board and design inspiration. Teams change until the event starts; after that the team is fixed.
+Each member says whether they'll build with Creator, by ticking **I'll build with Creator**. [Builders](../glossary.md#builder) use Claude Code on a laptop; the others ([team members](../glossary.md#team-member)) design, research, write and test on the [team page](../glossary.md#team-page), the [team board](../glossary.md#team-board) and [design inspiration](../glossary.md#design-inspiration). Teams change until the event starts; after that the team is fixed.
 
 ## 3. Everyone fills in the intake
 
@@ -29,30 +29,30 @@ Reminders go out by themselves 7 and 2 days before the event.
 
 ## 4. The organiser approves each team
 
-An organiser looks at each team and approves or rejects it. A rejected team gets a reason, can fix it, and can be approved later. Approval is a person's decision because each approved team costs money and takes a place in the room. Only approved teams count towards the event's team limit.
+An organiser looks at each team and approves or rejects it (the [approval](../glossary.md#approval)). A rejected team gets a reason, can fix it, and can be approved later. Approval is a person's decision because each approved team costs money and takes a place in the room. Only approved teams count towards the event's team limit.
 
 ## 5. Each approved team gets its environment
 
-Approval starts the setup, up to 3 days before AI access opens. Each team gets:
+Approval starts the setup of the team's [environment](../glossary.md#environment), up to 3 days before AI access opens. Each team gets:
 
-- a **hosting space** with a web address, where the app runs;
+- a [**hosting space**](../glossary.md#hosting-space) with a web address, where the app runs;
 - a **database** of its own;
-- a **repository** on GitHub, which the leader creates from the team page. Each member with a confirmed GitHub username is invited to it.
+- a [**repository**](../glossary.md#repository) on GitHub, which the leader creates from the team page. Each member with a confirmed GitHub username is invited to it.
 
-Every push to the repository's `main` branch deploys the app. The team page's checklist shows what is done and what is still to do, so the team arrives ready.
+Every push to the repository's `main` branch [deploys](../glossary.md#deploy) the app. The team page's checklist shows what is done and what is still to do, so the team arrives ready.
 
 ## 6. The night
 
-When AI access opens, builders sign in to [Creator](../glossary.md#creator) on their laptop (`creator login`), get the team's code (`creator setup`), and start Claude Code. Claude Code works through PathCreators, so nobody needs their own AI account or key. Every request counts against the team's shared AI budget.
+When AI access opens, builders sign in to [Creator](../glossary.md#creator) on their laptop (`creator login`), get the team's code (`creator setup`), and start [Claude Code](../glossary.md#claude-code) from Creator. Claude Code works through PathCreators, so nobody needs their own AI account or key. Every request counts against the team's shared AI budget.
 
 During the night:
 
 - The team page shows the app, the deploys and the AI budget. Anyone can select **Get help** to reach the organisers; see [Getting help](getting-help.md).
-- The organisers watch the [console](../glossary.md#console): who needs help, which teams are stuck, and how much each team has spent. They can pause AI for a team or a person, raise a team's quota, close AI access early or keep it open longer.
+- The organisers watch the [console](../glossary.md#console): who needs help, which teams are stuck, and how much each team has spent. They can [pause AI](../glossary.md#pause-ai) for a team or a person, raise a team's [AI quota](../glossary.md#ai-quota), close AI access early or keep it open longer.
 
 ## 7. Close-out
 
-When AI access closes, at its time or because an organiser closed it early, Claude Code stops answering. Code already pushed is safe. Every member gets an email an hour before (and the day before, for windows longer than a day).
+When AI access closes, at its time or because an organiser closed it early, Claude Code stops answering. This starts the [close-out](../glossary.md#close-out). Code already pushed is safe. Every member gets an email an hour before (and the day before, for windows longer than a day).
 
 An hour after the close, PathCreators finishes the night by itself:
 

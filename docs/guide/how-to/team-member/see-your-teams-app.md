@@ -1,6 +1,6 @@
 # How to see your team's live app
 
-Open the app your builders are making, and check whether their latest change went live.
+Open the app your builders are making, and check whether their latest change went live ([deployed](../../glossary.md#deploy)).
 
 **Who can do this:** anyone on the team, once the team is approved.
 
@@ -11,7 +11,7 @@ Open the app your builders are making, and check whether their latest change wen
 
 ## Steps
 
-1. On your [team page](../../glossary.md), on the **Overview** tab, look at **Your app** under **Your team at a glance** to see where the app is.
+1. On your [team page](../../glossary.md#team-page), on the **Overview** tab, look at **Your app** under **Your team at a glance** to see where the app is.
 
    ![Your team at a glance: Your app says Failed, beside AI budget, AI access and Setup.](../../images/team-member/see-your-teams-app-1.png)
 
@@ -32,7 +32,7 @@ What the app's status means:
 | **Live** | The latest change is online. |
 | **Deploying** | A change is going live now. Look again in a few minutes. |
 | **Failed** | The latest change didn't go live. The app still shows the last version that worked. Your builders can fix it. |
-| **Not live yet** | Nobody has saved a change yet. |
+| **Not deployed yet** | Nobody has saved a change yet. |
 | **Setting up** | PathCreators is still making your team's web address. |
 
 Below **Your app**, **Recent deploys** lists every change, newest first, with who made it. The rest of the **Build** tab (logs, repository, AI budget) is for your builders.
