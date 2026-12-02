@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="250" viewBox="0 0 1180 250" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+<title>The journey of a build night, in seven stages</title>
+<rect width="1180" height="250" fill="#FAFAFA"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8A8A8A"/></marker></defs>
+<text x="20" y="34" font-size="18" font-weight="600" fill="#1A1A1A">How a build night works</text>
+<text x="20" y="56" font-size="13" fill="#555">Weeks before</text>
+<text x="850" y="56" font-size="13" fill="#555">Event day</text>
+<text x="1016" y="56" font-size="13" fill="#555">After</text>
+<rect x="20" y="70" width="140" height="120" rx="10" fill="#FFFFFF" stroke="#D4D4D4" stroke-width="1.5"/>
+<circle cx="42" cy="94" r="12" fill="#1A1A1A"/><text x="42" y="98.5" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">1</text>
+<text x="34" y="134" font-size="16" font-weight="600" fill="#1A1A1A">Set up</text>
+<text x="34" y="158" font-size="12.5" fill="#333">Organiser creates</text>
+<text x="34" y="175" font-size="12.5" fill="#333">the event</text>
+<line x1="163" y1="130.0" x2="183" y2="130.0" stroke="#8A8A8A" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="186" y="70" width="140" height="120" rx="10" fill="#FFFFFF" stroke="#D4D4D4" stroke-width="1.5"/>
+<circle cx="208" cy="94" r="12" fill="#1A1A1A"/><text x="208" y="98.5" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">2</text>
+<text x="200" y="134" font-size="16" font-weight="600" fill="#1A1A1A">Register</text>
+<text x="200" y="158" font-size="12.5" fill="#333">Leader registers</text>
+<text x="200" y="175" font-size="12.5" fill="#333">and invites</text>
+<line x1="329" y1="130.0" x2="349" y2="130.0" stroke="#8A8A8A" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="352" y="70" width="140" height="120" rx="10" fill="#FFFFFF" stroke="#D4D4D4" stroke-width="1.5"/>
+<circle cx="374" cy="94" r="12" fill="#1A1A1A"/><text x="374" y="98.5" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">3</text>
+<text x="366" y="134" font-size="16" font-weight="600" fill="#1A1A1A">Intake</text>
+<text x="366" y="158" font-size="12.5" fill="#333">Everyone answers</text>
+<text x="366" y="175" font-size="12.5" fill="#333">5 short steps</text>
+<line x1="495" y1="130.0" x2="515" y2="130.0" stroke="#8A8A8A" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="518" y="70" width="140" height="120" rx="10" fill="#FFFFFF" stroke="#D4D4D4" stroke-width="1.5"/>
+<circle cx="540" cy="94" r="12" fill="#1A1A1A"/><text x="540" y="98.5" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">4</text>
+<text x="532" y="134" font-size="16" font-weight="600" fill="#1A1A1A">Approve</text>
+<text x="532" y="158" font-size="12.5" fill="#333">Organiser approves</text>
+<text x="532" y="175" font-size="12.5" fill="#333">each team</text>
+<line x1="661" y1="130.0" x2="681" y2="130.0" stroke="#8A8A8A" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="684" y="70" width="140" height="120" rx="10" fill="#FFFFFF" stroke="#D4D4D4" stroke-width="1.5"/>
+<circle cx="706" cy="94" r="12" fill="#1A1A1A"/><text x="706" y="98.5" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">5</text>
+<text x="698" y="134" font-size="16" font-weight="600" fill="#1A1A1A">Environments</text>
+<text x="698" y="158" font-size="12.5" fill="#333">Hosting, database,</text>
+<text x="698" y="175" font-size="12.5" fill="#333">repository</text>
+<line x1="827" y1="130.0" x2="847" y2="130.0" stroke="#8A8A8A" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="850" y="70" width="140" height="120" rx="10" fill="#FFD900" stroke="#C9A800" stroke-width="1.5"/>
+<circle cx="872" cy="94" r="12" fill="#1A1A1A"/><text x="872" y="98.5" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">6</text>
+<text x="864" y="134" font-size="16" font-weight="600" fill="#1A1A1A">The night</text>
+<text x="864" y="158" font-size="12.5" fill="#333">AI access open:</text>
+<text x="864" y="175" font-size="12.5" fill="#333">build and deploy</text>
+<line x1="993" y1="130.0" x2="1013" y2="130.0" stroke="#8A8A8A" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="1016" y="70" width="140" height="120" rx="10" fill="#FFFFFF" stroke="#D4D4D4" stroke-width="1.5"/>
+<circle cx="1038" cy="94" r="12" fill="#1A1A1A"/><text x="1038" y="98.5" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">7</text>
+<text x="1030" y="134" font-size="16" font-weight="600" fill="#1A1A1A">Close-out</text>
+<text x="1030" y="158" font-size="12.5" fill="#333">Read-only code,</text>
+<text x="1030" y="175" font-size="12.5" fill="#333">copies, clean-up</text>
+<text x="20" y="232" font-size="12.5" fill="#555">Stages 2 to 5 overlap: teams register, fill in the intake and are approved in any order until the event starts. Setup starts after approval, up to 3 days before AI access opens.</text>
+</svg>
