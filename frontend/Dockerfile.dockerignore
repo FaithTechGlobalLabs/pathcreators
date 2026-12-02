@@ -1,0 +1,16 @@
+# Build context for frontend/Dockerfile is the repository root (docker build -f frontend/Dockerfile .).
+# Send only the web app and the user guide's sources.
+*
+!frontend/
+!docs/guide/
+
+frontend/node_modules
+frontend/dist
+frontend/coverage
+frontend/.vite
+frontend/public/guide
+frontend/e2e/screenshots
+frontend/Dockerfile
+frontend/Dockerfile.dockerignore
+docs/guide/_site
+**/.DS_Store

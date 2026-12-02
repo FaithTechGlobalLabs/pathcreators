@@ -13,28 +13,28 @@
 # mock), which the chart only sets on the gateway pods.
 #
 # Holds no secrets: the teams DB's private host and address, the cluster API's public address
-# (team egress must never reach it, G-9) and the apps domain. Reads the local Terraform state
-# of envs/staging/10-infra and 20-cluster (terraform output), so run it after both applies.
+# (team egress must never reach it, G-9) and the apps domain. Reads the Terraform outputs of
+# envs/staging/10-infra and 20-cluster, so run it after both applies: from the live state in
+# $PC_TFSTATE_DIR/staging/<root>/terraform.tfstate, read-only (scripts/tf_outputs.py), so a fresh
+# checkout needs no `terraform init`.
 set -euo pipefail
 
 repo_root=$(cd "$(dirname "$0")/.." && pwd)
 tf="$repo_root/infra/terraform/envs/staging"
+out() { python3 "$repo_root/scripts/tf_outputs.py" "$tf/$1" "$2" ${3:+"$3"}; }
+field() { python3 -c 'import json,sys; print(json.load(sys.stdin)[sys.argv[1]])' "$1"; }
 
-domain=$(terraform -chdir="$tf/20-cluster" output -raw domain)
+domain=$(out 20-cluster domain --raw)
 # letsencrypt with a DO DNS zone (DNS-01 wildcards), the local CA for sslip.io (HTTP-01).
-apps_issuer=$(terraform -chdir="$tf/20-cluster" output -raw apps_cluster_issuer)
-endpoint=$(terraform -chdir="$tf/10-infra" output -raw cluster_endpoint)
-teams_host=$(terraform -chdir="$tf/10-infra" output -json teams_db |
-  python3 -c 'import json,sys; print(json.load(sys.stdin)["private_host"])')
-teams_port=$(terraform -chdir="$tf/10-infra" output -json teams_db |
-  python3 -c 'import json,sys; print(json.load(sys.stdin)["port"])')
+apps_issuer=$(out 20-cluster apps_cluster_issuer --raw)
+endpoint=$(out 10-infra cluster_endpoint --raw)
+teams_host=$(out 10-infra teams_db | field private_host)
+teams_port=$(out 10-infra teams_db | field port)
 # The platform Postgres and the cache also have public endpoints, which the DB firewall's
 # cluster rule may admit (it trusts the cluster, not only the system pool). Team egress must
 # never reach them, whatever the port.
-platform_public=$(terraform -chdir="$tf/10-infra" output -json platform_db |
-  python3 -c 'import json,sys; print(json.load(sys.stdin)["host"])')
-cache_public=$(terraform -chdir="$tf/10-infra" output -json cache |
-  python3 -c 'import json,sys; print(json.load(sys.stdin)["host"])')
+platform_public=$(out 10-infra platform_db | field host)
+cache_public=$(out 10-infra cache | field host)
 
 resolve() { python3 -c 'import socket,sys; print(socket.gethostbyname(sys.argv[1]))' "$1"; }
 # Every IPv4 address of a host, as "a.b.c.d/32" entries joined by commas, sorted. Team egress

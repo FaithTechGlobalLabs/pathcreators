@@ -315,6 +315,11 @@ for (const theme of THEMES) {
       await page.getByRole('button', { name: 'Get help 1 open' }).click()
       const drawer = page.getByRole('dialog', { name: 'Get help' })
       await expect(drawer.getByText('Ruth Manager marked it as resolved.')).toBeVisible()
+      // The guide's how-to on asking for help, one link away.
+      await expect(drawer.getByRole('link', { name: 'Read the guide' })).toHaveAttribute(
+        'href',
+        '/guide/how-to/team-member/ask-for-help.html',
+      )
       expect((await scan(page)).violations).toEqual([])
       // Nothing in the drawer is cut off on the right (a phone at 390px).
       expect(await stickingOut(page, '[role="dialog"] *')).toEqual([])

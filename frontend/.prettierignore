@@ -7,3 +7,5 @@ src/theme/tokens.css
 src/theme/theme.css
 # Playwright output
 e2e/screenshots
+# The user guide, built from docs/guide (scripts/guide-plugin.ts)
+public/guide

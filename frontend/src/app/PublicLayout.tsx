@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { cn } from '../components/cn'
 import { focusRing } from '../components/ui/styles'
 import { SignInButton } from './auth/UserMenu'
+import { GUIDE_URL } from './guide'
 import { ThemeToggle } from './ThemeToggle'
 import { Wordmark } from './Wordmark'
 
@@ -36,7 +37,7 @@ export interface PublicLayoutProps {
 }
 
 /**
- * The layout for signed-out pages: a slim sticky top bar (wordmark, "How it was built",
+ * The layout for signed-out pages: a slim sticky top bar (wordmark, Guide, "How it was built",
  * Pathfinder, theme, Sign in), the page, and a small footer. Exported for pages that need their
  * own frame (the auth pages' `AuthLayout` can wrap its card in it, or use `footer={false}`).
  *
@@ -73,6 +74,10 @@ export function PublicLayout({
             {topBarEnd ?? (
               <>
                 <nav aria-label="Main" className="flex items-center gap-1">
+                  {/* Below 360px it is in the footer only, so the top bar still fits. */}
+                  <a href={GUIDE_URL} className={cn(quietLink, 'max-[360px]:hidden')}>
+                    Guide
+                  </a>
                   <Link to={BUILD_STORY_URL} className={cn(quietLink, 'max-sm:hidden')}>
                     How it was built
                   </Link>
@@ -119,6 +124,11 @@ export function SiteFooter() {
         </div>
         <nav aria-label="Footer">
           <ul className="-mx-2.5 flex flex-wrap items-center gap-x-1">
+            <li>
+              <a href={GUIDE_URL} className={quietLink}>
+                Guide
+              </a>
+            </li>
             <li>
               <a href={PATHFINDER_URL} className={quietLink}>
                 FaithTech Pathfinder

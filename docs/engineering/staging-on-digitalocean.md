@@ -190,6 +190,12 @@ scripts/image-digests.sh registry.digitalocean.com/pathcreators-staging "$tag" >
 cat .run/pc-staging-digests                                   # backend=sha256:… web=sha256:…
 ```
 
+The web image also carries the user guide at `/guide/` (built from `docs/guide` in its own stage),
+so `build-images.sh` builds it from the repository root:
+`docker build -f frontend/Dockerfile .`, narrowed to `frontend/` and `docs/guide/` by
+`frontend/Dockerfile.dockerignore`. `docker build frontend/` no longer works. After a deploy,
+`curl -sI https://$DOMAIN/guide/` answers `200`.
+
 ## 4. Stage 2: `20-cluster` (add-ons, gateway, DNS records, certificates, pull secret)
 
 `20-cluster` cannot be planned before 10-infra exists. It reads 10-infra's outputs from the state and
@@ -260,7 +266,7 @@ All values go from files or Terraform outputs straight into `kubectl`. Nothing i
 
 ```sh
 cd "$PC_REPO"
-DOMAIN=$(terraform -chdir=infra/terraform/envs/staging/20-cluster output -raw domain)
+DOMAIN=$(python3 scripts/tf_outputs.py infra/terraform/envs/staging/20-cluster domain --raw)
 
 # (a) App secrets (session_secret, credentials_master_key, magic_link_secret, builder_token_pepper, …):
 #     fresh dev-strength values, generated into a git-ignored folder, never the local ones.
@@ -272,7 +278,7 @@ scripts/staging-do-worker-secret.sh
 
 # (c) Team policies, once per cluster (G-11, G-12). Each event's certificate comes from 20-cluster's
 #     apps_cluster_issuer: letsencrypt with the DNS zone (pathcreators-local-ca on the sslip.io fallback).
-ISSUER=$(terraform -chdir=infra/terraform/envs/staging/20-cluster output -raw apps_cluster_issuer)
+ISSUER=$(python3 scripts/tf_outputs.py infra/terraform/envs/staging/20-cluster apps_cluster_issuer --raw)
 helm upgrade --install pathcreators-team-policies infra/helm/team-namespace -n pathcreators-system \
   --set mode=cluster --set orchestrator.serviceAccount=pathcreators-worker --set orchestrator.namespace=pathcreators-system \
   --set listeners.appsDomain=apps.$DOMAIN --set "listeners.issuers={$ISSUER}" --set listeners.issuer=$ISSUER
@@ -303,6 +309,12 @@ Deploy from `main` rebased (it must carry the security batch 2 team policies). T
 committed `values-staging-pilot.yaml`, and generated values that only Terraform and DNS know. The
 generated file covers the teams DB host and `/32` for team egress, the cluster API `/32` that team
 pods may never reach (G-9), the apps domain, and the local-CA issuer for team apps. It holds no secrets.
+
+`staging-do-values.sh` and the smoke checks' `drift` and `isolation` read the Terraform outputs
+straight from the live state, `$PC_TFSTATE_DIR/staging/<root>/terraform.tfstate`
+(`scripts/tf_outputs.py`, read-only). A fresh checkout needs no `terraform init` for them: export
+`PC_TFSTATE_DIR` as in step 0. One output by hand:
+`python3 scripts/tf_outputs.py infra/terraform/envs/staging/20-cluster domain --raw`.
 
 ```sh
 scripts/staging-do-values.sh configmap | kubectl apply -f -      # PATHCREATORS_* for every backend pod (the API too)
@@ -360,6 +372,11 @@ would:
 6. From a pod in the team's namespace: the platform Postgres and the cache are unreachable at their private **and** public host:port, and the teams Postgres is reachable.
 7. Drift: every public address of the platform Postgres and the cache is on the deny list the worker runs with.
 8. A minimal web server behind the team's `web` Service, served at `https://<team>.<event>.apps.<zone>` with a publicly trusted certificate.
+9. Cleanup: the smoke event's AI access is closed, and its team withdrawn if the event hasn't started. The app can't end or delete an event early, so the smoke event is made as short as the rules allow and ends about an hour after the run; then it is **Ended** and leaves the organisers' home page (it stays under **Events**).
+
+The smoke accounts are named **Smoke Admin**, **Smoke Organiser**, **Smoke Leader** and **Smoke
+Member** through the profile API each time they sign in, so a wrong name is put right by the next
+run. `drift` and `isolation` read Terraform outputs from `$PC_TFSTATE_DIR` (see step 6).
 
 ```sh
 kubectl -n pathcreators-system port-forward svc/pathcreators-mailpit 18025:8025 &   # cluster-internal; never exposed

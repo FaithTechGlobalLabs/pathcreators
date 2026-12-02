@@ -6,11 +6,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { signedIn, signedOut, stubApi } from '../../app/auth/testing'
 import { axe } from '../../test/axe'
-import { attentionTotal, fetchHome } from './api'
+import { attentionTotal, currentEvents, fetchHome } from './api'
 import { greeting } from './format'
 import { HomePage } from './HomePage'
 import { inviteDestination } from './invite-link'
-import { leaderHome, managerHome, pendingTeam } from './testing'
+import { leaderHome, managedEvent, managerHome, pendingTeam } from './testing'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -193,7 +193,10 @@ describe('home, signed in: managers and admins', () => {
     const { container } = renderHome()
     const list = within(await screen.findByTestId('managed-events'))
     const names = list.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
-    expect(names).toEqual(['Beirut Build Night', 'Nairobi Build Night'])
+    // The ended event stays under All events (/events), not on the home page.
+    expect(names).toEqual(['Beirut Build Night'])
+    expect(screen.queryByText('Nairobi Build Night')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'All events' })).toHaveAttribute('href', '/events')
     expect(list.getByText('2 teams to approve')).toBeInTheDocument()
     expect(list.getByText('3 open help requests')).toBeInTheDocument()
     expect(list.getByText('1 alert')).toBeInTheDocument()
@@ -207,6 +210,45 @@ describe('home, signed in: managers and admins', () => {
       '/events/new',
     )
     expect(screen.getByRole('link', { name: 'Invite people' })).toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('shows only live and upcoming events: live first, then the soonest upcoming', () => {
+    const later = managedEvent('ev-later', 'Later', 'upcoming')
+    later.starts_at = new Date(Date.parse(later.starts_at) + 86_400_000).toISOString()
+    const events = [
+      managedEvent('ev-old', 'Staging smoke 1', 'past'),
+      later,
+      managedEvent('ev-soon', 'Soon', 'upcoming'),
+      managedEvent('ev-live', 'Live now', 'live'),
+      managedEvent('ev-old2', 'Staging smoke 2', 'past'),
+    ].map((event) => ({ ...event, alerts: null }))
+    expect(currentEvents(events).map((e) => e.name)).toEqual(['Live now', 'Soon', 'Later'])
+  })
+
+  it('with only ended events, offers to create one and keeps All events', async () => {
+    const body = {
+      role: 'manager',
+      team: null,
+      other_teams: 0,
+      managed_events: [
+        managedEvent('ev-a', 'Staging smoke 20261201-1010', 'past'),
+        managedEvent('ev-b', 'Staging smoke 20261202-0915', 'past'),
+      ],
+    }
+    stubApi(signedIn({ roles: ['event-manager', 'participant'] }), {
+      'GET /api/me/home': () => ({ body }),
+    })
+    const { container } = renderHome()
+    expect(
+      await screen.findByRole('heading', { name: 'No live or upcoming events' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByTestId('managed-events')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Staging smoke/)).not.toBeInTheDocument()
+    const create = screen.getAllByRole('link', { name: 'Create event' })
+    expect(create.length).toBeGreaterThanOrEqual(2) // the header's, and the empty state's
+    for (const link of create) expect(link).toHaveAttribute('href', '/events/new')
+    expect(screen.getByRole('link', { name: 'All events' })).toHaveAttribute('href', '/events')
     expect(await axe(container)).toHaveNoViolations()
   })
 })

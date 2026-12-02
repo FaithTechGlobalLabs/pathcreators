@@ -1,4 +1,4 @@
-/* PathCreators guide: theme toggle, mobile menu, search, table of contents, copy buttons, lightbox. */
+/* PathCreators guide: theme toggle, mobile menu, search, table of contents, copy buttons, screenshot viewer. */
 (function () {
   'use strict'
   var root = document.documentElement
@@ -64,25 +64,126 @@
     block.appendChild(btn)
   })
 
-  // Lightbox -------------------------------------------------------------------------------------
+  // Screenshot viewer -----------------------------------------------------------------------------
+  // Every screenshot on the page opens full size in one viewer, in document order: Previous and
+  // Next (buttons, arrow keys, swipe), a counter, and a caption with the step it belongs to.
   var box = $('.lightbox')
-  if (box && box.showModal) {
-    var big = $('img', box)
+  var shots = $$('a[data-zoom]')
+  if (box && box.showModal && shots.length) {
+    var big = $('.lb-img', box)
+    var counter = $('.lb-count', box)
+    var contextEl = $('.lb-context', box)
+    var altEl = $('.lb-alt', box)
+    var prevBtn = $('.lb-prev', box)
+    var nextBtn = $('.lb-next', box)
+    var closeBtn = $('.lb-close', box)
+    var index = 0
     var opener = null
-    $$('a[data-zoom]').forEach(function (a) {
+    var clean = function (t) { return (t || '').replace(/\s+/g, ' ').trim() }
+    var clip = function (t, n) { return t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : t }
+
+    // What the screenshot belongs to: its step ("Step 3 · Select Approve"), its table row (the
+    // screens reference), or else the section it sits in.
+    function contextOf(a) {
+      var li = a.closest('ol.steps > li')
+      if (li) {
+        var ol = li.parentElement
+        var n = parseInt(ol.getAttribute('start') || '1', 10) + $$(':scope > li', ol).indexOf(li)
+        var copy = li.cloneNode(true)
+        $$('figure, .zoom, ul, ol, .callout, .code', copy).forEach(function (el) { el.remove() })
+        var text = clip(clean(copy.textContent), 140)
+        return 'Step ' + n + (text ? ' · ' + text : '')
+      }
+      var row = a.closest('tr')
+      if (row && row.cells.length) return clip(clean(row.cells[0].textContent), 80)
+      var heads = $$('.doc h1, .doc h2, .doc h3')
+      var found = ''
+      for (var k = 0; k < heads.length; k++) {
+        if (heads[k].compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING) {
+          var h = heads[k].cloneNode(true)
+          $$('.anchor', h).forEach(function (el) { el.remove() })
+          found = clean(h.textContent)
+        }
+      }
+      return found
+    }
+    var items = shots.map(function (a) {
+      var img = $('img', a)
+      return { href: a.getAttribute('href'), alt: img ? clean(img.alt) : '', context: contextOf(a), opener: a }
+    })
+
+    function preload(k) {
+      var it = items[(k + items.length) % items.length]
+      if (it) { var im = new Image(); im.src = it.href }
+    }
+    function show(k) {
+      index = (k + items.length) % items.length
+      var it = items[index]
+      box.classList.add('loading')
+      big.onload = function () { box.classList.remove('loading') }
+      big.src = it.href
+      big.alt = ''
+      counter.textContent = (index + 1) + ' of ' + items.length
+      contextEl.textContent = it.context
+      contextEl.hidden = !it.context
+      altEl.textContent = it.alt
+      var many = items.length > 1
+      prevBtn.hidden = !many
+      nextBtn.hidden = !many
+      if (many) { preload(index + 1); preload(index - 1) }
+    }
+    function open(k, from) {
+      opener = from
+      show(k)
+      box.showModal()
+      document.body.classList.add('lb-open')
+      ;(items.length > 1 ? nextBtn : closeBtn).focus()
+    }
+    shots.forEach(function (a, k) {
       a.addEventListener('click', function (e) {
-        if (e.metaKey || e.ctrlKey || e.shiftKey) return
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
         e.preventDefault()
-        var img = $('img', a)
-        big.src = a.getAttribute('href')
-        big.alt = img ? img.alt : ''
-        opener = a
-        box.showModal()
+        open(k, a)
       })
     })
-    box.addEventListener('click', function (e) { if (e.target === box || e.target === big) box.close() })
-    $('.lb-close', box).addEventListener('click', function () { box.close() })
-    box.addEventListener('close', function () { if (opener) opener.focus() })
+    prevBtn.addEventListener('click', function () { show(index - 1) })
+    nextBtn.addEventListener('click', function () { show(index + 1) })
+    closeBtn.addEventListener('click', function () { box.close() })
+    box.addEventListener('close', function () {
+      document.body.classList.remove('lb-open')
+      big.removeAttribute('src')
+      if (opener) opener.focus()
+    })
+    // A click on the dark area around the screenshot closes the viewer.
+    box.addEventListener('click', function (e) {
+      if (e.target === box || e.target.classList.contains('lb-stage') || e.target.classList.contains('lb-frame')) box.close()
+    })
+    box.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowRight') { e.preventDefault(); show(index + 1) }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); show(index - 1) }
+      else if (e.key === 'Home') { e.preventDefault(); show(0) }
+      else if (e.key === 'End') { e.preventDefault(); show(items.length - 1) }
+      else if (e.key === 'Tab') {
+        // Keep focus inside the viewer: its buttons, in order.
+        var stops = $$('button', box).filter(function (b) { return !b.hidden })
+        var at = stops.indexOf(document.activeElement)
+        var to = e.shiftKey ? (at <= 0 ? stops.length - 1 : at - 1) : (at === stops.length - 1 ? 0 : at + 1)
+        e.preventDefault()
+        stops[to].focus()
+      }
+    })
+    // Swipe left or right on a touch screen.
+    var touch = null
+    box.addEventListener('touchstart', function (e) {
+      if (e.touches.length === 1) touch = { x: e.touches[0].clientX, y: e.touches[0].clientY }
+    }, { passive: true })
+    box.addEventListener('touchend', function (e) {
+      if (!touch || !e.changedTouches.length) return
+      var dx = e.changedTouches[0].clientX - touch.x
+      var dy = e.changedTouches[0].clientY - touch.y
+      touch = null
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) show(index + (dx < 0 ? 1 : -1))
+    })
   }
 
   // On this page: highlight the section being read ------------------------------------------------
@@ -220,6 +321,7 @@
   document.addEventListener('click', function (e) { if (!e.target.closest('.search')) close() })
   document.addEventListener('keydown', function (e) {
     var typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)
+    if (document.body.classList.contains('lb-open')) return
     if ((e.key === '/' && !typing) || (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey))) {
       e.preventDefault()
       input.focus()

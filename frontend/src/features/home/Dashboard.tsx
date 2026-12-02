@@ -27,6 +27,7 @@ import { Skeleton } from '../../components/ui/skeleton'
 import { LiveStatus, type Status } from '../../components/ui/status-dot'
 import { focusRing } from '../../components/ui/styles'
 import {
+  currentEvents,
   useHome,
   type HomeData,
   type HomeManagedEvent,
@@ -569,7 +570,9 @@ function AttentionChips({ event }: { event: HomeManagedEvent }) {
   )
 }
 
-function ManagedEvents({ events }: { events: HomeManagedEvent[] }) {
+function ManagedEvents({ events: all }: { events: HomeManagedEvent[] }) {
+  const events = currentEvents(all)
+  const ended = all.length - events.length
   return (
     <section aria-labelledby="your-events" className="grid gap-4">
       <div className="flex flex-wrap items-end justify-between gap-2">
@@ -589,8 +592,12 @@ function ManagedEvents({ events }: { events: HomeManagedEvent[] }) {
       {events.length === 0 ? (
         <EmptyState
           icon={<CalendarIcon />}
-          title="No events yet"
-          description="Create an event to open registration for teams."
+          title={ended > 0 ? 'No live or upcoming events' : 'No events yet'}
+          description={
+            ended > 0
+              ? 'Your past events are under All events. Create an event to open registration for teams.'
+              : 'Create an event to open registration for teams.'
+          }
           action={
             <Button asChild>
               <Link to="/events/new">Create event</Link>

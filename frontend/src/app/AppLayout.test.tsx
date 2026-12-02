@@ -126,6 +126,9 @@ describe('<AppLayout>, signed out (the public layout)', () => {
       'href',
       PATHFINDER_URL,
     )
+    // The user guide: static pages at /guide/, a plain link (not a route).
+    expect(banner.getByRole('link', { name: 'Guide' })).toHaveAttribute('href', '/guide/')
+    expect(footer.getByRole('link', { name: 'Guide' })).toHaveAttribute('href', '/guide/')
     // Sign in comes back to this page.
     expect(await banner.findByRole('link', { name: 'Sign in' })).toHaveAttribute(
       'href',
@@ -344,6 +347,51 @@ describe('<AppLayout>, signed in (the sidebar)', () => {
     })
     await waitFor(() => {
       expect(open).toHaveFocus()
+    })
+  })
+
+  it.each([
+    ['an admin', signedIn({ roles: ['admin', 'participant'] }), managerHome(), 'admin'],
+    [
+      'an organiser',
+      signedIn({ roles: ['event-manager', 'participant'] }),
+      managerHome(),
+      'organiser',
+    ],
+    ['a team leader', signedIn(), leaderHome(), 'team-leader'],
+    [
+      'a builder',
+      signedIn(),
+      leaderHome(homeTeam({ my_role: 'member', is_builder: true })),
+      'builder',
+    ],
+    [
+      'a team member who is not a builder',
+      signedIn(),
+      leaderHome(homeTeam({ my_role: 'member', is_builder: false })),
+      'team-member',
+    ],
+  ])(
+    'the sidebar and account menu open the help guide for %s',
+    async (_who, session, home, tutorial) => {
+      stubApi(session, home)
+      renderShell()
+      const href = `/guide/tutorials/${tutorial}.html`
+      await waitFor(() => {
+        expect(screen.getByRole('link', { name: 'Help guide' })).toHaveAttribute('href', href)
+      })
+      await userEvent.click(await accountButton())
+      const menu = within(await screen.findByRole('menu'))
+      expect(menu.getByRole('menuitem', { name: 'Help guide' })).toHaveAttribute('href', href)
+    },
+  )
+
+  it('sends someone with no team yet to the start of the guide', async () => {
+    stubApi(signedIn(), leaderHome(null))
+    renderShell()
+    await accountButton()
+    await waitFor(() => {
+      expect(screen.getByRole('link', { name: 'Help guide' })).toHaveAttribute('href', '/guide/')
     })
   })
 

@@ -3,13 +3,16 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
+import { guidePlugin } from './scripts/guide-plugin.ts'
+
 // Local ports are overridable so PathCreators can share a machine (see root justfile).
 const webPort = Number(process.env.PC_WEB_PORT ?? 58173)
 const apiTarget = process.env.PC_API_URL ?? `http://127.0.0.1:${process.env.PC_API_PORT ?? 58000}`
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  // The user guide at /guide/ (docs/guide, built into public/guide/: scripts/guide-plugin.ts).
+  plugins: [react(), tailwindcss(), guidePlugin()],
   server: {
     host: '127.0.0.1',
     port: webPort,

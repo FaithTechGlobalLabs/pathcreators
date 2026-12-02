@@ -21,6 +21,16 @@ Through the public HTTPS endpoint, as the web app and Creator would:
                  egress deny list the worker runs with (the list is a DNS snapshot).
 8. ``webapp``    a minimal web server behind the team's ``web`` Service answers at
                  ``https://<team>.<event>.apps.<zone>`` with a verified certificate.
+9. ``cleanup``   the throwaway event stops using AI (AI access closed now) and, if it hasn't
+                 started yet, its team is withdrawn. The app can't delete or end an event early,
+                 so the event is made as short as the rules allow (``team``): it ends about an
+                 hour after the run and then leaves the organisers' home page.
+
+The smoke accounts get plain names (``Smoke Organiser``…) through the profile API whenever they
+sign in, so an account with a wrong name is put right by the next run.
+
+Terraform outputs (``drift``, ``isolation``) are read from the live state without running
+Terraform (``scripts/tf_outputs.py``): set ``PC_TFSTATE_DIR`` as in the runbook.
 
 Run from ``backend/`` (httpx), with KUBECONFIG pointing at the staging cluster and Mailpit
 forwarded (``kubectl -n pathcreators-system port-forward svc/pathcreators-mailpit 18025:8025``)::
@@ -45,11 +55,20 @@ from typing import Any
 
 import httpx
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import tf_outputs
+
 ORG = "smoke.pc-staging.example.org"
 ADMIN = f"admin@{ORG}"
 MANAGER = f"manager@{ORG}"
 LEADER = f"leader@{ORG}"
 MEMBER = f"member@{ORG}"
+NAMES = {
+    ADMIN: "Smoke Admin",
+    MANAGER: "Smoke Organiser",
+    LEADER: "Smoke Leader",
+    MEMBER: "Smoke Member",
+}
 RESULTS: list[tuple[str, bool, str]] = []
 
 
@@ -87,6 +106,16 @@ class Person:
         self.session()
         if not self.user:
             self.sign_in_by_link()
+        self.ensure_name()
+
+    def ensure_name(self) -> None:
+        """Give a smoke account its plain name (the app's own profile API)."""
+        name = NAMES.get(self.email)
+        if not name or self.user.get("display_name") == name:
+            return
+        status, body = self.call("PATCH", "/api/auth/me", {"display_name": name})
+        assert status < 300, f"name for {self.email}: {status} {str(body)[:200]}"
+        self.user = body if isinstance(body, dict) else self.user
 
     def session(self) -> None:
         body = self.http.get("/api/auth/session").json()
@@ -220,24 +249,32 @@ def step_upstream(ctx: Ctx) -> None:
     record("Upstream pool: add pc-staging-mock", status < 300, f"{status} {json.dumps(up)[:160]}")
 
 
-def step_team(ctx: Ctx) -> None:
-    manager = ctx.person(MANAGER)
-    now = datetime.now(UTC).replace(second=0, microsecond=0)
-    iso = lambda d: d.isoformat()  # noqa: E731
-    body = {
+def smoke_event(now: datetime) -> dict[str, Any]:
+    """The throwaway event: AI access opens in 2 minutes, for the shortest time the app allows
+    (1 hour), and the event ends as AI access closes. Ended events leave the home page, and the
+    app has no way to end or delete an event early (``cleanup``)."""
+    now = now.replace(second=0, microsecond=0)
+    opens = now + timedelta(minutes=2)
+    closes = opens + timedelta(hours=1, minutes=5)
+    return {
         "name": f"Staging smoke {now:%Y%m%d-%H%M}",
         "timezone": "UTC",
-        "starts_at": iso(now + timedelta(minutes=3)),
-        "build_starts_at": iso(now + timedelta(minutes=4)),
-        "ends_at": iso(now + timedelta(hours=6)),
-        "window_opens_at": iso(now + timedelta(minutes=2)),
-        "window_closes_at": iso(now + timedelta(hours=5)),
+        "starts_at": (now + timedelta(minutes=3)).isoformat(),
+        "build_starts_at": (now + timedelta(minutes=4)).isoformat(),
+        "ends_at": closes.isoformat(),
+        "window_opens_at": opens.isoformat(),
+        "window_closes_at": closes.isoformat(),
         "max_teams": 3,
         "max_team_size": 4,
         "default_quotas": {"ai_tokens": 200_000, "ai_requests": 200, "design_requests": 20},
         "spend_cap_usd": 50,
         "auto_approve_teams": False,
     }
+
+
+def step_team(ctx: Ctx) -> None:
+    manager = ctx.person(MANAGER)
+    body = smoke_event(datetime.now(UTC))
     status, event = manager.call("POST", "/api/events", body)
     if status == 422:
         hint = json.dumps(event)
@@ -249,7 +286,6 @@ def step_team(ctx: Ctx) -> None:
     ctx.ids["event"] = event["id"]
 
     leader = ctx.person(LEADER)
-    leader.call("PATCH", "/api/auth/me", {"display_name": "Smoke Leader"})
     status, team = leader.call(
         "POST", "/api/teams", {"event_id": event["id"], "name": "Smoke Team", "is_builder": True}
     )
@@ -260,7 +296,6 @@ def step_team(ctx: Ctx) -> None:
     status, _ = leader.call("POST", f"/api/teams/{team['id']}/invites", {"email": MEMBER})
     token = mail_token(ctx, MEMBER, since, r"[#?&]token=([A-Za-z0-9_\-\.]+)")
     member = ctx.person(MEMBER)
-    member.call("PATCH", "/api/auth/me", {"display_name": "Smoke Member"})
     status, _ = member.call("POST", "/api/teams/invites/accept", {"token": token})
     record("Member invited and joined", status < 300, f"{status}")
     leader.call(
@@ -360,18 +395,12 @@ PROBE_IMAGE = "busybox:1.37"
 
 
 def db_targets() -> dict[str, str]:
-    """host:port of the platform Postgres, the cache and the teams Postgres (Terraform outputs;
-    only the private hosts and ports are read, never printed with a credential)."""
+    """host:port of the platform Postgres, the cache and the teams Postgres (Terraform outputs,
+    read from the state without running Terraform; only the hosts and ports are read, never
+    printed with a credential)."""
 
     def out(name: str) -> dict[str, Any]:
-        run = subprocess.run(
-            ["terraform", f"-chdir={INFRA}", "output", "-json", name],
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=120,
-        )
-        return dict(json.loads(run.stdout))
+        return dict(tf_outputs.output(INFRA, name))
 
     platform, cache, teams = out("platform_db"), out("cache"), out("teams_db")
     return {
@@ -628,6 +657,33 @@ def step_webapp(ctx: Ctx) -> None:
     )
 
 
+def step_cleanup(ctx: Ctx) -> None:
+    """Leave nothing running: close the throwaway event's AI access now and, before the event
+    starts, withdraw its team (the app refuses a withdrawal once the event has started). The
+    event ends by itself shortly after (``smoke_event``); the app can't delete events."""
+    event_id, team_id = ctx.ids.get("event"), ctx.ids.get("team")
+    if not event_id:
+        record("Cleanup", True, "no smoke event in this run (run it with `team`)")
+        return
+    manager = ctx.person(MANAGER)
+    status, body = manager.call(
+        "POST", f"/api/events/{event_id}/window/close", {"reason": "Staging smoke test finished."}
+    )
+    detail = body.get("detail") if isinstance(body, dict) else None
+    code = detail.get("code") if isinstance(detail, dict) else None
+    closed = status < 300 or code in ("window_already_closed", "window_not_open")
+    record("Cleanup: AI access closed", closed, f"{status} {code or ''}".strip())
+    status, event = manager.call("GET", f"/api/events/{event_id}")
+    starts = event.get("starts_at") if isinstance(event, dict) else None
+    ends = event.get("ends_at") if isinstance(event, dict) else None
+    started = bool(starts) and datetime.fromisoformat(str(starts)) <= datetime.now(UTC)
+    if team_id and not started:
+        status, _ = ctx.person(LEADER).call("POST", f"/api/teams/{team_id}/withdraw")
+        record("Cleanup: team withdrawn", status < 300, f"{status}")
+    elif team_id:
+        record("Cleanup: team left as is", True, f"the event has started; it ends at {ends}")
+
+
 STEPS = {
     "health": step_health,
     "signin": step_signin,
@@ -637,6 +693,7 @@ STEPS = {
     "drift": step_drift,
     "isolation": step_isolation,
     "webapp": step_webapp,
+    "cleanup": step_cleanup,
 }
 
 

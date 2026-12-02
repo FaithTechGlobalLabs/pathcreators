@@ -4,7 +4,8 @@
 #   scripts/build-images.sh --registry <registry> --tag <tag> [--push]
 #
 #   <registry>/pathcreators-backend:<tag>   api, worker, gateway, migrations (backend/Dockerfile)
-#   <registry>/pathcreators-web:<tag>       static web app on nginx (frontend/Dockerfile)
+#   <registry>/pathcreators-web:<tag>       static web app and user guide on nginx
+#                                           (frontend/Dockerfile, built from the repo root)
 #
 # Used by CD (.github/workflows/cd.yml, registry.digitalocean.com/<name>) and by
 # scripts/deploy-local-staging.sh (the k3d registry on 127.0.0.1). Never push to a public
@@ -29,7 +30,7 @@ revision=$(git -C "$repo_root" rev-parse HEAD 2>/dev/null || echo unknown)
 version=$(git -C "$repo_root" describe --tags --always --dirty 2>/dev/null || echo 0.0.0-dev)
 
 build() {
-  local name=$1 context=$2
+  local name=$1 context=$2 dockerfile=${3:-$2/Dockerfile}
   local ref="$registry/$name:$tag"
   echo "==> building $ref"
   if [ "${PC_BUILD_CACHE:-}" = registry ]; then
@@ -39,13 +40,13 @@ build() {
       --build-arg "VERSION=$version" --build-arg "REVISION=$revision" \
       --cache-from "type=registry,ref=$registry/$name:buildcache" \
       --cache-to "type=registry,ref=$registry/$name:buildcache,mode=max" \
-      --tag "$ref" --push "$context"
+      --file "$dockerfile" --tag "$ref" --push "$context"
     return
   fi
   # shellcheck disable=SC2086 # PC_DOCKER_BUILD_ARGS is a list of flags
   DOCKER_BUILDKIT=1 docker build ${PC_DOCKER_BUILD_ARGS:-} \
     --build-arg "VERSION=$version" --build-arg "REVISION=$revision" \
-    --tag "$ref" "$context"
+    --file "$dockerfile" --tag "$ref" "$context"
   if [ "$push" -eq 1 ]; then
     echo "==> pushing $ref"
     docker push --quiet "$ref"
@@ -53,4 +54,6 @@ build() {
 }
 
 build pathcreators-backend "$repo_root/backend"
-build pathcreators-web "$repo_root/frontend"
+# The web image also builds the user guide (docs/guide), so its context is the repository root,
+# narrowed by frontend/Dockerfile.dockerignore.
+build pathcreators-web "$repo_root" "$repo_root/frontend/Dockerfile"

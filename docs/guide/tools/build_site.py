@@ -7,8 +7,12 @@ paragraphs, nested lists, fenced code, tables, block quotes, images, links, bold
     python3 docs/guide/tools/build_site.py            # or: just guide
     python3 docs/guide/tools/build_site.py --out DIR
 
-The site works from any static host or straight from disk (file://): search reads its index
-from a JS file, and every link is relative. Links to .md pages become .html; links that leave
+The web app serves it at /guide/ (frontend/scripts/guide-plugin.ts builds it into
+frontend/public/guide/; the web image builds it in its own stage, frontend/Dockerfile).
+The site works under any path, on any static host or straight from disk (file://): search reads
+its index from a JS file, and every link is relative, except "Back to PathCreators" (--app-url).
+Images with a `<name>.thumb.png` next to them show the small copy in the page, and the full
+size in the screenshot viewer. Links to .md pages become .html; links that leave
 the guide (for example to docs/runbook/) become plain text, because only the guide is published.
 """
 
@@ -157,7 +161,14 @@ class Renderer:
             return ""
         if 'alt="' not in tag:
             self.site.warn(f"{self.page.rel}: image without alt text {m.group(1)}")
-        tag = tag.replace(m.group(0), f'src="{href}"')
+        # A small copy next to the image (`<name>.thumb.png`) is shown in the page; the viewer
+        # opens the full-size image.
+        full = (self.page.src.parent / html.unescape(m.group(1))).resolve()
+        thumb = full.with_name(f"{full.stem}.thumb{full.suffix}")
+        src = href
+        if thumb.exists():
+            src = href[: -len(full.name)] + thumb.name
+        tag = tag.replace(m.group(0), f'src="{src}"')
         if "loading=" not in tag:
             tag = tag.replace("<img ", '<img loading="lazy" decoding="async" ', 1)
         return f'<a class="zoom thumb" href="{href}" data-zoom>{tag}</a>'
@@ -480,8 +491,9 @@ def image_size(p: Path) -> tuple[int, int] | None:
 
 
 class Site:
-    def __init__(self, out: Path):
+    def __init__(self, out: Path, app_url: str = "/"):
         self.out = out
+        self.app_url = app_url
         self.pages: dict[str, Page] = {}
         self.warnings: list[str] = []
 
@@ -667,7 +679,15 @@ class Site:
         title = "PathCreators guide" if page.kind == "home" else f"{page.title} · PathCreators guide"
         desc = html.escape(page.text[:160])
         body_cls = f"kind-{page.kind}" + (" has-toc" if toc else "")
+        back = ""
+        if self.app_url:
+            back = (
+                f'<a class="back-app" href="{html.escape(self.app_url)}">'
+                '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>'
+                "<span>Back to PathCreators</span></a>"
+            )
         return TEMPLATE.format(
+            back=back,
             title=html.escape(title),
             desc=desc,
             root=root,
@@ -730,6 +750,7 @@ TEMPLATE = """<!doctype html>
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar">
   <button class="icon-btn menu-btn" type="button" aria-label="Open the guide menu" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  {back}
   <a class="brand" href="{root}index.html"><span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></svg></span><span class="brand-name">PathCreators</span><span class="brand-tag">Guide</span></a>
   <div class="search" role="search">
     <label class="sr-only" for="q">Search the guide</label>
@@ -754,7 +775,18 @@ TEMPLATE = """<!doctype html>
   </main>
   {toc}
 </div>
-<dialog class="lightbox" aria-label="Screenshot, full size"><button class="icon-btn lb-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><img alt=""></dialog>
+<dialog class="lightbox" aria-modal="true" aria-labelledby="lb-title" aria-describedby="lb-caption">
+  <div class="lb-top">
+    <h2 id="lb-title" class="lb-title">Screenshot <span class="lb-count">1 of 1</span></h2>
+    <button class="lb-btn lb-close" type="button" aria-label="Close the screenshot viewer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <div class="lb-stage">
+    <button class="lb-btn lb-nav lb-prev" type="button" aria-label="Previous screenshot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+    <div class="lb-frame"><img class="lb-img" alt=""></div>
+    <button class="lb-btn lb-nav lb-next" type="button" aria-label="Next screenshot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+  </div>
+  <p id="lb-caption" class="lb-caption" aria-live="polite"><span class="lb-context"></span><span class="lb-alt"></span></p>
+</dialog>
 <script src="{root}assets/search-index.js" defer></script>
 <script src="{root}assets/site.js" defer></script>
 </body>
@@ -766,8 +798,14 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", type=Path, default=GUIDE / "_site")
     ap.add_argument("--strict", action="store_true", help="fail on any warning")
+    ap.add_argument(
+        "--app-url",
+        default="/",
+        help='where "Back to PathCreators" in the header goes (default /, the app the guide is '
+        "served with); an empty value leaves the link out",
+    )
     args = ap.parse_args(argv)
-    site = Site(args.out.resolve())
+    site = Site(args.out.resolve(), app_url=args.app_url)
     site.collect()
     site.render_all()
     site.write()

@@ -1,4 +1,11 @@
-import { ActivityIcon, CircleUserIcon, LogOutIcon, MoonIcon, SunIcon } from 'lucide-react'
+import {
+  ActivityIcon,
+  BookOpenIcon,
+  CircleUserIcon,
+  LogOutIcon,
+  MoonIcon,
+  SunIcon,
+} from 'lucide-react'
 import { Link, useLocation } from 'react-router'
 
 import { Button } from '../../components/ui/button'
@@ -10,6 +17,7 @@ import {
   DropdownMenuSeparator,
 } from '../../components/ui/dropdown-menu'
 import { isTheme } from '../../theme/theme'
+import { GUIDE_URL } from '../guide'
 import { useTheme } from '../../theme/useTheme'
 import { SIGN_IN_PATH, signInPath } from './paths'
 import { useSession, type SessionUser } from './session'
@@ -30,15 +38,18 @@ export function SignInButton({ className }: { className?: string }) {
 
 /**
  * The account menu's items (inside the sidebar's account block): who you are, your account,
- * the theme, the system status for admins, and sign out.
+ * the system status for admins, the help guide, the theme, and sign out.
  */
 export function AccountMenuItems({
   user,
   signOut,
+  guideHref = GUIDE_URL,
 }: {
   user: SessionUser
   /** From `useSignOut()` in the shell, which stays mounted while the menu closes. */
   signOut: ReturnType<typeof useSignOut>
+  /** The user guide, at the tutorial for your role (`app/guide.ts`). */
+  guideHref?: string
 }) {
   const { theme, setTheme } = useTheme()
   return (
@@ -58,6 +69,12 @@ export function AccountMenuItems({
           </Link>
         </DropdownMenuItem>
       )}
+      <DropdownMenuItem asChild>
+        <a href={guideHref}>
+          <BookOpenIcon aria-hidden="true" />
+          Help guide
+        </a>
+      </DropdownMenuItem>
       <DropdownMenuSeparator />
       <DropdownMenuLabel>Theme</DropdownMenuLabel>
       <DropdownMenuRadioGroup

@@ -111,3 +111,18 @@ export function attentionTotal(data: HomeData | undefined): number {
     .filter((event) => event.phase !== 'past')
     .reduce((sum, event) => sum + event.counts.attention.total, 0)
 }
+
+/**
+ * The events the home page shows a manager: live ones first (ending soonest), then upcoming
+ * ones (starting soonest). Ended events stay on /events ("All events"), not here.
+ */
+export function currentEvents(events: readonly HomeManagedEvent[]): HomeManagedEvent[] {
+  const time = (iso: string) => Date.parse(iso)
+  const live = events
+    .filter((e) => e.phase === 'live')
+    .sort((a, b) => time(a.ends_at) - time(b.ends_at))
+  const upcoming = events
+    .filter((e) => e.phase === 'upcoming')
+    .sort((a, b) => time(a.starts_at) - time(b.starts_at))
+  return [...live, ...upcoming]
+}

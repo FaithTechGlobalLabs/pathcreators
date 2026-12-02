@@ -1,5 +1,5 @@
 import { QueryClientContext, QueryClientProvider } from '@tanstack/react-query'
-import { ArrowUpRightIcon } from 'lucide-react'
+import { ArrowUpRightIcon, BookOpenIcon } from 'lucide-react'
 import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Outlet, useLocation, useMatches } from 'react-router'
 
@@ -15,6 +15,7 @@ import { hasAnyRole, primaryRole, roleLabel } from './auth/roles'
 import { createQueryClient, useSession, type SessionUser } from './auth/session'
 import { useSignOut } from './auth/sign-out'
 import { AccountMenuItems } from './auth/UserMenu'
+import { guideHref } from './guide'
 import { groupNavItems, navItems, type NavChild, type NavItem } from './nav'
 import { MAIN_CONTENT_ID, PATHFINDER_URL, PublicLayout } from './PublicLayout'
 import { RouteAnnouncer } from './RouteAnnouncer'
@@ -119,19 +120,24 @@ const HOME_ROLE_LABEL: Record<HomeRole, string> = {
 }
 
 /**
- * The role under your name. Admins and event managers are known from the session; anyone else
- * from their current team (a team leader isn't a "participant").
+ * Who you are here, for the role under your name and the guide link. Admins and event managers
+ * are known from the session; anyone else from their current team (a team leader isn't a
+ * "participant"). Undefined while that is loading; `failed` if it couldn't be read.
  */
-function useRoleLabel(user: SessionUser): string | undefined {
+function useShellRole(user: SessionUser): { role?: HomeRole; failed: boolean } {
   const admin = user.roles.includes('admin')
   const manager =
     user.roles.includes('event-manager') ||
     user.event_roles.some((grant) => grant.role === 'event-manager')
   const home = useHome(admin || manager ? null : user)
-  if (admin) return roleLabel('admin')
-  if (manager) return roleLabel('event-manager')
-  if (home.data) return roleLabel(HOME_ROLE_LABEL[home.data.role])
-  if (home.isError) return roleLabel(primaryRole(user))
+  if (admin) return { role: 'admin', failed: false }
+  if (manager) return { role: 'manager', failed: false }
+  return { role: home.data?.role, failed: home.isError }
+}
+
+function roleDetail(user: SessionUser, role: HomeRole | undefined, failed: boolean) {
+  if (role) return roleLabel(HOME_ROLE_LABEL[role])
+  if (failed) return roleLabel(primaryRole(user))
   return undefined
 }
 
@@ -145,7 +151,9 @@ function SignedInLayout({
   children: ReactNode
 }) {
   const signOut = useSignOut()
-  const detail = useRoleLabel(user)
+  const { role, failed } = useShellRole(user)
+  const detail = roleDetail(user, role, failed)
+  const guide = guideHref(role)
   useMenuFocusReturn()
   const groups = useMemo<SidebarGroup[]>(
     () =>
@@ -165,9 +173,14 @@ function SignedInLayout({
       account={{
         name: user.display_name,
         detail,
-        menu: <AccountMenuItems user={user} signOut={signOut} />,
+        menu: <AccountMenuItems user={user} signOut={signOut} guideHref={guide} />,
       }}
-      sidebarFooter={<PathfinderLink />}
+      sidebarFooter={
+        <div className="grid w-full gap-1">
+          <GuideLink href={guide} />
+          <PathfinderLink />
+        </div>
+      }
     >
       {children}
     </SidebarLayout>
@@ -250,18 +263,30 @@ function NavBadge({ useBadge }: { useBadge: () => ReactNode }) {
   return value
 }
 
+const footerLink = cn(
+  'flex min-h-9 w-full items-center gap-3 rounded-md px-2.5 text-sm text-muted-foreground transition-colors hover:bg-hover hover:text-foreground [&_svg]:size-4',
+  'in-data-collapsed:justify-center in-data-collapsed:px-0',
+  focusRing,
+  'focus-visible:ring-offset-sidebar',
+)
+
+/**
+ * "Help guide" at the bottom of the sidebar: the user guide's tutorial for your role, in this
+ * tab (a plain link: the guide is static pages at /guide/, not a route of the app).
+ */
+function GuideLink({ href }: { href: string }) {
+  return (
+    <a href={href} className={footerLink}>
+      <BookOpenIcon aria-hidden="true" />
+      <span className="in-data-collapsed:sr-only">Help guide</span>
+    </a>
+  )
+}
+
 /** "Pathfinder ↗" at the bottom of the sidebar (D-13); the icon alone on the collapsed rail. */
 function PathfinderLink() {
   return (
-    <a
-      href={PATHFINDER_URL}
-      className={cn(
-        'flex min-h-9 w-full items-center gap-3 rounded-md px-2.5 text-sm text-muted-foreground transition-colors hover:bg-hover hover:text-foreground [&_svg]:size-4',
-        'in-data-collapsed:justify-center in-data-collapsed:px-0',
-        focusRing,
-        'focus-visible:ring-offset-sidebar',
-      )}
-    >
+    <a href={PATHFINDER_URL} className={footerLink}>
       <ArrowUpRightIcon aria-hidden="true" />
       <span className="in-data-collapsed:sr-only">Pathfinder</span>
     </a>
