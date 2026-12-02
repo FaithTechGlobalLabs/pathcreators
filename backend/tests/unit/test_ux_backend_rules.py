@@ -21,9 +21,14 @@ NOW = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
 TEAM = uuid.UUID("00000000-0000-0000-0000-0000000000aa")
 
 
-def event(starts_in: timedelta) -> Any:
+def event(starts_in: timedelta, *, ai_closes_after: timedelta = timedelta(hours=6)) -> Any:
     starts = NOW + starts_in
-    return SimpleNamespace(starts_at=starts, ends_at=starts + timedelta(hours=6))
+    return SimpleNamespace(
+        starts_at=starts,
+        ends_at=starts + timedelta(hours=6),
+        window_opens_at=starts - timedelta(hours=1),
+        window_closes_at=starts + ai_closes_after,
+    )
 
 
 def intake(**answers: Any) -> Any:
@@ -54,7 +59,7 @@ def test_initials(name: str, expected: str) -> None:
 
 
 def test_avatar_only_for_a_username() -> None:
-    assert github_avatar_url("daniel-dev") == "https://github.com/daniel-dev.png"
+    assert github_avatar_url("daniel-pcdemo-x9") == "https://github.com/daniel-pcdemo-x9.png"
     assert github_avatar_url(None) is None
     assert github_avatar_url("") is None
 
@@ -63,6 +68,19 @@ def test_phase_follows_the_event_times() -> None:
     assert phase_of(event(timedelta(hours=1)), NOW) is EventPhase.UPCOMING
     assert phase_of(event(timedelta(hours=-1)), NOW) is EventPhase.LIVE
     assert phase_of(event(timedelta(hours=-6)), NOW) is EventPhase.PAST
+
+
+def test_phase_is_the_one_rule_ai_access_never_starts_or_ends_the_event() -> None:
+    """The web app's ``eventPhase`` (lib/status-labels.ts) is the same rule."""
+    # AI access open early for set-up: still upcoming.
+    assert phase_of(event(timedelta(minutes=30)), NOW) is EventPhase.UPCOMING
+    # AI access closed early: still live until the event's end.
+    closed_early = event(timedelta(hours=-3), ai_closes_after=timedelta(hours=1))
+    assert phase_of(closed_early, NOW) is EventPhase.LIVE
+    # AI access extended past the end: live until it closes, then past.
+    extended = event(timedelta(hours=-7), ai_closes_after=timedelta(hours=8))
+    assert phase_of(extended, NOW) is EventPhase.LIVE
+    assert phase_of(extended, NOW + timedelta(hours=1)) is EventPhase.PAST
 
 
 def mine(answers: Any, *, builder: bool, status: str = "pending", starts: int = 24) -> MyIntake:

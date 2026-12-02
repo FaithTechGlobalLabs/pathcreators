@@ -105,7 +105,7 @@ const devices = {
       family: 'chromeos',
       support: 'unsupported',
       message:
-        'Creator doesn’t run on Chromebooks. You can pair with a teammate, ask your event manager about a loan laptop, or join as a participant instead.',
+        'Creator doesn’t run on Chromebooks. You can pair with a teammate, ask an organiser about a loan laptop, or join as a participant instead.',
     },
   ],
 }

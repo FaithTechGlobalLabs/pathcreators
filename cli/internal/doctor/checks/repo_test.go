@@ -45,7 +45,7 @@ func ready(status string) steps.TeamRepo {
 			URL: "https://github.com/faithtech-builds/team-x", CloneURL: "https://github.com/faithtech-builds/team-x.git",
 			InvitationURL: "https://github.com/faithtech-builds/team-x/invitations",
 		},
-		Invite: steps.RepoInvite{Status: status, GitHubLogin: "daniel-dev", CanResend: true},
+		Invite: steps.RepoInvite{Status: status, GitHubLogin: "daniel-pcdemo-x9", CanResend: true},
 	}
 }
 
@@ -77,14 +77,14 @@ func TestRepoChecks(t *testing.T) {
 	// Accepted, but git can't sign in: access fails with what to do.
 	got, text = statuses(t, steps.RepoReport{Repo: ready("accepted"), Folder: "/f", Access: denied})
 	want(t, got, text, map[string]framework.Status{"github-invite": ok, "repo-access": fail})
-	if !strings.Contains(got["repo-access"].Fix, "creator setup") || !strings.Contains(got["repo-access"].Fix, "daniel-dev") {
+	if !strings.Contains(got["repo-access"].Fix, "creator setup") || !strings.Contains(got["repo-access"].Fix, "daniel-pcdemo-x9") {
 		t.Errorf("access fix: %+v", got["repo-access"])
 	}
 
 	// The folder holds another repository.
-	got, text = statuses(t, steps.RepoReport{Repo: ready("accepted"), Folder: "/f", Exists: true, Cloned: true, Origin: "https://github.com/someone/else.git"})
+	got, text = statuses(t, steps.RepoReport{Repo: ready("accepted"), Folder: "/f", Exists: true, Cloned: true, Origin: "https://github.com/someone-pcdemo-x9/else.git"})
 	want(t, got, text, map[string]framework.Status{"repo-clone": fail, "repo-branch": skip})
-	if !strings.Contains(got["repo-clone"].Message, "someone/else") {
+	if !strings.Contains(got["repo-clone"].Message, "someone-pcdemo-x9/else") {
 		t.Errorf("clone: %+v", got["repo-clone"])
 	}
 	// The default branch is missing from the clone.
@@ -122,7 +122,7 @@ func TestRepoChecksShareOneLook(t *testing.T) {
 // A token in the clone's origin never reaches the doctor report (screen or --json).
 func TestRepoChecksRedactTheOrigin(t *testing.T) {
 	r := steps.RepoReport{Repo: ready("accepted"), Folder: "/f", Exists: true, Cloned: true,
-		Origin: "https://user:ghp_x@github.com/someone/else.git"}
+		Origin: "https://user:ghp_x@github.com/someone-pcdemo-x9/else.git"}
 	rep := framework.RunAll(context.Background(), repoChecks(r))
 	data, err := json.Marshal(rep)
 	if err != nil {
@@ -131,7 +131,7 @@ func TestRepoChecksRedactTheOrigin(t *testing.T) {
 	if strings.Contains(string(data), "ghp_x") || strings.Contains(string(data), "user:") {
 		t.Fatalf("the origin's credentials leaked: %s", data)
 	}
-	if !strings.Contains(string(data), "https://github.com/someone/else.git") {
+	if !strings.Contains(string(data), "https://github.com/someone-pcdemo-x9/else.git") {
 		t.Fatalf("the origin should still be named: %s", data)
 	}
 }

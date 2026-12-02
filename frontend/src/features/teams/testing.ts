@@ -7,6 +7,8 @@ export const EVENT = {
   timezone: 'Asia/Beirut',
   starts_at: '2030-03-10T16:00:00Z',
   ends_at: '2030-03-10T22:00:00Z',
+  window_opens_at: '2030-03-10T16:00:00Z',
+  window_closes_at: '2030-03-10T22:00:00Z',
   max_team_size: 6,
 }
 

@@ -60,7 +60,7 @@ async def create_repository(
         raise _fail(
             TeamRepoError(
                 "requests_off",
-                "Repositories can't be created on this server right now. Ask your event manager.",
+                "Repositories can't be created on this server right now. Ask an organiser.",
                 status.HTTP_503_SERVICE_UNAVAILABLE,
             )
         )

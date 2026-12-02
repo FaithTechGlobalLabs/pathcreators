@@ -23,7 +23,7 @@ func pendingRepo() steps.TeamRepo {
 		Stage: "ready",
 		Repository: &steps.RepoLinks{Name: "team-x", FullName: "faithtech-builds/team-x", URL: "https://github.com/faithtech-builds/team-x",
 			CloneURL: "https://github.com/faithtech-builds/team-x.git", InvitationURL: "https://github.com/faithtech-builds/team-x/invitations"},
-		Invite: steps.RepoInvite{Status: "pending", GitHubLogin: "daniel-dev", CanResend: true},
+		Invite: steps.RepoInvite{Status: "pending", GitHubLogin: "daniel-pcdemo-x9", CanResend: true},
 	}
 }
 
@@ -33,7 +33,7 @@ func TestRepoCommandShowsTheInvitationAndFolder(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d", code)
 	}
-	for _, want := range []string{"faithtech-builds/team-x", "pending (for daniel-dev)", "/home/d/PathCreators/team-x (the default; not downloaded yet)", "team-x/invitations", "creator repo resend-invite"} {
+	for _, want := range []string{"faithtech-builds/team-x", "pending (for daniel-pcdemo-x9)", "/home/d/PathCreators/team-x (the default; not downloaded yet)", "team-x/invitations", "creator repo resend-invite"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output lacks %q:\n%s", want, out)
 		}
@@ -47,7 +47,7 @@ func TestRepoCommandShowsTheInvitationAndFolder(t *testing.T) {
 func TestRepoResendInvite(t *testing.T) {
 	fakeRepoCalls(t, steps.RepoReport{}, func() (steps.TeamRepo, error) { return pendingRepo(), nil })
 	code, out, _ := execute(t, "repo", "resend-invite")
-	if code != 0 || !strings.Contains(out, "new invitation to daniel-dev") || !strings.Contains(out, "team-x/invitations") {
+	if code != 0 || !strings.Contains(out, "new invitation to daniel-pcdemo-x9") || !strings.Contains(out, "team-x/invitations") {
 		t.Fatalf("resend: %d %s", code, out)
 	}
 	fakeRepoCalls(t, steps.RepoReport{}, func() (steps.TeamRepo, error) {

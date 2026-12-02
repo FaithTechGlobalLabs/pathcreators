@@ -88,7 +88,7 @@ function GrantForm({ initialEmail, onDone }: { initialEmail: string; onDone: () 
       const who = result.person.display_name || result.person.email
       toast.success(
         result.granted
-          ? `${who} is now ${role === 'admin' ? 'a FaithTech admin' : 'an event manager'}`
+          ? `${who} is now ${role === 'admin' ? 'a FaithTech admin' : 'an organiser'}`
           : `${who} already had that role. Nothing changed.`,
       )
       onDone()
@@ -142,7 +142,7 @@ function GrantForm({ initialEmail, onDone }: { initialEmail: string; onDone: () 
         {role === 'event-manager' ? (
           <FormField
             label="Event"
-            description="An event manager of every event also manages events made later."
+            description="An organiser of every event also manages events made later."
           >
             <Select
               value={eventId}

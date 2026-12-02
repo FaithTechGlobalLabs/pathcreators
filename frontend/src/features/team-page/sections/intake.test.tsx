@@ -203,12 +203,12 @@ describe('team page intake', () => {
       }),
     })
     expect(
-      await screen.findByText(/Your team is no longer taking part, so only the event managers/),
+      await screen.findByText(/Your team is no longer taking part, so only the organisers/),
     ).toBeVisible()
     expect(screen.getByRole('link', { name: 'See your answers' })).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Actions for Maya Cohen' }))
     await user.click(await screen.findByRole('menuitem', { name: 'See intake answers' }))
-    expect(await screen.findByText('Only the event managers can see this now')).toBeVisible()
+    expect(await screen.findByText('Only the organisers can see this now')).toBeVisible()
   })
 
   it('on a team that is no longer taking part, a manager is told who can still see needs', async () => {
@@ -240,7 +240,7 @@ describe('team page intake', () => {
     })
     expect(
       await screen.findByText(
-        /This team is no longer taking part, so only the member and the event managers/,
+        /This team is no longer taking part, so only the member and the organisers/,
       ),
     ).toBeVisible()
     expect(screen.queryByText(/Your team is no longer/)).not.toBeInTheDocument()

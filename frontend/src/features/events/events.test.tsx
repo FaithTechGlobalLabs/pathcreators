@@ -377,7 +377,7 @@ describe('create an event', () => {
 
   it('a manager of one event is told who can create events', async () => {
     renderAt('/events/new', scopedManager)
-    expect(await screen.findByText(/Only FaithTech admins and event managers/)).toBeVisible()
+    expect(await screen.findByText(/Only FaithTech admins and organisers/)).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Create event' })).toBeNull()
   })
 })
@@ -409,7 +409,7 @@ describe('one event', () => {
       }),
     })
     expect(await screen.findByText("Some of this event's setup is locked.")).toBeVisible()
-    expect(screen.getByText(/AI access open until/)).toBeVisible()
+    expect(screen.getByTestId('ai-access-line')).toHaveTextContent(/^AI (opens|open until|closed)/)
     expect(screen.getByRole('link', { name: 'Edit event' })).toBeVisible()
     expect(screen.getByTestId('time-zone-note')).toHaveTextContent('Asia/Beirut')
   })

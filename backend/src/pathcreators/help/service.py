@@ -298,7 +298,7 @@ async def update_request(
                     raise HelpError(
                         422,
                         "not_a_manager",
-                        "You can only assign a request to one of this event's managers.",
+                        "You can only assign a request to one of this event's organisers.",
                     )
             previous = request.handled_by_user_id
             request.handled_by_user_id = new_handler

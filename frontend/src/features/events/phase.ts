@@ -1,33 +1,31 @@
 import { useEffect, useState } from 'react'
 
-import type { EventItem } from './api'
-
-/** Where an event is in its life, as people think of it: on now, still to come, or over. */
-export type EventPhase = 'live' | 'upcoming' | 'past'
-
-interface Timed {
-  starts_at: string
-  ends_at: string
-  status?: EventItem['status']
-}
+import {
+  EVENT_PHASE,
+  eventPhase as sharedEventPhase,
+  type EventTimes,
+} from '../../lib/status-labels'
 
 /**
- * Live from its start (or once AI access opens early for set-up, even if it was then closed
- * early, #33) until its end; past after it.
- * The API adds its own `phase` to some answers (X-10); this is the same rule, kept live here
- * as the clock moves.
+ * Where an event is in its life, as a list groups it (and `?show=` names it): on now, still to
+ * come, or over ("past" in the address; the words are the shared ones: Live, Upcoming, Ended).
  */
-export function eventPhase(event: Timed, now = Date.now()): EventPhase {
-  if (now >= Date.parse(event.ends_at)) return 'past'
-  const accessOpened = event.status === 'open' || event.status === 'ended'
-  if (now >= Date.parse(event.starts_at) || accessOpened) return 'live'
-  return 'upcoming'
+export type EventPhase = 'live' | 'upcoming' | 'past'
+
+/**
+ * The shared rule (lib/status-labels `eventPhase`): Upcoming before the start, Live until the
+ * end or while AI access is extended past it, Ended after. AI access opening or closing early
+ * never changes it. Kept live here as the clock moves.
+ */
+export function eventPhase(event: EventTimes, now = Date.now()): EventPhase {
+  const phase = sharedEventPhase(event, now)
+  return phase === 'ended' ? 'past' : phase
 }
 
 export const PHASE_LABELS: Record<EventPhase, string> = {
-  live: 'Live',
-  upcoming: 'Upcoming',
-  past: 'Past',
+  live: EVENT_PHASE.live,
+  upcoming: EVENT_PHASE.upcoming,
+  past: EVENT_PHASE.ended,
 }
 
 /** "in 17 days", "in 3 hours", "tomorrow": how far off something is, in plain words. */

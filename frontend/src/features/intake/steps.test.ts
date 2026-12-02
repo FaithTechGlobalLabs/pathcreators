@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { cleanUsername } from './github'
-import { minutesLeft, stepFromParam, stepStates, stepsFor } from './steps'
+import { minutesLeft, reachableUpTo, stepFromParam, stepStates, stepsFor } from './steps'
 import { DANIEL_GITHUB, MAC, makeIntake } from './testing'
 
 describe('intake steps', () => {
@@ -66,21 +66,58 @@ describe('intake steps', () => {
       'upcoming',
       'upcoming',
     ])
-    // Been to the review, then back to change the laptop: the review stays reachable.
-    expect(stepStates(builder, stepsFor(builder), 1, 4)).toEqual([
+    // Been to the review, then back to change the laptop: nothing ahead turns "done" for having
+    // been there (it reads the same after a reload), but the review stays reachable.
+    expect(stepStates(builder, stepsFor(builder), 1)).toEqual([
       'complete',
       'current',
       'complete',
-      'complete',
-      'complete',
+      'upcoming',
+      'upcoming',
     ])
+    expect(reachableUpTo(builder, stepsFor(builder), 1)).toBe(4)
     // Finished: all done.
     expect(stepStates(builder, stepsFor(builder), 5).every((s) => s === 'complete')).toBe(true)
+  })
+
+  it('a participant who saved "About you" sees the later steps still to do (#13)', () => {
+    // Everything required of a participant is in after the first step, so the API says the
+    // intake is complete; the steps ahead are still not done, wherever they came from.
+    const participant = makeIntake({
+      is_builder: false,
+      answers: { skill_level: 'some_experience', roles: ['design'] },
+    })
+    expect(participant.status).toBe('complete')
+    const theirs = stepsFor(participant)
+    for (const current of [1, 2, 3]) {
+      const states = stepStates(participant, theirs, current)
+      expect(states.slice(current + 1).every((s) => s === 'upcoming')).toBe(true)
+    }
+    // On the review (where a returning participant lands), the steps behind are passed.
+    expect(stepStates(participant, theirs, 4)).toEqual([
+      'complete',
+      'complete',
+      'complete',
+      'complete',
+      'current',
+    ])
+    // Back to "Laptop" from there: GitHub, "Anything else" and the review aren't done, but the
+    // review can still be reached from the stepper.
+    expect(stepStates(participant, theirs, 1)).toEqual([
+      'complete',
+      'current',
+      'upcoming',
+      'upcoming',
+      'upcoming',
+    ])
+    expect(reachableUpTo(participant, theirs, 1)).toBe(4)
+    // Still missing answers: only as far as you have been.
+    expect(reachableUpTo(makeIntake(), stepsFor(makeIntake()), 2)).toBe(2)
   })
 
   it('reads a GitHub username however it is pasted', () => {
     expect(cleanUsername(' @maya-builds ')).toBe('maya-builds')
     expect(cleanUsername('https://github.com/maya-builds/')).toBe('maya-builds')
-    expect(cleanUsername('github.com/Octocat')).toBe('Octocat')
+    expect(cleanUsername('github.com/Octo-Pcdemo-X9')).toBe('Octo-Pcdemo-X9')
   })
 })

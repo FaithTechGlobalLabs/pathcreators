@@ -211,8 +211,8 @@ test('a new participant and a new builder follow the checklist to a live app', a
   await daniel.getByRole('button', { name: 'Continue' }).click()
   await daniel.getByRole('radio', { name: /macOS 13/ }).check()
   await daniel.getByRole('button', { name: 'Continue' }).click()
-  // The stack's fake GitHub knows `octocat` (PATHCREATORS_GITHUB_FAKE_USERS).
-  await daniel.getByRole('textbox', { name: /Your GitHub username/ }).fill('octocat')
+  // The stack's fake GitHub knows `octo-pcdemo-x9` (PATHCREATORS_GITHUB_FAKE_USERS).
+  await daniel.getByRole('textbox', { name: /Your GitHub username/ }).fill('octo-pcdemo-x9')
   await daniel.getByRole('button', { name: 'Continue' }).click()
   await expect(
     daniel.getByRole('heading', { level: 2, name: 'Anything we should know' }),

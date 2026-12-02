@@ -22,7 +22,7 @@ export const PEOPLE_QUERY_KEY = ['admin', 'people'] as const
 
 export const ROLE_LABELS: Record<GrantableRole, string> = {
   admin: 'FaithTech admin',
-  'event-manager': 'Event manager',
+  'event-manager': 'Organiser',
 }
 
 /** "Event manager · every event", "Event manager · Build Night", "FaithTech admin". */

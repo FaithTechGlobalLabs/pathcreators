@@ -1,10 +1,10 @@
 Hello,
 
-Your event manager didn't approve {{ team_name }} for {{ event_name }}. Here's why:
+The organisers didn't approve {{ team_name }} for {{ event_name }}. Here's why:
 
 {{ reason }}
 
-Your team stays registered. If you can fix this, update your team, then ask your event manager to look at it again.
+Your team stays registered. If you can fix this, update your team, then ask an organiser to look at it again.
 
 Open your team page:
 

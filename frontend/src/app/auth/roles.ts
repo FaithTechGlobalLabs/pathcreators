@@ -3,7 +3,7 @@ import type { SessionUser } from './session'
 /** Role names match the API (and the nav registry's `roles` hint). */
 export const ROLE_LABELS: Record<string, string> = {
   admin: 'FaithTech admin',
-  'event-manager': 'Event manager',
+  'event-manager': 'Organiser',
   leader: 'Team leader',
   builder: 'Builder',
   member: 'Team member',

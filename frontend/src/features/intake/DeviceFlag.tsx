@@ -38,7 +38,7 @@ export function DeviceFlag({
       </AlertTitle>
       <AlertDescription>
         <p>{device.message}</p>
-        <p>Your team leader and event managers will see this answer, so they can help you plan.</p>
+        <p>Your team leader and organisers will see this answer, so they can help you plan.</p>
       </AlertDescription>
     </Alert>
   )

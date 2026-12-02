@@ -3610,6 +3610,18 @@ export interface components {
             starts_at: string;
             /** Timezone */
             timezone: string;
+            /**
+             * Window Closes At
+             * Format: date-time
+             * @description When AI access closes (moved by closing it early or extending it)
+             */
+            window_closes_at: string;
+            /**
+             * Window Opens At
+             * Format: date-time
+             * @description When AI access opens
+             */
+            window_opens_at: string;
         };
         /**
          * EventCountsOut
@@ -7538,7 +7550,7 @@ export interface components {
          */
         TeamSummaryOut: {
             event: components["schemas"]["EventBriefOut"];
-            /** @description upcoming (not started), live (between start and end), past (ended) */
+            /** @description upcoming (not started), live (between start and end, or while AI access is extended past the end), past (ended) */
             event_phase: components["schemas"]["EventPhase"];
             /**
              * Id

@@ -81,7 +81,7 @@ def scope_of(principal: Principal) -> AuditScope:
     if not managed:
         raise ConsoleActionError(
             "forbidden",
-            "Only event managers and FaithTech admins can read the audit log.",
+            "Only organisers and FaithTech admins can read the audit log.",
             403,
         )
     return AuditScope(admin=False, events=managed)

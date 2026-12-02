@@ -226,6 +226,33 @@ async function mockTeamPage(page: Page) {
   )
 }
 
+/** Elements inside `selector` that stick out past the screen's right edge (cut off on phones). */
+async function stickingOut(page: Page, selector: string): Promise<string[]> {
+  const width = page.viewportSize()?.width ?? 0
+  // A drawer sliding in is off to the right until it lands.
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity),
+  )
+  return page.evaluate(
+    ({ w, sel }) => {
+      // Inside a row meant to scroll sideways (tabs, filters, the console sections, a code line)
+      // is reachable, not cut off.
+      const scrolls = (el: HTMLElement) =>
+        el.closest('[role="tablist"], [role="radiogroup"], pre, nav ul') !== null
+      const out: string[] = []
+      for (const el of document.querySelectorAll<HTMLElement>(sel)) {
+        const box = el.getBoundingClientRect()
+        if (box.width > 0 && box.right > w + 1 && !scrolls(el))
+          out.push(`${el.tagName} ${el.textContent.slice(0, 40)}`)
+      }
+      return out
+    },
+    { w: width, sel: selector },
+  )
+}
+
 for (const theme of THEMES) {
   test.describe(`help requests, ${theme} theme`, () => {
     test('the console help inbox, with a request opened: no axe violations', async ({ page }) => {
@@ -289,6 +316,60 @@ for (const theme of THEMES) {
       const drawer = page.getByRole('dialog', { name: 'Get help' })
       await expect(drawer.getByText('Ruth Manager marked it as resolved.')).toBeVisible()
       expect((await scan(page)).violations).toEqual([])
+      // Nothing in the drawer is cut off on the right (a phone at 390px).
+      expect(await stickingOut(page, '[role="dialog"] *')).toEqual([])
+    })
+
+    test('help fits a 320px and a 390px phone: inbox, request, Help tab and drawer', async ({
+      page,
+    }, info) => {
+      test.skip(info.project.name !== 'phone', 'phone sizes only')
+      await preparePage(page, theme, { session: participant })
+      await mockTeamPage(page)
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 800 })
+        await gotoReady(page, '/teams/team-1?tab=help', theme)
+        const help = page.locator('section', {
+          has: page.getByRole('heading', { name: 'Get help', level: 2 }),
+        })
+        await expect(help.getByText('Ruth Manager marked it as resolved.')).toBeVisible()
+        expect(await stickingOut(page, 'main *'), `Help tab at ${String(width)}px`).toEqual([])
+        await page.getByRole('button', { name: 'Get help 1 open' }).click()
+        const drawer = page.getByRole('dialog', { name: 'Get help' })
+        await expect(drawer.getByText('Ruth Manager marked it as resolved.')).toBeVisible()
+        expect(
+          await stickingOut(page, '[role="dialog"] *'),
+          `drawer at ${String(width)}px`,
+        ).toEqual([])
+        await page.keyboard.press('Escape')
+      }
+      await page.unrouteAll({ behavior: 'ignoreErrors' })
+      await preparePage(page, theme)
+      await mockConsole(page)
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 800 })
+        await gotoReady(page, '/console/help', theme)
+        const inbox = page.getByRole('list', { name: 'Help requests' })
+        expect(await stickingOut(page, 'body *'), `inbox at ${String(width)}px`).toEqual([])
+        await inbox.getByRole('button', { name: /Lamplight/ }).click()
+        const request = page.getByRole('dialog', { name: 'Lamplight' })
+        // Closed, the long "Show the team context and doctor report" button wraps (it pushed
+        // the whole request past the right edge at 390px).
+        await expect(request.getByText('Doctor: 1 failed')).toBeVisible()
+        expect(
+          await stickingOut(page, '[role="dialog"] *'),
+          `request at ${String(width)}px`,
+        ).toEqual([])
+        await request
+          .getByRole('button', { name: 'Show the team context and doctor report' })
+          .click()
+        await expect(request.getByRole('list', { name: 'Doctor checks' })).toBeVisible()
+        expect(
+          await stickingOut(page, '[role="dialog"] *'),
+          `request details at ${String(width)}px`,
+        ).toEqual([])
+        await page.keyboard.press('Escape')
+      }
     })
   })
 }

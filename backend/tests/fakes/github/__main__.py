@@ -2,7 +2,7 @@
 
 Run from ``backend/``::
 
-    uv run python -m tests.fakes.github --port 59330 --users octocat,maya-builds
+    uv run python -m tests.fakes.github --port 59330 --users octo-pcdemo-x9,maya-builds
 
 It generates a GitHub App key pair and webhook secret for this run and writes them as secret
 files named as the platform reads them (``github_app_id``, ``github_app_private_key``,
@@ -29,7 +29,7 @@ def main() -> None:
     parser.add_argument("--org", default="faithtech-sandbox", help="org the App is installed on")
     parser.add_argument(
         "--users",
-        default="octocat",
+        default="octo-pcdemo-x9",
         help="comma-separated GitHub usernames that exist (more: POST /_fake/users)",
     )
     parser.add_argument(

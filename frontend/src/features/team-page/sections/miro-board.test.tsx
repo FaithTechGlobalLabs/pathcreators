@@ -169,13 +169,13 @@ describe('Brainstorming board section (E08.S1)', () => {
     renderTeam(memberView(), () => ({
       body: makeBoard({
         status: 'waiting_for_approval',
-        message: "Your team's Miro board appears here once an event manager approves the team.",
+        message: "Your team's Miro board appears here once an organiser approves the team.",
         view_link: null,
         embed_url: null,
       }),
     }))
     const section = await boardSection()
-    expect(await section.findByText(/once an event manager approves the team/)).toBeVisible()
+    expect(await section.findByText(/once an organiser approves the team/)).toBeVisible()
   })
 
   it('a failed board tells the event manager why, with no axe violations', async () => {
@@ -184,7 +184,7 @@ describe('Brainstorming board section (E08.S1)', () => {
       () => ({
         body: makeBoard({
           status: 'failed',
-          message: "We couldn't make your team's Miro board. Let your event manager know.",
+          message: "We couldn't make your team's Miro board. Let an organiser know.",
           view_link: null,
           embed_url: null,
           problem: 'Miro had a server error (503)',
@@ -202,7 +202,7 @@ describe('Brainstorming board section (E08.S1)', () => {
       body: makeBoard({
         status: 'failed',
         message:
-          "Your team's Miro board isn't there any more: it was deleted or its link sharing was turned off in Miro. Let your event manager know, so a FaithTech admin can make a new one.",
+          "Your team's Miro board isn't there any more: it was deleted or its link sharing was turned off in Miro. Let an organiser know, so a FaithTech admin can make a new one.",
         view_link: null,
         embed_url: null,
       }),

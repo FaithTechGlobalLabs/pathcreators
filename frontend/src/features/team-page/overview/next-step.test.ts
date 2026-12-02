@@ -174,7 +174,7 @@ describe('next steps that open a page or wait for approval (#11, #12)', () => {
     const quiet: Readiness = { ...allDone, items: [], next_step: null, done: 0, total: 0 }
     const pending = decideNextStep({ team: makeTeam(), role: 'participant', readiness: quiet })
     expect(pending?.text).not.toMatch(/sketch your idea/)
-    expect(pending?.text).toMatch(/once an event manager approves your team/)
+    expect(pending?.text).toMatch(/once an organiser approves your team/)
     expect(pending?.action?.section).toBe('approval')
     const approved = decideNextStep({ team, role: 'participant', readiness: quiet })
     expect(approved?.action?.section).toBe('miro-board')

@@ -64,7 +64,7 @@ class GitHubSettings(ModuleSettings):
     github_environments: Literal["required", "off"] = "off"
     """Main-only deploy environment for ``PC_KUBECONFIG``: decided by this setting, never
     guessed from GitHub's answers (see the table above)."""
-    github_fake_users: str = "octocat"
+    github_fake_users: str = "octo-pcdemo-x9"
     github_timeout_seconds: float = 10.0
     github_max_rate_limit_wait_seconds: float = 2.0
 

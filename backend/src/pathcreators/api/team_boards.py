@@ -133,7 +133,7 @@ BOARD_CHECK_TIMEOUT = 2.0
 
 BOARD_GONE = (
     "Your team's Miro board isn't there any more: it was deleted or its link sharing was "
-    "turned off in Miro. Let your event manager know, so a FaithTech admin can make a new one."
+    "turned off in Miro. Let an organiser know, so a FaithTech admin can make a new one."
 )
 BOARD_GONE_PROBLEM = "Miro says the board was deleted, or its link no longer lets people edit."
 

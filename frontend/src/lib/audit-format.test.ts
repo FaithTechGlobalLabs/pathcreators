@@ -14,8 +14,8 @@ describe('audit values in plain words (#37, #44)', () => {
   })
 
   it('reads stored codes as words and leaves ids out', () => {
-    expect(humanCode('event_manager')).toBe('Event manager')
-    expect(humanCode('event-manager')).toBe('Event manager')
+    expect(humanCode('event_manager')).toBe('Organiser')
+    expect(humanCode('event-manager')).toBe('Organiser')
     expect(humanCode('already_member')).toBe('Already member')
     expect(humanCode('Not a real team, sorry.')).toBe('Not a real team, sorry.')
     expect(humanCode('pool-1')).toBe('pool-1')

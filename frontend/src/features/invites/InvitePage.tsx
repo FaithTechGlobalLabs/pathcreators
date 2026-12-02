@@ -149,7 +149,7 @@ function LockedInput({ className, ...props }: ComponentProps<typeof Input>) {
   )
 }
 
-/** "a participant", "an event manager". */
+/** "a participant", "an organiser". */
 function withArticle(label: string): string {
   const lower = label.toLowerCase()
   return `${/^[aeiou]/.test(lower) ? 'an' : 'a'} ${lower}`

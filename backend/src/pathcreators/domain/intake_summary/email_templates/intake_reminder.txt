@@ -1,6 +1,6 @@
 Hello {{ name }},
 
-{{ event_name }} starts {{ when }}. Your answers help your event manager get everything ready for your team.
+{{ event_name }} starts {{ when }}. Your answers help the organisers get everything ready for your team.
 {% if github_missing %}
 Your GitHub username is still missing. Builders need it so we can add you to your team's code on GitHub before the night. If you don't have an account yet, it's free to make one at https://github.com/signup and takes a couple of minutes.
 {% elif github_unverified %}

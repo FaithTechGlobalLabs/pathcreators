@@ -111,12 +111,12 @@ def _closed(access: TeamAccess) -> IntakeError:
         return IntakeError(
             "intake_closed",
             f"Your team is no longer taking part in {access.event.name}, so answers can't "
-            "change. Ask your event manager if you think this is a mistake.",
+            "change. Ask an organiser if you think this is a mistake.",
         )
     return IntakeError(
         "intake_closed",
         f"{access.event.name} has started, so answers can't change any more. "
-        "Ask your event manager if something needs fixing.",
+        "Ask an organiser if something needs fixing.",
     )
 
 
@@ -467,7 +467,7 @@ async def _check_github_unclaimed(db: AsyncSession, access: TeamAccess, github_i
         raise IntakeError(
             "github_account_taken",
             "That GitHub account is already on another member's intake for this event. Check "
-            "the username, or ask your event manager for help if it really is yours.",
+            "the username, or ask an organiser for help if it really is yours.",
             field="github_username",
         )
 
@@ -489,7 +489,7 @@ async def team_intakes(db: AsyncSession, access: TeamAccess) -> list[MemberIntak
     if not access.sees_every_intake:
         raise IntakeError(
             "forbidden",
-            "Only your team leader and event managers can see everyone's answers.",
+            "Only your team leader and organisers can see everyone's answers.",
         )
     rows = await db.execute(
         select(Membership, User.display_name, Intake)

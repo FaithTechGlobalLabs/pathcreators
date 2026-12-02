@@ -410,7 +410,7 @@ describe('account page', () => {
     expect(screen.getByTestId('account-name')).toHaveTextContent('Maya Cohen')
     expect(screen.getAllByText('maya@example.org')[0]).toBeVisible()
     expect(screen.getByRole('list', { name: 'Your roles' })).toHaveTextContent(
-      'Event managerParticipant',
+      'OrganiserParticipant',
     )
     for (const name of [
       'Profile',

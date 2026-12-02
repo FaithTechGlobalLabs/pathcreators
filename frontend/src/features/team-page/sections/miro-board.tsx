@@ -112,7 +112,7 @@ function MiroBoard({ teamId }: TeamPageSectionProps) {
         <AlertDescription>
           <p>
             {data.status === 'ready'
-              ? 'Let your event manager know, so a FaithTech admin can look at it.'
+              ? 'Let an organiser know, so a FaithTech admin can look at it.'
               : data.message}
           </p>
           {data.problem && (

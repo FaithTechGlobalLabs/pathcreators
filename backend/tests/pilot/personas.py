@@ -82,7 +82,7 @@ DANIEL = Persona(
     intake_roles=("back_end", "front_end"),
     device_os="macos-13-plus",
     os_label="macOS 15, zsh, Docker and gh installed",
-    github_login="daniel-dev",
+    github_login="daniel-pcdemo-x9",
     client_name="Creator 0.3.0 on macOS (arm64)",
     profile=(
         "Backend developer (dry run 2). Installs with install.sh, pushes the first deploy, "

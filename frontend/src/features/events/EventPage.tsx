@@ -22,7 +22,8 @@ import { EventPhaseBadge } from './EventPhaseBadge'
 import { EventTeams } from './EventTeams'
 import { formatDateTime, formatNumber, formatShortRange, zoneLabel } from './format'
 import { overCapacity } from './helpers'
-import { eventPhase, relativeTime, useNow } from './phase'
+import { aiAccessLine } from '../../lib/status-labels'
+import { eventPhase, useNow } from './phase'
 import { budget } from './spend'
 import { SpendSummary } from './SpendSummary'
 import { WindowControls } from './WindowControls'
@@ -99,7 +100,7 @@ function EventDetails({ event, breadcrumbs }: { event: EventItem; breadcrumbs: R
         description={
           <>
             {formatShortRange(event.starts_at, event.ends_at, event.timezone)} ·{' '}
-            {zoneLabel(event.timezone)} · <AccessLine event={event} />
+            {zoneLabel(event.timezone)} · <AccessLine event={event} now={now} />
           </>
         }
         actions={
@@ -192,13 +193,13 @@ function EventDetails({ event, breadcrumbs }: { event: EventItem; breadcrumbs: R
   )
 }
 
-/** "AI access opens in 17 days", "AI access open until 18:30", "AI access closed". */
-function AccessLine({ event }: { event: EventItem }) {
-  if (event.status === 'open')
-    return <>AI access open until {formatDateTime(event.window_closes_at, event.timezone)}</>
-  if (event.status === 'ended')
-    return <>AI access {event.window_closed_early_at ? 'closed early' : 'closed'}</>
-  return <>AI access opens {relativeTime(event.window_opens_at)}</>
+/** The AI access line, beside the phase (never instead of it): "AI open until 18:30". */
+function AccessLine({ event, now }: { event: EventItem; now: number }) {
+  return (
+    <span data-testid="ai-access-line">
+      {aiAccessLine({ ...event, closed_early: Boolean(event.window_closed_early_at) }, now)}
+    </span>
+  )
 }
 
 /** Tighter on phones, so the four numbers fit above the fold. */

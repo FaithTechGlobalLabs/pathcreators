@@ -166,39 +166,61 @@ describe('team page layout', () => {
 
 describe('where the event is (the header)', () => {
   const team = makeTeam()
-  it('before, during and after the event, from its own times', () => {
+  it('before, during and after the event, by the one shared rule', () => {
     expect(phaseOf(team, undefined, new Date('2030-03-01T00:00:00Z'))).toMatchObject({
-      kind: 'before',
-      label: 'Starts',
+      kind: 'upcoming',
+      label: 'Upcoming',
+      startsAt: team.event.starts_at,
     })
     expect(phaseOf(team, undefined, new Date('2030-03-10T18:00:00Z'))).toMatchObject({
       kind: 'live',
       label: 'Live',
+      ai: 'AI open until Mon 11 Mar, 00:00',
     })
     expect(phaseOf(team, undefined, new Date('2030-03-11T00:00:00Z'))).toMatchObject({
       kind: 'ended',
+      label: 'Ended',
+      ai: 'AI closed',
     })
   })
 
-  it('AI access times win when the team has them (never "starts at…" while live)', () => {
+  it('AI access is its own line: open early it never starts the event, closed early it never ends it', () => {
+    const window = {
+      team_id: 'team-1',
+      event_name: 'Build Night Beirut',
+      timezone: 'Asia/Beirut',
+      opens_at: '2030-03-10T14:00:00Z',
+      closes_at: '2030-03-10T20:00:00Z',
+      closed_early: false,
+      state: 'open' as const,
+    }
+    expect(phaseOf(team, window, new Date('2030-03-10T15:00:00Z'))).toEqual({
+      kind: 'upcoming',
+      status: 'pending',
+      label: 'Upcoming',
+      startsAt: team.event.starts_at,
+      ai: 'AI open until 22:00',
+      aiClosesAt: '2030-03-10T20:00:00Z',
+    })
+    const closed = { ...window, closes_at: '2030-03-10T17:00:00Z', state: 'closed' as const }
+    expect(
+      phaseOf(team, { ...closed, closed_early: true }, new Date('2030-03-10T18:00:00Z')),
+    ).toMatchObject({ kind: 'live', label: 'Live', ai: 'AI closed early', aiClosesAt: null })
+  })
+
+  it('stays Live while AI access is extended past the end', () => {
     const window = {
       team_id: 'team-1',
       event_name: 'Build Night Beirut',
       timezone: 'Asia/Beirut',
       opens_at: '2030-03-10T16:00:00Z',
-      closes_at: '2030-03-10T20:00:00Z',
+      closes_at: '2030-03-10T23:00:00Z',
       closed_early: false,
       state: 'open' as const,
     }
-    expect(phaseOf(team, window, new Date('2030-03-01T00:00:00Z'))).toEqual({
+    expect(phaseOf(team, window, new Date('2030-03-10T22:30:00Z'))).toMatchObject({
       kind: 'live',
-      status: 'success',
-      label: 'Live',
-      closesAt: '2030-03-10T20:00:00Z',
-    })
-    expect(phaseOf(team, { ...window, state: 'closed', closed_early: true })).toMatchObject({
-      kind: 'ended',
-      label: 'AI access closed early',
+      ai: 'AI open until 01:00',
     })
   })
 })

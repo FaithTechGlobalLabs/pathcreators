@@ -19,7 +19,7 @@ function Approval({ teamId }: TeamPageSectionProps) {
         </p>
         {reason && (
           <p className="whitespace-pre-line">
-            <span className="text-muted-foreground">A note from your event manager: </span>
+            <span className="text-muted-foreground">A note from the organisers: </span>
             {reason}
           </p>
         )}
@@ -29,12 +29,12 @@ function Approval({ teamId }: TeamPageSectionProps) {
   if (team.status === 'rejected') {
     return (
       <Alert variant="destructive">
-        <AlertTitle>Your event manager didn't approve this team.</AlertTitle>
+        <AlertTitle>The organisers didn't approve this team.</AlertTitle>
         <AlertDescription>
           {reason && <p className="whitespace-pre-line">{reason}</p>}
           <p>
-            Your team stays registered. If you can fix this, do, then ask your event manager to look
-            at it again.
+            Your team stays registered. If you can fix this, do, then ask an organiser to look at it
+            again.
           </p>
         </AlertDescription>
       </Alert>
@@ -42,8 +42,8 @@ function Approval({ teamId }: TeamPageSectionProps) {
   }
   return (
     <p className="rounded-lg border bg-card p-5">
-      An event manager will look at your team before the event. Builders get access to Claude once
-      it's approved; until then everyone can get the team ready here.
+      An organiser will look at your team before the event. Builders get access to Claude once it's
+      approved; until then everyone can get the team ready here.
     </p>
   )
 }

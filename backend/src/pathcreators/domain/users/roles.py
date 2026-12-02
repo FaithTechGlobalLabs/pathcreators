@@ -41,7 +41,7 @@ ROLE_LABELS: dict[Role, str] = {
     Role.PARTICIPANT: "Participant",
     Role.BUILDER: "Builder",
     Role.LEADER: "Team leader",
-    Role.EVENT_MANAGER: "Event manager",
+    Role.EVENT_MANAGER: "Organiser",
     Role.ADMIN: "FaithTech admin",
 }
 

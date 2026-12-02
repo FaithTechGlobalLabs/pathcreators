@@ -100,20 +100,22 @@ async def test_demo_builder_is_blocked_then_saved_then_followed_through_a_rename
     assert sum(len(v) for v in gh.state.request_log.values()) == requests_before
 
     # 2. His real username (pasted as a profile address): saved with GitHub's id and avatar.
-    account = gh.add_user("Daniel-Dev")
-    saved = await ok(daniel, "PATCH", me_url, {"github_username": "https://github.com/daniel-dev"})
+    account = gh.add_user("Daniel-Pcdemo-X9")
+    saved = await ok(
+        daniel, "PATCH", me_url, {"github_username": "https://github.com/daniel-pcdemo-x9"}
+    )
     github = saved["answers"]["github"]
-    assert github["username"] == "Daniel-Dev"
+    assert github["username"] == "Daniel-Pcdemo-X9"
     assert github["user_id"] == account.id
     assert github["verified"] is True
     assert github["avatar_url"].startswith(gh.root_url)
     assert saved["github_notice"] is None
     assert "github_username" not in saved["missing"]
-    assert await stored_github(auth, DANIEL) == ("Daniel-Dev", account.id)
+    assert await stored_github(auth, DANIEL) == ("Daniel-Pcdemo-X9", account.id)
 
     # 3. He renames his GitHub account, and someone else takes the old name.
-    gh.rename_user("Daniel-Dev", "daniel-makes")
-    gh.add_user("Daniel-Dev")
+    gh.rename_user("Daniel-Pcdemo-X9", "daniel-makes")
+    gh.add_user("Daniel-Pcdemo-X9")
     async with (await _db(auth)).session() as db:
         user = await find_user_by_email(db, DANIEL)
         assert user is not None
@@ -152,16 +154,16 @@ async def test_when_github_is_busy_the_username_is_saved_unchecked_and_checked_l
     _, team_id = await team_with_members(auth, people)
     me_url = f"/api/intake/teams/{team_id}/me"
     daniel = await people(DANIEL)
-    account = gh.add_user("daniel-dev")
+    account = gh.add_user("daniel-pcdemo-x9")
     await ok(daniel, "PATCH", me_url, {"skill_level": "experienced", "roles": ["back_end"]})
     await ok(daniel, "PATCH", me_url, {"device_os": "macos-13-plus"})
 
     gh.fail_next("primary", path_prefix="/users/", retry_after=900)
-    busy = await ok(daniel, "PATCH", me_url, {"github_username": "daniel-dev"})
+    busy = await ok(daniel, "PATCH", me_url, {"github_username": "daniel-pcdemo-x9"})
     assert busy["github_notice"]["code"] == "github_busy"
     assert "GitHub is busy right now" in busy["github_notice"]["message"]
     assert busy["answers"]["github"] == {
-        "username": "daniel-dev",
+        "username": "daniel-pcdemo-x9",
         "user_id": None,
         "avatar_url": None,
         "verified": False,
@@ -173,11 +175,11 @@ async def test_when_github_is_busy_the_username_is_saved_unchecked_and_checked_l
 
     # One retry, then it gives up: two failures make the save unchecked.
     gh.fail_next("server_error", path_prefix="/users/", count=2)
-    down = await ok(daniel, "PATCH", me_url, {"github_username": "daniel-dev"})
+    down = await ok(daniel, "PATCH", me_url, {"github_username": "daniel-pcdemo-x9"})
     assert down["github_notice"]["code"] == "github_unreachable"
 
     # "Check again" once GitHub is back: confirmed, with the id.
-    again = await ok(daniel, "PATCH", me_url, {"github_username": "daniel-dev"})
+    again = await ok(daniel, "PATCH", me_url, {"github_username": "daniel-pcdemo-x9"})
     assert again["github_notice"] is None
     assert again["answers"]["github"]["verified"] is True
     assert again["answers"]["github"]["user_id"] == account.id
@@ -192,8 +194,8 @@ async def test_clearing_the_username_makes_it_missing_again_for_a_builder(
     _, team_id = await team_with_members(auth, people)
     me_url = f"/api/intake/teams/{team_id}/me"
     daniel = await people(DANIEL)
-    gh.add_user("daniel-dev")
-    await ok(daniel, "PATCH", me_url, {"github_username": "daniel-dev"})
+    gh.add_user("daniel-pcdemo-x9")
+    await ok(daniel, "PATCH", me_url, {"github_username": "daniel-pcdemo-x9"})
     cleared = await ok(daniel, "PATCH", me_url, {"github_username": None})
     assert cleared["answers"]["github"] is None
     assert "github_username" in cleared["missing"]
@@ -208,8 +210,10 @@ async def test_the_leader_sees_every_members_github_account(
 ) -> None:
     _, team_id = await team_with_members(auth, people)
     daniel = await people(DANIEL)
-    account = gh.add_user("daniel-dev")
-    await ok(daniel, "PATCH", f"/api/intake/teams/{team_id}/me", {"github_username": "daniel-dev"})
+    account = gh.add_user("daniel-pcdemo-x9")
+    await ok(
+        daniel, "PATCH", f"/api/intake/teams/{team_id}/me", {"github_username": "daniel-pcdemo-x9"}
+    )
     leader = await people(LEADER)
     members = await ok(leader, "GET", f"/api/intake/teams/{team_id}/members")
     by_name = {m["display_name"]: m for m in members["members"]}
@@ -247,19 +251,22 @@ async def test_one_verified_account_per_event(
     github_app: GitHubAppClient,
 ) -> None:
     team_id, me_url, daniel = await builder_with_github(auth, people)
-    gh.add_user("daniel-dev")
-    await ok(daniel, "PATCH", me_url, {"github_username": "daniel-dev"})
+    gh.add_user("daniel-pcdemo-x9")
+    await ok(daniel, "PATCH", me_url, {"github_username": "daniel-pcdemo-x9"})
     # Maya, on the same team (so the same event), claims Daniel's account.
     maya = await people(MAYA)
     claim = await send(
-        maya, "PATCH", f"/api/intake/teams/{team_id}/me", {"github_username": "Daniel-Dev"}
+        maya, "PATCH", f"/api/intake/teams/{team_id}/me", {"github_username": "Daniel-Pcdemo-X9"}
     )
     message = problem(claim, 422, "github_account_taken")
     assert "already on another member's intake" in message
     assert claim.json()["detail"]["field"] == "github_username"
-    assert await stored_github(auth, DANIEL) == ("daniel-dev", gh.state.get_user("daniel-dev").id)
+    assert await stored_github(auth, DANIEL) == (
+        "daniel-pcdemo-x9",
+        gh.state.get_user("daniel-pcdemo-x9").id,
+    )
     # Daniel himself can save it again.
-    await ok(daniel, "PATCH", me_url, {"github_username": "daniel-dev"})
+    await ok(daniel, "PATCH", me_url, {"github_username": "daniel-pcdemo-x9"})
 
 
 async def test_a_name_found_in_the_background_waits_for_the_member_to_confirm(
@@ -269,9 +276,9 @@ async def test_a_name_found_in_the_background_waits_for_the_member_to_confirm(
     github_app: GitHubAppClient,
 ) -> None:
     _, me_url, daniel = await builder_with_github(auth, people)
-    account = gh.add_user("daniel-dev")
+    account = gh.add_user("daniel-pcdemo-x9")
     gh.fail_next("server_error", path_prefix="/users/", count=2)
-    unchecked = await ok(daniel, "PATCH", me_url, {"github_username": "daniel-dev"})
+    unchecked = await ok(daniel, "PATCH", me_url, {"github_username": "daniel-pcdemo-x9"})
     assert unchecked["answers"]["github"]["state"] == "unchecked"
     assert unchecked["attention"] == ["github_username"]
     assert unchecked["missing"] == ["skill_level", "roles", "device_os"]
@@ -297,7 +304,7 @@ async def test_a_name_found_in_the_background_waits_for_the_member_to_confirm(
         daniel,
         "PATCH",
         me_url,
-        {"github_username": "daniel-dev", "github_confirm_user_id": account.id},
+        {"github_username": "daniel-pcdemo-x9", "github_confirm_user_id": account.id},
     )
     assert confirmed["answers"]["github"]["verified"] is True
     assert confirmed["attention"] == []
@@ -310,14 +317,14 @@ async def test_confirming_an_account_that_changed_hands_is_refused(
     github_app: GitHubAppClient,
 ) -> None:
     _, me_url, daniel = await builder_with_github(auth, people)
-    account = gh.add_user("daniel-dev")
-    gh.rename_user("daniel-dev", "daniel-makes")
-    gh.add_user("daniel-dev")  # a stranger takes the freed name
+    account = gh.add_user("daniel-pcdemo-x9")
+    gh.rename_user("daniel-pcdemo-x9", "daniel-makes")
+    gh.add_user("daniel-pcdemo-x9")  # a stranger takes the freed name
     response = await send(
         daniel,
         "PATCH",
         me_url,
-        {"github_username": "daniel-dev", "github_confirm_user_id": account.id},
+        {"github_username": "daniel-pcdemo-x9", "github_confirm_user_id": account.id},
     )
     problem(response, 422, "github_account_changed")
     assert (await ok(daniel, "GET", me_url))["answers"]["github"] is None
@@ -330,10 +337,10 @@ async def test_a_deleted_account_is_cleared_and_asked_for_again(
     github_app: GitHubAppClient,
 ) -> None:
     _, me_url, daniel = await builder_with_github(auth, people)
-    gh.add_user("daniel-dev")
-    await ok(daniel, "PATCH", me_url, {"github_username": "daniel-dev"})
-    gh.state.delete_user("daniel-dev")
-    gh.add_user("daniel-dev")  # the freed name, now someone else's
+    gh.add_user("daniel-pcdemo-x9")
+    await ok(daniel, "PATCH", me_url, {"github_username": "daniel-pcdemo-x9"})
+    gh.state.delete_user("daniel-pcdemo-x9")
+    gh.add_user("daniel-pcdemo-x9")  # the freed name, now someone else's
     async with (await _db(auth)).session() as db:
         user = await find_user_by_email(db, DANIEL)
         assert user is not None
@@ -356,14 +363,14 @@ async def test_username_checks_are_limited_per_person(
     github_app: GitHubAppClient,
 ) -> None:
     _, me_url, daniel = await builder_with_github(auth, people)
-    gh.add_user("daniel-dev")
+    gh.add_user("daniel-pcdemo-x9")
     for _ in range(CHECKS_PER_WINDOW):
-        assert (await ok(daniel, "PATCH", me_url, {"github_username": "daniel-dev"}))["answers"][
-            "github"
-        ]["verified"]
+        assert (await ok(daniel, "PATCH", me_url, {"github_username": "daniel-pcdemo-x9"}))[
+            "answers"
+        ]["github"]["verified"]
     # Over the limit, the name he already has verified stays verified (E07.S6: a check that
     # couldn't run never takes repo access away)...
-    same = await ok(daniel, "PATCH", me_url, {"github_username": "daniel-dev"})
+    same = await ok(daniel, "PATCH", me_url, {"github_username": "daniel-pcdemo-x9"})
     assert same["answers"]["github"]["state"] == "verified"
     assert same.get("github_notice") is None
     # ...and another name is saved unchecked, with the notice.
@@ -394,9 +401,9 @@ async def test_github_is_never_asked_inside_a_database_transaction(
             return await super().get_user(username)
 
     _, me_url, daniel = await builder_with_github(auth, people)
-    auth.app.state.github = Watching(["daniel-dev"])
+    auth.app.state.github = Watching(["daniel-pcdemo-x9"])
     try:
-        saved = await ok(daniel, "PATCH", me_url, {"github_username": "daniel-dev"})
+        saved = await ok(daniel, "PATCH", me_url, {"github_username": "daniel-pcdemo-x9"})
     finally:
         await engine.dispose()
     assert saved["answers"]["github"]["verified"] is True

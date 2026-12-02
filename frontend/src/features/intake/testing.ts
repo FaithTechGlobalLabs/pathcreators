@@ -25,7 +25,7 @@ export const CHROMEBOOK: DeviceOption = {
   family: 'chromeos',
   support: 'unsupported',
   message:
-    'Creator doesn’t run on Chromebooks. You can pair with a teammate, ask your event manager about a loan laptop, or join as a participant instead.',
+    'Creator doesn’t run on Chromebooks. You can pair with a teammate, ask an organiser about a loan laptop, or join as a participant instead.',
 }
 
 export const NOT_SURE: DeviceOption = {
@@ -41,7 +41,7 @@ export const DEVICES: Devices = { options: [MAC, CHROMEBOOK, NOT_SURE] }
 
 /** A GitHub account GitHub confirmed. */
 export const DANIEL_GITHUB: GitHubAccount = {
-  username: 'Daniel-Dev',
+  username: 'Daniel-Pcdemo-X9',
   user_id: 4242,
   avatar_url: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=',
   verified: true,
@@ -50,7 +50,7 @@ export const DANIEL_GITHUB: GitHubAccount = {
 }
 
 /** The GitHub usernames the fake GitHub in these tests knows (any case). */
-export const KNOWN_GITHUB_USERS = ['daniel-dev', 'maya-builds']
+export const KNOWN_GITHUB_USERS = ['daniel-pcdemo-x9', 'maya-builds']
 
 export function makeAnswers(overrides: Partial<Answers> = {}): Answers {
   return {

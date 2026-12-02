@@ -60,7 +60,7 @@ __all__ = ["auth", "people"]
 
 GRACE = "grace@example.org"
 OMAR = "omar@example.org"
-B_LOGINS = {GRACE: "grace-gh", OMAR: "omar-codes"}
+B_LOGINS = {GRACE: "grace-pcdemo-x9", OMAR: "omar-pcdemo-x9"}
 A_LOGINS = {LEADER: "lena-leads", MAYA: "maya-makes"}
 SAM = "sam.manager@example.org"
 
@@ -144,14 +144,14 @@ async def test_each_repository_has_only_its_own_team(two: Two) -> None:
 async def test_team_a_cant_clone_or_push_team_b(two: Two, tmp_path: Path) -> None:
     hub = two.a.gh
     lena = _token(two.a, "lena-leads")
-    grace = _token(two.b, "grace-gh")
+    grace = _token(two.b, "grace-pcdemo-x9")
     # Controls: each leader clones their own repository.
     own = git("clone", "--quiet", clone_url(hub, two.a_repo.full_name or "", "lena-leads", lena),
               str(tmp_path / "a"), check=False)  # fmt: skip
     assert own.returncode == 0, own.stderr
     b_clone = tmp_path / "b"
-    theirs = git("clone", "--quiet", clone_url(hub, two.b_repo.full_name or "", "grace-gh", grace),
-                 str(b_clone), check=False)  # fmt: skip
+    b_url = clone_url(hub, two.b_repo.full_name or "", "grace-pcdemo-x9", grace)
+    theirs = git("clone", "--quiet", b_url, str(b_clone), check=False)
     assert theirs.returncode == 0, theirs.stderr
     # Lena (and Maya) can't read B's repository...
     for login in A_LOGINS.values():
@@ -178,7 +178,7 @@ async def test_team_a_cant_see_team_b_on_the_github_api(two: Two) -> None:
             ("lena-leads", two.a_repo, 200),  # control
             ("lena-leads", two.b_repo, 404),
             ("maya-makes", two.b_repo, 404),
-            ("grace-gh", two.a_repo, 404),
+            ("grace-pcdemo-x9", two.a_repo, 404),
         ):
             auth = {"Authorization": f"token {_token(two.a, login)}"}
             r = await c.get(f"/repos/{repo.full_name}", headers=auth)

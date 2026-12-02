@@ -128,9 +128,9 @@ async def test_transfer_that_waits_for_the_new_owner(gh: FakeGitHub) -> None:
 async def test_transfer_refused_when_the_name_is_taken(gh: FakeGitHub) -> None:
     client = client_for(gh)
     await team_repo(gh, client)
-    gh.state.add_org("lena-org")  # not a person
+    gh.state.add_org("lenaorg-pcdemo-x9")  # not a person
     with pytest.raises(RepoTransferRefusedError):
-        await client.transfer_repo("bn1-lumen", "lena-org")
+        await client.transfer_repo("bn1-lumen", "lenaorg-pcdemo-x9")
     # Lena already has a repository with that name.
     gh.add_user("lena-leads")
     other = await team_repo(gh, client, "bn1-lumen-old")

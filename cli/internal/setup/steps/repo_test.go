@@ -230,7 +230,7 @@ func readyRepo(host *gitHost, full, status string) TeamRepo {
 			CloneURL:      host.url(full),
 			InvitationURL: host.srv.URL + "/" + full + "/invitations",
 		},
-		Invite: RepoInvite{Status: status, GitHubLogin: "daniel-dev", CanResend: true, ResendsPerDay: 3},
+		Invite: RepoInvite{Status: status, GitHubLogin: "daniel-pcdemo-x9", CanResend: true, ResendsPerDay: 3},
 	}
 }
 
@@ -259,9 +259,9 @@ func TestRepoStepInviteCloneUpdateAndUndo(t *testing.T) {
 	host := newGitHost(t)
 	full := "faithtech-builds/bn1-lamplight-a1b2c3"
 	host.create(full)
-	host.tokens["daniel-dev"] = "gh-token-daniel"
+	host.tokens["daniel-pcdemo-x9"] = "gh-token-daniel"
 	l := newLaptop(t)
-	l.withCredentials(t, "daniel-dev", "gh-token-daniel")
+	l.withCredentials(t, "daniel-pcdemo-x9", "gh-token-daniel")
 	api := newRepoServer(t)
 	api.set(func(r *TeamRepo) { *r = readyRepo(host, full, "pending") })
 	s := repoStepFor(l, api.srv.URL)
@@ -273,7 +273,7 @@ func TestRepoStepInviteCloneUpdateAndUndo(t *testing.T) {
 	}
 	lines, _ := s.Preview(ctx)
 	preview := strings.Join(lines, "\n")
-	for _, want := range []string{"Accept your invitation to " + full, full + "/invitations", "signed in to GitHub as daniel-dev", "creator repo resend-invite", "run creator setup again"} {
+	for _, want := range []string{"Accept your invitation to " + full, full + "/invitations", "signed in to GitHub as daniel-pcdemo-x9", "creator repo resend-invite", "run creator setup again"} {
 		if !strings.Contains(preview, want) {
 			t.Errorf("preview lacks %q:\n%s", want, preview)
 		}
@@ -288,7 +288,7 @@ func TestRepoStepInviteCloneUpdateAndUndo(t *testing.T) {
 	}
 
 	// 2. Accepted on GitHub: the re-run clones into ~/PathCreators/<name>.
-	host.allow(full, "daniel-dev")
+	host.allow(full, "daniel-pcdemo-x9")
 	api.set(func(r *TeamRepo) { r.Invite.Status = "accepted" })
 	lines, _ = s.Preview(ctx)
 	if got := strings.Join(lines, "\n"); !strings.Contains(got, "into "+folder) || !strings.Contains(got, "sign-in already on this computer") || !strings.Contains(got, "creator repo folder") {
@@ -375,10 +375,10 @@ func TestRepoStepNeverClobbersAFolder(t *testing.T) {
 	host := newGitHost(t)
 	full := "faithtech-builds/team-x"
 	host.create(full)
-	host.tokens["daniel-dev"] = "tok"
-	host.allow(full, "daniel-dev")
+	host.tokens["daniel-pcdemo-x9"] = "tok"
+	host.allow(full, "daniel-pcdemo-x9")
 	l := newLaptop(t)
-	l.withCredentials(t, "daniel-dev", "tok")
+	l.withCredentials(t, "daniel-pcdemo-x9", "tok")
 	api := newRepoServer(t)
 	api.set(func(r *TeamRepo) { *r = readyRepo(host, full, "accepted") })
 	s := repoStepFor(l, api.srv.URL)
@@ -399,12 +399,12 @@ func TestRepoStepNeverClobbersAFolder(t *testing.T) {
 	// Another repository: refused, named.
 	other := filepath.Join(l.home, "elsewhere")
 	gitRun(t, "", "init", "--quiet", other)
-	gitRun(t, other, "remote", "add", "origin", "https://github.com/someone/else.git")
+	gitRun(t, other, "remote", "add", "origin", "https://github.com/someone-pcdemo-x9/else.git")
 	if _, err := setFolderOverride(l.creatorDir, other); err != nil {
 		t.Fatal(err)
 	}
 	_, err = framework.Run(ctx, []framework.Step{s}, framework.Options{})
-	if err == nil || !strings.Contains(err.Error(), "different git repository (https://github.com/someone/else.git)") {
+	if err == nil || !strings.Contains(err.Error(), "different git repository (https://github.com/someone-pcdemo-x9/else.git)") {
 		t.Fatalf("another repository: %v", err)
 	}
 
@@ -471,8 +471,8 @@ func TestGitSignInIsFoundOrGuided(t *testing.T) {
 	host := newGitHost(t)
 	full := "faithtech-builds/team-y"
 	host.create(full)
-	host.tokens["daniel-dev"] = "gh-cli-token"
-	host.allow(full, "daniel-dev")
+	host.tokens["daniel-pcdemo-x9"] = "gh-cli-token"
+	host.allow(full, "daniel-pcdemo-x9")
 	l := newLaptop(t)
 	tools := realRepoTools()
 	tools.terminal = func() bool { return false }
@@ -482,8 +482,8 @@ func TestGitSignInIsFoundOrGuided(t *testing.T) {
 	if p.kind != authNone {
 		t.Fatalf("no credentials: %v", p.kind)
 	}
-	_, err := signIn(ctx, tools, p, "daniel-dev")
-	for _, want := range []string{"https://cli.github.com", "Git Credential Manager", "SSH key", "the GitHub account daniel-dev", "never asks for or keeps your GitHub password"} {
+	_, err := signIn(ctx, tools, p, "daniel-pcdemo-x9")
+	for _, want := range []string{"https://cli.github.com", "Git Credential Manager", "SSH key", "the GitHub account daniel-pcdemo-x9", "never asks for or keeps your GitHub password"} {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("no-auth help lacks %q: %v", want, err)
 		}
@@ -503,7 +503,7 @@ func TestGitSignInIsFoundOrGuided(t *testing.T) {
 	l.script(t, "gh", `case "$1 $2" in
 "auth status") test -f '`+state+`' ;;
 "auth login") touch '`+state+`' ;;
-"auth git-credential") test "$3" = get || exit 0; cat >/dev/null; test -f '`+state+`' || exit 1; printf 'username=daniel-dev\npassword=gh-cli-token\n' ;;
+"auth git-credential") test "$3" = get || exit 0; cat >/dev/null; test -f '`+state+`' || exit 1; printf 'username=daniel-pcdemo-x9\npassword=gh-cli-token\n' ;;
 *) exit 2 ;;
 esac
 `)
@@ -511,7 +511,7 @@ esac
 	if p.kind != authGHLogin {
 		t.Fatalf("gh signed out: %v", p.kind)
 	}
-	if _, err := signIn(ctx, tools, p, "daniel-dev"); err == nil || !strings.Contains(err.Error(), "gh auth login --hostname 127.0.0.1") {
+	if _, err := signIn(ctx, tools, p, "daniel-pcdemo-x9"); err == nil || !strings.Contains(err.Error(), "gh auth login --hostname 127.0.0.1") {
 		t.Fatalf("gh login without a terminal: %v", err)
 	}
 	var ran []string
@@ -521,7 +521,7 @@ esac
 		_, err := runQuiet(ctx, dir, name, args...)
 		return err
 	}
-	got, err := signIn(ctx, tools, p, "daniel-dev")
+	got, err := signIn(ctx, tools, p, "daniel-pcdemo-x9")
 	if err != nil || got.kind != authGH || len(ran) != 1 || !strings.HasPrefix(ran[0], "gh auth login --hostname 127.0.0.1") || !strings.Contains(ran[0], "--web") {
 		t.Fatalf("gh browser sign-in: %+v %v %v", got, err, ran)
 	}
@@ -613,9 +613,9 @@ func TestInspectTeamRepoForDoctor(t *testing.T) {
 	host := newGitHost(t)
 	full := "faithtech-builds/team-z"
 	host.create(full)
-	host.tokens["daniel-dev"] = "tok"
+	host.tokens["daniel-pcdemo-x9"] = "tok"
 	l := newLaptop(t)
-	l.withCredentials(t, "daniel-dev", "tok")
+	l.withCredentials(t, "daniel-pcdemo-x9", "tok")
 	api := newRepoServer(t)
 	api.set(func(r *TeamRepo) { *r = readyRepo(host, full, "pending") })
 	e := repoEnv{home: l.home, creatorDir: l.creatorDir, server: api.srv.URL, token: "pcb_test", tools: realRepoTools()}
@@ -624,7 +624,7 @@ func TestInspectTeamRepoForDoctor(t *testing.T) {
 	if r.Err != nil || r.Access == nil || r.Cloned || r.Where != "default" {
 		t.Fatalf("pending: %+v", r)
 	}
-	host.allow(full, "daniel-dev")
+	host.allow(full, "daniel-pcdemo-x9")
 	r = inspectRepo(ctx, e)
 	if r.Access != nil || r.DefaultBranch != "main" || r.OriginMatches {
 		t.Fatalf("accepted, not cloned: %+v", r)
@@ -690,7 +690,7 @@ func TestHostileRepositoryAddressesNeverReachGit(t *testing.T) {
 			links := good()
 			spoil(&links)
 			api.set(func(r *TeamRepo) {
-				*r = TeamRepo{Stage: "ready", Repository: &links, Invite: RepoInvite{Status: "accepted", GitHubLogin: "daniel-dev"}}
+				*r = TeamRepo{Stage: "ready", Repository: &links, Invite: RepoInvite{Status: "accepted", GitHubLogin: "daniel-pcdemo-x9"}}
 			})
 			done, err := s.Check(ctx)
 			if done || err != nil {
@@ -790,10 +790,10 @@ func TestNetworkFaultsAreNotSignInProblems(t *testing.T) {
 	host := newGitHost(t)
 	full := "faithtech-builds/team-n"
 	host.create(full)
-	host.tokens["daniel-dev"] = "tok"
-	host.allow(full, "daniel-dev")
+	host.tokens["daniel-pcdemo-x9"] = "tok"
+	host.allow(full, "daniel-pcdemo-x9")
 	l := newLaptop(t)
-	l.withCredentials(t, "daniel-dev", "tok")
+	l.withCredentials(t, "daniel-pcdemo-x9", "tok")
 	l.script(t, "gh", "exit 1\n") // a signed-out GitHub CLI: it must not be offered
 	api := newRepoServer(t)
 	api.set(func(r *TeamRepo) { *r = readyRepo(host, full, "accepted") })

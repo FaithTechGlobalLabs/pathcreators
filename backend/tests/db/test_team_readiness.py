@@ -187,7 +187,7 @@ async def test_demo_checklist_follows_a_builder_and_a_participant(
 ) -> None:
     event_id, team_id = await team(auth, people)
     daniel, maya, lena = await people(DANIEL), await people(MAYA), await people(LEADER)
-    auth.app.state.github = InMemoryGitHubClient(["daniel-dev"])
+    auth.app.state.github = InMemoryGitHubClient(["daniel-pcdemo-x9"])
 
     # A brand-new builder: start with the intake; everything else waits for approval.
     fresh = await readiness(daniel, team_id)
@@ -228,7 +228,7 @@ async def test_demo_checklist_follows_a_builder_and_a_participant(
     await ok(daniel, "PATCH", me_url, {"skill_level": "some_experience"})
     assert items(await readiness(daniel, team_id))["intake"] == ("todo", "in_progress")
     await ok(daniel, "PATCH", me_url, {"roles": ["back_end"], "device_os": "macos-13-plus"})
-    await ok(daniel, "PATCH", me_url, {"github_username": "daniel-dev"})
+    await ok(daniel, "PATCH", me_url, {"github_username": "daniel-pcdemo-x9"})
     after_intake = await readiness(daniel, team_id)
     assert items(after_intake)["intake"] == ("done", "complete")
     assert items(after_intake)["github"] == ("done", "verified")
@@ -324,8 +324,10 @@ async def test_no_new_invitations_left_means_asking_the_leader(
 ) -> None:
     event_id, team_id = await team(auth, people)
     daniel = await people(DANIEL)
-    auth.app.state.github = InMemoryGitHubClient(["daniel-dev"])
-    await ok(daniel, "PATCH", f"/api/intake/teams/{team_id}/me", {"github_username": "daniel-dev"})
+    auth.app.state.github = InMemoryGitHubClient(["daniel-pcdemo-x9"])
+    await ok(
+        daniel, "PATCH", f"/api/intake/teams/{team_id}/me", {"github_username": "daniel-pcdemo-x9"}
+    )
     sam = await manager_of(auth, people, event_id)
     await ok(sam, "POST", f"/api/teams/{team_id}/approve", {})
     await create_repository(auth, team_id)
@@ -361,10 +363,12 @@ async def test_unverified_and_revoked_states(
     event_id, team_id = await team(auth, people)
     daniel = await people(DANIEL)
     # GitHub can't be reached: the username is saved, unverified, and needs another look.
-    github = InMemoryGitHubClient(["dan"])
+    github = InMemoryGitHubClient(["dan-pcdemo-x9"])
     github.outage = "unreachable"
     auth.app.state.github = github
-    await ok(daniel, "PATCH", f"/api/intake/teams/{team_id}/me", {"github_username": "dan"})
+    await ok(
+        daniel, "PATCH", f"/api/intake/teams/{team_id}/me", {"github_username": "dan-pcdemo-x9"}
+    )
     assert items(await readiness(daniel, team_id))["github"] == ("todo", "unverified")
 
     sam = await manager_of(auth, people, event_id)

@@ -100,7 +100,7 @@ async def test_demo_member_fills_intake_over_two_sessions(
 ) -> None:
     _, team_id = await team_with_members(auth, people)
     me_url = f"/api/intake/teams/{team_id}/me"
-    auth.app.state.github = InMemoryGitHubClient(["daniel-dev"])
+    auth.app.state.github = InMemoryGitHubClient(["daniel-pcdemo-x9"])
 
     # Session 1: Daniel (a builder) answers the first two steps, then stops.
     daniel = await people(DANIEL)
@@ -131,7 +131,7 @@ async def test_demo_member_fills_intake_over_two_sessions(
         assert "Chromebook" in device["message"]
         assert "loan laptop" in device["message"]
         # His GitHub username (E05.S2; the full story is in test_intake_github.py).
-        github = await ok(again, "PATCH", me_url, {"github_username": "daniel-dev"})
+        github = await ok(again, "PATCH", me_url, {"github_username": "daniel-pcdemo-x9"})
         assert github["answers"]["github"]["verified"] is True
         done = await ok(again, "PATCH", me_url, {"needs": NEEDS})
         assert done["status"] == "complete"

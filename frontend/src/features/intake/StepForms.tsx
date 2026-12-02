@@ -393,7 +393,7 @@ function NeedsForm({
       {savedSummary !== null && (
         <FormField
           label="What does your team plan to build?"
-          description="A few sentences: who it’s for, and what it will help them do. It’s fine if the idea changes. Your team and the event managers will see it."
+          description="A few sentences: who it’s for, and what it will help them do. It’s fine if the idea changes. Your team and the organisers will see it."
           error={summaryError}
         >
           <Textarea
@@ -429,7 +429,7 @@ function NeedsForm({
         </FormField>
         <p className="flex items-start gap-2 text-sm text-muted-foreground">
           <LockIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          Only you, your team leader and the event managers can see this answer.
+          Only you, your team leader and the organisers can see this answer.
         </p>
       </div>
     </StepFrame>

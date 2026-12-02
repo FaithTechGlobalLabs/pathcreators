@@ -50,7 +50,7 @@ function ProjectSummary({ team }: { team: Team }) {
         ) : (
           <p className="text-muted-foreground">
             {project.data.can_edit
-              ? 'Add a few sentences about who your app is for and what it will help them do. Your team and the event managers will see it.'
+              ? 'Add a few sentences about who your app is for and what it will help them do. Your team and the organisers will see it.'
               : 'Your team leader hasn’t added a project summary yet.'}
           </p>
         ))}
@@ -87,7 +87,7 @@ function MyIntakeStatus({ teamId }: { teamId: string }) {
       </div>
       <p className="text-muted-foreground">
         {mine.status === 'complete'
-          ? 'Thank you. Your team and the event managers know what you’re bringing.'
+          ? 'Thank you. Your team and the organisers know what you’re bringing.'
           : 'A few short questions about your experience, what you’d like to do and your laptop. It takes about 3 minutes.'}
       </p>
       <DeviceFlag device={mine.answers.device} isBuilder={mine.is_builder} />

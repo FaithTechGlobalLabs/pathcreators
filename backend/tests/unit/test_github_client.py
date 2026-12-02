@@ -125,12 +125,12 @@ async def test_a_renamed_account_is_found_by_id(gh: FakeGitHub) -> None:
 
 
 async def test_short_rate_limit_is_waited_out_and_retried(gh: FakeGitHub) -> None:
-    gh.add_user("erin")
+    gh.add_user("erin-pcdemo-x9")
     client = client_for(gh, max_rate_limit_wait=5)
-    assert await client.get_user("erin")
+    assert await client.get_user("erin-pcdemo-x9")
     gh.fail_next("secondary", path_prefix="/users/", retry_after=1)
     started = time.monotonic()
-    assert await client.get_user("erin")
+    assert await client.get_user("erin-pcdemo-x9")
     assert time.monotonic() - started >= 0.9
 
 

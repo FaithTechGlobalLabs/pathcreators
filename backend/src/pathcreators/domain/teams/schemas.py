@@ -36,6 +36,10 @@ class EventBriefOut(BaseModel):
     timezone: str
     starts_at: datetime
     ends_at: datetime
+    window_opens_at: datetime = Field(description="When AI access opens")
+    window_closes_at: datetime = Field(
+        description="When AI access closes (moved by closing it early or extending it)"
+    )
     max_team_size: int
 
     @classmethod
@@ -46,6 +50,8 @@ class EventBriefOut(BaseModel):
             timezone=event.timezone,
             starts_at=event.starts_at,
             ends_at=event.ends_at,
+            window_opens_at=event.window_opens_at,
+            window_closes_at=event.window_closes_at,
             max_team_size=event.max_team_size,
         )
 
@@ -184,7 +190,8 @@ class TeamSummaryOut(BaseModel):
     status: TeamStatus
     event: EventBriefOut
     event_phase: EventPhase = Field(
-        description="upcoming (not started), live (between start and end), past (ended)"
+        description="upcoming (not started), live (between start and end, or while AI access "
+        "is extended past the end), past (ended)"
     )
     my_role: MemberRole
     is_builder: bool

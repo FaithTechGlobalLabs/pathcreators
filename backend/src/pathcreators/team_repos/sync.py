@@ -1013,7 +1013,7 @@ class RepositoryWorker:
             status = CollaboratorStatus.FAILED
             error = (
                 "GitHub limits how many people can be invited to one repository in a day. "
-                "Try Resend tomorrow, or ask your event manager."
+                "Try Resend tomorrow, or ask an organiser."
             )
         except (GitHubUnavailableError, PermissionMissingError):
             raise

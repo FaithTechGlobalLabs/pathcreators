@@ -236,7 +236,7 @@ describe('<AppLayout>, signed in (the sidebar)', () => {
   it('names managers from the session', async () => {
     stubApi(signedIn({ roles: ['event-manager', 'participant'] }), managerHome())
     renderShell()
-    expect(await accountButton()).toHaveTextContent('Event manager')
+    expect(await accountButton()).toHaveTextContent('Organiser')
   })
 
   it('opens the account menu: account, theme and sign out', async () => {

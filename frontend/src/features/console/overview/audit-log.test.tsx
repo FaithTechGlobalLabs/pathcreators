@@ -294,7 +294,7 @@ describe('audit details', () => {
         'Asia/Beirut',
       ),
     ).toEqual([
-      { label: 'Role', value: 'Event manager' },
+      { label: 'Role', value: 'Organiser' },
       { label: 'Closes at', value: 'Sun 10 Mar 2030, 21:00 (Asia/Beirut)' },
       { label: 'Invites', value: '2' },
       { label: 'Reason', value: 'Already member' },

@@ -126,7 +126,7 @@ def test_admin_can_never_be_granted_by_a_link() -> None:
     assert "admin" not in {r.value for r in InviteRole}
     with pytest.raises(invites.InviteFieldError, match="Admin can't be given"):
         invites.check_setup_request("admin", email=None, days=7, count=1)
-    with pytest.raises(invites.InviteFieldError, match="participant or event manager"):
+    with pytest.raises(invites.InviteFieldError, match="participant or organiser"):
         invites.check_setup_request("leader", email=None, days=7, count=1)
 
 

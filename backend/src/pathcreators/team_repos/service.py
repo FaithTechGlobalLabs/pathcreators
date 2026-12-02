@@ -428,7 +428,7 @@ async def resend(
             raise TeamRepoError(
                 "github_limit",
                 "GitHub limits how many invitations one repository can send in a day. Try "
-                "again tomorrow, or ask your event manager.",
+                "again tomorrow, or ask an organiser.",
             ) from None
         except GitHubUnavailableError:
             raise TeamRepoError(
@@ -440,7 +440,7 @@ async def resend(
             log.warning("team_repos.resend_refused", status=exc.status)
             raise TeamRepoError(
                 "github_refused",
-                "GitHub refused the invitation. Ask your event manager for help.",
+                "GitHub refused the invitation. Ask an organiser for help.",
                 502,
             ) from None
         async with database.session() as db:
@@ -505,7 +505,7 @@ async def _plan_resend(
     if not (who.leader or who.manager or member_user_id == user.user_id):
         raise TeamRepoError(
             "leader_only",
-            "Only the team leader or an event manager can resend someone else's invitation.",
+            "Only the team leader or an organiser can resend someone else's invitation.",
             403,
         )
     env = await environments.environment_of(db, team_id)

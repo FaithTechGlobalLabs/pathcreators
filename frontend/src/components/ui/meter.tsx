@@ -26,7 +26,8 @@ function meterTone(value: number, thresholds: MeterThresholds): MeterTone {
 /**
  * How much of a budget is used: AI budget, tokens, requests. A labelled `meter` (role=meter) with
  * the value as words ("$12 of $50 used"), and the bar coloured by thresholds: ok, warn, danger.
- * The state is also written next to the value when it isn't ok, so colour is never the only cue.
+ * The state is also written next to the value when it isn't ok, so colour is never the only cue;
+ * give `stateText.ok` to say it when it is ok too ("OK · 12% used").
  */
 export function Meter({
   label,
@@ -43,14 +44,14 @@ export function Meter({
   /** The value in words, shown and read out ("12,400 of 50,000 tokens"). */
   valueText: string
   thresholds?: MeterThresholds
-  stateText?: { warn?: string; danger?: string }
+  stateText?: { ok?: string; warn?: string; danger?: string }
   className?: string
 }) {
   const id = useId()
   const clamped = Math.min(max, Math.max(0, value))
   const percent = max > 0 ? (clamped / max) * 100 : 0
   const tone = meterTone(value, thresholds)
-  const state = tone === 'ok' ? undefined : stateText[tone]
+  const state = stateText[tone]
   return (
     <div data-slot="meter" data-tone={tone} className={cn('grid gap-2', className)}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">

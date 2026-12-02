@@ -640,7 +640,7 @@ async def test_an_event_manager_link_grants_that_event_only(auth: AuthHarness) -
     everywhere = await _make_one(auth, role="event-manager", email="lee@example.org")
     async with auth.from_ip("192.0.2.80") as sam:
         preview = (await _preview(sam, one_event)).json()
-        assert preview["role_label"] == "Event manager"
+        assert preview["role_label"] == "Organiser"
         assert preview["event_name"] == "Test event"
         user = (await _accept(sam, one_event, name="Sam", email="sam@example.org")).json()["user"]
         assert user["roles"] == ["participant"]
@@ -873,6 +873,13 @@ async def test_a_password_set_through_a_managers_reset_link_blocks_a_grant(
         refused = await admin.post("/api/admin/people/grants", grant)
         assert refused.status_code == 409
         assert refused.json()["detail"]["code"] == "account_unproven"
+        # Signing in by email can't help here (her address is proven): the message says so,
+        # and points the admin at "Remove password and give role" (#6).
+        message = refused.json()["detail"]["message"]
+        assert "organiser's reset link" in message
+        assert "Signing in by email won't change that" in message
+        assert "sign in with an email link or code first" not in message
+        assert '"Remove password and give role"' in message
         wiped = await admin.post("/api/admin/people/grants", {**grant, "reclaim": True})
         assert wiped.status_code == 200, wiped.text
         assert (wiped.json()["wiped"], wiped.json()["granted"]) == (True, True)

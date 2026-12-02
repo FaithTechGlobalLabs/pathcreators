@@ -64,7 +64,7 @@ from tests.fakes.github.hooks import Delivery
 
 TEMPLATE_DIR = Path(__file__).resolve().parents[3] / "templates" / "team-repo"
 TEMPLATE = "pathcreators-template"
-LOGINS = {LEADER: "lena-leads", MAYA: "maya-makes", DANIEL: "daniel-dev"}
+LOGINS = {LEADER: "lena-leads", MAYA: "maya-makes", DANIEL: "daniel-pcdemo-x9"}
 
 
 @pytest.fixture(autouse=True)
@@ -415,7 +415,7 @@ async def test_demo_leader_creates_the_repository_and_everyone_is_invited(
     # 6. Daniel verifies his username later: the sync job back-fills his invitation.
     await w.verify_username(DANIEL)
     await w.repo_part.sync_job(w.orch)
-    assert "daniel-dev" in {i.invitee for i in gh.state.invitations.values()}
+    assert "daniel-pcdemo-x9" in {i.invitee for i in gh.state.invitations.values()}
     final = await w.overview(LEADER)
     assert final["missing_usernames"] == []
     assert w.members(final)["Daniel"]["status"] == "pending"

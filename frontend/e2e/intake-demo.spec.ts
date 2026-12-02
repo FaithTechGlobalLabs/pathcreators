@@ -206,7 +206,7 @@ test('a builder fills the intake on a phone over two sessions; the leader sees i
   await expect(flag).toContainText('loan laptop')
   expect((await scan(second)).violations).toEqual([])
   await second.getByRole('button', { name: 'Continue' }).click()
-  // E05.S2: his GitHub username. The local stack's fake GitHub knows `octocat` (see
+  // E05.S2: his GitHub username. The local stack's fake GitHub knows `octo-pcdemo-x9` (see
   // PATHCREATORS_GITHUB_FAKE_USERS); a name it doesn't know is refused.
   await expect(
     second.getByRole('heading', { level: 2, name: 'Your GitHub username' }),
@@ -215,7 +215,7 @@ test('a builder fills the intake on a phone over two sessions; the leader sees i
   await github.fill('no-such-builder-zz')
   await second.getByRole('button', { name: 'Continue' }).click()
   await expect(second.getByText(/That GitHub username doesn’t exist/)).toBeVisible()
-  await github.fill('octocat')
+  await github.fill('octo-pcdemo-x9')
   await second.getByRole('button', { name: 'Continue' }).click()
   await expect(
     second.getByRole('heading', { level: 2, name: 'Anything we should know' }),

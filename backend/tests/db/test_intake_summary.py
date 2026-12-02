@@ -68,7 +68,7 @@ async def auth(
     await engine.dispose()
     app = create_app(database_settings=DatabaseSettings(database_url=SecretStr(app_database_url)))
     async with auth_harness(migrated_database_url, monkeypatch, app=app) as harness:
-        harness.app.state.github = InMemoryGitHubClient(["octocat", "daniel-dev"])
+        harness.app.state.github = InMemoryGitHubClient(["octo-pcdemo-x9", "daniel-pcdemo-x9"])
         yield harness
 
 
@@ -116,7 +116,7 @@ async def coming(auth: AuthHarness, people: People, starts_in: timedelta) -> dic
         skill_level="some_experience",
         roles=["back_end", "front_end"],
         device_os="macos-13-plus",
-        github_username="octocat",
+        github_username="octo-pcdemo-x9",
     )
     await people(SAM)
     await make_manager(auth, SAM, event_id)
@@ -179,7 +179,7 @@ async def test_the_summary_shows_the_mix_and_flags_who_needs_chasing(
     # Nothing private: no support needs, addresses or usernames.
     raw = json.dumps(summary)
     assert "@example.org" not in raw
-    assert "octocat" not in raw
+    assert "octo-pcdemo-x9" not in raw
 
     team = await ok(sam, "GET", f"/api/intake-summary/teams/{ids['lamplight']}")
     assert team["mix"]["github"]["missing"] == 1
@@ -289,7 +289,7 @@ async def test_reminders_go_out_at_t7_and_t2_once_each_calling_out_the_username(
     assert await remind(auth, mail, starts - timedelta(days=6), ids["event"]) == 0
     assert await remind(auth, mail, starts - timedelta(days=3), ids["event"]) == 0
     # Daniel adds his username before T-2: only Maya is still reminded.
-    await answer(await people(DANIEL), ids["lamplight"], github_username="daniel-dev")
+    await answer(await people(DANIEL), ids["lamplight"], github_username="daniel-pcdemo-x9")
     assert await remind(auth, mail, starts - timedelta(days=1, hours=23), ids["event"]) == 1
     assert [m.to for m in mail.outbox[2:]] == [MAYA]
     assert await remind(auth, mail, starts - timedelta(hours=1), ids["event"]) == 0

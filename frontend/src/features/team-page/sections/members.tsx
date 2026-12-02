@@ -546,10 +546,10 @@ function PrivacyNote({ data }: { data: { needs_visible: boolean; team_open: bool
     <p className="flex max-w-prose items-start gap-2 text-sm text-muted-foreground">
       <LockIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       {data.team_open
-        ? 'Support needs are private: only the member, the team leader and the event managers can see them.'
+        ? 'Support needs are private: only the member, the team leader and the organisers can see them.'
         : data.needs_visible
-          ? 'Support needs are private. This team is no longer taking part, so only the member and the event managers can see them.'
-          : 'Support needs are private. Your team is no longer taking part, so only the event managers can see them.'}
+          ? 'Support needs are private. This team is no longer taking part, so only the member and the organisers can see them.'
+          : 'Support needs are private. Your team is no longer taking part, so only the organisers can see them.'}
     </p>
   )
 }
@@ -755,7 +755,7 @@ function AnswersSheet({ member, onClose }: { member: MemberIntake | null; onClos
                 }
                 value={
                   shown.answers.needs_hidden
-                    ? 'Only the event managers can see this now'
+                    ? 'Only the organisers can see this now'
                     : shown.answers.needs
                 }
               />

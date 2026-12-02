@@ -38,7 +38,7 @@ type OffTeam = EventAccess['off_team'][number]
 
 /** "Paused by Sam, Sun, 10 Mar 2030, 20:15: Shared their token" */
 function pausedLine(s: Suspension, timeZone: string): string {
-  const who = s.suspended_by_name ?? 'an event manager'
+  const who = s.suspended_by_name ?? 'an organiser'
   const line = `Paused by ${who}, ${formatDateTime(s.suspended_at, timeZone)}`
   return s.reason ? `${line}. Reason: ${s.reason}` : line
 }

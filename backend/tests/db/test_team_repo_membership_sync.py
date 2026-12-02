@@ -207,8 +207,8 @@ async def test_demo_join_leave_and_account_change_reach_github_within_5_minutes(
     people: People,  # noqa: F811
 ) -> None:
     w, fake, t = timeline.w, timeline.w.gh, timeline
-    fake.add_user("noor-codes")
-    fake.add_user("lena-2026")
+    fake.add_user("noor-pcdemo-x9")
+    fake.add_user("lena-new-pcdemo-x9")
     accept_invitation(fake, "lena-leads")
     accept_invitation(fake, "maya-makes")
     assert await collaborators(w) == {"lena-leads", "maya-makes"}
@@ -216,10 +216,10 @@ async def test_demo_join_leave_and_account_change_reach_github_within_5_minutes(
     # 1. Add a member: Noor joins the approved team and gives her GitHub username.
     await join(w, people, NOOR)
     before = await outbox_types(w, "intake.")  # Lena and Maya verified before creation
-    at = await t.change(lambda: save_username(w, NOOR, "noor-codes"))
+    at = await t.change(lambda: save_username(w, NOOR, "noor-pcdemo-x9"))
     assert await outbox_types(w, "intake.") == [*before, "intake.github_verified"]
-    took = await t.until(lambda: has_access(w, "noor-codes"), since=at)
-    assert "noor-codes" in await invitees(w)
+    took = await t.until(lambda: has_access(w, "noor-pcdemo-x9"), since=at)
+    assert "noor-pcdemo-x9" in await invitees(w)
     assert fake.state.invitations[max(fake.state.invitations)].permission == "push"
     noor = w.members(await w.overview())["Noor"]
     assert noor["status"] == "pending"
@@ -236,16 +236,17 @@ async def test_demo_join_leave_and_account_change_reach_github_within_5_minutes(
     assert "maya-makes" not in await collaborators(w)
     timings["leave"] = took
 
-    # 3. Change a member's GitHub account: Lena (accepted as lena-leads) now uses lena-2026.
-    at = await t.change(lambda: save_username(w, LEADER, "lena-2026"))
+    # 3. Change a member's GitHub account: Lena (accepted as lena-leads) now uses
+    # lena-new-pcdemo-x9.
+    at = await t.change(lambda: save_username(w, LEADER, "lena-new-pcdemo-x9"))
     assert (await outbox_types(w, "intake."))[-1] == "intake.github_verified"
 
     async def switched() -> bool:
-        return not await has_access(w, "lena-leads") and await has_access(w, "lena-2026")
+        return not await has_access(w, "lena-leads") and await has_access(w, "lena-new-pcdemo-x9")
 
     took = await t.until(switched, since=at)
     assert await collaborators(w) == set()
-    assert await invitees(w) == {"noor-codes", "lena-2026"}
+    assert await invitees(w) == {"noor-pcdemo-x9", "lena-new-pcdemo-x9"}
     lena = w.members(await w.overview())["Lena Leader"]
     assert lena["status"] == "pending"
     timings["account change"] = took
@@ -254,7 +255,9 @@ async def test_demo_join_leave_and_account_change_reach_github_within_5_minutes(
 
     # Every change is audited, with why access went.
     actions = await audit_actions(w.auth, w.team_id)
-    assert actions.count("team_repository.member_invited") >= 4  # Lena, Maya, Noor, lena-2026
+    assert (
+        actions.count("team_repository.member_invited") >= 4
+    )  # Lena, Maya, Noor, lena-new-pcdemo-x9
     reasons = {(d["github_user_id"], d["reason"]) for d in await removals(w.auth, w.team_id)}
     assert reasons == {
         (fake.state.get_user("maya-makes").id, "left_team"),
@@ -281,7 +284,7 @@ async def test_a_member_already_verified_is_invited_by_the_safety_net(
     """No event at all (a membership that arrives with a verified intake): the next sync run
     compares the team with the invitations and invites them."""
     w, t = timeline.w, timeline
-    w.gh.add_user("noor-codes")
+    w.gh.add_user("noor-pcdemo-x9")
     await people(NOOR)  # signs in once, so the account exists
 
     async def arrive() -> None:
@@ -300,8 +303,8 @@ async def test_a_member_already_verified_is_invited_by_the_safety_net(
             db.add(
                 Intake(
                     membership_id=membership.id,
-                    github_username="noor-codes",
-                    github_user_id=w.gh.state.get_user("noor-codes").id,
+                    github_username="noor-pcdemo-x9",
+                    github_user_id=w.gh.state.get_user("noor-pcdemo-x9").id,
                     github_verified=True,
                     github_checked_at=datetime.now(UTC),
                 )
@@ -309,7 +312,7 @@ async def test_a_member_already_verified_is_invited_by_the_safety_net(
             await db.commit()
 
     at = await t.change(arrive)
-    took = await t.until(lambda: has_access(w, "noor-codes"), since=at)
+    took = await t.until(lambda: has_access(w, "noor-pcdemo-x9"), since=at)
     assert took <= ONE_RUN
 
 
@@ -369,7 +372,7 @@ async def test_switching_back_before_the_sync_leaves_the_account_alone(
     """Maya saves another account and then her own again before the job runs: the late
     events don't mark her account for removal, and GitHub is not asked to change anything."""
     w, t = timeline.w, timeline
-    w.gh.add_user("maya-alt")
+    w.gh.add_user("maya-other-pcdemo-x9")
 
     async def held(_database: object) -> None:
         """A slow dispatcher: nothing runs until both saves are in."""
@@ -377,7 +380,7 @@ async def test_switching_back_before_the_sync_leaves_the_account_alone(
     async def flip_flop() -> None:
         outbox.set_dispatch_trigger(held)
         try:
-            await save_username(w, MAYA, "maya-alt")
+            await save_username(w, MAYA, "maya-other-pcdemo-x9")
             await save_username(w, MAYA, "maya-makes")
         finally:
             outbox.set_dispatch_trigger(None)
@@ -386,12 +389,12 @@ async def test_switching_back_before_the_sync_leaves_the_account_alone(
     async with (await _db(w.auth)).session() as db:
         statuses = set((await db.scalars(select(TeamRepoCollaborator.status))).all())
     assert "removing" not in statuses
-    # Lena and Maya before creation, then maya-alt and maya-makes again.
+    # Lena and Maya before creation, then maya-other-pcdemo-x9 and maya-makes again.
     assert await outbox_types(w, "intake.") == ["intake.github_verified"] * 4
     t.clock.now = at + BOUND
     await t.jobs["team_repos.sync_members"].run(w.orch)
     assert await has_access(w, "maya-makes")
-    assert not await has_access(w, "maya-alt")
+    assert not await has_access(w, "maya-other-pcdemo-x9")
     assert [m for m in t.mutations if "maya-makes" in m[1]] == []
 
 
@@ -403,12 +406,12 @@ async def test_with_an_orchestrator_here_the_sync_runs_right_after_the_event(
     the outbox; the API locally), the subscriber queues the sync job after its commit instead
     of leaving it to the next tick."""
     w = timeline.w
-    w.gh.add_user("noor-codes")
+    w.gh.add_user("noor-pcdemo-x9")
     await join(w, people, NOOR)
     runner = w.orch.runner
     assert isinstance(runner, RecordingRunner)
     service.set_local_orchestrator(w.orch)
-    await save_username(w, NOOR, "noor-codes")
+    await save_username(w, NOOR, "noor-pcdemo-x9")
     await outbox.drain(await _db(w.auth))
     for _ in range(50):  # the queueing task runs on the loop after the commit
         if any(name == SYNC_JOB for name, _, _ in runner.deferred):
@@ -417,7 +420,7 @@ async def test_with_an_orchestrator_here_the_sync_runs_right_after_the_event(
     assert SYNC_JOB in [name for name, _, _ in runner.deferred]
     assert SYNC_JOB in {job.name for job in w.repo_part.periodic}
     await runner.handlers[SYNC_JOB]({})
-    assert await has_access(w, "noor-codes")
+    assert await has_access(w, "noor-pcdemo-x9")
 
 
 async def test_saving_the_verified_name_while_github_is_down_keeps_access(
@@ -441,10 +444,10 @@ async def test_saving_the_verified_name_while_github_is_down_keeps_access(
 
 async def test_intake_events_carry_ids_only(timeline: Timeline) -> None:
     w, fake = timeline.w, timeline.w.gh
-    fake.add_user("lena-2026")
+    fake.add_user("lena-new-pcdemo-x9")
     lena_old = fake.state.get_user("lena-leads").id
-    lena_new = fake.state.get_user("lena-2026").id
-    await save_username(w, LEADER, "lena-2026")
+    lena_new = fake.state.get_user("lena-new-pcdemo-x9").id
+    await save_username(w, LEADER, "lena-new-pcdemo-x9")
     await save_username(w, LEADER, "")
     async with (await _db(w.auth)).session() as db:
         events = (
@@ -509,7 +512,7 @@ async def test_a_leaver_loses_access_while_the_creation_is_stuck(
             name = (await w.overview())["suggested_name"]
             fake.fail_next(
                 "server_error",
-                path_prefix=f"/repos/{fake.org}/{name}/collaborators/daniel-dev",
+                path_prefix=f"/repos/{fake.org}/{name}/collaborators/daniel-pcdemo-x9",
                 method="PUT",
                 count=2,
             )

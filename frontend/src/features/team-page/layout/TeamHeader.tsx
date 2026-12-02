@@ -17,7 +17,7 @@ import { phaseOf } from './phase'
 const NOTICES: Record<NonNullable<TeamPageState['notice']>, { title: string; body: string }> = {
   registered: {
     title: 'Your team is registered.',
-    body: 'An event manager will approve it before the event. Next: invite the people you’ll build with.',
+    body: 'An organiser will approve it before the event. Next: invite the people you’ll build with.',
   },
   joined: {
     title: 'You’ve joined the team.',
@@ -46,28 +46,35 @@ function BackToTeams() {
   )
 }
 
-/** Where the event is, in a few words: "Live now · AI closes in 2 h 41 m". */
+/**
+ * Where the event is, in a few words: "● Live", then the AI access line apart from it ("AI open
+ * until 18:30 · 2 h 41 m left", "AI closed"). One rule everywhere (lib/status-labels).
+ */
 function PhaseLine({ team }: { team: Team }) {
   const approved = team.status === 'approved'
   const window = useTeamWindow(team.id, approved).data
   const phase = phaseOf(team, approved ? window : undefined)
   const zone = team.event.timezone
   return (
-    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="team-phase">
       <LiveStatus status={phase.status} pulse={false}>
         {phase.label}
-        {phase.kind === 'before' && ` ${formatWhen(phase.at, zone)}`}
+        {phase.startsAt && ` · starts ${formatWhen(phase.startsAt, zone)}`}
       </LiveStatus>
-      {phase.kind === 'live' && phase.closesAt && (
-        <span className="text-sm text-muted-foreground">
-          AI closes in{' '}
-          <Countdown
-            to={phase.closesAt}
-            suffix=""
-            endedText="a moment"
-            warnBelowMinutes={30}
-            className="font-medium text-foreground"
-          />
+      {phase.ai && (
+        <span className="text-sm text-muted-foreground" data-testid="team-ai-access">
+          {phase.ai}
+          {phase.aiClosesAt && (
+            <>
+              {' · '}
+              <Countdown
+                to={phase.aiClosesAt}
+                endedText="closing now"
+                warnBelowMinutes={30}
+                className="font-medium text-foreground"
+              />
+            </>
+          )}
         </span>
       )}
     </span>
@@ -113,7 +120,7 @@ export function TeamHeader({ team, notice }: { team: Team; notice?: TeamPageStat
         </Alert>
       )}
       {team.my_role === 'viewer' && (
-        <Alert variant="info" icon title="You're viewing this team as an event manager." />
+        <Alert variant="info" icon title="You're viewing this team as an organiser." />
       )}
     </div>
   )

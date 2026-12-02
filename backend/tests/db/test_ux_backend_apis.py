@@ -202,7 +202,10 @@ async def test_members_show_only_verified_github_accounts(
 ) -> None:
     _, team_id = await team_with_builder(auth, people)
     lena = await people(LEADER)
-    for email, login, verified in ((DANIEL, "daniel-dev", True), (LEADER, "lena-typo", False)):
+    for email, login, verified in (
+        (DANIEL, "daniel-pcdemo-x9", True),
+        (LEADER, "lena-typo", False),
+    ):
         await owner_sql(
             migrated_database_url,
             "INSERT INTO intakes (membership_id, github_username, github_user_id,"
@@ -216,8 +219,8 @@ async def test_members_show_only_verified_github_accounts(
         )
     team = await ok(lena, "GET", f"/api/teams/{team_id}")
     by_role = {m["role"]: m for m in team["members"]}
-    assert by_role["member"]["github_username"] == "daniel-dev"
-    assert by_role["member"]["avatar_url"] == "https://github.com/daniel-dev.png"
+    assert by_role["member"]["github_username"] == "daniel-pcdemo-x9"
+    assert by_role["member"]["avatar_url"] == "https://github.com/daniel-pcdemo-x9.png"
     assert by_role["leader"]["github_username"] is None  # typed, never verified
     assert by_role["leader"]["avatar_url"] is None
     assert by_role["leader"]["initials"] == "LL"

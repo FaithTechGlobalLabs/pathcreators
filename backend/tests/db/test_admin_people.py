@@ -177,7 +177,11 @@ async def test_an_unproven_invite_account_is_refused_unless_wiped(
         refused = await auth.post(f"{URL}/grants", {"email": VICTIM, "role": "admin"})
         assert refused.status_code == 409
         assert refused.json()["detail"]["code"] == "account_unproven"
-        assert "invite link" in refused.json()["detail"]["message"]
+        message = refused.json()["detail"]["message"]
+        # The reason, what fixes it (an email sign-in), and the admin's way through (#6).
+        assert "invite link" in message
+        assert "sign in with an email link or code first" in message
+        assert '"Remove password and give role"' in message
         assert await _scalar_roles(auth) == 1  # only the admin's own
         # Still signed in: nothing was wiped by the refusal.
         assert (await squatter.client.get("/api/auth/me")).status_code == 200

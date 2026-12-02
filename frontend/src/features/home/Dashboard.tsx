@@ -36,7 +36,13 @@ import {
 } from './api'
 import { consoleHref, greeting, INVITE_PEOPLE_PATH } from './format'
 import { InviteLinkForm } from './InviteLinkForm'
-import { AI_BUDGET_METER_TEXT, DEPLOY_STATUS, EVENT_PHASE } from '../../lib/status-labels'
+import {
+  AI_BUDGET_METER_TEXT,
+  aiAccessLine,
+  DEPLOY_STATUS,
+  EVENT_PHASE,
+  phaseFromApi,
+} from '../../lib/status-labels'
 
 function firstName(user: SessionUser): string {
   return user.display_name.trim().split(/\s+/)[0] ?? user.display_name
@@ -248,12 +254,14 @@ function eventDate(iso: string, timeZone: string): string {
 
 function TeamCard({ team }: { team: HomeTeam }) {
   const status = TEAM_STATUS[team.status]
+  // The one phase rule (lib/status-labels), applied by the API: Live, Upcoming or Ended.
+  const phase = phaseFromApi(team.event_phase)
   const when =
-    team.event_phase === 'live'
-      ? 'live now'
-      : team.event_phase === 'upcoming'
-        ? eventDate(team.event.starts_at, team.event.timezone)
-        : `Ended ${eventDate(team.event.ends_at, team.event.timezone)}`
+    phase === 'live'
+      ? EVENT_PHASE.live
+      : phase === 'upcoming'
+        ? `${EVENT_PHASE.upcoming}, ${eventDate(team.event.starts_at, team.event.timezone)}`
+        : `${EVENT_PHASE.ended} ${eventDate(team.event.ends_at, team.event.timezone)}`
   return (
     <Card className="grid gap-5 p-6" data-testid="team-card">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -267,14 +275,18 @@ function TeamCard({ team }: { team: HomeTeam }) {
             </Link>
           </h3>
           <p className="text-sm text-muted-foreground">
-            {team.event.name}, {when}
+            {team.event.name} · {when}
           </p>
         </div>
         <Badge variant={status.variant} dot>
           {status.label}
         </Badge>
       </div>
-      <StatusStrip strip={team.status_strip} approved={team.status === 'approved'} />
+      <StatusStrip
+        strip={team.status_strip}
+        approved={team.status === 'approved'}
+        timeZone={team.event.timezone}
+      />
     </Card>
   )
 }
@@ -316,7 +328,15 @@ function StripCell({ label, children }: { label: string; children: ReactNode }) 
 }
 
 /** Deploy, hosting space, AI budget and AI access at a glance. */
-function StatusStrip({ strip, approved }: { strip: HomeStatusStrip; approved: boolean }) {
+function StatusStrip({
+  strip,
+  approved,
+  timeZone,
+}: {
+  strip: HomeStatusStrip
+  approved: boolean
+  timeZone: string
+}) {
   const later = <span className="text-muted-foreground">After approval</span>
   const deploy = DEPLOY[strip.deploy.state]
   const environment = ENVIRONMENT[strip.environment.state]
@@ -370,17 +390,32 @@ function StatusStrip({ strip, approved }: { strip: HomeStatusStrip; approved: bo
         )}
       </StripCell>
       <StripCell label="AI access">
-        <WindowValue window={strip.window} />
+        <WindowValue window={strip.window} timeZone={timeZone} />
       </StripCell>
     </dl>
   )
 }
 
-function WindowValue({ window }: { window: HomeStatusStrip['window'] }) {
+/** The shared AI access line ("AI open until 18:30", "AI closed"), with the time left. */
+function WindowValue({
+  window,
+  timeZone,
+}: {
+  window: HomeStatusStrip['window']
+  timeZone: string
+}) {
+  const times = {
+    timezone: timeZone,
+    starts_at: window.opens_at,
+    ends_at: window.closes_at,
+    window_opens_at: window.opens_at,
+    window_closes_at: window.closes_at,
+  }
+  const line = aiAccessLine(times)
   if (window.state === 'open') {
     return (
       <span className="grid gap-0.5">
-        <span className="font-medium">Open</span>
+        <span className="font-medium">{line}</span>
         <Countdown long to={window.closes_at} suffix="left" warnBelowMinutes={60} />
       </span>
     )
@@ -388,12 +423,12 @@ function WindowValue({ window }: { window: HomeStatusStrip['window'] }) {
   if (window.state === 'not_open') {
     return (
       <span className="grid gap-0.5">
-        <span className="font-medium">Opens soon</span>
+        <span className="font-medium">{line}</span>
         <Countdown long to={window.opens_at} suffix="until it opens" />
       </span>
     )
   }
-  return <span className="text-muted-foreground">Closed</span>
+  return <span className="text-muted-foreground">AI closed</span>
 }
 
 function QuickLink({ to, icon, children }: { to: string; icon: ReactNode; children: ReactNode }) {
@@ -480,15 +515,20 @@ function NoTeam() {
 /* ---------------------------------------------------------------- managers and admins */
 
 function phaseBadge(event: HomeManagedEvent) {
-  if (event.phase === 'live') {
+  const phase = phaseFromApi(event.phase)
+  if (phase === 'live') {
     return (
       <Badge variant="success" dot>
         {EVENT_PHASE.live}
       </Badge>
     )
   }
-  if (event.phase === 'upcoming') {
-    return <Badge variant="info">{eventDate(event.starts_at, event.timezone)}</Badge>
+  if (phase === 'upcoming') {
+    return (
+      <Badge variant="info">
+        {EVENT_PHASE.upcoming}, {eventDate(event.starts_at, event.timezone)}
+      </Badge>
+    )
   }
   return (
     <Badge variant="neutral">

@@ -72,7 +72,7 @@ import {
   type EventOverview,
   type TeamOverview,
 } from './_team-overview-api'
-import { DEPLOY_STATUS } from '../../../lib/status-labels'
+import { AI_BUDGET_METER_TEXT, DEPLOY_STATUS } from '../../../lib/status-labels'
 
 const TABS = ['overview', 'members', 'quota', 'setup', 'activity'] as const
 
@@ -478,6 +478,7 @@ function OverviewTab({
             max={100}
             valueText={`${String(team.ai.percent_used)}% ${LIMITING_LABELS[team.ai.limiting ?? 'budget'] ?? ''} (${formatCost(team.ai.used_usd)} of ${formatAllowance(team.ai.budget_usd)})`}
             thresholds={{ warn: 80, danger: 100 }}
+            stateText={AI_BUDGET_METER_TEXT}
           />
         )}
         {team.database && team.database.bytes !== null && (
@@ -660,6 +661,7 @@ function QuotaTab({ team, approved }: { team: TeamOverview; approved: boolean })
         max={Math.max(q.budget_usd, 0.01)}
         valueText={`${formatCost(q.used_usd)} of ${formatAllowance(q.budget_usd)}`}
         thresholds={{ warn: q.budget_usd * 0.8, danger: q.budget_usd }}
+        stateText={AI_BUDGET_METER_TEXT}
       />
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-sm">
         {rows.map(([label, value]) => (

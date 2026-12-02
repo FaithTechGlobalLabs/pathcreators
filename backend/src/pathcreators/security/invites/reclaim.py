@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime
+from enum import StrEnum
 
 import structlog
 from sqlalchemy import delete, func, select, update
@@ -189,18 +190,41 @@ async def reclaim_for_email_owner(
     return identity is not None and await reclaim_locked(db, identity, now=now)
 
 
+class GrantTaint(StrEnum):
+    """Why a role given now could go to someone else (``grant`` refuses unless wiped first)."""
+
+    INVITE = "invite"
+    """Set up through an invite link, and nobody has proved the address by email yet: an email
+    sign-in fixes it (it reclaims the account)."""
+    MANAGER_RESET = "manager_reset"
+    """Its current password was set through an organiser's reset link: an email sign-in does
+    NOT fix it (the address is already proven); only removing the password, or a new one the
+    person sets another way, does."""
+
+
+async def _grant_taint(db: AsyncSession, identity: UserIdentity) -> GrantTaint | None:
+    if await manager_set_password(db, identity.user_id):
+        return GrantTaint.MANAGER_RESET
+    if invite_tainted(identity, await _has_password(db, identity.user_id)):
+        return GrantTaint.INVITE
+    return None
+
+
 async def _grant_tainted(db: AsyncSession, identity: UserIdentity) -> bool:
-    return invite_tainted(
-        identity, await _has_password(db, identity.user_id)
-    ) or await manager_set_password(db, identity.user_id)
+    return await _grant_taint(db, identity) is not None
+
+
+async def grant_taint(db: AsyncSession, email: str) -> GrantTaint | None:
+    """For ``grant``: lock the account of ``email`` and say why a role given now could go to
+    someone else, or None if it can't: invite-tainted, or its password last set through an
+    organiser's reset link (``manager_set_password``). The refusal's words depend on it."""
+    identity = await _locked_identity(db, email)
+    return None if identity is None else await _grant_taint(db, identity)
 
 
 async def account_is_invite_tainted(db: AsyncSession, email: str) -> bool:
-    """For ``grant``: lock the account of ``email`` and say whether a role given now could go
-    to someone else: invite-tainted, or its password last set through an event manager's
-    reset link (``manager_set_password``)."""
-    identity = await _locked_identity(db, email)
-    return identity is not None and await _grant_tainted(db, identity)
+    """``grant_taint`` as a yes or no."""
+    return await grant_taint(db, email) is not None
 
 
 async def wipe_before_grant(

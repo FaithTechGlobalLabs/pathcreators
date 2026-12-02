@@ -37,7 +37,7 @@ function mine(overrides: Partial<MemberInvite> = {}): MemberInvite {
     display_name: DANIEL.display_name,
     is_leader: false,
     is_builder: true,
-    github_login: 'daniel-dev',
+    github_login: 'daniel-pcdemo-x9',
     status: 'pending',
     invited_at: '2030-01-05T10:00:00Z',
     accepted_at: null,
@@ -107,7 +107,7 @@ describe("Your team's code on your computer", () => {
       'href',
       'https://github.com/faithtech-builds/build-night-lamplight-3f2a9c/invitations',
     )
-    expect(list.getByText(/signed in as @daniel-dev/)).toBeVisible()
+    expect(list.getByText(/signed in as @daniel-pcdemo-x9/)).toBeVisible()
     expect(list.getByText(/Once you've accepted, run/)).toBeVisible()
     expect(list.queryByText('Done')).toBeNull()
     expect(await axePage(container)).toHaveNoViolations()
@@ -120,11 +120,15 @@ describe("Your team's code on your computer", () => {
   it('once accepted, says how creator setup gets the code', async () => {
     const { container } = renderPage(builderView(), {
       [`GET ${REPO_URL}`]: () => ({
-        body: repository({ status: 'accepted', accepted_login: 'daniel-dev', can_resend: false }),
+        body: repository({
+          status: 'accepted',
+          accepted_login: 'daniel-pcdemo-x9',
+          can_resend: false,
+        }),
       }),
     })
     const list = await steps()
-    expect(list.getByText('You joined as @daniel-dev on GitHub.')).toBeVisible()
+    expect(list.getByText('You joined as @daniel-pcdemo-x9 on GitHub.')).toBeVisible()
     expect(list.getByText('Done')).toBeVisible()
     // Every command can be copied (audit T-05).
     expect(list.getByRole('region', { name: "Download your team's code" })).toHaveTextContent(

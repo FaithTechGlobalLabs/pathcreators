@@ -94,7 +94,7 @@ describe('People and roles (#48)', () => {
     const { container } = renderPage()
     expect(await screen.findByRole('heading', { name: 'People and roles', level: 1 })).toBeVisible()
     await screen.findByRole('table', { name: 'People' })
-    expect(rowOf('Sam Haddad').getByText('Event manager · Build Night Beirut')).toBeVisible()
+    expect(rowOf('Sam Haddad').getByText('Organiser · Build Night Beirut')).toBeVisible()
     expect(rowOf('Maya Cohen').getByText('FaithTech admin')).toBeVisible()
     expect(rowOf('Lina').getByText('Participant')).toBeVisible()
     expect(rowOf('Lina').getByText('Never')).toBeVisible()
@@ -104,7 +104,7 @@ describe('People and roles (#48)', () => {
 
   it('labels every kind of grant', () => {
     expect(grantLabel({ role: 'event-manager', event_id: null, event_name: null })).toBe(
-      'Event manager · every event',
+      'Organiser · every event',
     )
   })
 
@@ -207,9 +207,9 @@ describe('People and roles (#48)', () => {
       'Give a role',
     ])
     await user.keyboard('{Escape}')
-    await rowAction(user, 'Sam Haddad', 'Remove Event manager · Build Night Beirut')
+    await rowAction(user, 'Sam Haddad', 'Remove Organiser · Build Night Beirut')
     const dialog = await screen.findByRole('dialog', {
-      name: 'Remove Event manager · Build Night Beirut from Sam Haddad?',
+      name: 'Remove Organiser · Build Night Beirut from Sam Haddad?',
     })
     await user.click(within(dialog).getByRole('button', { name: 'Remove role' }))
     await vi.waitFor(() => {

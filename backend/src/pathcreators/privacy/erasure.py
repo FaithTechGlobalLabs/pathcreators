@@ -138,7 +138,7 @@ async def deletion_blockers(
         blockers.append(
             Blocker(
                 "event_manager_role",
-                "You're an event manager. Ask a FaithTech admin to hand your events to someone "
+                "You're an organiser. Ask a FaithTech admin to hand your events to someone "
                 "else and remove your event-manager role first.",
             )
         )

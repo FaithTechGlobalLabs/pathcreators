@@ -147,7 +147,7 @@ test('the header shows who is signed in and their role', async ({ page }, testIn
   await gotoReady(page, '/', 'dark')
   const nav = await openNav(page, testInfo)
   const me = accountButton(page, 'Sam Event')
-  await expect(me).toContainText('Event manager')
+  await expect(me).toContainText('Organiser')
   await expect(nav.getByRole('link', { name: /^Console/ })).toBeVisible()
   expect((await scan(page)).violations).toEqual([])
   await page.keyboard.press('Escape')

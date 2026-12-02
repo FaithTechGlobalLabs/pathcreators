@@ -222,14 +222,14 @@ async def preexisting_copy(w: World, name: str, *, description: str = "") -> Non
     environment sharing the org, or our own attempt whose reply was lost), with an admin who
     isn't on the team and a friend of theirs invited."""
     gh = w.gh
-    gh.add_user("mallory")
+    gh.add_user("mallory-pcdemo-x9")
     gh.add_user("mallorys-friend")
     await w.github.create_repo_from_template(
         name, template=TEMPLATE, description=description, private=True
     )
     copy = gh.state.get_repo(gh.org, name)
-    copy.collaborators["mallory"] = "admin"
-    gh.state.add_collaborator(copy, "mallorys-friend", "push", "mallory")
+    copy.collaborators["mallory-pcdemo-x9"] = "admin"
+    gh.state.add_collaborator(copy, "mallorys-friend", "push", "mallory-pcdemo-x9")
 
 
 async def test_someone_elses_copy_of_the_template_is_refused(world: World) -> None:

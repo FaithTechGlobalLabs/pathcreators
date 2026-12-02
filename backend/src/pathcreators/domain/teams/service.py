@@ -108,7 +108,7 @@ def _closed(event: Event) -> TeamError:
     return TeamError(
         "registration_closed",
         f"{event.name} has started, so teams can't change any more. "
-        "Ask your event manager if something needs fixing.",
+        "Ask an organiser if something needs fixing.",
     )
 
 
@@ -130,12 +130,12 @@ def _rejected(*, leader: bool = False) -> TeamError:
     if leader:
         return TeamError(
             "team_rejected",
-            "The event manager didn't approve this team, so you can't invite anyone new right "
+            "The organisers didn't approve this team, so you can't invite anyone new right "
             "now. Their reason is under Approval on your team page.",
         )
     return TeamError(
         "team_rejected",
-        "The event manager didn't approve this team, so it can't take new members right now. "
+        "The organisers didn't approve this team, so it can't take new members right now. "
         "Ask the team leader, who can see why on the team page.",
     )
 
@@ -1053,7 +1053,7 @@ async def withdraw_team(
         raise TeamError(
             "registration_closed",
             f"{event.name} has started, so the team can't be withdrawn any more. "
-            "Ask your event manager for help.",
+            "Ask an organiser for help.",
         )
     rows = await db.execute(
         select(Membership, User.email)

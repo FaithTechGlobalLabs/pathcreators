@@ -36,6 +36,7 @@ import { MISSING_LABELS, roleLabels, skillLabel } from './labels'
 import { AboutStep, DeviceStep, NeedsStep, type StepProps } from './StepForms'
 import {
   minutesLeft,
+  reachableUpTo,
   resumeStep,
   stepFromParam,
   stepStates,
@@ -131,11 +132,13 @@ function Wizard({ teamId, intake, back }: { teamId: string; intake: MyIntake; ba
   const step = steps[index] ?? steps[steps.length - 1]
   const headingRef = useRef<HTMLHeadingElement>(null)
   const moved = useRef(false)
-  // The furthest step reached in this visit: steps up to it count as visited (#30).
+  // The furthest step reached in this visit: you can jump back to it, but it isn't "done" for
+  // that (#13, #30): the states come from the answers alone, so a reload changes nothing.
   const position = finished ? steps.length : index
   const [furthest, setFurthest] = useState(position)
   if (position > furthest) setFurthest(position)
-  const states = stepStates(intake, steps, position, Math.max(furthest, position))
+  const states = stepStates(intake, steps, position)
+  const reachable = reachableUpTo(intake, steps, Math.max(furthest, position))
   const minutes = minutesLeft(states, steps)
 
   // After moving between steps, put keyboard and screen-reader focus on the new step's heading.
@@ -172,7 +175,12 @@ function Wizard({ teamId, intake, back }: { teamId: string; intake: MyIntake; ba
         {intake.editable && (
           <Stepper
             label="Intake steps"
-            steps={steps.map((s, i) => ({ id: s.id, label: s.label, state: states[i] }))}
+            steps={steps.map((s, i) => ({
+              id: s.id,
+              label: s.label,
+              state: states[i],
+              reachable: i <= reachable,
+            }))}
             current={finished ? steps.length - 1 : index}
             onStepClick={(i) => {
               const target = steps[i]
@@ -249,8 +257,8 @@ function ClosedNotice({ intake }: { intake: MyIntake }) {
         </span>{' '}
         <span className="text-muted-foreground">
           {started
-            ? 'Ask your event manager if something needs fixing.'
-            : 'Ask your event manager if you think this is a mistake.'}
+            ? 'Ask an organiser if something needs fixing.'
+            : 'Ask an organiser if you think this is a mistake.'}
         </span>
       </span>
     </p>
@@ -500,7 +508,7 @@ function Done({
   if (builder) {
     nextSteps.push({
       title: 'Set up Creator when your team is approved',
-      body: 'Your team page shows how, step by step, once an event manager approves the team.',
+      body: 'Your team page shows how, step by step, once an organiser approves the team.',
     })
   }
   // A participant was told they don't need a laptop: don't ask them to bring one now (#13).
@@ -533,8 +541,8 @@ function Done({
           You’re all set
         </h2>
         <p className="text-muted-foreground">
-          Thank you. Your team leader and the event managers can see your answers. You can change
-          them until {intake.event_name} starts.
+          Thank you. Your team leader and the organisers can see your answers. You can change them
+          until {intake.event_name} starts.
         </p>
       </div>
       <div className="grid gap-3">

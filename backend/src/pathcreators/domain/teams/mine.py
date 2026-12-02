@@ -41,15 +41,22 @@ class EventPhase(StrEnum):
     UPCOMING = "upcoming"
     """The event hasn't started."""
     LIVE = "live"
-    """Between the event's start and end."""
+    """Between the event's start and end, or while AI access is extended past the end."""
     PAST = "past"
     """The event has ended."""
 
 
 def phase_of(event: Event, now: datetime) -> EventPhase:
+    """The one event-phase rule, the web app's ``eventPhase`` too (lib/status-labels.ts).
+
+    AI access is a separate fact: closing it early never ends the event, and opening it early
+    for set-up never starts it; only an extension past the end keeps the event live.
+    """
     if now < event.starts_at:
         return EventPhase.UPCOMING
     if now < event.ends_at:
+        return EventPhase.LIVE
+    if event.window_opens_at <= now < event.window_closes_at:
         return EventPhase.LIVE
     return EventPhase.PAST
 

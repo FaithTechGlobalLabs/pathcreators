@@ -77,7 +77,7 @@ export function ConsoleEventProvider({ children }: { children: ReactNode }) {
 
 /**
  * The one event picker (C-04/C-06, C-20), in the page header: the event's name and where it is
- * ("● Open · AI closes 17:21"). A menu of the events you manage when there is more than one.
+ * ("● Live" then "AI open until 17:21"). A menu of the events you manage when there is more than one.
  */
 export function EventPicker({ className }: { className?: string }) {
   const { events, event, choose } = useConsoleEvent()
@@ -89,6 +89,9 @@ export function EventPicker({ className }: { className?: string }) {
       <LiveStatus status={state.status} className="max-sm:hidden">
         {state.text}
       </LiveStatus>
+      {state.ai && (
+        <span className="shrink-0 text-xs text-muted-foreground max-md:hidden">{state.ai}</span>
+      )}
     </>
   )
   if (events.length < 2) {
@@ -102,6 +105,7 @@ export function EventPicker({ className }: { className?: string }) {
         <span className="sr-only">Event: </span>
         {face}
         <span className="sr-only sm:hidden">, {state.text}</span>
+        {state.ai && <span className="sr-only md:hidden">, {state.ai}</span>}
       </div>
     )
   }
@@ -111,7 +115,7 @@ export function EventPicker({ className }: { className?: string }) {
         <Button
           variant="outline"
           className={cn('max-w-full min-w-0 justify-start', className)}
-          aria-label={`Event: ${event.name}, ${state.text}. Change event`}
+          aria-label={`Event: ${event.name}, ${state.text}${state.ai ? `, ${state.ai}` : ''}. Change event`}
         >
           {face}
           <ChevronsUpDownIcon aria-hidden="true" className="ml-auto text-muted-foreground" />
@@ -126,7 +130,10 @@ export function EventPicker({ className }: { className?: string }) {
               <DropdownMenuRadioItem key={e.id} value={e.id} className="items-start py-2">
                 <span className="grid min-w-0 gap-1">
                   <span className="truncate font-medium">{e.name}</span>
-                  <LiveStatus status={s.status}>{s.text}</LiveStatus>
+                  <span className="flex flex-wrap items-center gap-x-2">
+                    <LiveStatus status={s.status}>{s.text}</LiveStatus>
+                    {s.ai && <span className="text-xs text-muted-foreground">{s.ai}</span>}
+                  </span>
                 </span>
               </DropdownMenuRadioItem>
             )

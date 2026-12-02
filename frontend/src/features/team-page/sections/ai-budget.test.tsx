@@ -78,15 +78,15 @@ describe('AI budget section (E06.S3, GW-09)', () => {
     expect(limits.getAllByRole('meter')).toHaveLength(3)
     expect(limits.getByRole('meter', { name: /Spend/ })).toHaveAttribute(
       'aria-valuetext',
-      '$12.80 of $40.00 (32%)',
+      '$12.80 of $40.00 (32%). OK',
     )
     expect(limits.getByRole('meter', { name: /Requests/ })).toHaveAttribute(
       'aria-valuetext',
-      '120 of 2,000 (6%)',
+      '120 of 2,000 (6%). OK',
     )
     expect(limits.getByRole('meter', { name: /Tokens/ })).toHaveAttribute(
       'aria-valuetext',
-      '123,456 of 2,000,000 (6%)',
+      '123,456 of 2,000,000 (6%). OK',
     )
     // The limit the team reaches first is named, so 32% never contradicts the numbers.
     expect(limits.getByRole('meter', { name: /Spend.*Closest limit/ })).toBeInTheDocument()

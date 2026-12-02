@@ -126,7 +126,7 @@ async def test_demo_a_deploy_is_recorded_and_the_team_page_shows_it(
     assert latest["short_sha"] == r.sha[:7]
     assert latest["status"] == "succeeded"
     assert latest["finished_at"] is not None
-    assert latest["actor"] == "octocat"
+    assert latest["actor"] == "octo-pcdemo-x9"
     assert latest["log_url"] == (
         "https://github.com/faithtech-sandbox/bn1-lumen-4101/actions/runs/900/attempts/1"
     )

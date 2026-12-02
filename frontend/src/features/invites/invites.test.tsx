@@ -171,7 +171,7 @@ describe('invite page', () => {
         body: preview({
           email: 'sam@example.org',
           role: 'event-manager',
-          role_label: 'Event manager',
+          role_label: 'Organiser',
         }),
       }),
     })
@@ -181,7 +181,7 @@ describe('invite page', () => {
     expect(email).toHaveAttribute('readonly')
     expect(email).toHaveAccessibleDescription('This link is for this address only.')
     expect(screen.getByTestId('invite-context')).toHaveTextContent(
-      "You're joining as an event manager for every event.",
+      "You're joining as an organiser for every event.",
     )
   })
 

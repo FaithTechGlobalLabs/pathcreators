@@ -80,7 +80,7 @@ for (const theme of THEMES) {
     await gotoReady(page, '/admin/people', theme)
     await expect(page.getByRole('heading', { name: 'People and roles', level: 1 })).toBeVisible()
     await expect(peopleTable(page)).toBeVisible()
-    await expect(peopleTable(page).getByText('Event manager · Build Night Beirut')).toBeVisible()
+    await expect(peopleTable(page).getByText('Organiser · Build Night Beirut')).toBeVisible()
     await expect(peopleTable(page).getByText('Address not proven')).toBeVisible()
     expect((await scan(page)).violations).toEqual([])
     const overflow = await page.evaluate(

@@ -104,7 +104,7 @@ test('sign in with the code from Mailpit, see name and role, change role, sign o
     { cwd: backendDir, stdio: 'pipe' },
   )
   await page.reload()
-  await expect(me).toContainText('Event manager')
+  await expect(me).toContainText('Organiser')
   await nav.getByRole('link', { name: /^Console/ }).click()
   await expect(page.getByRole('heading', { name: 'Event console' })).toBeVisible()
 
@@ -131,9 +131,9 @@ test('sign in with the link from Mailpit; the link works once', async ({
   expect(page.url()).not.toContain('token=')
   await expect(page.getByTestId('link-email')).toHaveText('d***@example.org')
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByRole('button', { name: /Event manager/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Organiser/ })).toBeVisible()
 
-  await signOut(page, testInfo, 'Event manager')
+  await signOut(page, testInfo, 'Organiser')
   await expect(page.getByText("You've signed out.")).toBeVisible()
   await page.goto(link)
   await expect(page.getByRole('alert')).toContainText(

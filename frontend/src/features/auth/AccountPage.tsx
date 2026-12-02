@@ -192,7 +192,7 @@ function ProfileSection({ user }: { user: SessionUser }) {
   return (
     <SettingsSection
       title="Profile"
-      description="Your team and event managers see your name."
+      description="Your team and the organisers see your name."
       footer={
         <Button
           type="submit"

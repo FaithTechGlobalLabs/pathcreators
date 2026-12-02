@@ -2,6 +2,8 @@ import { useQuery, type QueryClient } from '@tanstack/react-query'
 
 import type { Schemas } from '../../api/client'
 import { ApiError, fieldMessages, sendJson } from '../../app/auth/session'
+import { HOME_QUERY_KEY } from '../home/api'
+import { MY_TEAMS_QUERY_KEY } from '../teams/api'
 
 /** Your own intake on a team, as the API returns it. */
 export type MyIntake = Schemas['MyIntakeOut']
@@ -108,6 +110,9 @@ export async function saveIntake(client: QueryClient, teamId: string, patch: Int
   const saved = await sendJson<MyIntake>(client, 'PATCH', teamUrl(teamId, '/me'), patch, quiet)
   client.setQueryData(myIntakeQueryKey(teamId), saved)
   void client.invalidateQueries({ queryKey: teamIntakesQueryKey(teamId) })
+  // "Step N of M" and the next step on home and Your teams come from the same answers.
+  void client.invalidateQueries({ queryKey: MY_TEAMS_QUERY_KEY })
+  void client.invalidateQueries({ queryKey: HOME_QUERY_KEY })
   return saved
 }
 

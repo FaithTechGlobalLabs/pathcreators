@@ -222,7 +222,7 @@ async def test_a_board_deleted_or_unshared_in_miro_reads_as_gone(
     assert unshared["embed_url"] is None
     assert unshared["view_link"] is None
     assert "deleted or its link sharing was turned off" in unshared["message"]
-    assert unshared["problem"] is None  # the reason is for event managers
+    assert unshared["problem"] is None  # the reason is for organisers
     manager = await manager_of(auth, people, event_id)
     assert (await board_api(manager, team_id))["problem"] is not None
 

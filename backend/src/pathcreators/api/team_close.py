@@ -72,7 +72,7 @@ async def request_transfer(
         raise _fail(
             TeamCloseError(
                 "requests_off",
-                "This can't be done on this server right now. Ask your event manager.",
+                "This can't be done on this server right now. Ask an organiser.",
                 status.HTTP_503_SERVICE_UNAVAILABLE,
             )
         )
@@ -120,7 +120,7 @@ async def download(token: str, db: Db, user: CurrentUser) -> StreamingResponse:
         raise _fail(
             TeamCloseError(
                 "downloads_unavailable",
-                "Downloads aren't set up on this server yet. Ask your event manager.",
+                "Downloads aren't set up on this server yet. Ask an organiser.",
                 status.HTTP_503_SERVICE_UNAVAILABLE,
             )
         ) from None

@@ -26,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from pc_github import GitHubAppClient, GitHubAppSettings
 
 MEMBERS = {
-    "lumen": ["alice-lumen", "ben-lumen"],
+    "lumen": ["alice-lumen", "ben-pcdemo-x9"],
     "orbit": ["chloe-orbit", "dan-orbit"],
 }
 UNKNOWN = "no-such-builder-zz"

@@ -45,7 +45,7 @@ def app_settings(**kw: Any) -> GitHubSettings:
 
 @pytest.mark.parametrize("env", [Environment.LOCAL, Environment.TEST])
 def test_without_credentials_local_work_uses_the_in_memory_fake(env: Environment) -> None:
-    client = build_github_client(settings(github_fake_users="maya-builds, octocat"), env)
+    client = build_github_client(settings(github_fake_users="maya-builds, octo-pcdemo-x9"), env)
     assert isinstance(client, InMemoryGitHubClient)
     assert client.mode == "fake"
 

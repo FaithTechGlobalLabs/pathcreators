@@ -167,7 +167,7 @@ func Preflight(ctx context.Context, e *Env) *Plan {
 	}
 	switch st.AI.Status {
 	case "reached":
-		p.add("budget", Fail, "Your team has used tonight's AI budget. The AI pair-builder is paused until your event manager adds more.", "Press Get help on your team page: "+st.TeamPageURL)
+		p.add("budget", Fail, "Your team has used tonight's AI budget. The AI pair-builder is paused until an organiser adds more.", "Press Get help on your team page: "+st.TeamPageURL)
 	case "near_limit":
 		p.add("budget", Warn, st.AI.Message, "Agree with your team how to use what is left.")
 	case "not_set_up":

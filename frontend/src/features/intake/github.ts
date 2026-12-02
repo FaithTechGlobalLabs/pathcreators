@@ -1,4 +1,4 @@
-/** `@maya`, `github.com/maya` and `https://github.com/maya` all mean `maya`. */
+/** `@maya-builds`, `github.com/maya-builds` and `https://github.com/maya-builds` all mean `maya-builds`. */
 export function cleanUsername(typed: string): string {
   return typed
     .trim()

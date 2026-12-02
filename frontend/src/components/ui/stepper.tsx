@@ -12,6 +12,8 @@ export interface Step {
   label: ReactNode
   /** Overrides the state worked out from the position (e.g. `attention` for missing answers). */
   state?: StepState
+  /** A step still to do that you have already been to: a button too (with `onStepClick`). */
+  reachable?: boolean
 }
 
 const spoken: Record<StepState, string> = {
@@ -126,7 +128,8 @@ export function Stepper({
       <ol aria-label={label} className="max-sm:sr-only sm:flex sm:items-center sm:gap-2">
         {steps.map((step, i) => {
           const state = states[i] ?? 'upcoming'
-          const clickable = onStepClick && wide && i !== current && state !== 'upcoming'
+          const clickable =
+            onStepClick && wide && i !== current && (state !== 'upcoming' || step.reachable)
           const body = (
             <>
               <Marker state={state} index={i} />

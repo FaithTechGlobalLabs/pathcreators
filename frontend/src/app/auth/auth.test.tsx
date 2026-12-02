@@ -48,7 +48,7 @@ describe('roles', () => {
     const items = [{ id: 'a' }, { id: 'b', roles: ['event-manager'] }]
     expect(visibleTo(items, makeUser()).map((i) => i.id)).toEqual(['a'])
     expect(primaryRole(makeUser({ roles: ['admin', 'participant'] }))).toBe('admin')
-    expect(roleLabel('event-manager')).toBe('Event manager')
+    expect(roleLabel('event-manager')).toBe('Organiser')
     expect(roleLabel('admin')).toBe('FaithTech admin')
   })
 })

@@ -160,10 +160,7 @@ describe('invite people panel (X-8)', () => {
     })
     const user = userEvent.setup()
     await user.click(await screen.findByRole('radio', { name: /Anyone you hand it to/ }))
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: 'They join as' }),
-      'Event manager',
-    )
+    await user.selectOptions(screen.getByRole('combobox', { name: 'They join as' }), 'Organiser')
     expect(screen.getByRole('radio', { name: /Anyone you hand it to/ })).toBeDisabled()
     expect(screen.getByRole('radio', { name: /Someone specific/ })).toBeChecked()
     expect(screen.getByRole('textbox', { name: 'Their email address' })).toBeVisible()

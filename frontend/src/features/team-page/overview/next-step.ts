@@ -50,10 +50,10 @@ export function decideNextStep({
     return {
       kind: 'rejected',
       tone: 'danger',
-      title: 'Your event manager didn’t approve this team.',
+      title: 'The organisers didn’t approve this team.',
       text:
         team.decision_reason ??
-        'Your team stays registered. If you can fix this, do, then ask your event manager to look at it again.',
+        'Your team stays registered. If you can fix this, do, then ask an organiser to look at it again.',
       action: { section: 'approval', label: 'See your team’s approval' },
     }
   }
@@ -157,7 +157,7 @@ export function decideNextStep({
       kind: 'nothing',
       tone: 'neutral',
       title: CHECKLIST_COPY.nothingToDo,
-      text: 'Your checklist updates by itself as things happen. Your team board and the rest of the tools open once an event manager approves your team.',
+      text: 'Your checklist updates by itself as things happen. Your team board and the rest of the tools open once an organiser approves your team.',
       action: { section: 'approval', label: 'See your team’s approval' },
     }
   }

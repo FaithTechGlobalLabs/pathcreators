@@ -19,6 +19,14 @@ const builder: Team = makeTeam({
   my_user_id: DANIEL.user_id,
   my_role: 'member',
   permissions: { manage: false, edit_own_flag: true, leave: true, changes_open: true },
+  // On now (the one phase rule reads the times, not the API's status).
+  event: {
+    ...makeTeam().event,
+    starts_at: '2020-03-10T16:00:00Z',
+    ends_at: '2099-03-10T22:00:00Z',
+    window_opens_at: '2020-03-10T16:00:00Z',
+    window_closes_at: '2099-03-10T20:00:00Z',
+  },
 })
 
 const deploy = {
@@ -87,7 +95,7 @@ const API: Record<string, () => Reply> = {
       team_id: 'team-1',
       event_name: 'Build Night Beirut',
       timezone: 'Asia/Beirut',
-      opens_at: '2030-03-10T16:00:00Z',
+      opens_at: '2020-03-10T16:00:00Z',
       closes_at: '2099-03-10T20:00:00Z',
       closed_early: false,
       state: 'open',

@@ -88,7 +88,8 @@ export function HelpPanel({
     : []
 
   return (
-    <div className="grid gap-6">
+    // One column that never grows past the drawer on a phone (a long address wraps).
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <div>
         <p className="text-[0.9375rem] leading-6">
           Stuck? Ask your event's organisers. They see your message and how your team's setup is

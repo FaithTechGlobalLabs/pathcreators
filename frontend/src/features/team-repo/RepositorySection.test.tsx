@@ -24,7 +24,7 @@ function invite(overrides: Partial<MemberInvite> = {}): MemberInvite {
     display_name: 'Lina Haddad',
     is_leader: true,
     is_builder: false,
-    github_login: 'lina-h',
+    github_login: 'linah-pcdemo-x9',
     status: 'pending',
     invited_at: '2030-01-05T10:00:00Z',
     accepted_at: null,
@@ -62,12 +62,12 @@ const READY = repository({
   },
   missing_usernames: [],
   members: [
-    invite({ can_resend: false, status: 'accepted', accepted_login: 'lina-h' }),
+    invite({ can_resend: false, status: 'accepted', accepted_login: 'linah-pcdemo-x9' }),
     invite({
       user_id: 'user-1',
       display_name: 'Maya Cohen',
       is_leader: false,
-      github_login: 'maya-c',
+      github_login: 'mayac-pcdemo-x9',
       status: 'expired',
     }),
     invite({
@@ -205,7 +205,7 @@ describe('repository section', () => {
     const row = (name: string) =>
       within(screen.getByRole('rowheader', { name: new RegExp(name) }).closest('tr') as HTMLElement)
     expect(await row('Lina Haddad').findByText('Joined')).toBeInTheDocument()
-    expect(row('Lina Haddad').getByText('@lina-h')).toBeVisible()
+    expect(row('Lina Haddad').getByText('@linah-pcdemo-x9')).toBeVisible()
     expect(row('Maya Cohen').getByText('Invitation expired')).toBeVisible()
     expect(row('Daniel Saad').getByText('Not added yet')).toBeVisible()
 

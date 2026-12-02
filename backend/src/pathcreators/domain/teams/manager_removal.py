@@ -58,7 +58,7 @@ async def remove_member_as_manager(
     if not await principal.has_event_role(db, team.event_id, Role.EVENT_MANAGER):
         if await membership_of(db, team.id, principal.user_id) is not None:
             raise TeamError(
-                "forbidden", "Only an event manager can remove people from a team this way."
+                "forbidden", "Only an organiser can remove people from a team this way."
             )
         raise TeamError("not_found", "We can't find that team.")
     if team.status == TeamStatus.WITHDRAWN.value:

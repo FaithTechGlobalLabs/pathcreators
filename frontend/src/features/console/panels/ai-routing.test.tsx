@@ -150,6 +150,38 @@ describe('AI upstreams and routing panel', () => {
     expect(await axe(container)).toHaveNoViolations()
   })
 
+  it('says "No requests yet" when the event has no traffic, never a table of blank cells', async () => {
+    renderPanel(manager, {
+      [`GET /api/admin/routing/events/${EVENT}/usage`]: () => ({
+        body: { ...usage, by_upstream: [], recent: [] },
+      }),
+    })
+    expect(await screen.findByRole('heading', { name: 'No requests yet' })).toBeVisible()
+    expect(screen.queryByRole('table', { name: 'Usage per upstream' })).toBeNull()
+    expect(screen.queryByRole('table', { name: 'Latest requests' })).toBeNull()
+  })
+
+  it('shows the totals per upstream, or says plainly that none are counted yet', async () => {
+    const first = renderPanel(manager)
+    const totals = await screen.findByRole('table', { name: 'Usage per upstream' })
+    const row = within(totals).getByText('bedrock-1').closest('tr')
+    expect(row).toHaveTextContent('100 / 20')
+    expect(row).toHaveTextContent('$0.0006')
+    first.unmount()
+
+    // Requests the gateway didn't count (demo data): an empty state, not blank cells.
+    renderPanel(manager, {
+      [`GET /api/admin/routing/events/${EVENT}/usage`]: () => ({
+        body: { ...usage, by_upstream: [] },
+      }),
+    })
+    expect(
+      await screen.findByRole('heading', { name: 'No requests counted per upstream yet' }),
+    ).toBeVisible()
+    expect(screen.queryByRole('table', { name: 'Usage per upstream' })).toBeNull()
+    expect(screen.getByRole('table', { name: 'Latest requests' })).toBeVisible()
+  })
+
   it('lets admins set the primary and fallback tiers', async () => {
     const user = userEvent.setup()
     const { mock } = renderPanel(admin, {

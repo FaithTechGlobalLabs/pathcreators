@@ -180,7 +180,7 @@ export function RegisterTeamPage() {
           <ol className="grid list-decimal gap-1 pl-5 text-muted-foreground">
             <li>You get your team page, with a link to invite the people you'll build with.</li>
             <li>Everyone fills in a short intake: about 3 minutes each.</li>
-            <li>An event manager approves the team before the event. We email you when they do.</li>
+            <li>An organiser approves the team before the event. We email you when they do.</li>
           </ol>
         </section>
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

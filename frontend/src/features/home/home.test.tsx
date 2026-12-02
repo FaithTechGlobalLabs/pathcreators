@@ -114,7 +114,7 @@ describe('home, signed in: builders and leaders', () => {
     )
     expect(strip.getByText('Ready')).toBeInTheDocument()
     expect(strip.getByRole('meter')).toHaveAttribute('aria-valuenow', '85')
-    expect(strip.getByText('Open')).toBeInTheDocument()
+    expect(strip.getByText(/^AI open until/)).toBeInTheDocument()
     expect(strip.getAllByText(/left/).length).toBeGreaterThan(0)
 
     const shortcuts = within(screen.getByRole('navigation', { name: 'Team shortcuts' }))

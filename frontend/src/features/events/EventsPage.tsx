@@ -17,7 +17,7 @@ import { DateBlock } from './DateBlock'
 import { EventPhaseBadge } from './EventPhaseBadge'
 import { formatNumber, formatShortRange, zoneLabel } from './format'
 import { canCreateEvents, overCapacity } from './helpers'
-import { eventPhase, useNow, type EventPhase } from './phase'
+import { eventPhase, PHASE_LABELS, useNow, type EventPhase } from './phase'
 
 const PHASES = ['live', 'upcoming', 'past'] as const
 
@@ -94,9 +94,9 @@ function EventGroups({ events, canCreate }: { events: EventItem[]; canCreate: bo
         value={show}
         onValueChange={setShow}
         options={[
-          { value: 'live', label: 'Live', count: grouped.live.length },
-          { value: 'upcoming', label: 'Upcoming', count: grouped.upcoming.length },
-          { value: 'past', label: 'Past', count: grouped.past.length },
+          { value: 'live', label: PHASE_LABELS.live, count: grouped.live.length },
+          { value: 'upcoming', label: PHASE_LABELS.upcoming, count: grouped.upcoming.length },
+          { value: 'past', label: PHASE_LABELS.past, count: grouped.past.length },
         ]}
       />
       {shown.length === 0 ? (
@@ -108,7 +108,7 @@ function EventGroups({ events, canCreate }: { events: EventItem[]; canCreate: bo
               ? 'Nothing is on right now'
               : show === 'upcoming'
                 ? 'No upcoming events'
-                : 'No past events yet'
+                : 'No ended events yet'
           }
           description={
             show === 'past'

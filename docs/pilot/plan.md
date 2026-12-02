@@ -41,7 +41,7 @@ touches Claude Code. The definitions are in `backend/tests/pilot/personas.py`.
 | --- | --- | --- | --- | --- | --- |
 | **Lena Leader**, youth pastor | Leader, not a builder | some experience | Ubuntu, Firefox | `lena-leads` | Registration and invites, project summary, creating the repository, the close (moving the repository to her account, downloading the database copy) |
 | **Maya Haddad**, nurse | Builder (new) | never built | Windows 11, PowerShell 5.1, no Docker | `maya-makes` | M-2 on Windows, guidance for a new builder, the quota-exhausted message, `/help-me` and **Get help** |
-| **Daniel Mansour**, backend developer | Builder (experienced) | experienced | macOS 15, Docker, `gh` | `daniel-dev` | M-2 on macOS, the first deploy and a broken build, the token-sharing alert and sign-out |
+| **Daniel Mansour**, backend developer | Builder (experienced) | experienced | macOS 15, Docker, `gh` | `daniel-pcdemo-x9` | M-2 on macOS, the first deploy and a broken build, the token-sharing alert and sign-out |
 | **Grace Nasser**, designer and storyteller | Participant | never built | iPad and a shared laptop; web only | none | M-3 (signs up for nothing), the participant journey without a laptop, and the M-8 edge case (a member with no GitHub account) |
 
 ### 2.2 Observers and roles

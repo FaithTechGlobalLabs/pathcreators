@@ -24,16 +24,15 @@ BoardStatus = Literal[
 
 MESSAGES: dict[str, str] = {
     "waiting_for_approval": (
-        "Your team's Miro board appears here once an event manager approves the team."
+        "Your team's Miro board appears here once an organiser approves the team."
     ),
     "preparing": "We're making your team's Miro board. It usually takes a few seconds.",
     "ready": "Everyone on your team can open and edit this board. No Miro account needed.",
     "not_set_up": (
-        "Miro boards aren't switched on yet. Your event manager can ask a FaithTech admin to "
-        "set them up."
+        "Miro boards aren't switched on yet. An organiser can ask a FaithTech admin to set them up."
     ),
     "failed": (
-        "We couldn't make your team's Miro board. Let your event manager know, so a FaithTech "
+        "We couldn't make your team's Miro board. Let an organiser know, so a FaithTech "
         "admin can try again."
     ),
     "closed": "This board is closed because the team was withdrawn or not approved.",

@@ -78,12 +78,21 @@ def _is_missing_event(exc: IntegrityError) -> bool:
     return sqlstate == "23503" and constraint == EVENT_FOREIGN_KEY
 
 
-TAINTED = (
-    "{email} has an unverified account created through an invite link, so a role granted now "
-    "could go to whoever set its password. Ask the person to sign in with an email link or code "
-    "first, then grant again. Or run grant with --reclaim to remove its password and end its "
-    "sessions, Creator tokens and device approvals before granting."
-)
+TAINTED = {
+    "invite": (
+        "{email} has an unverified account created through an invite link, so a role granted "
+        "now could go to whoever set its password. Ask the person to sign in with an email link "
+        "or code first, then grant again. Or run grant with --reclaim to remove its password and "
+        "end its sessions, Creator tokens and device approvals before granting (on the People "
+        'page: "Remove password and give role").'
+    ),
+    "manager_reset": (
+        "{email}'s password was set through an organiser's reset link, so a role granted now "
+        "could go to whoever used that link. Signing in by email won't change that. Run grant "
+        "with --reclaim to remove its password and end its sessions, Creator tokens and device "
+        'approvals before granting (on the People page: "Remove password and give role").'
+    ),
+}
 
 
 async def _grant(
@@ -95,19 +104,17 @@ async def _grant(
     reclaim: bool = False,
 ) -> int:
     # Imported here: the role commands work without the invite feature's dependencies loaded.
-    from pathcreators.security.invites.reclaim import (
-        account_is_invite_tainted,
-        wipe_before_grant,
-    )
+    from pathcreators.security.invites.reclaim import grant_taint, wipe_before_grant
 
     email = normalise_email(email)
     # The account first (made if need be), then the check under its lock, held until the
     # commit, so nobody signs in with the invite's password between the check and the grant.
     user, created = await ensure_user_for_email(db, email)
-    if await account_is_invite_tainted(db, email):
+    taint = await grant_taint(db, email)
+    if taint is not None:
         if not reclaim:
             await db.rollback()
-            _out(TAINTED.format(email=email))
+            _out(TAINTED[taint.value].format(email=email))
             return 2
         await wipe_before_grant(db, email)
         _out(

@@ -104,7 +104,10 @@ export function SheetBody({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="sheet-body"
-      className={cn('grid flex-1 content-start gap-4 overflow-y-auto px-5 py-4', className)}
+      className={cn(
+        'grid flex-1 grid-cols-[minmax(0,1fr)] content-start gap-4 overflow-y-auto px-5 py-4',
+        className,
+      )}
       {...props}
     />
   )

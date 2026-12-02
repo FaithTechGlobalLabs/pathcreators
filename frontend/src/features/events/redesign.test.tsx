@@ -15,14 +15,28 @@ describe('event helpers for the redesign', () => {
     expect(eventPhase(event, Date.parse('2030-03-09T00:00:00Z'))).toBe('upcoming')
     expect(eventPhase(event, Date.parse('2030-03-10T17:00:00Z'))).toBe('live')
     expect(eventPhase(event, Date.parse('2030-03-11T00:00:00Z'))).toBe('past')
-    // AI access open early for set-up counts as live.
-    expect(eventPhase({ ...event, status: 'open' }, Date.parse('2030-03-09T00:00:00Z'))).toBe(
-      'live',
-    )
-    // ...and stays live when AI access was then closed early, before the start (#33).
-    expect(eventPhase({ ...event, status: 'ended' }, Date.parse('2030-03-09T00:00:00Z'))).toBe(
-      'live',
-    )
+    // AI access is a separate line: opening it early for set-up doesn't start the event...
+    const early = {
+      ...event,
+      window_opens_at: '2030-03-09T00:00:00Z',
+      window_closes_at: '2030-03-10T21:00:00Z',
+    }
+    expect(eventPhase(early, Date.parse('2030-03-09T12:00:00Z'))).toBe('upcoming')
+    // ...closing it early doesn't end it...
+    const closed = {
+      ...event,
+      window_opens_at: event.starts_at,
+      window_closes_at: '2030-03-10T17:00:00Z',
+    }
+    expect(eventPhase(closed, Date.parse('2030-03-10T18:00:00Z'))).toBe('live')
+    // ...and extending it past the end keeps the event live until it closes.
+    const extended = {
+      ...event,
+      window_opens_at: event.starts_at,
+      window_closes_at: '2030-03-11T01:00:00Z',
+    }
+    expect(eventPhase(extended, Date.parse('2030-03-11T00:00:00Z'))).toBe('live')
+    expect(eventPhase(extended, Date.parse('2030-03-11T01:00:00Z'))).toBe('past')
   })
 
   it('does not warn about capacity once AI access has closed (#33)', () => {

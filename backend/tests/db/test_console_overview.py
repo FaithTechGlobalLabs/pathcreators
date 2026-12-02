@@ -114,6 +114,23 @@ def statements(auth: AuthHarness) -> Iterator[list[str]]:
 # --- the demo ------------------------------------------------------------------------------
 
 
+async def test_the_demo_seed_keeps_the_usage_per_upstream_totals(auth: AuthHarness) -> None:
+    """The routing panel reads usage per upstream from the running totals the gateway's writer
+    keeps (R-43). A demo seed that wrote only the records left that table empty beside a full
+    request list (guide finding: "per-upstream totals are empty"); it keeps them too now."""
+    from pathcreators.console_overview.demo import USAGE_ROWS_PER_TEAM
+    from pathcreators.gateway.metering.views import usage_by_upstream
+
+    result = await seeded(auth, teams=3)
+    async with database(auth).session() as db:
+        totals = await usage_by_upstream(db, result.event_id)
+    assert [(u.upstream, u.served_model, u.requests) for u in totals] == [
+        ("anthropic-a", "claude-sonnet-4-5", 3 * USAGE_ROWS_PER_TEAM)
+    ]
+    assert totals[0].output_tokens == 3 * USAGE_ROWS_PER_TEAM * 400
+    assert totals[0].cost_usd == pytest.approx(3 * USAGE_ROWS_PER_TEAM * 0.009)
+
+
 async def test_demo_a_seeded_50_team_event_loads_in_under_3_seconds(
     auth: AuthHarness, people: People, capsys: pytest.CaptureFixture[str]
 ) -> None:

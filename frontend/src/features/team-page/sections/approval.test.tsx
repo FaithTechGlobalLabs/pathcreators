@@ -36,7 +36,7 @@ describe('approval section', () => {
   it('a pending team knows what happens next', async () => {
     renderTeam(memberView())
     expect(await screen.findByRole('heading', { name: 'Approval' })).toBeVisible()
-    expect(screen.getByText(/An event manager will look at your team/)).toBeVisible()
+    expect(screen.getByText(/An organiser will look at your team/)).toBeVisible()
   })
 
   it("an approved team sees when, and the manager's note", async () => {
@@ -63,7 +63,7 @@ describe('approval section', () => {
         decision_reason: 'Your project summary is empty.',
       }),
     )
-    expect(await screen.findByText("Your event manager didn't approve this team.")).toBeVisible()
+    expect(await screen.findByText("The organisers didn't approve this team.")).toBeVisible()
     expect(screen.getByText('Your project summary is empty.')).toBeVisible()
     expect(screen.getByText('Not approved')).toBeVisible()
     expect(await axePage(container)).toHaveNoViolations()

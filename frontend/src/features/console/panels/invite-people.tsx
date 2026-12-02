@@ -235,7 +235,7 @@ function MakeLinks({ isAdmin }: { isAdmin: boolean }) {
             }}
           >
             <option value="participant">Participant</option>
-            <option value="event-manager">Event manager</option>
+            <option value="event-manager">Organiser</option>
           </select>
         </div>
       )}
@@ -273,7 +273,7 @@ function MakeLinks({ isAdmin }: { isAdmin: boolean }) {
             Anyone you hand it to
             <span className="block text-sm text-muted-foreground">
               {role === 'event-manager'
-                ? 'Not for event managers: their links are always locked to an address.'
+                ? 'Not for organisers: their links are always locked to an address.'
                 : 'Whoever opens it first sets up an account. If they use someone else’s address, its owner takes the account back when they sign in by email.'}
             </span>
           </span>

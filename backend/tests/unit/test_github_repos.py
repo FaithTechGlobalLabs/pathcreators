@@ -232,49 +232,51 @@ async def test_a_free_org_has_no_environments_on_private_repos(tmp_path: Path) -
 async def test_direct_collaborators_are_listed(gh: FakeGitHub) -> None:
     """F-07: who is on a repository, whoever added them."""
     client = client_for(gh)
-    alice = gh.add_user("alice")
+    alice = gh.add_user("alice-pcdemo-x9")
     await client.create_repo_from_template("listed", template=TEMPLATE)
     assert await client.list_collaborators("listed") == []
-    gh.state.get_repo(gh.org, "listed").collaborators["alice"] = "admin"
+    gh.state.get_repo(gh.org, "listed").collaborators["alice-pcdemo-x9"] = "admin"
     [person] = await client.list_collaborators("listed")
-    assert (person.login, person.id) == ("alice", alice.id)
+    assert (person.login, person.id) == ("alice-pcdemo-x9", alice.id)
 
 
 async def test_invite_accept_and_access(gh: FakeGitHub, tmp_path: Path) -> None:
     client = client_for(gh)
-    alice, mallory = gh.add_user("alice"), gh.add_user("mallory")
+    alice, mallory = gh.add_user("alice-pcdemo-x9"), gh.add_user("mallory-pcdemo-x9")
     repo = await client.create_repo_from_template("team-a", template=TEMPLATE)
     await client.wait_until_populated("team-a")
 
-    result = await client.invite_collaborator("team-a", "alice")
+    result = await client.invite_collaborator("team-a", "alice-pcdemo-x9")
     assert result.status == "invited"
     assert result.invitation_id
-    again = await client.invite_collaborator("team-a", "alice")
+    again = await client.invite_collaborator("team-a", "alice-pcdemo-x9")
     assert again.invitation_id == result.invitation_id  # still the one open invitation
-    assert not await client.is_collaborator("team-a", "alice")
+    assert not await client.is_collaborator("team-a", "alice-pcdemo-x9")
     [inv] = await client.list_invitations("team-a")
     assert (inv.id, inv.invitee_id, inv.expired) == (result.invitation_id, alice.id, False)
 
-    clone = authed(repo.clone_url, "alice", alice.token)
+    clone = authed(repo.clone_url, "alice-pcdemo-x9", alice.token)
     assert git("clone", "--quiet", clone, str(tmp_path / "x"), check=False).returncode != 0
 
-    assert accept(gh, "alice", result.invitation_id).status_code == 204
-    assert await client.is_collaborator("team-a", "alice")
+    assert accept(gh, "alice-pcdemo-x9", result.invitation_id).status_code == 204
+    assert await client.is_collaborator("team-a", "alice-pcdemo-x9")
     assert await client.list_invitations("team-a") == []
-    assert (await client.invite_collaborator("team-a", "alice")).status == "already_collaborator"
+    assert (
+        await client.invite_collaborator("team-a", "alice-pcdemo-x9")
+    ).status == "already_collaborator"
 
-    work = tmp_path / "alice"
+    work = tmp_path / "alice-pcdemo-x9"
     git("clone", "--quiet", clone, str(work))
     (work / "NOTES.md").write_text("hello\n")
     git("add", "NOTES.md", cwd=work)
     git("-c", "user.name=A", "-c", "user.email=a@example.invalid", "commit", "-qm", "n", cwd=work)
     git("push", "--quiet", "origin", "HEAD:main", cwd=work)
-    outsider = authed(repo.clone_url, "mallory", mallory.token)
+    outsider = authed(repo.clone_url, "mallory-pcdemo-x9", mallory.token)
     assert git("clone", "--quiet", outsider, str(tmp_path / "m"), check=False).returncode != 0
 
-    await client.remove_collaborator("team-a", "alice")
-    await client.remove_collaborator("team-a", "alice")  # already gone: fine
-    assert not await client.is_collaborator("team-a", "alice")
+    await client.remove_collaborator("team-a", "alice-pcdemo-x9")
+    await client.remove_collaborator("team-a", "alice-pcdemo-x9")  # already gone: fine
+    assert not await client.is_collaborator("team-a", "alice-pcdemo-x9")
     assert git("clone", "--quiet", clone, str(tmp_path / "y"), check=False).returncode != 0
 
 
@@ -297,9 +299,9 @@ async def test_invitations_are_listed_across_pages_and_cancelled(tmp_path: Path)
 
 async def test_expired_invitations_are_reported(gh: FakeGitHub) -> None:
     client = client_for(gh)
-    gh.add_user("dave")
+    gh.add_user("dave-pcdemo-x9")
     await client.create_repo_from_template("team-c", template=TEMPLATE)
-    inv = await client.invite_collaborator("team-c", "dave")
+    inv = await client.invite_collaborator("team-c", "dave-pcdemo-x9")
     control(gh, "POST", f"/_fake/invitations/{inv.invitation_id}/expire")
     [found] = await client.list_invitations("team-c")
     assert found.expired
@@ -309,12 +311,12 @@ async def test_the_invitation_limit_is_a_typed_error(tmp_path: Path) -> None:
     limits = Limits(invitations_per_repo_per_day=1)
     with running_fake_github(tmp_path, template_dir=TEMPLATE_DIR, limits=limits) as gh:
         client = client_for(gh)
-        gh.add_user("u1")
-        gh.add_user("u2")
+        gh.add_user("u1-pcdemo-x9")
+        gh.add_user("u2-pcdemo-x9")
         await client.create_repo_from_template("team-d", template=TEMPLATE)
-        await client.invite_collaborator("team-d", "u1")
+        await client.invite_collaborator("team-d", "u1-pcdemo-x9")
         with pytest.raises(CollaboratorLimitError, match="50 invitations"):
-            await client.invite_collaborator("team-d", "u2")
+            await client.invite_collaborator("team-d", "u2-pcdemo-x9")
 
 
 async def test_a_missing_permission_is_reported(tmp_path: Path) -> None:
@@ -370,7 +372,7 @@ async def test_a_repo_scoped_token_for_pulling_the_teams_package(gh: FakeGitHub)
 
 
 async def test_in_memory_client_keeps_environments_and_collaborators() -> None:
-    client = InMemoryGitHubClient(["alice"], org="faithtech-local")
+    client = InMemoryGitHubClient(["alice-pcdemo-x9"], org="faithtech-local")
     first = await client.create_repo_from_template("mem", template=TEMPLATE)
     again = await client.create_repo_from_template("mem", template=TEMPLATE)
     assert (first.created, again.created) == (True, False)
@@ -385,9 +387,9 @@ async def test_in_memory_client_keeps_environments_and_collaborators() -> None:
     assert repo.environments == {"live": ["main"]}
     assert repo.environment_secrets == {"live": {"PC_KUBECONFIG": "x"}}
     assert repo.secrets == {}
-    await client.invite_collaborator("mem", "alice")
-    client.accept("mem", "alice")
-    assert [u.login for u in await client.list_collaborators("mem")] == ["alice"]
+    await client.invite_collaborator("mem", "alice-pcdemo-x9")
+    client.accept("mem", "alice-pcdemo-x9")
+    assert [u.login for u in await client.list_collaborators("mem")] == ["alice-pcdemo-x9"]
     client.environments_available = False  # a GitHub Free org
     with pytest.raises(GitHubError):
         await client.ensure_environment("mem", "live", branch="main")

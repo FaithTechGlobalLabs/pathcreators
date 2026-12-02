@@ -62,7 +62,7 @@ export const ENVIRONMENT_LABELS: Record<Environment, string> = {
   waiting: 'Starting soon',
   setting_up: 'Being set up now',
   ready: 'Ready',
-  problem: 'Something went wrong. Your event manager can see it and will sort it out.',
+  problem: 'Something went wrong. An organiser can see it and will sort it out.',
   closed: 'Closed: the event has ended',
 }
 
@@ -102,7 +102,7 @@ export const ITEMS: Record<ItemKey, ItemCopy> = {
     section: 'repository',
     reasons: {
       not_approved: {
-        text: 'Your team needs to be approved first. Your event manager looks at every team before the event.',
+        text: 'Your team needs to be approved first. An organiser looks at every team before the event.',
       },
       waiting_for_environment: {
         text: 'We’re setting up your team’s hosting space and database. The repository comes next.',

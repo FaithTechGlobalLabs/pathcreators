@@ -129,20 +129,20 @@ async def test_template_content_appears_asynchronously(tmp_path: Path) -> None:
 
 async def test_invite_accept_webhook_and_push(env: Env, tmp_path: Path) -> None:
     client = env.client()
-    alice, mallory = env.user("alice"), env.user("mallory")
+    alice, mallory = env.user("alice-pcdemo-x9"), env.user("mallory-pcdemo-x9")
     repo = await client.create_repo_from_template("team-a")
 
-    result = await client.invite("team-a", "alice")
+    result = await client.invite("team-a", "alice-pcdemo-x9")
     assert result.status == "invited"
     assert result.invitation_id
-    assert await client.access_status("team-a", "alice") == "pending"
-    assert await client.access_status("team-a", "mallory") == "not_invited"
+    assert await client.access_status("team-a", "alice-pcdemo-x9") == "pending"
+    assert await client.access_status("team-a", "mallory-pcdemo-x9") == "not_invited"
 
     # Before accepting, alice cannot even clone the private repo.
     denied = git(
         "clone",
         "--quiet",
-        authed(repo.clone_url, "alice", alice["token"]),
+        authed(repo.clone_url, "alice-pcdemo-x9", alice["token"]),
         str(tmp_path / "x"),
         check=False,
     )
@@ -155,12 +155,12 @@ async def test_invite_accept_webhook_and_push(env: Env, tmp_path: Path) -> None:
     assert events[0]["user_id"] == alice["id"]
     assert events[0]["repo_full_name"] == repo.full_name
     assert events[0]["role"] == "write"
-    assert await client.access_status("team-a", "alice") == "accepted"
-    assert (await client.invite("team-a", "alice")).status == "already_collaborator"
+    assert await client.access_status("team-a", "alice-pcdemo-x9") == "accepted"
+    assert (await client.invite("team-a", "alice-pcdemo-x9")).status == "already_collaborator"
 
     # Alice can push as herself; mallory (never invited) cannot read.
-    work = tmp_path / "alice"
-    git("clone", "--quiet", authed(repo.clone_url, "alice", alice["token"]), str(work))
+    work = tmp_path / "alice-pcdemo-x9"
+    git("clone", "--quiet", authed(repo.clone_url, "alice-pcdemo-x9", alice["token"]), str(work))
     (work / "NOTES.md").write_text("hello\n")
     git("add", "NOTES.md", cwd=work)
     git(
@@ -179,7 +179,7 @@ async def test_invite_accept_webhook_and_push(env: Env, tmp_path: Path) -> None:
         git(
             "clone",
             "--quiet",
-            authed(repo.clone_url, "mallory", mallory["token"]),
+            authed(repo.clone_url, "mallory-pcdemo-x9", mallory["token"]),
             str(tmp_path / "m"),
             check=False,
         ).returncode
@@ -189,26 +189,26 @@ async def test_invite_accept_webhook_and_push(env: Env, tmp_path: Path) -> None:
 
 async def test_remove_collaborator_and_cancel_invitation(env: Env, tmp_path: Path) -> None:
     client = env.client()
-    bob, carol = env.user("bob"), env.user("carol")
+    bob, carol = env.user("bob-pcdemo-x9"), env.user("carol-pcdemo-x9")
     repo = await client.create_repo_from_template("team-b")
-    inv = await client.invite("team-b", "bob")
+    inv = await client.invite("team-b", "bob-pcdemo-x9")
     env.accept(bob, inv.invitation_id)  # type: ignore[arg-type]
     env.wait_events(1)
-    await client.invite("team-b", "carol")
+    await client.invite("team-b", "carol-pcdemo-x9")
 
-    assert await client.remove("team-b", "bob") == "removed"
-    assert await client.remove("team-b", "carol") == "invitation_cancelled"
-    assert await client.remove("team-b", "carol") == "not_found"
-    assert await client.access_status("team-b", "bob") == "not_invited"
+    assert await client.remove("team-b", "bob-pcdemo-x9") == "removed"
+    assert await client.remove("team-b", "carol-pcdemo-x9") == "invitation_cancelled"
+    assert await client.remove("team-b", "carol-pcdemo-x9") == "not_found"
+    assert await client.access_status("team-b", "bob-pcdemo-x9") == "not_invited"
     events = env.wait_events(2)
     assert events[1]["kind"] == "removed"
-    assert events[1]["user_login"] == "bob"
+    assert events[1]["user_login"] == "bob-pcdemo-x9"
     # Bob lost access.
     assert (
         git(
             "clone",
             "--quiet",
-            authed(repo.clone_url, "bob", bob["token"]),
+            authed(repo.clone_url, "bob-pcdemo-x9", bob["token"]),
             str(tmp_path / "b"),
             check=False,
         ).returncode
@@ -220,15 +220,15 @@ async def test_remove_collaborator_and_cancel_invitation(env: Env, tmp_path: Pat
 
 async def test_expired_invitation_and_resend(env: Env) -> None:
     client = env.client()
-    env.user("dave")
+    env.user("dave-pcdemo-x9")
     await client.create_repo_from_template("team-c")
-    inv = await client.invite("team-c", "dave")
+    inv = await client.invite("team-c", "dave-pcdemo-x9")
     env.gh.control().post(f"/_fake/invitations/{inv.invitation_id}/expire")
-    assert await client.access_status("team-c", "dave") == "expired"
-    fresh = await client.resend_invite("team-c", "dave")
+    assert await client.access_status("team-c", "dave-pcdemo-x9") == "expired"
+    fresh = await client.resend_invite("team-c", "dave-pcdemo-x9")
     assert fresh.status == "invited"
     assert fresh.invitation_id != inv.invitation_id
-    assert await client.access_status("team-c", "dave") == "pending"
+    assert await client.access_status("team-c", "dave-pcdemo-x9") == "pending"
 
 
 async def test_invitation_limit_per_repo(tmp_path: Path) -> None:
@@ -254,7 +254,7 @@ async def test_paid_plan_seat_limit(tmp_path: Path) -> None:
 
 
 async def test_secondary_rate_limit_is_retried(env: Env) -> None:
-    env.user("erin")
+    env.user("erin-pcdemo-x9")
     client = env.client(max_rate_limit_wait=5)
     await client.create_repo_from_template("team-f")
     env.gh.control().post(
@@ -262,7 +262,7 @@ async def test_secondary_rate_limit_is_retried(env: Env) -> None:
         json={"kind": "secondary", "path_prefix": "/repos/", "method": "PUT", "retry_after": 1},
     )
     t0 = time.monotonic()
-    assert (await client.invite("team-f", "erin")).status == "invited"
+    assert (await client.invite("team-f", "erin-pcdemo-x9")).status == "invited"
     assert time.monotonic() - t0 >= 0.9
 
 
@@ -329,7 +329,7 @@ def test_receiver_rejects_bad_signatures_and_duplicates(env: Env) -> None:
     good = WebhookSender(url=None, secret=env.gh.webhook_secret, app_id=env.gh.app_id)
     forged = WebhookSender(url=None, secret="not-the-secret", app_id=env.gh.app_id)
     org = env.gh.state.get_org(env.gh.org)
-    user = env.gh.state.add_user("frank")
+    user = env.gh.state.add_user("frank-pcdemo-x9")
     inst = env.gh.state.installations[env.gh.installation_id]
     from fakegithub.shapes import Shapes
 

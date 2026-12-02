@@ -55,7 +55,7 @@ MAX_DAYS = 30
 RESET_TTL = timedelta(hours=24)
 MAX_LINKS_AT_ONCE = 50
 
-ROLE_LABELS = {InviteRole.PARTICIPANT: "Participant", InviteRole.EVENT_MANAGER: "Event manager"}
+ROLE_LABELS = {InviteRole.PARTICIPANT: "Participant", InviteRole.EVENT_MANAGER: "Organiser"}
 
 
 def _now() -> datetime:
@@ -169,7 +169,7 @@ def check_setup_request(
     try:
         chosen = InviteRole(role)
     except ValueError:
-        raise InviteFieldError("Choose participant or event manager.", field="role") from None
+        raise InviteFieldError("Choose participant or organiser.", field="role") from None
     if not 1 <= days <= MAX_DAYS:
         raise InviteFieldError(f"Choose between 1 and {MAX_DAYS} days.", field="days")
     if not 1 <= count <= MAX_LINKS_AT_ONCE:

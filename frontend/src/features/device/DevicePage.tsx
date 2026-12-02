@@ -244,15 +244,15 @@ function minutesAgo(iso: string): string {
 function blockedText(b: Blocked): string {
   switch (b.reason) {
     case 'team_pending':
-      return `${b.team_name} (${b.event_name}) isn't approved yet. Builders can connect once an event manager approves the team.`
+      return `${b.team_name} (${b.event_name}) isn't approved yet. Builders can connect once an organiser approves the team.`
     case 'team_rejected':
-      return `${b.team_name} (${b.event_name}) wasn't approved by the event manager.`
+      return `${b.team_name} (${b.event_name}) wasn't approved by the organisers.`
     case 'not_builder':
       return `You're not marked as a builder on ${b.team_name} (${b.event_name}). Builders are the people who use Creator; your team page shows who they are.`
     case 'event_over':
       return `${b.event_name} is over, so its AI access has ended.`
     case 'suspended':
-      return `An event manager has paused AI access for you on ${b.team_name} (${b.event_name}), so you can't connect a computer right now. Ask them if you think this is a mistake.`
+      return `An organiser has paused AI access for you on ${b.team_name} (${b.event_name}), so you can't connect a computer right now. Ask them if you think this is a mistake.`
   }
 }
 

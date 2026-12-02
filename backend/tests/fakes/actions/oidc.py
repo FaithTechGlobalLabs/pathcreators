@@ -31,7 +31,7 @@ class RunClaims:
     run_id: int
     run_attempt: int = 1
     ref: str = "refs/heads/main"
-    actor: str = "octocat"
+    actor: str = "octo-pcdemo-x9"
     event_name: str = "push"
 
     def claims(self) -> dict[str, Any]:

@@ -97,81 +97,90 @@ function RequestLog({ eventId }: { eventId: string }) {
       </Alert>
     )
   }
-  if (usage.data.recent.length === 0) {
+  const { by_upstream: totals, recent } = usage.data
+  if (recent.length === 0 && totals.length === 0) {
     return (
       <EmptyState
         icon={<Route />}
-        title="No AI requests yet"
-        description="Once builders use Claude, each request shows here with the upstream that served it."
+        title="No requests yet"
+        description="Once builders use Claude, each request shows here with the upstream that served it, and the totals per upstream add up."
       />
     )
   }
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
-      <Table aria-label="Usage per upstream" scrollLabel="Usage per upstream, scrollable">
-        <TableHeader>
-          <TableRow>
-            <TableHead>Upstream</TableHead>
-            <TableHead>Model served</TableHead>
-            <TableHead className="text-right">Requests</TableHead>
-            <TableHead className="text-right">Tokens in / out</TableHead>
-            <TableHead className="text-right">Cost</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {usage.data.by_upstream.length === 0 && (
+      {totals.length === 0 ? (
+        // Never a table of blank cells: the totals are the gateway's own count (R-43).
+        <EmptyState
+          headingLevel={3}
+          icon={<Route />}
+          title="No requests counted per upstream yet"
+          description="The gateway adds each request it serves to these totals. Requests it didn't serve itself, such as demo data, aren't counted."
+          data-testid="upstream-totals-empty"
+        />
+      ) : (
+        <Table aria-label="Usage per upstream" scrollLabel="Usage per upstream, scrollable">
+          <TableHeader>
             <TableRow>
-              <TableCell colSpan={5} className="py-6 text-center text-muted-foreground">
-                No totals per upstream yet. They fill in as the gateway counts each request.
-              </TableCell>
+              <TableHead>Upstream</TableHead>
+              <TableHead>Model served</TableHead>
+              <TableHead className="text-right">Requests</TableHead>
+              <TableHead className="text-right">Tokens in / out</TableHead>
+              <TableHead className="text-right">Cost</TableHead>
             </TableRow>
-          )}
-          {usage.data.by_upstream.map((u) => (
-            <TableRow key={`${u.upstream}-${u.served_model}`}>
-              <TableCell className="font-medium">{u.upstream}</TableCell>
-              <TableCell>{u.served_model}</TableCell>
-              <TableCell className="text-right">{u.requests}</TableCell>
-              <TableCell className="text-right">
-                {u.input_tokens + u.cache_read_tokens + u.cache_write_tokens} / {u.output_tokens}
-              </TableCell>
-              <TableCell className="text-right">{usd(u.cost_usd)}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      <Table aria-label="Latest requests" scrollLabel="Latest requests, scrollable">
-        <TableHeader>
-          <TableRow>
-            <TableHead>Time</TableHead>
-            <TableHead>Team</TableHead>
-            <TableHead>Served by</TableHead>
-            <TableHead>Result</TableHead>
-            <TableHead className="text-right">Cost</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {(all ? usage.data.recent : usage.data.recent.slice(0, 10)).map((r, i) => {
-            const tried = r.attempts.filter((a) => !a.endsWith(':ok')).map(describeAttempt)
-            return (
-              <TableRow key={`${r.occurred_at}-${String(i)}`}>
-                <TableCell>{formatTime(r.occurred_at)}</TableCell>
-                <TableCell>{r.team_name}</TableCell>
-                <TableCell>
-                  <span className="font-medium">{r.upstream || 'none available'}</span>
-                  {tried.length > 0 && (
-                    <span className="block text-xs text-muted-foreground">
-                      after: {tried.join(', ')}
-                    </span>
-                  )}
+          </TableHeader>
+          <TableBody>
+            {totals.map((u) => (
+              <TableRow key={`${u.upstream}-${u.served_model}`}>
+                <TableCell className="font-medium">{u.upstream}</TableCell>
+                <TableCell>{u.served_model}</TableCell>
+                <TableCell className="text-right">{u.requests}</TableCell>
+                <TableCell className="text-right">
+                  {u.input_tokens + u.cache_read_tokens + u.cache_write_tokens} / {u.output_tokens}
                 </TableCell>
-                <TableCell>{r.outcome === 'ok' ? 'OK' : r.outcome.replace(/_/g, ' ')}</TableCell>
-                <TableCell className="text-right">{usd(r.cost_usd)}</TableCell>
+                <TableCell className="text-right">{usd(u.cost_usd)}</TableCell>
               </TableRow>
-            )
-          })}
-        </TableBody>
-      </Table>
-      {usage.data.recent.length > 10 && (
+            ))}
+          </TableBody>
+        </Table>
+      )}
+      {recent.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No recent requests to show.</p>
+      ) : (
+        <Table aria-label="Latest requests" scrollLabel="Latest requests, scrollable">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Time</TableHead>
+              <TableHead>Team</TableHead>
+              <TableHead>Served by</TableHead>
+              <TableHead>Result</TableHead>
+              <TableHead className="text-right">Cost</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {(all ? recent : recent.slice(0, 10)).map((r, i) => {
+              const tried = r.attempts.filter((a) => !a.endsWith(':ok')).map(describeAttempt)
+              return (
+                <TableRow key={`${r.occurred_at}-${String(i)}`}>
+                  <TableCell>{formatTime(r.occurred_at)}</TableCell>
+                  <TableCell>{r.team_name}</TableCell>
+                  <TableCell>
+                    <span className="font-medium">{r.upstream || 'none available'}</span>
+                    {tried.length > 0 && (
+                      <span className="block text-xs text-muted-foreground">
+                        after: {tried.join(', ')}
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell>{r.outcome === 'ok' ? 'OK' : r.outcome.replace(/_/g, ' ')}</TableCell>
+                  <TableCell className="text-right">{usd(r.cost_usd)}</TableCell>
+                </TableRow>
+              )
+            })}
+          </TableBody>
+        </Table>
+      )}
+      {recent.length > 10 && (
         <div>
           <Button
             variant="outline"
@@ -180,7 +189,7 @@ function RequestLog({ eventId }: { eventId: string }) {
               setAll(!all)
             }}
           >
-            {all ? 'Show the latest 10' : `Show all ${String(usage.data.recent.length)}`}
+            {all ? 'Show the latest 10' : `Show all ${String(recent.length)}`}
           </Button>
         </div>
       )}

@@ -3,7 +3,13 @@ import { createContext, useContext } from 'react'
 import type { Status } from '../../../components/ui/status-dot'
 import type { EventItem } from '../../events/api'
 import { sectionById, type ConsoleSectionId } from '../sections'
-import { EVENT_PHASE } from '../../../lib/status-labels'
+import {
+  aiAccessLine,
+  EVENT_PHASE,
+  EVENT_PHASE_DOT,
+  eventPhase,
+  type EventPhaseKey,
+} from '../../../lib/status-labels'
 
 /**
  * The event the console is looking at, shared by every section (`useConsoleEvent()`). It is
@@ -76,42 +82,20 @@ export function sectionHref(
   return `${sectionById(section).to}${search ? `?${search}` : ''}`
 }
 
-function shortTime(iso: string, timeZone: string, withDay: boolean): string {
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone,
-    ...(withDay ? { day: 'numeric', month: 'short' } : {}),
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(iso))
-}
-
-function sameDay(a: Date, b: Date, timeZone: string): boolean {
-  const day = new Intl.DateTimeFormat('en-CA', { timeZone, dateStyle: 'short' })
-  return day.format(a) === day.format(b)
-}
-
-/** Where an event is, in a few words: "Live · AI closes 17:21", "Starts 10 Mar", "Ended". */
-export function eventStatus(event: EventItem, now = new Date()): { status: Status; text: string } {
-  const tz = event.timezone
-  if (event.status === 'open') {
-    const closes = event.window_closes_at
-    if (!closes || Number.isNaN(Date.parse(closes)))
-      return { status: 'success', text: EVENT_PHASE.live }
-    const withDay = !sameDay(new Date(closes), now, tz)
-    return {
-      status: 'success',
-      text: `${EVENT_PHASE.live} · AI closes ${shortTime(closes, tz, withDay)}`,
-    }
+/**
+ * Where an event is: its phase by the shared rule ("Live", "Upcoming", "Ended") and, apart from
+ * it, where AI access is ("AI open until 17:21", "AI closed"). Closing AI access early never
+ * makes a running event read "Ended" (one rule everywhere: lib/status-labels `eventPhase`).
+ */
+export function eventStatus(
+  event: EventItem,
+  now: number | Date = new Date(),
+): { phase: EventPhaseKey; status: Status; text: string; ai: string | null } {
+  const phase = eventPhase(event, now)
+  return {
+    phase,
+    status: EVENT_PHASE_DOT[phase],
+    text: EVENT_PHASE[phase],
+    ai: aiAccessLine({ ...event, closed_early: Boolean(event.window_closed_early_at) }, now),
   }
-  if (event.status === 'upcoming') {
-    if (Number.isNaN(Date.parse(event.starts_at)))
-      return { status: 'pending', text: EVENT_PHASE.upcoming }
-    const starts = new Intl.DateTimeFormat('en-GB', {
-      timeZone: tz,
-      day: 'numeric',
-      month: 'short',
-    }).format(new Date(event.starts_at))
-    return { status: 'pending', text: `Starts ${starts}` }
-  }
-  return { status: 'idle', text: EVENT_PHASE.ended }
 }

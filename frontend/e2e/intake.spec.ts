@@ -58,7 +58,7 @@ const chromebook = {
   family: 'chromeos',
   support: 'unsupported',
   message:
-    'Creator doesn’t run on Chromebooks. You can pair with a teammate, ask your event manager about a loan laptop, or join as a participant instead.',
+    'Creator doesn’t run on Chromebooks. You can pair with a teammate, ask an organiser about a loan laptop, or join as a participant instead.',
 }
 
 const devices = {
@@ -88,7 +88,7 @@ const AVATAR =
   'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxIDEiPjxyZWN0IHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM1YjZiN2EiLz48L3N2Zz4='
 
 const github = {
-  username: 'Lina-Haddad',
+  username: 'Lina-Pcdemo-X9',
   user_id: 4242,
   avatar_url: AVATAR,
   verified: true,
@@ -191,7 +191,7 @@ for (const theme of THEMES) {
         await gotoReady(page, `/teams/team-1/intake?step=${step}`, theme)
         await expect(page.getByRole('heading', { name: title, level: 2 })).toBeVisible()
         if (step === 'github') {
-          await expect(page.getByText('GitHub found Lina-Haddad.')).toBeVisible()
+          await expect(page.getByText('GitHub found Lina-Pcdemo-X9.')).toBeVisible()
         }
         if (step === 'device') {
           await expect(page.getByTestId('device-flag')).toContainText(
@@ -257,7 +257,7 @@ for (const theme of THEMES) {
       expect((await scan(page)).violations).toEqual([])
 
       busy = true
-      await field.fill('Lina-Haddad')
+      await field.fill('Lina-Pcdemo-X9')
       await page.getByRole('button', { name: 'Continue' }).click()
       await expect(page.getByText('We couldn’t check your username with GitHub yet.')).toBeVisible()
       expect((await scan(page)).violations).toEqual([])

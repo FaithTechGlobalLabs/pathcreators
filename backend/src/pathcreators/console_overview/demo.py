@@ -39,6 +39,7 @@ from pathcreators.domain.pricing.prices import MICROS_PER_USD
 from pathcreators.domain.teams.models import Membership, Team
 from pathcreators.domain.users.models import User
 from pathcreators.gateway.metering.models import AIUsageRecord
+from pathcreators.gateway.metering.writer import add_upstream_totals
 from pathcreators.gateway.quota.models import TeamQuota
 from pathcreators.help.models import HelpRequest
 from pathcreators.orchestrator.state.models import TeamEnvironment, TeamEnvironmentPart
@@ -178,6 +179,9 @@ class _Rows:
                 groups.setdefault(tuple(sorted(row)), []).append(row)
             for group in groups.values():
                 await db.execute(insert(model), group)
+        # As the gateway's metering writer does: the usage per upstream the routing panel reads
+        # is kept as running totals (E14.S6 R-43), never grouped from the records.
+        await add_upstream_totals(db, self.tables.get(AIUsageRecord.__tablename__, []))
 
 
 async def seed_event(

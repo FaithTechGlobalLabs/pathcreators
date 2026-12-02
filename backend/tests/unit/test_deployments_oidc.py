@@ -60,7 +60,7 @@ async def test_a_token_from_the_run_names_its_repository_commit_and_run(
     assert identity.repository_owner == "faithtech-sandbox"
     assert identity.sha == "a" * 40
     assert (identity.run_id, identity.run_attempt) == (7, 1)
-    assert identity.actor == "octocat"
+    assert identity.actor == "octo-pcdemo-x9"
 
 
 @pytest.mark.parametrize(

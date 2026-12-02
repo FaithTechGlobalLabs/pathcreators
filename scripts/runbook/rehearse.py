@@ -52,7 +52,7 @@ TEAMS: dict[str, list[tuple[str, str, bool, str | None]]] = {
     ],
     "Harbor": [
         ("hana", "Hana Port", True, "hana-dev"),
-        ("omar", "Omar Quay", True, "omar-codes"),
+        ("omar", "Omar Quay", True, "omar-pcdemo-x9"),
         ("pia", "Pia Dock", True, None),
     ],
     "Cedar": [
@@ -620,7 +620,7 @@ def phase_support() -> None:
         "Assign to me",
         sam.call("PATCH", f"/api/help/requests/{item['id']}", {"handled_by_user_id": me}),
     )
-    out("Omar accepts after the resend", accept_github("omar-codes"))
+    out("Omar accepts after the resend", accept_github("omar-pcdemo-x9"))
     out(
         "Resolve with a note",
         sam.call(

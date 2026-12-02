@@ -40,14 +40,14 @@ options:
     support: unsupported
     message: >-
       Creator needs macOS 13 or newer. If your Mac offers an update, install it before the event.
-      If it can't update, ask your event manager about a loan laptop, or pair with a teammate.
+      If it can't update, ask an organiser about a loan laptop, or pair with a teammate.
 
   - id: windows-8-or-older
     label: Windows 8 or older
     family: windows
     support: unsupported
     message: >-
-      Creator needs Windows 10 or 11. Ask your event manager about a loan laptop, or pair with a
+      Creator needs Windows 10 or 11. Ask an organiser about a loan laptop, or pair with a
       teammate who has one.
 
   - id: linux-other
@@ -56,31 +56,31 @@ options:
     support: unknown
     message: >-
       We test Creator on Ubuntu 22.04 and newer. Other Linux may work, but we can't promise it.
-      Bring a backup plan: pair with a teammate, or ask your event manager about a loan laptop.
+      Bring a backup plan: pair with a teammate, or ask an organiser about a loan laptop.
 
   - id: chromebook
     label: Chromebook
     family: chromeos
     support: unsupported
     message: >-
-      Creator doesn't run on Chromebooks. You can pair with a teammate, ask your event manager
-      about a loan laptop, or join as a participant instead.
+      Creator doesn't run on Chromebooks. You can pair with a teammate, ask an organiser about a
+      loan laptop, or join as a participant instead.
 
   - id: tablet
     label: Tablet (iPad or Android)
     family: tablet
     support: unsupported
     message: >-
-      Creator doesn't run on tablets. You can pair with a teammate, ask your event manager about
-      a loan laptop, or join as a participant instead.
+      Creator doesn't run on tablets. You can pair with a teammate, ask an organiser about a loan
+      laptop, or join as a participant instead.
 
   - id: no-laptop
     label: I don't have a laptop I can bring
     family: none
     support: unsupported
     message: >-
-      That's OK. Your event manager can often lend one. They'll see this answer, so they can plan
-      for you. You can also pair with a teammate.
+      That's OK. The organisers can often lend one. They'll see this answer, so they can plan for
+      you. You can also pair with a teammate.
 
   - id: not-sure
     label: I'm not sure

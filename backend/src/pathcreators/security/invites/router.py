@@ -205,7 +205,7 @@ async def create_invites(
     response.headers["Cache-Control"] = "no-store"
     if not _is_admin(principal):
         if body.role != InviteRole.PARTICIPANT.value:
-            raise _forbidden("Only a FaithTech admin can make links for event managers.")
+            raise _forbidden("Only a FaithTech admin can make links for organisers.")
         if body.event_id is None:
             raise _http(InviteFieldError("Choose the event the link is for.", field="event_id"))
         if not _manages(principal, body.event_id):

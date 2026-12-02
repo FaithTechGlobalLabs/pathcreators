@@ -86,29 +86,28 @@ function given(intake: MyIntake, step: StepDef): boolean {
 }
 
 /**
- * Each step's state for the stepper (#13, #30). A step you have passed is done when what it
- * requires of you is in, and needs attention when it isn't (audit E-06). A step you haven't
- * reached is done only when you have really answered it: a participant's laptop and GitHub
- * steps (not required of them) and the optional and review steps never look done ahead of you,
- * unless you have already been there in this visit. The review is done once you've finished.
+ * Each step's state for the stepper (#13, #30), from the answers and where you are only, so it
+ * reads the same before and after a reload. A step behind you is done when what it requires of
+ * you is in, and needs attention when it isn't (audit E-06). A step ahead of you is done only
+ * when you have really answered it: a participant's laptop and GitHub steps (not required of
+ * them), "Anything else" and the review never look done ahead of you. The review is done once
+ * you've finished. (Going back from the review keeps it reachable: `reachableUpTo`.)
  */
-export function stepStates(
-  intake: MyIntake,
-  steps: StepDef[],
-  current: number,
-  /** The furthest step reached in this visit (going back to change an answer keeps it). */
-  furthest = current,
-): StepState[] {
+export function stepStates(intake: MyIntake, steps: StepDef[], current: number): StepState[] {
   return steps.map((step, i) => {
     if (i === current) return 'current'
-    if (step.id === 'review') {
-      return current >= steps.length || (i <= furthest && intake.status === 'complete')
-        ? 'complete'
-        : 'upcoming'
-    }
-    if (i < current || i <= furthest) return requiredIn(intake, step) ? 'complete' : 'attention'
+    if (step.id === 'review') return current >= steps.length ? 'complete' : 'upcoming'
+    if (i < current) return requiredIn(intake, step) ? 'complete' : 'attention'
     return given(intake, step) && requiredIn(intake, step) ? 'complete' : 'upcoming'
   })
+}
+
+/**
+ * How far the stepper lets you jump ahead: the furthest step you've been to in this visit, or
+ * the review once everything required is in (it was reachable before the reload too).
+ */
+export function reachableUpTo(intake: MyIntake, steps: StepDef[], furthest: number): number {
+  return intake.missing.length === 0 ? steps.length - 1 : furthest
 }
 
 /** About a minute a step, for what is still to do: "about 3 min" (audit E-06). */

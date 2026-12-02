@@ -131,7 +131,7 @@ async def check_can_decide(db: AsyncSession, team: Team, principal: Principal) -
         return
     if await membership_of(db, team.id, principal.user_id) is not None:
         raise TeamError(
-            "forbidden", "Only an event manager can approve or reject teams for this event."
+            "forbidden", "Only an organiser can approve or reject teams for this event."
         )
     raise TeamError("not_found", "We can't find that team.")
 

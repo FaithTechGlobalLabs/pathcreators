@@ -46,12 +46,29 @@ class PeopleError(Exception):
         self.message = message
 
 
-UNPROVEN = (
-    "{email} has a password someone else may know: it was set through an invite link (and "
-    "nobody has proved the address by email yet) or through an event manager's reset link. A "
-    "role given now could go to whoever set it. Ask them to sign in with an email link or code "
-    "first, then try again. Or remove its password and sign it out everywhere before granting."
+# The admin's way through, on the People page, whatever the reason.
+REMOVE_AND_GIVE = (
+    'Or choose "Remove password and give role": it removes the password and signs the account '
+    "out everywhere, so only someone who can read the email can open it."
 )
+
+UNPROVEN = {
+    # An email sign-in proves the address and reclaims the account, so asking them works.
+    "invite": (
+        "{email} has a password someone else may know: it was set through an invite link, and "
+        "nobody has proved the address by email yet. A role given now could go to whoever set "
+        "it. Ask them to sign in with an email link or code first, then try again. "
+        + REMOVE_AND_GIVE
+    ),
+    # The address is already proven: signing in by email changes nothing here.
+    "manager_reset": (
+        "{email}'s password was set through an organiser's reset link, so whoever used that "
+        "link may know it, and a role given now could go to them. Signing in by email won't "
+        'change that. Choose "Remove password and give role": it removes the password and '
+        "signs the account out everywhere, so only someone who can read the email can open it. "
+        "Or make them a reset link yourself and try again once they've set a new password."
+    ),
+}
 
 LAST_ADMIN = (
     "That would leave PathCreators with no FaithTech admin. Make someone else an admin first."
@@ -182,7 +199,7 @@ async def _found(db: AsyncSession, user_id: uuid.UUID) -> Person:
 
 def _role(raw: str) -> Role:
     if raw not in {r.value for r in GRANTABLE_ROLES}:
-        raise PeopleError("role_not_grantable", "Choose event manager or FaithTech admin.")
+        raise PeopleError("role_not_grantable", "Choose organiser or FaithTech admin.")
     return Role(raw)
 
 
@@ -203,10 +220,7 @@ async def grant(
     """Grant ``role`` to the account of ``email`` (created if need be), as admin ``by``.
     Refuses an invite-tainted account unless ``reclaim``. Does not commit; on a refusal the
     caller rolls back (the check holds the account lock)."""
-    from pathcreators.security.invites.reclaim import (
-        account_is_invite_tainted,
-        wipe_before_grant,
-    )
+    from pathcreators.security.invites.reclaim import grant_taint, wipe_before_grant
 
     try:
         address = normalise_email(email)
@@ -221,9 +235,10 @@ async def grant(
     # commit: an account an invite link sets up a moment before can't slip between the check
     # and the grant, and nobody signs in with a tainted password in between.
     user, created = await ensure_user_for_email(db, address)
-    if await account_is_invite_tainted(db, address):
+    taint = await grant_taint(db, address)
+    if taint is not None:
         if not reclaim:
-            raise PeopleError("account_unproven", UNPROVEN.format(email=address))
+            raise PeopleError("account_unproven", UNPROVEN[taint.value].format(email=address))
         wiped = await wipe_before_grant(db, address, by=by)
     try:
         granted = await grant_role(db, user.id, wanted, event_id=event_id, granted_by=by)

@@ -98,7 +98,7 @@ export function NewEventPage() {
         {crumbs}
         <ErrorState
           title="Create an event"
-          reason="Only FaithTech admins and event managers for every event can create events. Ask a FaithTech admin if you need one."
+          reason="Only FaithTech admins and organisers for every event can create events. Ask a FaithTech admin if you need one."
           primaryAction={
             <Button asChild variant="outline">
               <Link to="/events">Back to events</Link>

@@ -151,7 +151,7 @@ function InboxBody({
         title={filter === 'all' ? 'No help requests yet' : 'Nothing here'}
         description={
           filter === 'all'
-            ? 'When a team presses Get help, or a builder runs creator doctor --send, the request shows up here and the event managers get an email.'
+            ? 'When a team presses Get help, or a builder runs creator doctor --send, the request shows up here and the organisers get an email.'
             : 'No request has this status right now.'
         }
       />
@@ -207,7 +207,7 @@ function InboxBody({
                 <SheetTitle>{chosen.team_name}</SheetTitle>
                 <SheetDescription>Help request</SheetDescription>
               </SheetHeader>
-              <div className="overflow-y-auto px-5 py-4">
+              <div className="min-w-0 overflow-x-hidden overflow-y-auto px-5 py-4">
                 <RequestDetail
                   key={chosen.id}
                   item={chosen}
@@ -346,7 +346,9 @@ function RequestDetail({
   const noteTooLong = note.length > NOTE_MAX
 
   return (
-    <div className="grid gap-5">
+    // One column that never grows past the panel: a long label or address wraps instead of
+    // pushing the request off the right edge of a phone.
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
       <div className="grid gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <Heading className="type-h3 break-all">{item.team_name}</Heading>
@@ -509,6 +511,7 @@ function RequestDetail({
         <Button
           size="sm"
           variant="ghost"
+          className="h-auto min-h-9 py-1.5 text-left whitespace-normal"
           aria-expanded={showDetails}
           aria-controls={detailsId}
           onClick={() => {

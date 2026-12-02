@@ -12,8 +12,8 @@ const CODE = /^[a-z]+(_[a-z0-9]+)+$/
 /** Codes with words of their own; any other code reads as its words ("Board per team"). */
 const CODES: Record<string, string> = {
   admin: 'Admin',
-  event_manager: 'Event manager',
-  'event-manager': 'Event manager',
+  event_manager: 'Organiser',
+  'event-manager': 'Organiser',
   participant: 'Participant',
   board_per_team: 'A board for each team',
   frame_per_team: 'One shared board',

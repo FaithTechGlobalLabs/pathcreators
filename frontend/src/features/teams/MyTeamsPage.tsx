@@ -240,11 +240,11 @@ function detailFor(team: TeamSummary, kind: NextActionKind): string {
   if (kind === 'connect_creator')
     return 'The event is on. Connect Creator on your laptop so Claude can work in your team’s repository.'
   if (team.status === 'pending')
-    return 'An event manager approves each team before the event. We’ll email you when they do.'
+    return 'An organiser approves each team before the event. We’ll email you when they do.'
   if (team.status === 'rejected')
     return team.my_role === 'leader'
-      ? 'The event manager said what to change. You can fix it and ask again.'
-      : 'The event manager didn’t approve this team. Your team leader can see why.'
+      ? 'The organisers said what to change. You can fix it and ask again.'
+      : 'The organisers didn’t approve this team. Your team leader can see why.'
   return 'Your team page has your checklist, your repository and your team’s board.'
 }
 
@@ -368,8 +368,8 @@ function RegisterList({
   return (
     <Group id="register" title="Register a team">
       <p className="-mt-1 max-w-prose text-sm text-muted-foreground">
-        Leading a team? Register it for an event, then invite the people you'll build with. An event
-        manager approves each team before the event.
+        Leading a team? Register it for an event, then invite the people you'll build with. An
+        organiser approves each team before the event.
       </p>
       {events.isPending && <Skeleton className="h-20 rounded-lg" />}
       {events.isError && (

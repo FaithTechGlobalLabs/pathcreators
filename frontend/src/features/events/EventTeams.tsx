@@ -55,7 +55,7 @@ function decisionLine(team: EventTeam, timeZone: string): string | null {
   if (!team.decided_at || team.status === 'pending') return null
   const when = formatDateTime(team.decided_at, timeZone)
   if (team.auto_approved) return `Approved automatically, ${when}`
-  const who = team.decided_by_name ?? 'an event manager'
+  const who = team.decided_by_name ?? 'an organiser'
   return `${team.status === 'approved' ? 'Approved' : 'Rejected'} by ${who}, ${when}`
 }
 
