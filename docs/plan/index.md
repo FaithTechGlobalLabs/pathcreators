@@ -202,7 +202,7 @@ Work done on top of the 55 planned stories: hardening that came out of the revie
 | X-7 | Build-story page v2: renamed to `/how-this-was-built`, scroll-linked (Apple-style) motion, link from the home page | Owner request | ✅ Done | `47be91d` |
 | X-8 | Invite links and email + password accounts: organisers hand testers a single-use link that opens "Set up your account"; password sign-in next to the magic link; admin reset links | Testers must get in without an email provider | ✅ Done | `c4dd19a` |
 | X-9 | Staging redeploy with page v2 and invite links; first tester links issued | Let testers in | ✅ Done | image `9ba3c248ed87` |
-| X-10 | UI/UX modernisation: screenshot audit of every screen, prioritised recommendations, then implementation (design foundations first, then each area) | Owner: the UI/UX isn't standard or modern | 🔄 In progress | — |
+| X-10 | UI/UX modernisation: screenshot audit of every screen, prioritised recommendations, then implementation (design foundations first, then each area) | Owner: the UI/UX isn't standard or modern | 🔄 In progress: foundations + all 5 areas merged (`877cbb4`…`6a0d718`); backend APIs and wiring pending | — |
 
 ## Milestones
 
