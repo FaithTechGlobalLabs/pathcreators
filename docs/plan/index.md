@@ -189,7 +189,7 @@ _Nothing in progress._
 
 Work done on top of the 55 planned stories: hardening that came out of the reviews, the move to real infrastructure, and the public build story. Kept here by hand (outside the generated progress block), updated as each item merges.
 
-`████████████████████` **11 of 11 done**
+`████████████████████` **12 of 12 done**
 
 | # | Work | Why | Status | Where |
 | --- | --- | --- | --- | --- |
@@ -202,8 +202,9 @@ Work done on top of the 55 planned stories: hardening that came out of the revie
 | X-7 | Build-story page v2: renamed to `/how-this-was-built`, scroll-linked (Apple-style) motion, link from the home page | Owner request | ✅ Done | `47be91d` |
 | X-8 | Invite links and email + password accounts: organisers hand testers a single-use link that opens "Set up your account"; password sign-in next to the magic link; admin reset links | Testers must get in without an email provider | ✅ Done | `c4dd19a` |
 | X-9 | Staging redeploy with page v2 and invite links; first tester links issued | Let testers in | ✅ Done | image `9ba3c248ed87` |
-| X-10 | UI/UX modernisation: screenshot audit of every screen, prioritised recommendations, then implementation (design foundations first, then each area) | Owner: the UI/UX isn't standard or modern | ✅ Done (deploy with X-11) | `877cbb4`…`e7e211e` |
+| X-10 | UI/UX modernisation: screenshot audit of every screen, prioritised recommendations, then implementation (design foundations first, then each area) | Owner: the UI/UX isn't standard or modern | ✅ Done, on staging | `877cbb4`…`e7e211e` |
 | X-11 | User guide per role, with screenshots: tutorials, how-to guides, reference and explanation pages (Diátaxis + minimalism + Google/Microsoft style) | Owner: a full guide before deploying the redesign | ✅ Done | `13aebed` (`just guide`) |
+| X-12 | Guide inside the app at `/guide` (role-aware Help guide link, full-size screenshot viewer with captions and next/previous), home shows only live and upcoming events, redesign + guide deployed to staging (21/21 smoke checks) | Owner: couldn't find the guide; images too small in the viewer | ✅ Done, on staging | `cfbc8aa` |
 
 ## Milestones
 
