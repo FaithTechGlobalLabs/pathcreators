@@ -4,6 +4,7 @@ import { AppLayout } from './AppLayout'
 import { applyRouteGuards } from './auth/guards'
 import { navItems } from './nav'
 import { NotFound } from './NotFound'
+import { RootError, RouteError } from './RouteError'
 import { collectFeatureRoutes, type FeatureRoutesModule } from './routes'
 
 const featureModules = import.meta.glob<FeatureRoutesModule>('../features/*/routes.tsx', {
@@ -17,9 +18,17 @@ export function buildRoutes(
     {
       path: '/',
       element: <AppLayout />,
+      // The shell itself failed: a bare page.
+      errorElement: <RootError />,
       children: [
-        ...applyRouteGuards(collectFeatureRoutes(modules), navItems),
-        { path: '*', element: <NotFound /> },
+        {
+          // A page failed: the error shows inside the shell, so the nav still works.
+          errorElement: <RouteError />,
+          children: [
+            ...applyRouteGuards(collectFeatureRoutes(modules), navItems),
+            { path: '*', element: <NotFound /> },
+          ],
+        },
       ],
     },
   ]

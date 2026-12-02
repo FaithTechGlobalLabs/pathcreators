@@ -2,4 +2,5 @@ import type { RouteObject } from 'react-router'
 
 import { HealthPage } from './HealthPage'
 
-export const routes: RouteObject[] = [{ index: true, element: <HealthPage /> }]
+/** /status: for admins (its nav item's `roles` close it to everyone else). */
+export const routes: RouteObject[] = [{ path: 'status', element: <HealthPage /> }]

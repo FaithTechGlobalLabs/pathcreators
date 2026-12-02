@@ -311,7 +311,7 @@ test.describe('keyboard only', () => {
     await expect(save).toBeFocused()
   })
 
-  test('phone: the menu opens below its button and Tab goes straight into it', async ({
+  test('phone: the menu opens as a sheet, keeps focus inside, and Escape returns to its button', async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone', 'the menu button only exists on phones')
@@ -319,17 +319,46 @@ test.describe('keyboard only', () => {
     await mockKeyFlows(page, { role: 'builder' })
     await gotoReady(page, `/teams/${TEAM}`, 'dark')
     await keyPageReady(page, 'Lamplight')
-    const menu = page.getByRole('button', { name: 'Menu' })
+    // By position, not role: while the sheet is open the page behind it is hidden from the
+    // accessibility tree, the button included.
+    const menu = page.locator('[data-slot="top-bar"] button[aria-expanded]')
+    await expect(menu).toHaveAccessibleName('Open menu')
     await tabTo(page, menu)
     await page.keyboard.press('Enter')
     await expect(menu).toHaveAttribute('aria-expanded', 'true')
-    await page.keyboard.press('Tab')
-    const nav = page.getByRole('navigation', { name: 'Main' })
-    expect(await nav.evaluate((n) => n.contains(document.activeElement))).toBe(true)
+    const sheet = page.getByRole('dialog', { name: 'Menu' })
+    await expect(sheet).toBeVisible()
+    // Focus is in the sheet, and Tab keeps it there (a modal: the page behind is inert).
+    for (let i = 0; i < 12; i++) {
+      expect(await sheet.evaluate((n) => n.contains(document.activeElement))).toBe(true)
+      await page.keyboard.press('Tab')
+    }
+    const nav = sheet.getByRole('navigation', { name: 'Main' })
+    await expect(nav).toBeVisible()
     // Escape closes it and returns to the button.
     await page.keyboard.press('Escape')
+    await expect(sheet).toBeHidden()
     await expect(menu).toBeFocused()
-    await expect(nav).toBeHidden()
+  })
+
+  test('desktop: the account menu opens from the keyboard and Escape returns to it', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'the sidebar account block is on desktops')
+    await preparePage(page, 'dark', { mockApi: false })
+    await mockKeyFlows(page, { role: 'builder' })
+    await gotoReady(page, `/teams/${TEAM}`, 'dark')
+    await keyPageReady(page, 'Lamplight')
+    const account = page.locator('[data-slot="sidebar"] button[aria-haspopup="menu"]')
+    await tabTo(page, account)
+    await page.keyboard.press('Enter')
+    const menu = page.getByRole('menu')
+    await expect(menu).toBeVisible()
+    await page.keyboard.press('ArrowDown')
+    expect(await menu.evaluate((n) => n.contains(document.activeElement))).toBe(true)
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeHidden()
+    await expect(account).toBeFocused()
   })
 
   for (const theme of THEMES)

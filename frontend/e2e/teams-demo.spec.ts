@@ -131,7 +131,10 @@ test('a leader invites two people: one joins by email, one by link, one becomes 
   // An organiser is made an event manager and sets up the event.
   const [samContext, sam] = await newPerson(browser)
   await signIn(sam, request, organiser)
-  await expect(sam.getByTestId('current-user')).toBeVisible()
+  // Signed in: the sidebar's navigation is there.
+  await expect(
+    sam.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' }),
+  ).toBeVisible()
   execFileSync(
     'uv',
     [

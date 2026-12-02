@@ -8,6 +8,7 @@ import {
   signedOutSession,
   THEMES,
 } from './fixtures'
+import { openNav } from './shell-helpers'
 
 /**
  * Team screens (E04.S3.T4) with the API answered by the test: axe in both themes at desktop and
@@ -191,7 +192,7 @@ test('the "Your teams" link shows once you are signed in', async ({ page }, test
   await preparePage(page, 'dark', { session: participant })
   await mockTeams(page)
   await gotoReady(page, '/', 'dark')
-  if (testInfo.project.name === 'phone') await page.getByRole('button', { name: 'Menu' }).click()
-  await page.getByRole('link', { name: 'Your teams' }).click()
+  const nav = await openNav(page, testInfo)
+  await nav.getByRole('link', { name: 'Your teams' }).click()
   await expect(page.getByRole('heading', { name: 'Your teams', level: 1 })).toBeVisible()
 })

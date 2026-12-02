@@ -41,7 +41,14 @@ function titleFor(heading: string): string {
  * is the first Tab stop. Changes of only the query or the hash (an intake step, a team-page
  * section) are left to the page, which moves focus itself.
  */
-export function RouteAnnouncer({ mainId }: { mainId: string }) {
+export function RouteAnnouncer({
+  mainId,
+  layoutKey,
+}: {
+  mainId: string
+  /** Changes when the shell swaps its frame (and so its main element): watch the new one. */
+  layoutKey?: string
+}) {
   const { pathname } = useLocation()
   const client = useQueryClient()
   const [message, setMessage] = useState('')
@@ -74,7 +81,7 @@ export function RouteAnnouncer({ mainId }: { mainId: string }) {
     return () => {
       observer.disconnect()
     }
-  }, [mainId])
+  }, [mainId, layoutKey])
 
   useEffect(() => {
     const before = previous.current

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import { eventManagerSession, gotoReady, preparePage, scan, THEMES } from './fixtures'
+import { openNav } from './shell-helpers'
 
 /**
  * Event screens (E04.S2.T4) with the API answered by the test: axe in both themes at desktop and
@@ -168,8 +169,9 @@ test('participants have no Events link and cannot open the page', async ({ page 
     },
   })
   await gotoReady(page, '/', 'dark')
-  if (testInfo.project.name === 'phone') await page.getByRole('button', { name: 'Menu' }).click()
-  await expect(page.getByRole('link', { name: 'Events' })).toHaveCount(0)
+  const nav = await openNav(page, testInfo)
+  await expect(nav.getByRole('link', { name: 'Home' })).toBeVisible()
+  await expect(nav.getByRole('link', { name: 'Events' })).toHaveCount(0)
   await page.goto('/events')
   await expect(page.getByRole('heading', { name: "You can't open this page" })).toBeVisible()
 })

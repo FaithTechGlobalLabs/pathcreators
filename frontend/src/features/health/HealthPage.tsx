@@ -1,49 +1,41 @@
-import { ArrowRightIcon } from 'lucide-react'
-import { Link } from 'react-router'
-
-import { cn } from '../../components/cn'
-import { focusRing } from '../../components/ui/styles'
+import { Breadcrumbs } from '../../components/ui/breadcrumbs'
+import { Card } from '../../components/ui/card'
+import { PageHeader } from '../../components/ui/page-header'
+import { SkeletonText } from '../../components/ui/skeleton'
 import { HealthStatus } from './HealthStatus'
 import { useHealth } from './useHealth'
 
+/** /status (admins): is the API up and can it reach its database; which version runs. */
 export function HealthPage() {
-  const { data } = useHealth()
+  const { data, isPending } = useHealth()
   return (
-    <section className="space-y-4">
-      <h1 className="text-2xl font-semibold">PathCreators is running</h1>
-      <HealthStatus />
-      {data && (
-        <dl className="grid max-w-md grid-cols-2 gap-x-4 gap-y-1 text-sm text-muted-foreground">
-          <dt>Version</dt>
-          <dd>{data.version}</dd>
-          <dt>Environment</dt>
-          <dd>{data.environment}</dd>
-          <dt>Schema revision</dt>
-          <dd>{data.database.schema_revision ?? 'none'}</dd>
-        </dl>
-      )}
-      <BuildStoryLink />
-    </section>
-  )
-}
-
-/** The way to the public "How this was built" page, for everyone, signed in or not. */
-function BuildStoryLink() {
-  return (
-    <div className="mt-10 max-w-md space-y-1 border-t pt-6">
-      <Link
-        to="/how-this-was-built"
-        className={cn(
-          'inline-flex items-center gap-2 rounded-sm font-display text-lg text-link underline underline-offset-4',
-          focusRing,
+    <>
+      <PageHeader
+        breadcrumbs={
+          <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'System status' }]} />
+        }
+        title="System status"
+        description="Whether the API is up and can reach its database. Checked every 15 seconds."
+        meta={<HealthStatus />}
+      />
+      <Card className="max-w-content p-6">
+        {isPending ? (
+          <SkeletonText lines={3} className="max-w-sm" />
+        ) : data ? (
+          <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-[12rem_1fr]">
+            <dt className="text-muted-foreground">Version</dt>
+            <dd className="font-mono">{data.version}</dd>
+            <dt className="text-muted-foreground">Environment</dt>
+            <dd className="font-mono">{data.environment}</dd>
+            <dt className="text-muted-foreground">Database schema revision</dt>
+            <dd className="font-mono">{data.database.schema_revision ?? 'none'}</dd>
+          </dl>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            The API didn’t answer, so there are no details to show.
+          </p>
         )}
-      >
-        How PathCreators was built
-        <ArrowRightIcon className="size-4" aria-hidden="true" />
-      </Link>
-      <p className="text-sm text-muted-foreground">
-        The plan against the clock, the code and its tests, and the people behind it.
-      </p>
-    </div>
+      </Card>
+    </>
   )
 }

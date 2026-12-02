@@ -9,6 +9,7 @@ import {
   THEMES,
   type Theme,
 } from './fixtures'
+import { signOut } from './shell-helpers'
 import { tabTo } from './key-flows'
 
 /**
@@ -158,9 +159,7 @@ test('invite → set up → signed in → sign out → sign in with the password
 
   await expect(page).toHaveURL(/\/$/)
   expect(state.signedIn).toBe(true)
-  if (testInfo.project.name === 'phone') await page.getByRole('button', { name: 'Menu' }).click()
-  await expect(page.getByTestId('current-user')).toContainText('Maya Cohen')
-  await page.getByRole('button', { name: 'Sign out' }).click()
+  await signOut(page, testInfo, 'Maya Cohen')
   await expect(page.getByRole('heading', { name: 'Sign in to PathCreators' })).toBeVisible()
 
   await page.getByRole('tab', { name: 'Password' }).click()

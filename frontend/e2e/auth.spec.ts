@@ -8,6 +8,7 @@ import {
   signedOutSession,
   THEMES,
 } from './fixtures'
+import { accountButton, openAccountMenu, openNav } from './shell-helpers'
 
 /**
  * Sign-in screens (E04.S1.T4) with the API answered by the test: axe in both themes at desktop
@@ -74,21 +75,20 @@ for (const theme of THEMES) {
 test('the header shows who is signed in and their role', async ({ page }, testInfo) => {
   await preparePage(page, 'dark')
   await gotoReady(page, '/', 'dark')
-  if (testInfo.project.name === 'phone') await page.getByRole('button', { name: 'Menu' }).click()
-  const me = page.getByTestId('current-user')
-  await expect(me).toContainText('Sam Event')
+  const nav = await openNav(page, testInfo)
+  const me = accountButton(page, 'Sam Event')
   await expect(me).toContainText('Event manager')
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
-  await expect(
-    page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Console' }),
-  ).toBeVisible()
+  await expect(nav.getByRole('link', { name: /^Console/ })).toBeVisible()
   expect((await scan(page)).violations).toEqual([])
+  await page.keyboard.press('Escape')
+  const menu = await openAccountMenu(page, testInfo, 'Sam Event')
+  await expect(menu.getByRole('menuitem', { name: 'Sign out' })).toBeVisible()
 })
 
 test('signed out: no console link, and the console asks you to sign in', async ({ page }) => {
   await preparePage(page, 'dark', { session: signedOutSession })
   await gotoReady(page, '/', 'dark')
-  await expect(page.getByRole('link', { name: 'Console' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /^Console/ })).toHaveCount(0)
   await page.goto('/console')
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fconsole$/)
   await expect(page.getByRole('heading', { name: 'Sign in to PathCreators' })).toBeVisible()

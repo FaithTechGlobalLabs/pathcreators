@@ -29,10 +29,10 @@ for (const theme of THEMES) {
       test.skip(shot.menu && testInfo.project.name !== 'phone', 'the menu button is phone-only')
       await preparePage(page, theme, { mockApi: !live })
       await gotoReady(page, shot.path, theme)
-      if (shot.path === '/') await expect(page.getByTestId('health-status')).toContainText('API:')
+      if (shot.path === '/') await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       if (shot.menu) {
-        await page.getByRole('button', { name: 'Menu' }).click()
-        await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
+        await page.getByRole('button', { name: 'Open menu' }).click()
+        await expect(page.getByRole('dialog', { name: 'Menu' })).toBeVisible()
       }
       mkdirSync(outDir, { recursive: true })
       const file = `${shot.name}-${testInfo.project.name}-${theme}.png`

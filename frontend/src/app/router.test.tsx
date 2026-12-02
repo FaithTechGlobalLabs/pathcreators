@@ -1,16 +1,23 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeTeam } from '../features/teams/testing'
 import { signedIn, signedOut, stubApi } from './auth/testing'
 import { buildRoutes } from './router'
+import type { FeatureRoutesModule } from './routes'
+
+/** The app's own route modules (as `router.tsx` reads them), so a test can add one. */
+function featureModules() {
+  return import.meta.glob<FeatureRoutesModule>('../features/*/routes.tsx', { eager: true })
+}
 
 let router: ReturnType<typeof createMemoryRouter> | undefined
 
-function renderAt(path: string) {
-  router = createMemoryRouter(buildRoutes(), { initialEntries: [path] })
+function renderAt(path: string, extra: Record<string, FeatureRoutesModule> = {}) {
+  const modules = { ...featureModules(), ...extra }
+  router = createMemoryRouter(buildRoutes(modules), { initialEntries: [path] })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
@@ -27,9 +34,45 @@ afterEach(() => {
 })
 
 describe('app routes (auto-registered from src/features/*/routes.tsx)', () => {
-  it('home shows the API health read through the database', async () => {
+  it('home is the landing page for visitors', async () => {
     renderAt('/')
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /Your build night toolbox/ }),
+    ).toBeInTheDocument()
+  })
+
+  it('the status page is for admins, at /status', async () => {
+    stubApi(signedIn({ roles: ['admin', 'participant'] }))
+    renderAt('/status')
     expect(await screen.findByText('API: healthy · DB: connected')).toBeInTheDocument()
+  })
+
+  it('the status page is closed to everyone else', async () => {
+    stubApi(signedIn({ roles: ['event-manager', 'participant'] }))
+    renderAt('/status')
+    expect(await screen.findByRole('heading', { name: "You can't open this page" })).toBeVisible()
+  })
+
+  it('a page that crashes shows a friendly error inside the shell, and reports it', async () => {
+    const reported = vi.fn()
+    window.addEventListener('error', reported)
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    function Broken(): never {
+      throw new Error('boom')
+    }
+    renderAt('/broken', {
+      '../features/zz/routes.tsx': { routes: [{ path: 'broken', element: <Broken /> }] },
+    })
+    expect(await screen.findByRole('heading', { name: 'This page stopped working' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Go home' })).toHaveAttribute('href', '/')
+    // Still inside the shell: the public top bar is there.
+    expect(screen.getByRole('banner')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(reported).toHaveBeenCalledOnce()
+    })
+    window.removeEventListener('error', reported)
+    errorLog.mockRestore()
   })
 
   it('team page renders registered sections', async () => {
@@ -73,8 +116,9 @@ describe('app routes (auto-registered from src/features/*/routes.tsx)', () => {
     expect(await screen.findByRole('heading', { name: 'Sign in to PathCreators' })).toBeVisible()
   })
 
-  it('unknown paths show a friendly not-found page', () => {
+  it('unknown paths show a friendly not-found page with a way back', async () => {
     renderAt('/no/such/page')
-    expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Go home' })).toHaveAttribute('href', '/')
   })
 })

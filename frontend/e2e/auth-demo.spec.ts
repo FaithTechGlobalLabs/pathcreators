@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 
 import { scan } from './fixtures'
+import { accountButton, signOut } from './shell-helpers'
 
 /**
  * E04.S1 demo, against a running local stack (`just up`): sign in with an email address, read
@@ -79,10 +80,10 @@ test('sign in with the code from Mailpit, see name and role, change role, sign o
   await page.getByRole('textbox', { name: '6-digit code' }).fill(mail.code)
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page).toHaveURL(/\/$/)
-  const me = page.getByTestId('current-user')
-  await expect(me).toContainText('Demo Builder')
+  const me = accountButton(page, 'Demo Builder')
   await expect(me).toContainText('Participant')
-  await expect(page.getByRole('link', { name: 'Console' })).toHaveCount(0)
+  const nav = page.getByRole('navigation', { name: 'Main' })
+  await expect(nav.getByRole('link', { name: /^Console/ })).toHaveCount(0)
   expect((await scan(page)).violations).toEqual([])
 
   // An admin makes this person an event manager with the bootstrap command.
@@ -104,10 +105,10 @@ test('sign in with the code from Mailpit, see name and role, change role, sign o
   )
   await page.reload()
   await expect(me).toContainText('Event manager')
-  await page.getByRole('link', { name: 'Console' }).click()
+  await nav.getByRole('link', { name: /^Console/ }).click()
   await expect(page.getByRole('heading', { name: 'Event console' })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Sign out' }).click()
+  await signOut(page, testInfo, 'Demo Builder')
   await expect(page.getByText("You've signed out.")).toBeVisible()
   await page.goto('/account')
   await expect(page).toHaveURL(/\/sign-in\?next=%2Faccount$/)
@@ -130,9 +131,9 @@ test('sign in with the link from Mailpit; the link works once', async ({
   expect(page.url()).not.toContain('token=')
   await expect(page.getByTestId('link-email')).toHaveText('d***@example.org')
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByTestId('current-user')).toContainText('Event manager')
+  await expect(page.getByRole('button', { name: /Event manager/ })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Sign out' }).click()
+  await signOut(page, testInfo, 'Event manager')
   await expect(page.getByText("You've signed out.")).toBeVisible()
   await page.goto(link)
   await expect(page.getByRole('alert')).toContainText(

@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 
-import { cn } from '../../components/cn'
-import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
 import { Button } from '../../components/ui/button'
-import { focusRing } from '../../components/ui/styles'
+import { ErrorState } from '../../components/ui/error-state'
+import { Skeleton } from '../../components/ui/skeleton'
 import { signInPath } from './paths'
 import { hasAnyRole } from './roles'
 import { useSession } from './session'
@@ -26,24 +25,28 @@ export function RequireAuth({
 
   if (session.isPending) {
     return (
-      <p role="status" className="text-muted-foreground">
-        Checking that you're signed in…
-      </p>
+      <div aria-busy="true" className="grid gap-4">
+        <p role="status" className="sr-only">
+          Checking that you're signed in…
+        </p>
+        <Skeleton className="h-9 w-64" />
+        <Skeleton className="h-5 w-96 max-w-full" />
+        <Skeleton className="mt-4 h-40" />
+      </div>
     )
   }
   if (session.isError) {
     return (
-      <Alert variant="destructive" role="alert">
-        <AlertTitle>We couldn't check that you're signed in.</AlertTitle>
-        <AlertDescription>
-          <p>PathCreators didn't answer. Check your internet connection, then try again.</p>
-          <div>
-            <Button variant="outline" size="sm" onClick={() => void session.refetch()}>
-              Try again
-            </Button>
-          </div>
-        </AlertDescription>
-      </Alert>
+      <ErrorState
+        role="alert"
+        title="We couldn't check that you're signed in."
+        reason="PathCreators didn't answer. Check your internet connection, then try again."
+        primaryAction={
+          <Button busy={session.isFetching} onClick={() => void session.refetch()}>
+            Try again
+          </Button>
+        }
+      />
     )
   }
   if (!session.data.authenticated) {
@@ -55,14 +58,15 @@ export function RequireAuth({
 
 export function NoAccess() {
   return (
-    <section className="space-y-2">
-      <h1 className="text-2xl">You can't open this page</h1>
-      <p>Your account doesn't have access to it. If you think it should, ask a FaithTech admin.</p>
-      <p>
-        <Link to="/" className={cn('rounded-sm text-link underline underline-offset-4', focusRing)}>
-          Go back to the start
-        </Link>
-      </p>
-    </section>
+    <ErrorState
+      code="No access"
+      title="You can't open this page"
+      reason="Your account doesn't have access to it. If you think it should, ask a FaithTech admin."
+      primaryAction={
+        <Button asChild>
+          <Link to="/">Go home</Link>
+        </Button>
+      }
+    />
   )
 }

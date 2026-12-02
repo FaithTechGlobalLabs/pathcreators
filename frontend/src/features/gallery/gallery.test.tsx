@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { signedIn, stubApi } from '../../app/auth/testing'
 import { buildRoutes } from '../../app/router'
 import { axe, axePage } from '../../test/axe'
 import { healthyResponse, stubFetch } from '../../test/utils'
@@ -95,17 +96,28 @@ describe('component gallery', () => {
     )
   })
 
-  it('is reachable at /gallery through the route and nav registries', () => {
+  it('is reachable at /gallery through the route and nav registries, linked for admins', async () => {
     expect(nav).toEqual(galleryNav(true))
-    expect(galleryNav(true)).toMatchObject([{ id: 'gallery', to: '/gallery' }])
+    expect(galleryNav(true)).toMatchObject([{ id: 'gallery', to: '/gallery', roles: ['admin'] }])
+    stubApi(signedIn({ roles: ['admin', 'participant'] }))
     const router = createMemoryRouter(buildRoutes(), { initialEntries: ['/gallery'] })
     render(<RouterProvider router={router} />)
     expect(screen.getByRole('heading', { level: 1, name: 'Component gallery' })).toBeInTheDocument()
+    await screen.findByRole('button', { name: /Maya Cohen/ })
     expect(
       within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', {
         name: 'Components',
       }),
     ).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('is not linked for anyone but admins (C-18)', async () => {
+    stubApi(signedIn({ roles: ['event-manager', 'participant'] }))
+    const router = createMemoryRouter(buildRoutes(), { initialEntries: ['/gallery'] })
+    render(<RouterProvider router={router} />)
+    await screen.findByRole('button', { name: /Maya Cohen/ })
+    expect(screen.queryByRole('link', { name: 'Components' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Component gallery' })).toBeInTheDocument()
   })
 
   it('is not linked in production builds (the route stays reachable)', () => {

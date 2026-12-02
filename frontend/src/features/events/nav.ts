@@ -1,3 +1,5 @@
+import { CalendarIcon } from 'lucide-react'
+
 import type { NavItem } from '../../app/nav'
 
 export const nav: NavItem = {
@@ -5,5 +7,7 @@ export const nav: NavItem = {
   label: 'Events',
   to: '/events',
   order: 40,
+  group: 'manage',
+  icon: CalendarIcon,
   roles: ['event-manager'],
 }

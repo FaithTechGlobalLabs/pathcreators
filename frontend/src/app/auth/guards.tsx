@@ -31,7 +31,7 @@ function navRoles(route: RouteObject, items: readonly NavItem[]): readonly strin
   const path = topPath(route)
   if (path === undefined) return undefined
   const roles = items
-    .filter((item) => item.roles && item.to.replace(/^\/+|\/+$/g, '') === path)
+    .filter((item) => item.roles && !item.linkOnly && item.to.replace(/^\/+|\/+$/g, '') === path)
     .flatMap((item) => item.roles ?? [])
   return roles.length ? roles : undefined
 }

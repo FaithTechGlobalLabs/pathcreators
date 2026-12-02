@@ -1,43 +1,49 @@
 import { QueryClientContext, QueryClientProvider } from '@tanstack/react-query'
-import { ArrowUpRightIcon, MenuIcon, XIcon } from 'lucide-react'
-import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router'
+import { ArrowUpRightIcon } from 'lucide-react'
+import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Outlet, useLocation, useMatches } from 'react-router'
 
 import { cn } from '../components/cn'
 import { Alert, AlertDescription, AlertTitle } from '../components/ui/alert'
-import { Button } from '../components/ui/button'
+import { Badge } from '../components/ui/badge'
+import { SidebarLayout, type SidebarGroup, type SidebarItem } from '../components/ui/sidebar-layout'
 import { focusRing } from '../components/ui/styles'
 import { Toaster } from '../components/ui/toaster'
+import { useHome, type HomeRole } from '../features/home/api'
 import { ThemeProvider } from '../theme/ThemeProvider'
-import { visibleTo } from './auth/roles'
-import { createQueryClient, useCurrentUser } from './auth/session'
-import { UserMenu } from './auth/UserMenu'
-import { navItems, type NavItem } from './nav'
+import { hasAnyRole, primaryRole, roleLabel } from './auth/roles'
+import { createQueryClient, useSession, type SessionUser } from './auth/session'
+import { useSignOut } from './auth/sign-out'
+import { AccountMenuItems } from './auth/UserMenu'
+import { groupNavItems, navItems, type NavChild, type NavItem } from './nav'
+import { MAIN_CONTENT_ID, PATHFINDER_URL, PublicLayout } from './PublicLayout'
 import { RouteAnnouncer } from './RouteAnnouncer'
-import { ThemeToggle } from './ThemeToggle'
 import { Wordmark } from './Wordmark'
 
-/** PathCreators lives at its own address and links back to Pathfinder (D-13). */
-export const PATHFINDER_URL = 'https://pathfinder.faithtech.com'
-
-export const MAIN_CONTENT_ID = 'main-content'
-
-const linkBase = cn(
-  'inline-flex min-h-10 items-center gap-1.5 rounded-md px-3 text-sm transition-colors',
-  focusRing,
-)
-
-const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-  cn(
-    linkBase,
-    isActive
-      ? 'font-semibold text-foreground underline decoration-primary decoration-2 underline-offset-8'
-      : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-  )
+export { MAIN_CONTENT_ID, PATHFINDER_URL } from './PublicLayout'
 
 /**
- * The app shell: theme, skip link, header with navigation and the signed-in person, and the
- * page in <main>, whose title, focus and announcement follow the route (`RouteAnnouncer`).
+ * Which frame a page is drawn in. A route picks one with `handle: { shell: … }`; the deepest
+ * route that says wins.
+ * - `auto` (default): the signed-in app (left sidebar) for signed-in people, the public layout
+ *   (top bar and footer) for everyone else.
+ * - `public`: the public layout for everyone (the build story, the privacy page).
+ * - `none`: no frame at all, for a page that brings its own (the auth pages' `AuthLayout`). The
+ *   skip link, `main` and the route announcer are then the page's job (`PublicLayout` has them).
+ * `fullBleed: true` lets a public page lay out its own full-width bands (the landing page).
+ */
+export interface ShellHandle {
+  shell?: 'auto' | 'public' | 'none'
+  fullBleed?: boolean
+}
+
+/** Pages that are public whoever opens them, for routes declared before `handle.shell`. */
+const PUBLIC_PATHS = ['/how-this-was-built', '/privacy']
+
+/**
+ * The app shell: theme, the frame for the page (`ShellHandle`), the route announcer and the
+ * toasts. Signed in, it is the left sidebar (`components/ui/sidebar-layout`) with the nav
+ * registry's role-aware groups and the account menu; signed out, the public top bar and footer.
  * Nav items with `roles` are shown only to people with one of those roles (the router also
  * closes their pages, see `auth/guards.tsx`).
  */
@@ -59,132 +65,206 @@ function ShellQueryProvider({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={own}>{children}</QueryClientProvider>
 }
 
-function Shell({ items: allItems }: { items: NavItem[] }) {
-  const items = visibleTo(allItems, useCurrentUser())
-  const [menuOpen, setMenuOpen] = useState(false)
-  // Close the phone menu whenever the location changes, including browser back/forward.
-  const location = useLocation()
-  const [menuLocation, setMenuLocation] = useState(location.key)
-  if (menuLocation !== location.key) {
-    setMenuLocation(location.key)
-    setMenuOpen(false)
+function useShellHandle(): ShellHandle {
+  const matches = useMatches()
+  const { pathname } = useLocation()
+  const handle: ShellHandle = {}
+  for (const match of matches) {
+    const own = match.handle as ShellHandle | undefined
+    if (own?.shell) handle.shell = own.shell
+    if (own?.fullBleed !== undefined) handle.fullBleed = own.fullBleed
   }
-  const menuButton = useRef<HTMLButtonElement>(null)
-  const closeMenu = () => {
-    setMenuOpen(false)
-  }
+  if (!handle.shell && PUBLIC_PATHS.includes(pathname.replace(/\/+$/, ''))) handle.shell = 'public'
+  return handle
+}
 
-  // Escape closes the phone menu from anywhere and puts focus back on the menu button.
-  useEffect(() => {
-    if (!menuOpen) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      setMenuOpen(false)
-      menuButton.current?.focus()
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [menuOpen])
+function Shell({ items }: { items: NavItem[] }) {
+  const session = useSession()
+  const user = session.data?.user ?? null
+  const handle = useShellHandle()
+  const layout =
+    handle.shell === 'none' ? 'none' : handle.shell !== 'public' && user ? 'app' : 'public'
+
+  const page = (
+    <>
+      <AccountSwitchNotice />
+      <Outlet />
+    </>
+  )
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      <a
-        href={`#${MAIN_CONTENT_ID}`}
-        className={cn(
-          'sr-only rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-foreground',
-          'focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50',
-          focusRing,
-        )}
-      >
-        Skip to main content
-      </a>
-
-      <header className="border-b bg-background">
-        <div className="mx-auto flex w-full max-w-page flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-(--page-padding)">
-          <Wordmark />
-
-          {/* On phones the theme switch and the menu button sit beside the wordmark, and the
-              menu opens below them: they come before it in the page too, so Tab goes from the
-              menu button straight into the open menu (WCAG 2.4.3). */}
-          <div className="ml-auto flex items-center gap-1 md:hidden">
-            <ThemeToggle />
-            <Button
-              ref={menuButton}
-              variant="ghost"
-              size="icon"
-              aria-expanded={menuOpen}
-              aria-controls="site-menu"
-              aria-label="Menu"
-              onClick={() => {
-                setMenuOpen((open) => !open)
-              }}
-            >
-              {menuOpen ? <XIcon aria-hidden="true" /> : <MenuIcon aria-hidden="true" />}
-            </Button>
-          </div>
-
-          <div
-            id="site-menu"
-            className={cn(
-              'w-full md:flex md:w-auto md:flex-1 md:items-center md:gap-4',
-              menuOpen ? 'flex flex-col gap-1 border-t pt-2' : 'hidden',
-              'md:border-t-0 md:pt-0',
-            )}
-          >
-            <nav aria-label="Main">
-              <ul className="flex flex-col gap-1 md:flex-row md:items-center">
-                {items.map((item) => (
-                  <li key={item.id}>
-                    <NavLink
-                      to={item.to}
-                      end={item.end}
-                      className={navLinkClass}
-                      onClick={closeMenu}
-                    >
-                      {item.label}
-                    </NavLink>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-            <a
-              href={PATHFINDER_URL}
-              className={cn(
-                linkBase,
-                'text-muted-foreground hover:bg-muted hover:text-foreground md:ml-auto',
-              )}
-            >
-              Pathfinder
-              <ArrowUpRightIcon className="size-4" aria-hidden="true" />
-            </a>
-            <div className="border-t pt-2 md:border-t-0 md:pt-0">
-              <UserMenu onNavigate={closeMenu} />
-            </div>
-          </div>
-
-          {/* On wider screens the theme switch comes last, after the navigation. */}
-          <div className="hidden items-center md:flex">
-            <ThemeToggle />
-          </div>
-        </div>
-        {/* Says the new page's name after a move (outside main, so reading the page doesn't
-            repeat it). */}
-        <RouteAnnouncer mainId={MAIN_CONTENT_ID} />
-      </header>
-
-      <main
-        id={MAIN_CONTENT_ID}
-        tabIndex={-1}
-        className="mx-auto w-full max-w-page flex-1 px-4 py-8 outline-none sm:px-(--page-padding)"
-      >
-        <AccountSwitchNotice />
-        <Outlet />
-      </main>
+    <>
+      {/* One announcer for every frame, so moving between them (signing in) is still a move. */}
+      <RouteAnnouncer mainId={MAIN_CONTENT_ID} layoutKey={layout} />
+      {layout === 'none' && page}
+      {layout === 'public' && <PublicLayout contained={!handle.fullBleed}>{page}</PublicLayout>}
+      {layout === 'app' && user && (
+        <SignedInLayout items={items} user={user}>
+          {page}
+        </SignedInLayout>
+      )}
       {/* The one toast region (polite live region), for non-blocking confirmations. */}
       <Toaster />
-    </div>
+    </>
+  )
+}
+
+const HOME_ROLE_LABEL: Record<HomeRole, string> = {
+  admin: 'admin',
+  manager: 'event-manager',
+  leader: 'leader',
+  builder: 'builder',
+  participant: 'member',
+  newcomer: 'participant',
+}
+
+/**
+ * The role under your name. Admins and event managers are known from the session; anyone else
+ * from their current team (a team leader isn't a "participant").
+ */
+function useRoleLabel(user: SessionUser): string | undefined {
+  const admin = user.roles.includes('admin')
+  const manager =
+    user.roles.includes('event-manager') ||
+    user.event_roles.some((grant) => grant.role === 'event-manager')
+  const home = useHome(admin || manager ? null : user)
+  if (admin) return roleLabel('admin')
+  if (manager) return roleLabel('event-manager')
+  if (home.data) return roleLabel(HOME_ROLE_LABEL[home.data.role])
+  if (home.isError) return roleLabel(primaryRole(user))
+  return undefined
+}
+
+function SignedInLayout({
+  items,
+  user,
+  children,
+}: {
+  items: NavItem[]
+  user: SessionUser
+  children: ReactNode
+}) {
+  const signOut = useSignOut()
+  const detail = useRoleLabel(user)
+  useMenuFocusReturn()
+  const groups = useMemo<SidebarGroup[]>(
+    () =>
+      groupNavItems(items.filter((item) => hasAnyRole(user, item.roles))).map((group) => ({
+        label: group.label,
+        items: group.items.map(toSidebarItem),
+      })),
+    [items, user],
+  )
+
+  return (
+    <SidebarLayout
+      brand={<Wordmark />}
+      brandCollapsed={<Wordmark collapsed />}
+      groups={groups}
+      mainId={MAIN_CONTENT_ID}
+      account={{
+        name: user.display_name,
+        detail,
+        menu: <AccountMenuItems user={user} signOut={signOut} />,
+      }}
+      sidebarFooter={<PathfinderLink />}
+    >
+      {children}
+    </SidebarLayout>
+  )
+}
+
+/**
+ * When the phone menu closes, focus goes back to its button. The sheet is opened by a plain
+ * button rather than its own trigger, so the dialog doesn't know where to return focus to
+ * (components/ui/sidebar-layout); this puts it there when it would otherwise be lost.
+ */
+function useMenuFocusReturn() {
+  useEffect(() => {
+    const button = document.querySelector<HTMLButtonElement>(
+      '[data-slot="top-bar"] button[aria-expanded]',
+    )
+    if (!button) return
+    let timer = 0
+    // The sheet animates out before it lets go of focus: wait for that, at most a second.
+    const settle = (tries: number) => {
+      const active = document.activeElement
+      if (!active || active === document.body) {
+        button.focus()
+        return
+      }
+      if (active.closest('[role="dialog"]') && tries > 0) {
+        timer = window.setTimeout(() => {
+          settle(tries - 1)
+        }, 50)
+      }
+    }
+    const observer = new MutationObserver(() => {
+      if (button.getAttribute('aria-expanded') !== 'false') return
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        settle(20)
+      }, 0)
+    })
+    observer.observe(button, { attributes: true, attributeFilter: ['aria-expanded'] })
+    return () => {
+      observer.disconnect()
+      window.clearTimeout(timer)
+    }
+  }, [])
+}
+
+function toSidebarItem(item: NavItem): SidebarItem {
+  const Icon = item.icon
+  return {
+    to: item.to,
+    label: item.label,
+    end: item.end,
+    icon: Icon ? <Icon /> : undefined,
+    badge: item.useBadge ? <NavBadge useBadge={item.useBadge} /> : undefined,
+    children: item.children?.map(toSidebarChild),
+  }
+}
+
+function toSidebarChild(child: NavChild) {
+  return {
+    to: child.to,
+    label: child.label,
+    end: child.end,
+    badge: child.useBadge ? <NavBadge useBadge={child.useBadge} /> : undefined,
+  }
+}
+
+/** Runs a nav item's badge hook in its own component, so the hook order never changes. */
+function NavBadge({ useBadge }: { useBadge: () => ReactNode }) {
+  const value = useBadge()
+  if (value === null || value === undefined || value === false || value === 0) return null
+  if (typeof value === 'number') {
+    return (
+      <Badge variant="warning" className="tabular-nums">
+        {value}
+        <span className="sr-only"> need you</span>
+      </Badge>
+    )
+  }
+  return value
+}
+
+/** "Pathfinder ↗" at the bottom of the sidebar (D-13); the icon alone on the collapsed rail. */
+function PathfinderLink() {
+  return (
+    <a
+      href={PATHFINDER_URL}
+      className={cn(
+        'flex min-h-9 w-full items-center gap-3 rounded-md px-2.5 text-sm text-muted-foreground transition-colors hover:bg-hover hover:text-foreground [&_svg]:size-4',
+        'in-data-collapsed:justify-center in-data-collapsed:px-0',
+        focusRing,
+        'focus-visible:ring-offset-sidebar',
+      )}
+    >
+      <ArrowUpRightIcon aria-hidden="true" />
+      <span className="in-data-collapsed:sr-only">Pathfinder</span>
+    </a>
   )
 }
 

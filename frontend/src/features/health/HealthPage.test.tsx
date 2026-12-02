@@ -1,6 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -12,41 +11,33 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function renderHome() {
+function renderStatus() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const router = createMemoryRouter(
-    [
-      { path: '/', element: <HealthPage /> },
-      { path: '/how-this-was-built', element: <h1>How this was built</h1> },
-    ],
-    { initialEntries: ['/'] },
-  )
-  const view = render(
+  const router = createMemoryRouter([{ path: '/status', element: <HealthPage /> }], {
+    initialEntries: ['/status'],
+  })
+  return render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   )
-  return { ...view, router }
 }
 
-describe('HealthPage', () => {
-  it('links to how PathCreators was built, and the link works from the keyboard', async () => {
+describe('HealthPage (/status)', () => {
+  it('names the page, shows the health pill and the version details', async () => {
     stubFetch(healthyResponse)
-    const { container, router } = renderHome()
-    const link = screen.getByRole('link', { name: 'How PathCreators was built' })
-    expect(link).toHaveAttribute('href', '/how-this-was-built')
+    const { container } = renderStatus()
+    expect(screen.getByRole('heading', { level: 1, name: 'System status' })).toBeInTheDocument()
+    expect(await screen.findByText('API: healthy · DB: connected')).toBeInTheDocument()
+    expect(await screen.findByText('Version')).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument()
     expect(await axe(container)).toHaveNoViolations()
-
-    const user = userEvent.setup()
-    link.focus()
-    expect(link).toHaveFocus()
-    await user.keyboard('{Enter}')
-    expect(router.state.location.pathname).toBe('/how-this-was-built')
   })
 
-  it('shows the link even when the API cannot be reached', () => {
+  it('says so when the API cannot be reached', async () => {
     stubFetch({}, 502)
-    renderHome()
-    expect(screen.getByRole('link', { name: 'How PathCreators was built' })).toBeVisible()
+    renderStatus()
+    expect(await screen.findByText('API: unreachable · DB: unknown')).toBeInTheDocument()
+    expect(screen.getByText(/didn’t answer/)).toBeInTheDocument()
   })
 })

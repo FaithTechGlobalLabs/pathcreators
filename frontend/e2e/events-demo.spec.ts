@@ -81,7 +81,8 @@ test('create an event with an oversized team limit, see the warning, find the au
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible()
   await page.getByRole('textbox', { name: '6-digit code' }).fill(await signInCode(request, email))
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByTestId('current-user')).toContainText('Participant')
+  // Signed in: the account block names the role.
+  await expect(page.getByRole('button', { name: /Participant/ })).toBeVisible()
 
   // An admin makes them an event manager for every event.
   execFileSync(

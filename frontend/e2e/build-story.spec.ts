@@ -150,18 +150,21 @@ test('the in-page links work from the keyboard', async ({ page }) => {
   ).toBeInViewport()
 })
 
-for (const [who, session] of [
-  ['signed out', signedOutSession],
-  ['signed in', eventManagerSession],
-] as const) {
-  test(`the home page links to it (${who})`, async ({ page }) => {
-    await preparePage(page, 'light', { session })
-    await gotoReady(page, '/', 'light')
-    await page.getByRole('link', { name: 'How PathCreators was built' }).click()
-    await expect(page).toHaveURL(new RegExp(`${PATH}$`))
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Planned for')
-  })
-}
+test('the landing page links to it', async ({ page }) => {
+  await preparePage(page, 'light', { session: signedOutSession })
+  await gotoReady(page, '/', 'light')
+  await page.getByRole('link', { name: 'See how it was built' }).click()
+  await expect(page).toHaveURL(new RegExp(`${PATH}$`))
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Planned for')
+})
+
+test('the public top bar links to it, even when signed in', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'phone', 'the top bar keeps only the essentials on phones')
+  await preparePage(page, 'light', { session: eventManagerSession })
+  await gotoReady(page, PATH, 'light')
+  const link = page.getByRole('banner').getByRole('link', { name: 'How it was built' })
+  await expect(link).toHaveAttribute('href', PATH)
+})
 
 test('the sign-in page links to it, and the link works from the keyboard', async ({ page }) => {
   await preparePage(page, 'dark', { session: signedOutSession })

@@ -1,88 +1,100 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { LogOutIcon, UserRoundIcon } from 'lucide-react'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { ActivityIcon, CircleUserIcon, LogOutIcon, MoonIcon, SunIcon } from 'lucide-react'
+import { Link, useLocation } from 'react-router'
 
-import { cn } from '../../components/cn'
-import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
-import { focusRing } from '../../components/ui/styles'
-import { SIGN_IN_PATH, signInPath } from './paths'
-import { primaryRole, roleLabel } from './roles'
 import {
-  clearUntilSignOut,
-  sendJson,
-  startNewSession,
-  useSession,
-  type SessionState,
-} from './session'
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+} from '../../components/ui/dropdown-menu'
+import { isTheme } from '../../theme/theme'
+import { useTheme } from '../../theme/useTheme'
+import { SIGN_IN_PATH, signInPath } from './paths'
+import { useSession, type SessionUser } from './session'
+import type { useSignOut } from './sign-out'
 
-/** Header corner: who is signed in, with their role and a way to sign out; or a sign-in link. */
-export function UserMenu({ onNavigate }: { onNavigate?: () => void }) {
+/** "Sign in" for signed-out pages, coming back to this page afterwards. */
+export function SignInButton({ className }: { className?: string }) {
   const session = useSession()
-  const client = useQueryClient()
-  const navigate = useNavigate()
   const location = useLocation()
-  const signOut = useMutation({
-    mutationFn: () =>
-      sendJson<SessionState>(client, 'POST', '/api/auth/sign-out', undefined, {
-        updateSession: false,
-      }),
-    onSuccess: async (signedOut) => {
-      clearUntilSignOut()
-      onNavigate?.()
-      // Leave the page first: a guarded page would otherwise send you to sign in by itself,
-      // without the "You've signed out" note.
-      await navigate(SIGN_IN_PATH, { state: { signedOut: true } })
-      // Nothing cached for the account that just left may stay in memory.
-      startNewSession(client, signedOut)
-    },
-  })
-
-  if (session.isPending) return null
-  const user = session.data?.user
-  if (!user) {
-    if (location.pathname.startsWith(SIGN_IN_PATH)) return null
-    return (
-      <Button asChild variant="outline" size="sm">
-        <Link to={signInPath(location.pathname + location.search)} onClick={onNavigate}>
-          Sign in
-        </Link>
-      </Button>
-    )
-  }
-
-  const role = roleLabel(primaryRole(user))
+  if (session.isPending || session.data?.authenticated) return null
+  if (location.pathname.startsWith(SIGN_IN_PATH)) return null
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Link
-        to="/account"
-        onClick={onNavigate}
-        className={cn(
-          'inline-flex min-h-10 items-center gap-2 rounded-md px-2 text-sm hover:bg-muted',
-          focusRing,
-        )}
-        data-testid="current-user"
+    <Button asChild size="sm" variant="outline" className={className}>
+      <Link to={signInPath(location.pathname + location.search)}>Sign in</Link>
+    </Button>
+  )
+}
+
+/**
+ * The account menu's items (inside the sidebar's account block): who you are, your account,
+ * the theme, the system status for admins, and sign out.
+ */
+export function AccountMenuItems({
+  user,
+  signOut,
+}: {
+  user: SessionUser
+  /** From `useSignOut()` in the shell, which stays mounted while the menu closes. */
+  signOut: ReturnType<typeof useSignOut>
+}) {
+  const { theme, setTheme } = useTheme()
+  return (
+    <>
+      <DropdownMenuLabel className="truncate">{user.email}</DropdownMenuLabel>
+      <DropdownMenuItem asChild>
+        <Link to="/account">
+          <CircleUserIcon aria-hidden="true" />
+          Account
+        </Link>
+      </DropdownMenuItem>
+      {user.roles.includes('admin') && (
+        <DropdownMenuItem asChild>
+          <Link to="/status">
+            <ActivityIcon aria-hidden="true" />
+            System status
+          </Link>
+        </DropdownMenuItem>
+      )}
+      <DropdownMenuSeparator />
+      <DropdownMenuLabel>Theme</DropdownMenuLabel>
+      <DropdownMenuRadioGroup
+        value={theme}
+        onValueChange={(value) => {
+          if (isTheme(value)) setTheme(value)
+        }}
       >
-        <UserRoundIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-        <span className="font-medium">{user.display_name}</span>
-        <Badge variant="secondary">{role}</Badge>
-      </Link>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => {
+        <DropdownMenuRadioItem
+          value="dark"
+          onSelect={(event) => {
+            event.preventDefault()
+          }}
+        >
+          <MoonIcon aria-hidden="true" />
+          Dark
+        </DropdownMenuRadioItem>
+        <DropdownMenuRadioItem
+          value="light"
+          onSelect={(event) => {
+            event.preventDefault()
+          }}
+        >
+          <SunIcon aria-hidden="true" />
+          Light
+        </DropdownMenuRadioItem>
+      </DropdownMenuRadioGroup>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem
+        disabled={signOut.isPending}
+        onSelect={() => {
           signOut.mutate()
         }}
-        disabled={signOut.isPending}
       >
         <LogOutIcon aria-hidden="true" />
         {signOut.isPending ? 'Signing out…' : 'Sign out'}
-      </Button>
-      {signOut.isError && (
-        <p role="alert" className="w-full text-sm text-destructive">
-          We couldn't sign you out. Try again.
-        </p>
-      )}
-    </div>
+      </DropdownMenuItem>
+    </>
   )
 }
