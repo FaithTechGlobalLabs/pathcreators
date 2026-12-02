@@ -75,8 +75,8 @@ async function signIn(page: Page, request: APIRequestContext, email: string) {
   await page.getByRole('textbox', { name: 'Email address' }).fill(email)
   await page.getByRole('button', { name: 'Email me a code' }).click()
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible()
-  await page.getByRole('textbox', { name: '6-digit code' }).fill(await signInCode(request, email))
-  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.getByRole('textbox', { name: 'Digit 1 of 6' }).fill(await signInCode(request, email))
+  // The sixth digit signs in by itself.
 }
 
 /** A path on this stack for a link from the API (the link carries the API's public URL). */

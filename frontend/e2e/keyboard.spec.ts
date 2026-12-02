@@ -77,7 +77,8 @@ test.describe('keyboard only', () => {
     await typeHere(page, 'maya@example.org')
     await page.keyboard.press('Enter')
     await expect(page.getByRole('heading', { name: 'Check your email', level: 1 })).toBeVisible()
-    const code = page.getByRole('textbox', { name: '6-digit code' })
+    // Six boxes: focus starts in the first.
+    const code = page.getByRole('textbox', { name: 'Digit 1 of 6' })
     await expect(code).toBeFocused()
 
     // Asking for a new email fails: the reason is spoken and focus stays on the button.
@@ -90,16 +91,19 @@ test.describe('keyboard only', () => {
     state.failSignIn = false
     await tabTo(page, code, { backwards: true })
 
+    // Typing moves on box by box; the sixth digit signs in by itself.
     await page.keyboard.type('000000')
-    await page.keyboard.press('Enter')
     await expect(code).toHaveAttribute('aria-invalid', 'true')
     await expect(code).toBeFocused()
     expect(await describedBy(code)).toMatch(/That code didn.t work/)
     await expect(page.getByRole('alert')).toHaveText(/That code didn.t work/)
 
     await recordAnnouncements(page)
-    await typeHere(page, GOOD_CODE)
-    await page.keyboard.press('Enter')
+    // Backspace empties the boxes from the last one back.
+    await page.keyboard.press('End')
+    for (let i = 0; i < 6; i++) await page.keyboard.press('Backspace')
+    await expect(code).toHaveValue('')
+    await page.keyboard.type(GOOD_CODE)
     await expect(page).toHaveURL(new RegExp(`/teams/${TEAM}$`))
     await keyPageReady(page, 'Lamplight')
     // The new page takes focus (not lost on <body>), and its name is announced once.

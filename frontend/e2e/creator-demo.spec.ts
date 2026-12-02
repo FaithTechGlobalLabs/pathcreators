@@ -63,8 +63,8 @@ test('a builder sees the install command and approves creator login', async ({
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fdevice$/)
   await page.getByRole('textbox', { name: 'Email address' }).fill(builder)
   await page.getByRole('button', { name: 'Email me a code' }).click()
-  await page.getByRole('textbox', { name: '6-digit code' }).fill(await signInCode(request, builder))
-  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.getByRole('textbox', { name: 'Digit 1 of 6' }).fill(await signInCode(request, builder))
+  // The sixth digit signs in by itself.
 
   // Back on /device with the code kept: who asks, the code, the team.
   await expect(

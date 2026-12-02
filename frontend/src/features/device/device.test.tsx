@@ -95,12 +95,23 @@ describe('device approval page', () => {
 
     const approve = screen.getByRole('button', { name: 'Approve' })
     expect(approve).toBeDisabled()
+    expect(approve).toHaveAccessibleDescription('Tick the box above to approve.')
     await user.click(
       screen.getByRole('checkbox', { name: 'I started this sign-in myself, on my own computer' }),
     )
     expect(approve).toBeEnabled()
     await user.click(approve)
     expect(await screen.findByRole('heading', { name: "You're connected" })).toBeVisible()
+    // The way on: back to the terminal (a command to check), or the team page.
+    expect(screen.getByText(/go back to your terminal/)).toBeVisible()
+    expect(screen.getByRole('textbox', { name: 'Command to check the sign-in' })).toHaveValue(
+      'creator whoami',
+    )
+    expect(screen.getByRole('link', { name: 'Go to your team page' })).toHaveAttribute(
+      'href',
+      '/teams/team-1',
+    )
+    expect((await axePage(container)).violations).toEqual([])
     const sent = callTo(mock, '/api/creator/device/approve')
     expect(sent.body).toEqual({ user_code: 'WDJB-MJHT', team_id: 'team-1' })
     expect(sent.headers.get('X-CSRF-Token')).toBe('csrf-test-token')
@@ -121,6 +132,9 @@ describe('device approval page', () => {
     ).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Deny' }))
     expect(await screen.findByRole('heading', { name: 'Sign-in denied' })).toBeVisible()
+    expect(screen.getByRole('textbox', { name: 'Command to sign in again' })).toHaveValue(
+      'creator login',
+    )
     expect(callTo(mock, '/api/creator/device/deny').body).toEqual({ user_code: 'WDJB-MJHT' })
   })
 
@@ -159,6 +173,16 @@ describe('device approval page', () => {
     expect(screen.getByText(/paused AI access for you on Beacon \(Spring Night\)/)).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Deny this sign-in' })).toBeVisible()
+    // Not a dead end: the teams, and each team page where leaders mark builders.
+    expect(
+      screen.getByRole('heading', { name: "This computer can't connect yet", level: 1 }),
+    ).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Go to your teams' })).toHaveAttribute('href', '/teams')
+    expect(screen.getByRole('link', { name: "Open Orbit's team page" })).toHaveAttribute(
+      'href',
+      '/teams/t2',
+    )
+    expect(screen.getByRole('button', { name: 'Use another code' })).toBeVisible()
     expect((await axePage(container)).violations).toEqual([])
   })
 
@@ -178,6 +202,9 @@ describe('device approval page', () => {
     await screen.findByRole('group', { name: 'Which team is this computer for?' })
     await user.click(screen.getByRole('checkbox'))
     expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled() // no team picked yet
+    expect(screen.getByRole('button', { name: 'Approve' })).toHaveAccessibleDescription(
+      'Pick a team and tick the box to approve.',
+    )
     await user.click(screen.getByRole('radio', { name: 'Orbit (Spring Night)' }))
     await user.click(screen.getByRole('button', { name: 'Approve' }))
     await screen.findByRole('heading', { name: "You're connected" })
@@ -205,6 +232,10 @@ describe('device approval page', () => {
     await user.type(input, 'bcdf ghjk')
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     expect(await screen.findByText("We can't find that code.")).toBeVisible()
+    // On the field, not a banner: marked invalid, focus back in it to fix.
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(input).toHaveAccessibleDescription(/We can't find that code\./)
+    expect(input).toHaveFocus()
     expect(callTo(mock, '/api/creator/device/lookup').body).toEqual({ user_code: 'BCDF-GHJK' })
   })
 

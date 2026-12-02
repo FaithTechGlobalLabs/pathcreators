@@ -59,8 +59,8 @@ async function signIn(page: Page, request: APIRequestContext, email: string) {
       { timeout: 20_000, message: `a sign-in code for ${email}` },
     )
     .not.toBe('')
-  await page.getByRole('textbox', { name: '6-digit code' }).fill(code)
-  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.getByRole('textbox', { name: 'Digit 1 of 6' }).fill(code)
+  // The sixth digit signs in by itself.
   await expect(page).not.toHaveURL(/\/sign-in/)
 }
 

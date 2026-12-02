@@ -58,11 +58,12 @@ for (const { name, path, role, signedIn, heading } of KEY_PAGES) {
     await gotoReady(page, path, 'dark')
     await keyPageReady(page, heading)
 
-    // Landmarks: the site header, its navigation, and one main holding the page's h1.
+    // Landmarks: the site header, its navigation, and one main holding the page's h1. Sign-in
+    // has the auth layout: a header with a link home, but no site navigation by design.
     await expect(page.getByRole('banner')).toHaveCount(1)
     await expect(page.getByRole('main')).toHaveCount(1)
     await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveCount(1)
-    await expect(page.locator('nav[aria-label="Main"]')).toHaveCount(1)
+    await expect(page.locator('nav[aria-label="Main"]')).toHaveCount(name === 'sign-in' ? 0 : 1)
 
     // One h1, and the outline never skips a level on the way down.
     const headings = await outline(page)
@@ -93,11 +94,12 @@ test('sign in, as a screen reader reads it', async ({ page }) => {
   await expect(page.getByRole('main')).toMatchAriaSnapshot(`
     - main:
       - heading "Sign in to PathCreators" [level=1]
+      - paragraph: Your team's space at FaithTech events.
       - tablist "How to sign in":
         - tab "Email me a link or code" [selected]
         - tab "Password"
       - tabpanel "Email me a link or code":
-        - paragraph: /Enter your email address/
+        - paragraph: /We'll email you a code and a link/
         - textbox "Email address"
         - button "Email me a code"
   `)
@@ -109,14 +111,16 @@ test('sign in, as a screen reader reads it', async ({ page }) => {
   )
   await page.getByRole('textbox', { name: 'Email address' }).fill('maya@example.org')
   await page.getByRole('button', { name: 'Email me a code' }).click()
-  const code = page.getByRole('textbox', { name: '6-digit code' })
+  // One named group of six boxes, each "Digit n of 6", described by the help text.
+  await expect(page.getByRole('group', { name: '6-digit code' })).toBeVisible()
+  const code = page.getByRole('textbox', { name: 'Digit 1 of 6' })
   await expect(code).toBeFocused()
   await expect(code).toHaveAccessibleDescription(/work once, for 15 minutes/)
 
-  // Signing in goes to the page asked for; its name is announced once.
+  // Signing in (the whole code signs in by itself) goes to the page asked for; its name is
+  // announced once.
   await recordAnnouncements(page)
   await code.fill(GOOD_CODE)
-  await page.getByRole('button', { name: 'Sign in' }).click()
   await keyPageReady(page, 'Lamplight')
   await expect.poll(() => announcements(page)).toEqual(['Lamplight'])
   await expect(page.getByTestId('route-announcer')).toHaveAttribute('aria-live', 'polite')

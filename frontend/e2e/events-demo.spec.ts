@@ -79,9 +79,8 @@ test('create an event with an oversized team limit, see the warning, find the au
   await page.getByRole('textbox', { name: 'Email address' }).fill(email)
   await page.getByRole('button', { name: 'Email me a code' }).click()
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible()
-  await page.getByRole('textbox', { name: '6-digit code' }).fill(await signInCode(request, email))
-  await page.getByRole('button', { name: 'Sign in' }).click()
-  // Signed in: the account block names the role.
+  await page.getByRole('textbox', { name: 'Digit 1 of 6' }).fill(await signInCode(request, email))
+  // The sixth digit signs in by itself. Signed in: the account block names the role.
   await expect(page.getByRole('button', { name: /Participant/ })).toBeVisible()
 
   // An admin makes them an event manager for every event.

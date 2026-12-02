@@ -70,9 +70,8 @@ for (const theme of THEMES) {
 
       await page.getByRole('textbox', { name: 'Email address' }).fill('maya@example.org')
       await page.getByRole('button', { name: 'Email me a code' }).click()
-      const code = page.getByRole('textbox', { name: '6-digit code' })
-      await code.fill('000000')
-      await page.getByRole('button', { name: 'Sign in' }).click()
+      // A whole code signs in by itself (here: a wrong one).
+      await page.getByRole('textbox', { name: 'Digit 1 of 6' }).fill('000000')
       await expect(page.getByRole('alert')).toBeVisible()
       await noViolations(page, 'wrong code')
 

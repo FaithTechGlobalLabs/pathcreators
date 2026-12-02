@@ -1,28 +1,36 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState, type SubmitEvent } from 'react'
+import { KeyRoundIcon, LockIcon, UserRoundPlusIcon } from 'lucide-react'
+import { useState, type ComponentProps, type SubmitEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 
 import { SIGN_IN_PATH } from '../../app/auth/paths'
 import { ApiError, useCurrentUser } from '../../app/auth/session'
 import { cn } from '../../components/cn'
-import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
+import { Alert, AlertDescription } from '../../components/ui/alert'
 import { Button } from '../../components/ui/button'
+import { ErrorState } from '../../components/ui/error-state'
+import { ErrorSummary, type FieldError } from '../../components/ui/error-summary'
 import { FormField } from '../../components/ui/form-field'
 import { Input } from '../../components/ui/input'
+import { PasswordInput } from '../../components/ui/password-input'
+import { Skeleton, SkeletonText } from '../../components/ui/skeleton'
 import { focusRing } from '../../components/ui/styles'
+import { toast } from '../../components/ui/toast'
 import { afterSignIn } from '../auth/api'
+import { AuthHeading, AuthLayout } from '../auth/AuthLayout'
 import {
   acceptInvite,
-  confirmProblem,
   inviteErrorMessage,
   passwordProblem,
   previewInvite,
   takeTokenFromUrl,
   type InvitePreview,
 } from './api'
-import { ShowPassword } from './ShowPassword'
 
 const linkClass = cn('rounded-sm text-link underline underline-offset-4', focusRing)
+
+/** The token is in the URL fragment; this keeps it out of any Referer header too. */
+const noReferrer = <meta name="referrer" content="no-referrer" />
 
 /**
  * Where an invite link lands (`/invite#token=…`). The token is in the URL fragment, so it never
@@ -43,78 +51,173 @@ export function InvitePage() {
     gcTime: 0,
   })
 
-  if (token === null) {
-    return <BrokenLink reason="incomplete" />
-  }
+  if (token === null) return <BrokenLink reason="incomplete" />
   if (preview.isError) {
     const code = preview.error instanceof ApiError ? preview.error.code : null
-    return code === 'invalid_invite' ? (
-      <BrokenLink reason="used" />
-    ) : (
-      <section className="mx-auto max-w-md space-y-6">
-        <meta name="referrer" content="no-referrer" />
-        <h1 className="text-2xl">Set up your account</h1>
-        <Alert variant="destructive" role="alert">
-          <AlertTitle>We couldn't check your link.</AlertTitle>
-          <AlertDescription>{inviteErrorMessage(preview.error)}</AlertDescription>
-        </Alert>
-        <Button
-          variant="outline"
-          onClick={() => {
-            void preview.refetch()
-          }}
-        >
-          Try again
-        </Button>
-      </section>
+    if (code === 'invalid_invite') return <BrokenLink reason="used" />
+    return (
+      <AuthLayout>
+        {noReferrer}
+        <ErrorState
+          className="py-0"
+          title="We couldn't check your link"
+          reason={<p role="alert">{inviteErrorMessage(preview.error)}</p>}
+          primaryAction={
+            <Button
+              onClick={() => {
+                void preview.refetch()
+              }}
+            >
+              Try again
+            </Button>
+          }
+        />
+      </AuthLayout>
     )
   }
   if (!preview.data) {
     return (
-      <section className="mx-auto max-w-md space-y-6">
-        <meta name="referrer" content="no-referrer" />
-        <h1 className="text-2xl">Set up your account</h1>
-        <p role="status" className="text-muted-foreground">
-          Checking your link…
-        </p>
-      </section>
+      <AuthLayout>
+        {noReferrer}
+        <AuthHeading title="Set up your account" />
+        <div aria-busy="true" className="grid gap-5">
+          <p role="status" className="sr-only">
+            Checking your link…
+          </p>
+          <Skeleton className="h-16 w-full rounded-lg" />
+          <SkeletonText lines={2} />
+          <Skeleton className="h-11 w-full rounded-lg" />
+        </div>
+      </AuthLayout>
     )
   }
   return <InviteForm token={token} preview={preview.data} />
 }
 
-/** A link that can't be used: say so plainly, and who can help. */
+/** A link that can't be used: say so plainly, who can help, and the way in for people with an account. */
 function BrokenLink({ reason }: { reason: 'incomplete' | 'used' }) {
   return (
-    <section className="mx-auto max-w-md space-y-6">
-      <meta name="referrer" content="no-referrer" />
-      <h1 className="text-2xl">This link doesn't work</h1>
-      <Alert variant="destructive" role="alert">
-        <AlertTitle>
-          {reason === 'incomplete'
-            ? 'This invite link is incomplete.'
-            : 'This invite link has been used already, or it expired.'}
-        </AlertTitle>
-        <AlertDescription>
-          <p>
-            {reason === 'incomplete'
-              ? 'Copy the whole link from the message you were sent, and open it again.'
-              : 'Each link works once. Ask the person who sent it to you for a new one.'}
-          </p>
-        </AlertDescription>
-      </Alert>
-      <p>
-        Already have an account?{' '}
-        <Link to={SIGN_IN_PATH} className={linkClass}>
-          Sign in
-        </Link>
-      </p>
-    </section>
+    <AuthLayout>
+      {noReferrer}
+      <ErrorState
+        className="py-0"
+        title="This link doesn't work"
+        reason={
+          <div className="grid gap-2">
+            <p className="font-medium text-foreground">
+              {reason === 'incomplete'
+                ? 'This invite link is incomplete.'
+                : 'This invite link has been used already, or it expired.'}
+            </p>
+            <p>
+              {reason === 'incomplete'
+                ? 'Copy the whole link from the message you were sent, and open it again.'
+                : 'Each link works once. Ask the person who sent it to you for a new one.'}
+            </p>
+          </div>
+        }
+        primaryAction={
+          <Button asChild>
+            <Link to={SIGN_IN_PATH}>Sign in</Link>
+          </Button>
+        }
+        secondaryAction={
+          <span className="text-sm text-muted-foreground">if you already have an account.</span>
+        }
+      />
+    </AuthLayout>
   )
 }
 
-type Field = 'name' | 'email' | 'password' | 'confirm'
+/**
+ * A read-only field with a lock: the address the invite link is for. Gets FormField's id and
+ * ARIA props like an Input.
+ */
+function LockedInput({ className, ...props }: ComponentProps<typeof Input>) {
+  return (
+    <div className="relative">
+      <Input
+        readOnly
+        className={cn('bg-subtle pr-10 text-muted-foreground', className)}
+        {...props}
+      />
+      <LockIcon
+        aria-hidden="true"
+        className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground"
+      />
+    </div>
+  )
+}
+
+/** "a participant", "an event manager". */
+function withArticle(label: string): string {
+  const lower = label.toLowerCase()
+  return `${/^[aeiou]/.test(lower) ? 'an' : 'a'} ${lower}`
+}
+
+/** Who you'll be once the link is used: the role and the event, in one sentence. */
+function JoiningAs({ preview }: { preview: InvitePreview }) {
+  const role = preview.role_label ? withArticle(preview.role_label) : null
+  const event = preview.event_name
+  let sentence
+  if (preview.purpose === 'reset') {
+    sentence = (
+      <>
+        For <strong className="font-medium text-foreground">{preview.email}</strong>. You'll be
+        signed out on your other devices.
+      </>
+    )
+  } else if (role) {
+    sentence = event ? (
+      <>
+        You're joining <strong className="font-medium text-foreground">{event}</strong> as{' '}
+        <strong className="font-medium text-foreground">{role}</strong>.
+      </>
+    ) : (
+      <>
+        You're joining as <strong className="font-medium text-foreground">{role}</strong>
+        {preview.role === 'event-manager' ? ' for every event' : ''}.
+      </>
+    )
+  } else {
+    sentence = <>You've been invited to PathCreators{event ? ` for ${event}` : ''}.</>
+  }
+  const Icon = preview.purpose === 'reset' ? KeyRoundIcon : UserRoundPlusIcon
+  return (
+    <div data-testid="invite-context" className="flex gap-3 rounded-lg border bg-subtle p-4">
+      <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+      <div className="grid gap-1 text-sm">
+        <p className="text-foreground">{sentence}</p>
+        <p className="text-muted-foreground">
+          This link works once, until{' '}
+          {new Date(preview.expires_at).toLocaleString(undefined, {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+          })}
+          .
+        </p>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The policy in the API's words, minus a leading "At least 12 characters." that the strength
+ * meter under the field already says.
+ */
+function withoutLength(rules: string): string | undefined {
+  return rules.replace(/^At least \d+ characters\.\s*/i, '') || undefined
+}
+
+type Field = 'name' | 'email' | 'password'
 type Problems = Partial<Record<Field, string>>
+
+const IDS: Record<Field, string> = {
+  name: 'invite-name',
+  email: 'invite-email',
+  password: 'invite-password',
+}
+const ORDER: readonly Field[] = ['name', 'email', 'password']
 
 function check(
   values: Record<Field, string>,
@@ -132,15 +235,13 @@ function check(
   }
   const password = passwordProblem(values.password, email, rules)
   if (password) problems.password = password
-  else {
-    const confirm = confirmProblem(values.password, values.confirm)
-    if (confirm) problems.confirm = confirm
-  }
   return problems
 }
 
-const ORDER: readonly Field[] = ['name', 'email', 'password', 'confirm']
-
+/**
+ * One password field with the eye toggle and a strength meter: no "type it again", since the
+ * password can be shown (S-05). The API checks the policy again, plus the common-password list.
+ */
 function InviteForm({ token, preview }: { token: string; preview: InvitePreview }) {
   const client = useQueryClient()
   const navigate = useNavigate()
@@ -150,27 +251,16 @@ function InviteForm({ token, preview }: { token: string; preview: InvitePreview 
     name: '',
     email: preview.email ?? '',
     password: '',
-    confirm: '',
   })
   const [problems, setProblems] = useState<Problems>({})
   const [submitted, setSubmitted] = useState(false)
-  const [shown, setShown] = useState(false)
   const [general, setGeneral] = useState<string | null>(null)
   const [exists, setExists] = useState(false)
-  const nameRef = useRef<HTMLInputElement>(null)
-  const emailRef = useRef<HTMLInputElement>(null)
-  const passwordRef = useRef<HTMLInputElement>(null)
-  const confirmRef = useRef<HTMLInputElement>(null)
 
   const focusFirst = (found: Problems) => {
     const first = ORDER.find((field) => found[field])
-    const input = {
-      name: nameRef,
-      email: emailRef,
-      password: passwordRef,
-      confirm: confirmRef,
-    }[first ?? 'name'].current
-    if (first && input && document.activeElement !== input) input.focus()
+    const input = first ? document.getElementById(IDS[first]) : null
+    if (input && document.activeElement !== input) input.focus()
   }
 
   const accept = useMutation({
@@ -182,6 +272,13 @@ function InviteForm({ token, preview }: { token: string; preview: InvitePreview 
         password: values.password,
       }),
     onSuccess: (result) => {
+      if (setup) {
+        toast.success('Your account is ready', {
+          description: `Welcome to PathCreators, ${values.name.trim()}.`,
+        })
+      } else {
+        toast.success('Password saved', { description: "You're signed in." })
+      }
       void navigate('/', { replace: true, state: afterSignIn(result) })
     },
     onError: (error) => {
@@ -191,7 +288,7 @@ function InviteForm({ token, preview }: { token: string; preview: InvitePreview 
       }
       const fields: Problems = {}
       if (error instanceof ApiError) {
-        for (const field of ['name', 'email', 'password'] as const) {
+        for (const field of ORDER) {
           if (error.fields[field]) fields[field] = error.fields[field]
         }
         if (error.code === 'account_exists') fields.email = inviteErrorMessage(error)
@@ -228,45 +325,25 @@ function InviteForm({ token, preview }: { token: string; preview: InvitePreview 
     accept.mutate()
   }
 
-  const passwordIds = 'invite-password invite-confirm'
+  const summary: FieldError[] = ORDER.flatMap((field) => {
+    const message = problems[field]
+    return message ? [{ fieldId: IDS[field], message }] : []
+  })
+
   return (
-    <section className="mx-auto max-w-md space-y-6">
-      <meta name="referrer" content="no-referrer" />
-      <div className="space-y-2">
-        <h1 className="text-2xl">{setup ? 'Set up your account' : 'Choose a new password'}</h1>
-        <p className="text-muted-foreground">
-          {setup ? (
-            <>
-              You've been invited to PathCreators
-              {preview.role === 'event-manager' ? (
-                <>
-                  {' '}
-                  as an <strong>event manager</strong>
-                  {preview.event_name ? <> for {preview.event_name}</> : <> for every event</>}
-                </>
-              ) : preview.event_name ? (
-                <> for {preview.event_name}</>
-              ) : null}
-              . Choose your name and a password. You'll use them to sign in.
-            </>
-          ) : (
-            <>
-              Choose a new password for <strong>{preview.email}</strong>. You'll be signed out on
-              your other devices.
-            </>
-          )}
-        </p>
-        <p className="text-sm text-muted-foreground">
-          This link works once, until{' '}
-          {new Date(preview.expires_at).toLocaleString(undefined, {
-            dateStyle: 'medium',
-            timeStyle: 'short',
-          })}
-          .
-        </p>
-      </div>
+    <AuthLayout>
+      {noReferrer}
+      <AuthHeading
+        title={setup ? 'Set up your account' : 'Choose a new password'}
+        description={
+          setup
+            ? "Choose your name and a password. You'll use them to sign in."
+            : "Choose a new password. You'll use it to sign in from now on."
+        }
+      />
+      <JoiningAs preview={preview} />
       {current && (
-        <Alert variant="info">
+        <Alert variant="info" icon>
           <AlertDescription>
             You're signed in as <strong>{current.display_name}</strong>. Finishing this signs this
             browser in to {setup ? 'the new account' : 'that account'} instead.
@@ -274,15 +351,17 @@ function InviteForm({ token, preview }: { token: string; preview: InvitePreview 
         </Alert>
       )}
       {general && (
-        <Alert variant="destructive" role="alert">
+        <Alert variant="destructive" role="alert" icon>
           <AlertDescription>{general}</AlertDescription>
         </Alert>
       )}
-      <form noValidate onSubmit={submit} className="space-y-4">
+      {/* Several problems at once: a list linking to each (each field also says its own). */}
+      {summary.length > 1 && <ErrorSummary errors={summary} focusOnMount={false} />}
+      <form noValidate onSubmit={submit} className="grid gap-4">
         {setup && (
           <FormField label="Your name" error={problems.name}>
             <Input
-              ref={nameRef}
+              id={IDS.name}
               name="name"
               autoComplete="name"
               maxLength={100}
@@ -304,19 +383,27 @@ function InviteForm({ token, preview }: { token: string; preview: InvitePreview 
           }
           error={problems.email}
         >
-          <Input
-            ref={emailRef}
-            type="email"
-            name="email"
-            autoComplete={setup ? 'email' : 'username'}
-            inputMode="email"
-            readOnly={Boolean(preview.email)}
-            className={cn(preview.email && 'bg-muted text-muted-foreground')}
-            value={values.email}
-            onChange={(event) => {
-              update('email', event.target.value)
-            }}
-          />
+          {preview.email ? (
+            <LockedInput
+              id={IDS.email}
+              type="email"
+              name="email"
+              autoComplete={setup ? 'email' : 'username'}
+              value={values.email}
+            />
+          ) : (
+            <Input
+              id={IDS.email}
+              type="email"
+              name="email"
+              autoComplete="email"
+              inputMode="email"
+              value={values.email}
+              onChange={(event) => {
+                update('email', event.target.value)
+              }}
+            />
+          )}
         </FormField>
         {exists && (
           <p className="text-sm">
@@ -327,40 +414,21 @@ function InviteForm({ token, preview }: { token: string; preview: InvitePreview 
         )}
         <FormField
           label={setup ? 'Password' : 'New password'}
-          description={preview.password_rules}
+          description={withoutLength(preview.password_rules)}
           error={problems.password}
         >
-          <Input
-            ref={passwordRef}
-            id="invite-password"
-            type={shown ? 'text' : 'password'}
+          <PasswordInput
+            id={IDS.password}
             name="new-password"
             autoComplete="new-password"
-            autoCapitalize="none"
-            spellCheck={false}
+            strength={{ min: preview.password_min_length }}
             value={values.password}
             onChange={(event) => {
               update('password', event.target.value)
             }}
           />
         </FormField>
-        <FormField label="Type the password again" error={problems.confirm}>
-          <Input
-            ref={confirmRef}
-            id="invite-confirm"
-            type={shown ? 'text' : 'password'}
-            name="confirm-password"
-            autoComplete="new-password"
-            autoCapitalize="none"
-            spellCheck={false}
-            value={values.confirm}
-            onChange={(event) => {
-              update('confirm', event.target.value)
-            }}
-          />
-        </FormField>
-        <ShowPassword shown={shown} onChange={setShown} controls={passwordIds} />
-        <Button type="submit" size="lg" busy={accept.isPending}>
+        <Button type="submit" size="lg" className="mt-2 w-full" busy={accept.isPending}>
           {accept.isPending
             ? setup
               ? 'Setting up…'
@@ -370,6 +438,6 @@ function InviteForm({ token, preview }: { token: string; preview: InvitePreview 
               : 'Save and sign in'}
         </Button>
       </form>
-    </section>
+    </AuthLayout>
   )
 }

@@ -84,9 +84,9 @@ async function person(browser: Browser, request: APIRequestContext, email: strin
   await page.getByRole('textbox', { name: 'Email address' }).fill(email)
   await page.getByRole('button', { name: 'Email me a code' }).click()
   await page
-    .getByRole('textbox', { name: '6-digit code' })
+    .getByRole('textbox', { name: 'Digit 1 of 6' })
     .fill(await signInCode(request, email, since))
-  await page.getByRole('button', { name: 'Sign in' }).click()
+  // The sixth digit signs in by itself.
   await expect(page).not.toHaveURL(/\/sign-in/)
   return page
 }

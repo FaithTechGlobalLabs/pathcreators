@@ -75,9 +75,9 @@ async function signIn(page: Page, request: APIRequestContext, email: string) {
   await page.getByRole('button', { name: 'Email me a code' }).click()
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible()
   await page
-    .getByRole('textbox', { name: '6-digit code' })
+    .getByRole('textbox', { name: 'Digit 1 of 6' })
     .fill(await signInCode(request, email, since))
-  await page.getByRole('button', { name: 'Sign in' }).click()
+  // The sixth digit signs in by itself.
   // Signed in once the page leaves /sign-in (the account link hides in the phone menu).
   await expect(page).not.toHaveURL(/\/sign-in/)
 }

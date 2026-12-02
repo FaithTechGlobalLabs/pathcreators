@@ -245,6 +245,29 @@ describe('<SidebarLayout>', () => {
     expect(router.state.location.pathname).toBe('/console')
   })
 
+  it('puts focus back on the menu button when the sheet closes, but not after a link', async () => {
+    const user = userEvent.setup()
+    Shell({ path: '/team' })
+    const button = screen.getByRole('button', { name: 'Open menu' })
+    await user.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    await screen.findByRole('dialog', { name: 'Menu' })
+    await user.keyboard('{Escape}')
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(button).toHaveFocus()
+
+    await user.click(button)
+    const sheet = await screen.findByRole('dialog', { name: 'Menu' })
+    await user.click(within(sheet).getByRole('link', { name: 'Console' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+    expect(button).not.toHaveFocus() // the new page takes focus, not the menu button
+  })
+
   it('opens the account menu from the account block', async () => {
     const user = userEvent.setup()
     Shell({})

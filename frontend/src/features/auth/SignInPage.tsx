@@ -1,16 +1,14 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState, type SubmitEvent } from 'react'
+import { useState, type SubmitEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 
 import { safeNext } from '../../app/auth/paths'
 import { useSession } from '../../app/auth/session'
-import { cn } from '../../components/cn'
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
 import { Button } from '../../components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card'
 import { FormField } from '../../components/ui/form-field'
 import { Input } from '../../components/ui/input'
-import { focusRing } from '../../components/ui/styles'
+import { OtpInput } from '../../components/ui/otp-input'
 import {
   afterSignIn,
   CODE_PATTERN,
@@ -23,9 +21,14 @@ import {
   startSignIn,
   type SignedIn,
 } from './api'
-import { SignInMethods } from './SignInMethods'
+import { AuthHeading, AuthLayout } from './AuthLayout'
+import { SIGN_IN_EMAIL_ID, SignInMethods } from './SignInMethods'
 
-const linkClass = cn('rounded-sm text-link underline underline-offset-4', focusRing)
+const CODE_ID = 'sign-in-code'
+
+function focusById(id: string) {
+  document.getElementById(id)?.focus()
+}
 
 /** Sign in with just an email: enter it, then type the code from the email (or open its link). */
 export function SignInPage() {
@@ -47,23 +50,28 @@ export function SignInPage() {
   // Just signed out: the session cache catches up a moment after this page opens.
   if (!signedOut && session.data?.authenticated && session.data.user) {
     return (
-      <section className="mx-auto max-w-md space-y-4">
-        <h1 className="text-2xl">You're signed in</h1>
-        <p>
-          You're signed in as <strong>{session.data.user.display_name}</strong> (
-          {session.data.user.email}).
-        </p>
-        <Button asChild>
+      <AuthLayout>
+        <AuthHeading
+          title="You're signed in"
+          description={
+            <>
+              You're signed in as{' '}
+              <strong className="text-foreground">{session.data.user.display_name}</strong> (
+              {session.data.user.email}).
+            </>
+          }
+        />
+        <Button asChild size="lg" className="w-full">
           <Link to={next ?? '/'}>Continue</Link>
         </Button>
-      </section>
+      </AuthLayout>
     )
   }
 
   return (
-    <section className="mx-auto max-w-md space-y-6">
+    <AuthLayout>
       {signedOut && !sentTo && (
-        <Alert variant="success">
+        <Alert variant="success" icon>
           <AlertTitle>You've signed out.</AlertTitle>
           <AlertDescription>See you next time.</AlertDescription>
         </Alert>
@@ -81,15 +89,7 @@ export function SignInPage() {
         <EmailStep next={next} onSent={setSentTo} />
       )}
       {session.data?.dev_login && <DevLogin onDone={finish} />}
-      <footer className="border-t pt-4 text-sm text-muted-foreground">
-        <Link
-          to="/how-this-was-built"
-          className={cn('rounded-sm underline underline-offset-4 hover:text-foreground', focusRing)}
-        >
-          How PathCreators was built
-        </Link>
-      </footer>
-    </section>
+    </AuthLayout>
   )
 }
 
@@ -97,7 +97,6 @@ function EmailStep({ next, onSent }: { next: string | null; onSent: (email: stri
   const client = useQueryClient()
   const [email, setEmail] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
-  const input = useRef<HTMLInputElement>(null)
   const start = useMutation({
     mutationFn: (address: string) => startSignIn(client, address, next),
     onSuccess: (_result, address) => {
@@ -105,7 +104,7 @@ function EmailStep({ next, onSent }: { next: string | null; onSent: (email: stri
     },
     onError: (error) => {
       setProblem(errorMessage(error))
-      input.current?.focus()
+      focusById(SIGN_IN_EMAIL_ID)
     },
   })
 
@@ -114,7 +113,7 @@ function EmailStep({ next, onSent }: { next: string | null; onSent: (email: stri
     const address = email.trim()
     if (!address.includes('@')) {
       setProblem('Enter your email address, like maya@example.org.')
-      input.current?.focus()
+      focusById(SIGN_IN_EMAIL_ID)
       return
     }
     setProblem(null)
@@ -123,13 +122,13 @@ function EmailStep({ next, onSent }: { next: string | null; onSent: (email: stri
 
   const emailForm = (
     <>
-      <p className="text-muted-foreground">
-        Enter your email address. We'll email you a code and a link to sign in.
+      <p className="text-sm text-muted-foreground">
+        We'll email you a code and a link. Either one signs you in, no password needed.
       </p>
-      <form noValidate onSubmit={submit} className="space-y-4">
+      <form noValidate onSubmit={submit} className="grid gap-4">
         <FormField label="Email address" error={problem}>
           <Input
-            ref={input}
+            id={SIGN_IN_EMAIL_ID}
             type="email"
             name="email"
             autoComplete="email"
@@ -140,7 +139,7 @@ function EmailStep({ next, onSent }: { next: string | null; onSent: (email: stri
             }}
           />
         </FormField>
-        <Button type="submit" busy={start.isPending}>
+        <Button type="submit" size="lg" className="w-full" busy={start.isPending}>
           {start.isPending ? 'Sending…' : 'Email me a code'}
         </Button>
       </form>
@@ -148,7 +147,10 @@ function EmailStep({ next, onSent }: { next: string | null; onSent: (email: stri
   )
   return (
     <>
-      <h1 className="text-2xl">Sign in to PathCreators</h1>
+      <AuthHeading
+        title="Sign in to PathCreators"
+        description="Your team's space at FaithTech events."
+      />
       <SignInMethods next={next} emailForm={emailForm} />
     </>
   )
@@ -169,18 +171,13 @@ function CodeStep({
   const [code, setCode] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
   const [resent, setResent] = useState(false)
-  const input = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    input.current?.focus()
-  }, [])
 
   const verify = useMutation({
     mutationFn: (value: string) => signInWithCode(client, email, value),
     onSuccess: onDone,
     onError: (error) => {
       setProblem(errorMessage(error))
-      if (errorCode(error) !== 'too_many_attempts') input.current?.focus()
+      if (errorCode(error) !== 'too_many_attempts') focusById(CODE_ID)
     },
   })
   const resend = useMutation({
@@ -189,19 +186,18 @@ function CodeStep({
       setResent(true)
       setProblem(null)
       setCode('')
-      input.current?.focus()
+      focusById(CODE_ID)
     },
     onError: (error) => {
       setProblem(errorMessage(error))
     },
   })
 
-  const submit = (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const value = cleanCode(code)
+  const check = (raw: string) => {
+    const value = cleanCode(raw)
     if (!CODE_PATTERN.test(value)) {
       setProblem('Enter the 6 digits from the email.')
-      input.current?.focus()
+      focusById(CODE_ID)
       return
     }
     setProblem(null)
@@ -209,47 +205,60 @@ function CodeStep({
     verify.mutate(value)
   }
 
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    check(code)
+  }
+
   return (
     <>
-      <div className="space-y-2">
-        <h1 className="text-2xl">Check your email</h1>
-        <p>
-          We sent a code and a link to <strong>{email}</strong>. It can take a minute to arrive.
-          Type the code here, or open the link on this device.
-        </p>
-      </div>
+      <AuthHeading
+        title="Check your email"
+        description={
+          <>
+            We sent a code and a link to <strong className="text-foreground">{email}</strong>. It
+            can take a minute to arrive.
+          </>
+        }
+      />
       {resent && (
-        <Alert variant="info">
+        <Alert variant="info" icon>
           <AlertTitle>We sent a new email.</AlertTitle>
           <AlertDescription>Use the code from the newest one.</AlertDescription>
         </Alert>
       )}
-      <form noValidate onSubmit={submit} className="space-y-4">
+      <form noValidate onSubmit={submit} className="grid gap-4">
         <FormField
           label="6-digit code"
-          description="The code and the link work once, for 15 minutes."
+          description="Type the code, or open the link on this device. Both work once, for 15 minutes."
           error={problem}
         >
-          <Input
-            ref={input}
+          <OtpInput
+            id={CODE_ID}
             name="code"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={9}
-            className="max-w-48 font-mono text-lg tracking-widest"
+            label="6-digit code"
             value={code}
-            onChange={(event) => {
-              setCode(event.target.value)
+            autoFocus
+            onChange={(value) => {
+              setCode(value)
+            }}
+            onComplete={(value) => {
+              // A full code (typed, pasted or suggested by the phone) signs in straight away.
+              if (!verify.isPending) check(value)
             }}
           />
         </FormField>
-        <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" busy={verify.isPending}>
-            {verify.isPending ? 'Signing in…' : 'Sign in'}
-          </Button>
+        <Button type="submit" size="lg" className="w-full" busy={verify.isPending}>
+          {verify.isPending ? 'Signing in…' : 'Sign in'}
+        </Button>
+      </form>
+      <div className="grid gap-1 text-sm text-muted-foreground">
+        <p className="flex flex-wrap items-center gap-x-1">
+          Didn't get it?
           <Button
             type="button"
-            variant="outline"
+            variant="link"
+            className="text-sm"
             busy={resend.isPending}
             onClick={() => {
               resend.mutate()
@@ -257,14 +266,14 @@ function CodeStep({
           >
             {resend.isPending ? 'Sending…' : 'Send a new email'}
           </Button>
-        </div>
-      </form>
-      <p className="text-sm text-muted-foreground">
-        Wrong address?{' '}
-        <button type="button" className={cn(linkClass, 'cursor-pointer')} onClick={onChangeEmail}>
-          Use a different email
-        </button>
-      </p>
+        </p>
+        <p className="flex flex-wrap items-center gap-x-1">
+          Wrong address?
+          <Button type="button" variant="link" className="text-sm" onClick={onChangeEmail}>
+            Use a different email
+          </Button>
+        </p>
+      </div>
     </>
   )
 }
@@ -278,40 +287,40 @@ function DevLogin({ onDone }: { onDone: (result: SignedIn) => void }) {
     onSuccess: onDone,
   })
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-lg">Developer sign-in</CardTitle>
-        <CardDescription>
+    <section
+      aria-labelledby="dev-login-title"
+      className="grid gap-3 rounded-lg border border-dashed p-card-dense"
+    >
+      <div className="grid gap-1">
+        <h2 id="dev-login-title" className="type-h3 text-foreground">
+          Developer sign-in
+        </h2>
+        <p className="text-sm text-muted-foreground">
           Local development only. Signs you in as anyone, without an email.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form
-          noValidate
-          className="space-y-4"
-          onSubmit={(event) => {
-            event.preventDefault()
-            login.mutate()
-          }}
-        >
-          <FormField
-            label="Sign in as"
-            error={login.isError ? errorMessage(login.error) : undefined}
-          >
-            <Input
-              type="email"
-              name="dev-email"
-              value={email}
-              onChange={(event) => {
-                setEmail(event.target.value)
-              }}
-            />
-          </FormField>
-          <Button type="submit" variant="outline" busy={login.isPending}>
-            Sign in without email
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
+        </p>
+      </div>
+      <form
+        noValidate
+        className="grid gap-3"
+        onSubmit={(event) => {
+          event.preventDefault()
+          login.mutate()
+        }}
+      >
+        <FormField label="Sign in as" error={login.isError ? errorMessage(login.error) : undefined}>
+          <Input
+            type="email"
+            name="dev-email"
+            value={email}
+            onChange={(event) => {
+              setEmail(event.target.value)
+            }}
+          />
+        </FormField>
+        <Button type="submit" variant="outline" className="w-full" busy={login.isPending}>
+          Sign in without email
+        </Button>
+      </form>
+    </section>
   )
 }

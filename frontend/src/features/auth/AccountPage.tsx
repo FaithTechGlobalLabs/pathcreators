@@ -1,18 +1,31 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState, type SubmitEvent } from 'react'
+import { KeyRoundIcon, MailIcon } from 'lucide-react'
+import { useState, type ReactNode, type SubmitEvent } from 'react'
 import { useLocation } from 'react-router'
 
 import { roleLabel } from '../../app/auth/roles'
-import { SESSION_QUERY_KEY, useCurrentUser } from '../../app/auth/session'
+import { SESSION_QUERY_KEY, useCurrentUser, type SessionUser } from '../../app/auth/session'
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
+import { Avatar } from '../../components/ui/avatar'
 import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
 import { FormField } from '../../components/ui/form-field'
 import { Input } from '../../components/ui/input'
-import { YourDataSection } from '../privacy/YourDataSection'
+import { PageHeader } from '../../components/ui/page-header'
+import { SettingsSection } from '../../components/ui/settings-section'
+import { toast } from '../../components/ui/toast'
+import { ConnectedComputers } from '../device/ConnectedComputers'
+import { DeleteAccount, DownloadData } from '../privacy/YourDataSection'
 import { errorMessage, updateName } from './api'
 
-/** Your name, email and roles. Behind the route guard, so there is always a user. */
+const NAME_FORM_ID = 'account-name-form'
+const NAME_INPUT_ID = 'account-display-name'
+
+/**
+ * Your account, as settings sections (T-15): profile, how you sign in, the computers signed in
+ * to Creator, your data, and a danger zone last. Behind the route guard, so there is always a
+ * user.
+ */
 export function AccountPage() {
   const user = useCurrentUser()
   const location = useLocation()
@@ -20,10 +33,13 @@ export function AccountPage() {
     (location.state as { passwordRemoved?: boolean } | null)?.passwordRemoved === true
   if (!user) return null
   return (
-    <section className="max-w-xl space-y-8">
-      <h1 className="text-2xl">Your account</h1>
+    <div className="mx-auto w-full max-w-content">
+      <PageHeader
+        title="Your account"
+        description="Your profile, how you sign in, and what PathCreators keeps about you."
+      />
       {passwordRemoved && (
-        <Alert variant="info" data-testid="password-removed">
+        <Alert variant="info" icon data-testid="password-removed" className="mb-section">
           <AlertTitle>This account is yours now.</AlertTitle>
           <AlertDescription>
             <p>
@@ -32,89 +48,183 @@ export function AccountPage() {
               else using the account was signed out.
             </p>
             <p>
-              Sign in with an email link or code from now on. If you'd like a password (or you set
-              that one yourself), ask your organiser for a reset link. If you're on a team you don't
-              know, you can leave it.
+              Sign in with an email link or code from now on. If you&apos;d like a password (or you
+              set that one yourself), ask your organiser for a reset link. If you&apos;re on a team
+              you don&apos;t know, you can leave it.
             </p>
           </AlertDescription>
         </Alert>
       )}
-      <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-3">
-        <dt className="text-muted-foreground">Name</dt>
-        <dd data-testid="account-name">{user.display_name}</dd>
-        <dt className="text-muted-foreground">Email</dt>
-        <dd>{user.email}</dd>
-        <dt className="text-muted-foreground">Roles</dt>
-        <dd>
-          <ul className="flex flex-wrap gap-2" aria-label="Your roles">
-            {user.roles.map((role) => (
-              <li key={role}>
-                <Badge variant="secondary">{roleLabel(role)}</Badge>
-              </li>
-            ))}
-            {user.event_roles.map(({ event_id, role }) => (
-              <li key={`${role}-${event_id}`}>
-                <Badge variant="outline">{roleLabel(role)} for one event</Badge>
-              </li>
-            ))}
-          </ul>
-        </dd>
-      </dl>
-      <NameForm current={user.display_name} />
-      <YourDataSection email={user.email} />
-    </section>
+
+      <div>
+        <ProfileSection user={user} />
+
+        <SettingsSection title="Sign-in and security" description="How you get into PathCreators.">
+          <SignInWay
+            icon={<MailIcon />}
+            title="Email code or link"
+            status={
+              <Badge variant="success" dot>
+                On
+              </Badge>
+            }
+          >
+            Each time you sign in, we email{' '}
+            <strong className="text-foreground">{user.email}</strong> a 6-digit code and a link. No
+            password needed.
+          </SignInWay>
+          <SignInWay icon={<KeyRoundIcon />} title="Password">
+            If you chose a password from an invite link, you can sign in with it too. To change it,
+            or if you forgot it, ask your organiser for a reset link: it lets you choose a new one.
+          </SignInWay>
+        </SettingsSection>
+
+        <SettingsSection
+          title="Your devices"
+          description="Computers signed in to Creator with your account. Signing one out stops its AI access straight away."
+        >
+          <ConnectedComputers />
+        </SettingsSection>
+
+        <SettingsSection
+          title="Your data"
+          description="A copy of everything we keep about you, whenever you want it."
+        >
+          <DownloadData />
+        </SettingsSection>
+
+        <SettingsSection
+          title="Danger zone"
+          description="Leave PathCreators for good."
+          tone="danger"
+        >
+          <DeleteAccount email={user.email} />
+        </SettingsSection>
+      </div>
+    </div>
   )
 }
 
-function NameForm({ current }: { current: string }) {
+function SignInWay({
+  icon,
+  title,
+  status,
+  children,
+}: {
+  icon: ReactNode
+  title: string
+  status?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <div className="flex gap-3">
+      <div
+        aria-hidden="true"
+        className="flex size-9 shrink-0 items-center justify-center rounded-md border bg-subtle text-muted-foreground [&_svg]:size-4"
+      >
+        {icon}
+      </div>
+      <div className="grid gap-1">
+        <h3 className="flex flex-wrap items-center gap-2 type-label text-foreground">
+          {title}
+          {status}
+        </h3>
+        <p className="text-sm text-muted-foreground">{children}</p>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Your name, email and roles. Save (in the section's footer, outside the form: it submits the
+ * form by id) works only once the name has changed; a toast confirms it.
+ */
+function ProfileSection({ user }: { user: SessionUser }) {
   const client = useQueryClient()
-  const [name, setName] = useState(current)
+  const [saved, setSaved] = useState(user.display_name)
+  const [name, setName] = useState(user.display_name)
   const [problem, setProblem] = useState<string | null>(null)
   const save = useMutation({
     mutationFn: (value: string) => updateName(client, value),
-    onSuccess: () => client.invalidateQueries({ queryKey: SESSION_QUERY_KEY }),
+    onSuccess: async (_user, value) => {
+      setSaved(value)
+      // Save turns off again (nothing left to save): keep focus in the form, not on the page.
+      document.getElementById(NAME_INPUT_ID)?.focus()
+      toast.success('Name saved', { description: `Your team sees you as ${value}.` })
+      await client.invalidateQueries({ queryKey: SESSION_QUERY_KEY })
+    },
     onError: (error) => {
       setProblem(errorMessage(error))
     },
   })
+  const changed = name.trim() !== saved
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!name.trim()) {
       setProblem('Add your name, so your team knows who you are.')
+      document.getElementById(NAME_INPUT_ID)?.focus()
       return
     }
+    if (!changed) return
     setProblem(null)
-    save.mutate(name)
+    save.mutate(name.trim())
   }
 
   return (
-    <form noValidate onSubmit={submit} className="space-y-4">
-      <h2 className="text-lg font-semibold">Change your name</h2>
-      <FormField
-        label="Your name"
-        description="Your team and event managers see this name."
-        error={problem}
-      >
-        <Input
-          name="display_name"
-          autoComplete="name"
-          maxLength={100}
-          value={name}
-          onChange={(event) => {
-            setName(event.target.value)
-            save.reset()
-          }}
-        />
-      </FormField>
-      <div className="flex items-center gap-3">
-        <Button type="submit" disabled={save.isPending}>
+    <SettingsSection
+      title="Profile"
+      description="Your team and event managers see your name."
+      footer={
+        <Button
+          type="submit"
+          form={NAME_FORM_ID}
+          disabled={!changed && !save.isPending}
+          busy={save.isPending}
+        >
           {save.isPending ? 'Saving…' : 'Save name'}
         </Button>
-        <p role="status" className="text-sm text-muted-foreground">
-          {save.isSuccess ? 'Saved.' : ''}
-        </p>
+      }
+    >
+      <div className="flex items-center gap-3">
+        <Avatar name={user.display_name} size="lg" />
+        <div className="grid min-w-0">
+          <p data-testid="account-name" className="truncate font-medium text-foreground">
+            {user.display_name}
+          </p>
+          <p className="truncate text-sm text-muted-foreground">{user.email}</p>
+        </div>
       </div>
-    </form>
+      <form id={NAME_FORM_ID} noValidate onSubmit={submit}>
+        <FormField label="Your name" error={problem}>
+          <Input
+            id={NAME_INPUT_ID}
+            name="display_name"
+            autoComplete="name"
+            maxLength={100}
+            value={name}
+            onChange={(event) => {
+              setName(event.target.value)
+              setProblem(null)
+            }}
+          />
+        </FormField>
+      </form>
+      <div className="grid gap-2">
+        <p className="type-label text-foreground">Roles</p>
+        <ul className="flex flex-wrap gap-2" aria-label="Your roles">
+          {user.roles.map((role) => (
+            <li key={role}>
+              <Badge variant="secondary">{roleLabel(role)}</Badge>
+            </li>
+          ))}
+          {user.event_roles.map(({ event_id, role }) => (
+            <li key={`${role}-${event_id}`}>
+              <Badge variant="outline">{roleLabel(role)} for one event</Badge>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </SettingsSection>
   )
 }

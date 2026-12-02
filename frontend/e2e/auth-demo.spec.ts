@@ -77,8 +77,8 @@ test('sign in with the code from Mailpit, see name and role, change role, sign o
   const mail = await readMail(request, email)
   expect(mail.subject).toBe(`${mail.code} is your PathCreators sign-in code`)
 
-  await page.getByRole('textbox', { name: '6-digit code' }).fill(mail.code)
-  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.getByRole('textbox', { name: 'Digit 1 of 6' }).fill(mail.code)
+  // The sixth digit signs in by itself.
   await expect(page).toHaveURL(/\/$/)
   const me = accountButton(page, 'Demo Builder')
   await expect(me).toContainText('Participant')

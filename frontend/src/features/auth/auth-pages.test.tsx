@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -14,6 +14,8 @@ import {
   stubApi,
   type Reply,
 } from '../../app/auth/testing'
+import { AppLayout } from '../../app/AppLayout'
+import { toast } from '../../components/ui/toast'
 import { axePage } from '../../test/axe'
 import { signInWithCode, signInWithLink } from './api'
 import { routes } from './routes'
@@ -43,9 +45,9 @@ function renderAt(path: string, state?: unknown) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const view = render(
     <QueryClientProvider client={client}>
-      <main>
+      <div>
         <RouterProvider router={router} />
-      </main>
+      </div>
     </QueryClientProvider>,
   )
   return { router, client, ...view }
@@ -68,10 +70,12 @@ describe('sign-in page', () => {
 
     expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeVisible()
     expect(screen.getByText('maya@example.org')).toBeInTheDocument()
-    const code = screen.getByRole('textbox', { name: '6-digit code' })
-    expect(code).toHaveFocus()
-    expect(code).toHaveAttribute('autocomplete', 'one-time-code')
-    expect(code).toHaveAttribute('inputmode', 'numeric')
+    // Six boxes in one named group; the first takes focus and keeps the phone's code autofill.
+    expect(screen.getByRole('group', { name: '6-digit code' })).toBeVisible()
+    const first = screen.getByRole('textbox', { name: 'Digit 1 of 6' })
+    expect(first).toHaveFocus()
+    expect(first).toHaveAttribute('autocomplete', 'one-time-code')
+    expect(first).toHaveAttribute('inputmode', 'numeric')
     expect(await axePage(container)).toHaveNoViolations()
     expect(callTo(api, '/api/auth/sign-in').body).toEqual({
       email: 'maya@example.org',
@@ -79,13 +83,33 @@ describe('sign-in page', () => {
     })
     expect(callTo(api, '/api/auth/sign-in').headers.get('X-CSRF-Token')).toBe(CSRF)
 
-    await userEvent.type(code, '123 456')
-    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    // The sixth digit signs in by itself: no button press needed.
+    await userEvent.keyboard('123 456')
     expect(await screen.findByRole('heading', { name: 'Team page' })).toBeVisible()
     expect(router.state.location.pathname).toBe('/teams/7')
     expect(callTo(api, '/api/auth/sign-in/code').body).toEqual({
       email: 'maya@example.org',
       code: '123456',
+    })
+    expect(callTo(api, '/api/auth/sign-in/code').count).toBe(1)
+  })
+
+  it('pasting the whole code fills every box and signs in', async () => {
+    const api = stubApi(signedOut, {
+      'POST /api/auth/sign-in': () => ({ status: 202, body: { status: 'check_email' } }),
+      'POST /api/auth/sign-in/code': signInOk,
+    })
+    renderAt('/sign-in')
+    await userEvent.type(
+      await screen.findByRole('textbox', { name: 'Email address' }),
+      'maya@example.org{Enter}',
+    )
+    await screen.findByRole('heading', { name: 'Check your email' })
+    await userEvent.paste('654-321')
+    expect(await screen.findByRole('heading', { name: 'Home page' })).toBeVisible()
+    expect(callTo(api, '/api/auth/sign-in/code').body).toEqual({
+      email: 'maya@example.org',
+      code: '654321',
     })
   })
 
@@ -99,11 +123,15 @@ describe('sign-in page', () => {
       await screen.findByRole('textbox', { name: 'Email address' }),
       'maya@example.org{Enter}',
     )
-    const code = await screen.findByRole('textbox', { name: '6-digit code' })
-    await userEvent.type(code, '000000{Enter}')
+    await screen.findByRole('heading', { name: 'Check your email' })
+    await userEvent.keyboard('000000')
     expect(await screen.findByText(/That code didn't work/)).toBeVisible()
-    expect(code).toHaveAttribute('aria-invalid', 'true')
-    expect(code).toHaveValue('000000')
+    const boxes = screen.getAllByRole('textbox', { name: /^Digit \d of 6$/ })
+    for (const box of boxes) {
+      expect(box).toHaveAttribute('aria-invalid', 'true')
+      expect(box).toHaveValue('0')
+    }
+    expect(boxes[0]).toHaveFocus()
     expect(await axePage(container)).toHaveNoViolations()
   })
 
@@ -117,8 +145,32 @@ describe('sign-in page', () => {
     expect(callTo(api, '/api/auth/sign-in').count).toBe(0)
 
     await userEvent.type(screen.getByRole('textbox', { name: /Email address/ }), 'm@x.org{Enter}')
-    await userEvent.type(await screen.findByRole('textbox', { name: /6-digit code/ }), '12{Enter}')
+    await screen.findByRole('heading', { name: 'Check your email' })
+    await userEvent.keyboard('12{Enter}')
     expect(screen.getByText('Enter the 6 digits from the email.')).toBeVisible()
+    expect(callTo(api, '/api/auth/sign-in/code').count).toBe(0)
+  })
+
+  it('the code boxes are one Tab stop: Tab leaves them even when they are empty', async () => {
+    stubApi(signedOut, {
+      'POST /api/auth/sign-in': () => ({ status: 202, body: { status: 'check_email' } }),
+    })
+    renderAt('/sign-in')
+    await userEvent.type(
+      await screen.findByRole('textbox', { name: 'Email address' }),
+      'maya@example.org{Enter}',
+    )
+    const first = await screen.findByRole('textbox', { name: 'Digit 1 of 6' })
+    expect(first).toHaveFocus()
+    await userEvent.tab()
+    expect(screen.getByRole('button', { name: 'Sign in' })).toHaveFocus()
+    await userEvent.tab({ shift: true })
+    expect(first).toHaveFocus()
+    // Arrow keys move inside; after two digits the third box is the Tab stop.
+    await userEvent.keyboard('12')
+    expect(screen.getByRole('textbox', { name: 'Digit 3 of 6' })).toHaveFocus()
+    expect(screen.getByRole('textbox', { name: 'Digit 3 of 6' })).toHaveAttribute('tabindex', '0')
+    expect(first).toHaveAttribute('tabindex', '-1')
   })
 
   it('sends a new email, or goes back to change the address', async () => {
@@ -183,10 +235,63 @@ describe('sign-in page', () => {
     expect(router.state.location.pathname).toBe('/how-this-was-built')
   })
 
+  it('sits in the auth layout: the brand panel and a way back to the landing page', async () => {
+    stubApi(signedOut)
+    const { router } = renderAt('/sign-in')
+    await screen.findByRole('heading', { name: 'Sign in to PathCreators' })
+    const panel = screen.getByRole('complementary', { name: 'About PathCreators' })
+    expect(panel).toHaveTextContent('Build together at FaithTech events.')
+    expect(within(panel).getAllByRole('listitem')).toHaveLength(3)
+    // One link for phones (the wordmark), one for desktop ("‹ PathCreators home").
+    const home = screen.getAllByRole('link', { name: 'PathCreators home' })
+    expect(home).toHaveLength(2)
+    for (const link of home) expect(link).toHaveAttribute('href', '/')
+    await userEvent.click(home[1] as HTMLElement)
+    expect(router.state.location.pathname).toBe('/')
+  })
+
   it('tells signed-in people they are already signed in', async () => {
     stubApi(signedIn())
     renderAt('/sign-in')
     expect(await screen.findByRole('heading', { name: "You're signed in" })).toBeVisible()
+  })
+})
+
+describe('in the real app shell (`handle.shell: none`)', () => {
+  it('draws no app frame: the auth layout brings skip link and main; announcer and toasts stay', async () => {
+    stubApi(signedOut)
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/',
+          element: <AppLayout items={[]} />,
+          children: [...applyRouteGuards(routes, []), { path: 'teams', element: <h1>Teams</h1> }],
+        },
+      ],
+      { initialEntries: ['/sign-in'] },
+    )
+    const { container } = render(<RouterProvider router={router} />)
+    await screen.findByRole('heading', { name: 'Sign in to PathCreators', level: 1 })
+    // One main, the layout's own, with the id the skip link and the route announcer use.
+    const mains = screen.getAllByRole('main')
+    expect(mains).toHaveLength(1)
+    expect(mains[0]).toHaveAttribute('id', 'main-content')
+    expect(screen.getByRole('link', { name: 'Skip to main content' })).toHaveAttribute(
+      'href',
+      '#main-content',
+    )
+    // No app chrome: no sidebar, no top bar, no public header's Sign in button.
+    expect(screen.queryByRole('navigation')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Open menu' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull()
+    // Still mounted by the shell: the route announcer and the toast region.
+    expect(screen.getByTestId('route-announcer')).toHaveAttribute('aria-live', 'polite')
+    toast.success('Hello')
+    expect(await screen.findByText('Hello')).toBeVisible()
+    await waitFor(() => {
+      expect(document.title).toBe('Sign in to PathCreators') // read from main's h1
+    })
+    expect(await axePage(container)).toHaveNoViolations()
   })
 })
 
@@ -287,26 +392,51 @@ describe('account page', () => {
     expect(await screen.findByRole('heading', { name: 'Sign in to PathCreators' })).toBeVisible()
   })
 
-  it('shows your name, email and roles, and saves a new name', async () => {
+  it('shows your name, email and roles, and saves a new name only once it changed', async () => {
     const api = stubApi(signedIn({ roles: ['event-manager', 'participant'] }), {
       'PATCH /api/auth/me': () => ({ body: { ...signedIn().user, display_name: 'Maya C.' } }),
     })
     const { container } = renderAt('/account')
-    expect(await screen.findByRole('heading', { name: 'Your account' })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Your account', level: 1 })).toBeVisible()
     expect(screen.getByTestId('account-name')).toHaveTextContent('Maya Cohen')
-    expect(screen.getByText('maya@example.org')).toBeVisible()
+    expect(screen.getAllByText('maya@example.org')[0]).toBeVisible()
     expect(screen.getByRole('list', { name: 'Your roles' })).toHaveTextContent(
       'Event managerParticipant',
     )
+    for (const name of [
+      'Profile',
+      'Sign-in and security',
+      'Your devices',
+      'Your data',
+      'Danger zone',
+    ]) {
+      expect(screen.getByRole('region', { name })).toBeVisible()
+    }
     expect(await axePage(container)).toHaveNoViolations()
 
+    const save = screen.getByRole('button', { name: 'Save name' })
+    expect(save).toBeDisabled() // nothing to save yet
     const name = screen.getByRole('textbox', { name: /Your name/ })
     await userEvent.clear(name)
     await userEvent.type(name, 'Maya C.')
-    await userEvent.click(screen.getByRole('button', { name: 'Save name' }))
-    expect(await screen.findByText('Saved.')).toBeVisible()
+    expect(save).toBeEnabled()
+    await userEvent.click(save)
+    await waitFor(() => {
+      expect(save).toBeDisabled()
+    })
+    expect(name).toHaveFocus()
     expect(callTo(api, '/api/auth/me').body).toEqual({ display_name: 'Maya C.' })
     expect(callTo(api, '/api/auth/me').headers.get('X-CSRF-Token')).toBe(CSRF)
+  })
+
+  it('says why an empty name is refused, on the field', async () => {
+    const api = stubApi(signedIn())
+    renderAt('/account')
+    const name = await screen.findByRole('textbox', { name: /Your name/ })
+    await userEvent.clear(name)
+    await userEvent.click(screen.getByRole('button', { name: 'Save name' }))
+    expect(name).toHaveAccessibleDescription(/Add your name/)
+    expect(callTo(api, '/api/auth/me').count).toBe(0)
   })
 })
 

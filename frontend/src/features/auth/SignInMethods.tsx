@@ -1,20 +1,33 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Tabs } from 'radix-ui'
 import { useRef, useState, type ReactNode, type SubmitEvent } from 'react'
 import { useNavigate } from 'react-router'
 
 import { safeNext } from '../../app/auth/paths'
-import { cn } from '../../components/cn'
 import { Button } from '../../components/ui/button'
 import { FormField } from '../../components/ui/form-field'
 import { Input } from '../../components/ui/input'
-import { focusRing } from '../../components/ui/styles'
-import { ShowPassword } from '../invites/ShowPassword'
+import { PasswordInput } from '../../components/ui/password-input'
+import {
+  Sheet,
+  SheetBody,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '../../components/ui/sheet'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs'
+import { useMediaQuery } from '../../components/ui/use-media-query'
 import { afterSignIn, errorCode, errorMessage, signInWithPassword } from './api'
 
 export type SignInMethod = 'email' | 'password'
 
 const METHOD_KEY = 'pathcreators-sign-in-method'
+
+/** The email field's id on the email tab, to put focus there from the password tab. */
+export const SIGN_IN_EMAIL_ID = 'sign-in-email'
 
 /** The tab chosen last time on this browser (a convenience; email if unknown). */
 function rememberedMethod(): SignInMethod {
@@ -33,45 +46,46 @@ function remember(method: SignInMethod) {
   }
 }
 
-const tabClass = cn(
-  'inline-flex min-h-10 flex-1 cursor-pointer items-center justify-center rounded-md px-3 py-2 text-sm font-medium',
-  'text-muted-foreground hover:text-foreground',
-  'data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm',
-  focusRing,
-)
-
 /**
- * Two ways to sign in, as tabs (WAI-ARIA tabs from Radix: arrow keys move between them):
+ * Two ways to sign in, as segmented tabs (WAI-ARIA tabs from Radix: arrow keys move between them):
  * "Email me a link or code" (the form passed in) and "Password", for people who set one up
- * from an invite link (X-8).
+ * from an invite link (X-8). The choice is remembered on this browser.
  */
 export function SignInMethods({ next, emailForm }: { next: string | null; emailForm: ReactNode }) {
   const [method, setMethod] = useState<SignInMethod>(rememberedMethod)
+  const choose = (chosen: SignInMethod) => {
+    setMethod(chosen)
+    remember(chosen)
+  }
   return (
-    <Tabs.Root
+    <Tabs
+      variant="segmented"
       value={method}
       onValueChange={(value) => {
-        const chosen: SignInMethod = value === 'password' ? 'password' : 'email'
-        setMethod(chosen)
-        remember(chosen)
+        choose(value === 'password' ? 'password' : 'email')
       }}
-      className="space-y-6"
+      className="gap-6"
     >
-      <Tabs.List aria-label="How to sign in" className="flex gap-1 rounded-lg bg-muted p-1">
-        <Tabs.Trigger value="email" className={tabClass}>
+      <TabsList aria-label="How to sign in" className="grid w-full grid-cols-2">
+        <TabsTrigger value="email" className="h-9 max-sm:h-10">
           Email me a link or code
-        </Tabs.Trigger>
-        <Tabs.Trigger value="password" className={tabClass}>
+        </TabsTrigger>
+        <TabsTrigger value="password" className="h-9 max-sm:h-10">
           Password
-        </Tabs.Trigger>
-      </Tabs.List>
-      <Tabs.Content value="email" className={cn('space-y-4 rounded-sm', focusRing)}>
+        </TabsTrigger>
+      </TabsList>
+      <TabsContent value="email" className="grid gap-4">
         {emailForm}
-      </Tabs.Content>
-      <Tabs.Content value="password" className={cn('space-y-4 rounded-sm', focusRing)}>
-        <PasswordSignIn next={next} />
-      </Tabs.Content>
-    </Tabs.Root>
+      </TabsContent>
+      <TabsContent value="password" className="grid gap-4">
+        <PasswordSignIn
+          next={next}
+          onUseEmail={() => {
+            choose('email')
+          }}
+        />
+      </TabsContent>
+    </Tabs>
   )
 }
 
@@ -83,12 +97,18 @@ const PASSWORD_MESSAGES: Record<string, string> = {
 }
 
 /** Email and password (X-8). One message for every wrong combination, as the API gives. */
-export function PasswordSignIn({ next }: { next: string | null }) {
+export function PasswordSignIn({
+  next,
+  onUseEmail,
+}: {
+  next: string | null
+  /** "Email me a code instead", from the forgot-password sheet. */
+  onUseEmail?: () => void
+}) {
   const client = useQueryClient()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [shown, setShown] = useState(false)
   const [problems, setProblems] = useState<{ email?: string; password?: string }>({})
   const emailInput = useRef<HTMLInputElement>(null)
   const passwordInput = useRef<HTMLInputElement>(null)
@@ -133,10 +153,10 @@ export function PasswordSignIn({ next }: { next: string | null }) {
 
   return (
     <>
-      <p className="text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         Use the email address and password you chose when you set up your account.
       </p>
-      <form noValidate onSubmit={submit} className="space-y-4">
+      <form noValidate onSubmit={submit} className="grid gap-4">
         <FormField label="Email address" error={problems.email}>
           <Input
             ref={emailInput}
@@ -151,28 +171,82 @@ export function PasswordSignIn({ next }: { next: string | null }) {
           />
         </FormField>
         <FormField label="Password" error={problems.password}>
-          <Input
+          <PasswordInput
             ref={passwordInput}
             id="sign-in-password"
-            type={shown ? 'text' : 'password'}
             name="password"
             autoComplete="current-password"
-            autoCapitalize="none"
-            spellCheck={false}
             value={password}
             onChange={(event) => {
               setPassword(event.target.value)
             }}
           />
         </FormField>
-        <ShowPassword shown={shown} onChange={setShown} controls="sign-in-password" />
-        <Button type="submit" busy={signIn.isPending}>
+        <Button type="submit" size="lg" className="w-full" busy={signIn.isPending}>
           {signIn.isPending ? 'Signing in…' : 'Sign in'}
         </Button>
       </form>
-      <p className="text-sm text-muted-foreground">
-        Forgot your password? Ask your organiser for a reset link.
-      </p>
+      <ForgotPassword onUseEmail={onUseEmail} />
     </>
+  )
+}
+
+/**
+ * There is no self-serve reset: organisers send reset links (X-8). Rather than a dead end, a
+ * small sheet explains that, and offers the email code, which needs no password at all.
+ */
+function ForgotPassword({ onUseEmail }: { onUseEmail?: () => void }) {
+  const [open, setOpen] = useState(false)
+  // Switched to the email tab: focus goes to its email field, not back to the hidden trigger.
+  const switched = useRef(false)
+  const wide = useMediaQuery('(min-width: 640px)')
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
+        <Button variant="link" className="justify-self-center text-sm">
+          Forgot password?
+        </Button>
+      </SheetTrigger>
+      <SheetContent
+        side={wide ? 'right' : 'bottom'}
+        onCloseAutoFocus={(event) => {
+          if (!switched.current) return
+          switched.current = false
+          event.preventDefault()
+          document.getElementById(SIGN_IN_EMAIL_ID)?.focus()
+        }}
+      >
+        <SheetHeader>
+          <SheetTitle>Forgot your password?</SheetTitle>
+          <SheetDescription>Your organiser can send you a reset link.</SheetDescription>
+        </SheetHeader>
+        <SheetBody className="text-[0.9375rem] leading-6">
+          <p>
+            Ask the person who invited you, or your event&apos;s organiser, for a password reset
+            link. Opening it lets you choose a new password, and signs you in.
+          </p>
+          <p className="text-muted-foreground">
+            You don&apos;t have to wait for it: sign in now with a code we email you. No password
+            needed.
+          </p>
+        </SheetBody>
+        <SheetFooter>
+          <SheetClose asChild>
+            <Button variant="outline">Close</Button>
+          </SheetClose>
+          {onUseEmail && (
+            <Button
+              onClick={() => {
+                switched.current = true
+                onUseEmail()
+                setOpen(false)
+              }}
+            >
+              Email me a code instead
+            </Button>
+          )}
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   )
 }

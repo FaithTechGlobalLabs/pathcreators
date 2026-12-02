@@ -135,6 +135,34 @@ describe('<OtpInput>', () => {
     await user.click(boxes()[4] as HTMLElement)
     expect(boxes()[0]).toHaveFocus()
   })
+
+  it('is one Tab stop, so Tab leaves it even while the boxes are empty', async () => {
+    const user = userEvent.setup()
+    render(
+      <>
+        <button type="button">Before</button>
+        <Otp />
+        <button type="button">After</button>
+      </>,
+    )
+    await user.tab()
+    await user.tab()
+    expect(boxes()[0]).toHaveFocus()
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'After' })).toHaveFocus()
+    await user.tab({ shift: true })
+    expect(boxes()[0]).toHaveFocus()
+    // The Tab stop follows the typing: after two digits it is the third box.
+    await user.keyboard('12')
+    expect(boxes().map((box) => box.tabIndex)).toEqual([-1, -1, 0, -1, -1, -1])
+    await user.tab({ shift: true })
+    expect(screen.getByRole('button', { name: 'Before' })).toHaveFocus()
+  })
+
+  it('lets the boxes shrink below their natural width (no sideways scroll at 320px)', () => {
+    render(<Otp />)
+    for (const box of boxes()) expect(box).toHaveClass('w-0', 'min-w-0')
+  })
 })
 
 describe('<ErrorSummary>', () => {

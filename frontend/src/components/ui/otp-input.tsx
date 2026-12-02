@@ -30,7 +30,8 @@ const digitsOnly = (text: string) => text.replace(/\D/g, '')
 /**
  * A one-time code in separate boxes (six by default). Type and focus moves on; Backspace goes
  * back; arrow keys, Home and End move; pasting a whole code (or the phone's suggested code)
- * fills every box. One named group, each box "Digit 2 of 6". Keeps `autocomplete="one-time-code"`
+ * fills every box. One named group, each box "Digit 2 of 6", and one Tab stop (the box to
+ * type into next). The boxes shrink to fit a 320px screen. Keeps `autocomplete="one-time-code"`
  * and the numeric keypad.
  */
 export function OtpInput({
@@ -135,6 +136,10 @@ export function OtpInput({
             name={i === 0 ? name : undefined}
             value={digits[i] ?? ''}
             disabled={disabled}
+            // One Tab stop: the box to type into next. Every box being a Tab stop, while focus
+            // on a box past the first empty one is sent back to it, made empty boxes a trap
+            // (WCAG 2.1.2). Arrow keys, Home and End move between boxes.
+            tabIndex={i === Math.min(digits.length, length - 1) ? 0 : -1}
             autoFocus={autoFocus && i === 0}
             inputMode="numeric"
             pattern="[0-9]*"
@@ -166,7 +171,7 @@ export function OtpInput({
               }
             }}
             className={cn(
-              'h-12 max-w-12 min-w-0 flex-1 basis-0 rounded-md border border-input bg-background text-center font-mono text-lg font-medium text-foreground tabular-nums caret-transparent transition-[border-color]',
+              'h-12 w-0 max-w-12 min-w-0 flex-1 basis-0 rounded-md border border-input bg-background text-center font-mono text-lg font-medium text-foreground tabular-nums caret-transparent transition-[border-color]',
               'selection:bg-transparent disabled:cursor-not-allowed disabled:border-border disabled:bg-subtle disabled:text-muted-foreground',
               'aria-invalid:border-destructive',
               focusRing,

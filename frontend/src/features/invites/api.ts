@@ -55,7 +55,8 @@ export interface PasswordRules {
 
 /**
  * The checks the browser can make before sending (the API makes them again, plus the
- * common-password list): length, not the email address, and the two copies match.
+ * common-password list): length, and not the email address. There is no second copy to
+ * match: the field can show what was typed instead (eye toggle).
  */
 export function passwordProblem(
   password: string,
@@ -75,11 +76,6 @@ export function passwordProblem(
     return "Don't use your email address as your password."
   }
   return null
-}
-
-export function confirmProblem(password: string, confirm: string): string | null {
-  if (!confirm) return 'Type the password again.'
-  return confirm === password ? null : "The two passwords don't match."
 }
 
 const MESSAGES: Record<string, string> = {

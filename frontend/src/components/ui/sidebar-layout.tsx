@@ -1,12 +1,12 @@
 import { ChevronsUpDownIcon, MenuIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { NavLink, useMatch } from 'react-router'
 
 import { cn } from '../cn'
 import { Avatar } from './avatar'
 import { Button } from './button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from './dropdown-menu'
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from './sheet'
+import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from './sheet'
 import { focusRing } from './styles'
 import { Tooltip } from './tooltip'
 
@@ -262,6 +262,7 @@ export function SidebarLayout({
     preview ? defaultCollapsed : readCollapsed(storageKey, defaultCollapsed),
   )
   const [sheetOpen, setSheetOpen] = useState(false)
+  const navigated = useRef(false)
   const toggle = () => {
     const next = !collapsed
     setCollapsed(next)
@@ -365,31 +366,39 @@ export function SidebarLayout({
           </div>
         </div>
 
-        {/* Tablet and phone top bar */}
-        <div
-          data-slot="top-bar"
-          className={cn(
-            showTopBar,
-            inBox ? 'relative' : 'sticky top-0',
-            'z-40 h-14 items-center gap-2 border-b bg-background/85 px-2 backdrop-blur-md sm:px-4',
-          )}
-        >
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Open menu"
-            aria-expanded={sheetOpen}
-            onClick={() => {
-              setSheetOpen(true)
+        {/* Tablet and phone top bar, and the nav sheet its menu button opens */}
+        <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+          <div
+            data-slot="top-bar"
+            className={cn(
+              showTopBar,
+              inBox ? 'relative' : 'sticky top-0',
+              'z-40 h-14 items-center gap-2 border-b bg-background/85 px-2 backdrop-blur-md sm:px-4',
+            )}
+          >
+            {/* The sheet's own trigger, so closing it (Escape, ✕, the scrim) puts focus back on
+              this button (WCAG 2.4.3). It sets aria-expanded and aria-controls itself. */}
+            <SheetTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label="Open menu">
+                <MenuIcon aria-hidden="true" />
+              </Button>
+            </SheetTrigger>
+            <div className="min-w-0 flex-1">{brand}</div>
+            {topBarEnd && <div className="flex items-center gap-1">{topBarEnd}</div>}
+          </div>
+          <SheetContent
+            side="left"
+            size="sm"
+            className="bg-sidebar"
+            closeLabel="Close menu"
+            onCloseAutoFocus={(event) => {
+              // Closed by following a link: the new page takes focus (the route announcer), so
+              // don't pull it back to the menu button.
+              if (!navigated.current) return
+              navigated.current = false
+              event.preventDefault()
             }}
           >
-            <MenuIcon aria-hidden="true" />
-          </Button>
-          <div className="min-w-0 flex-1">{brand}</div>
-          {topBarEnd && <div className="flex items-center gap-1">{topBarEnd}</div>}
-        </div>
-        <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-          <SheetContent side="left" size="sm" className="bg-sidebar" closeLabel="Close menu">
             <SheetTitle className="sr-only">Menu</SheetTitle>
             <SheetDescription className="sr-only">The pages you can go to.</SheetDescription>
             <div className="flex h-14 shrink-0 items-center px-4 pr-14">{brand}</div>
@@ -399,6 +408,7 @@ export function SidebarLayout({
                 collapsed={false}
                 label={navLabel}
                 onNavigate={() => {
+                  navigated.current = true
                   setSheetOpen(false)
                 }}
               />

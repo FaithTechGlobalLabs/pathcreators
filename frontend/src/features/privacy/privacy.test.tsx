@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { applyRouteGuards } from '../../app/auth/guards'
 import { callTo, CSRF, signedIn, signedOut, stubApi, type Reply } from '../../app/auth/testing'
+import { toast } from '../../components/ui/toast'
 import { axe, axePage } from '../../test/axe'
 import { routes as authRoutes } from '../auth/routes'
 import { REVOKE_AFTER_MS, saveAsFile } from './api'
@@ -54,9 +55,9 @@ function renderAt(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const view = render(
     <QueryClientProvider client={client}>
-      <main>
+      <div>
         <RouterProvider router={router} />
-      </main>
+      </div>
     </QueryClientProvider>,
   )
   return { router, client, ...view }
@@ -72,8 +73,13 @@ describe('your data, on the account page', () => {
     expect(await screen.findByRole('heading', { name: 'Your data' })).toBeVisible()
     expect(await axePage(container)).toHaveNoViolations()
 
+    const toasted = vi.spyOn(toast, 'success')
     await userEvent.click(screen.getByRole('button', { name: 'Download my data' }))
-    expect(await screen.findByText(/Your file is downloading/)).toBeVisible()
+    await waitFor(() => {
+      expect(toasted).toHaveBeenCalledWith('Your file is downloading', {
+        description: 'pathcreators-my-data.json',
+      })
+    })
     expect(callTo(api, '/api/privacy/me/export').headers.get('X-CSRF-Token')).toBe(CSRF)
     expect(createObjectURL).toHaveBeenCalledOnce()
     expect(clickLink).toHaveBeenCalledOnce()
@@ -131,27 +137,35 @@ describe('your data, on the account page', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Delete my account' }))
     const dialog = await screen.findByRole('dialog', { name: 'Delete your account?' })
     expect(within(dialog).getByText(/pseudonymised/)).toBeVisible()
+    const remove = within(dialog).getByRole('button', { name: 'Delete my account' })
+    expect(remove).toBeDisabled() // no code yet
     expect(await axe(dialog)).toHaveNoViolations()
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Email me a code' }))
-    const code = await within(dialog).findByRole('textbox', { name: '6-digit code' })
-    expect(code).toHaveAttribute('autocomplete', 'one-time-code')
+    expect(await within(dialog).findByRole('group', { name: '6-digit code' })).toBeVisible()
+    const first = within(dialog).getByRole('textbox', { name: 'Digit 1 of 6' })
+    expect(first).toHaveAttribute('autocomplete', 'one-time-code')
+    await waitFor(() => {
+      expect(first).toHaveFocus()
+    })
     expect(await axe(dialog)).toHaveNoViolations()
     expect(callTo(api, '/api/privacy/me/deletion/code').headers.get('X-CSRF-Token')).toBe(CSRF)
 
-    await userEvent.type(code, '12')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete my account' }))
-    expect(await within(dialog).findByText('Type the 6-digit code from the email.')).toBeVisible()
+    // Typing the emailed code is the type-to-confirm: Delete stays off until all 6 digits.
+    await userEvent.keyboard('12')
+    expect(remove).toBeDisabled()
     expect(deletions(api)).toHaveLength(0)
 
-    await userEvent.clear(code)
-    await userEvent.type(code, '654321')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete my account' }))
+    await userEvent.keyboard('4321')
+    expect(remove).toBeEnabled()
+    await userEvent.click(remove)
     expect(await within(dialog).findByText(/That code didn.t work/)).toBeVisible()
 
-    await userEvent.clear(code)
-    await userEvent.type(code, '123 456')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete my account' }))
+    first.focus()
+    await userEvent.keyboard('{Backspace}{Backspace}{Backspace}{Backspace}{Backspace}{Backspace}')
+    expect(remove).toBeDisabled()
+    await userEvent.keyboard('123456')
+    await userEvent.click(remove)
     expect(await screen.findByRole('heading', { name: 'Your account is deleted' })).toBeVisible()
     expect(router.state.location.pathname).toBe('/account-deleted')
     const last = deletions(api).at(-1)
@@ -180,9 +194,13 @@ describe('your data, on the account page', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Delete my account' }))
     const dialog = await screen.findByRole('dialog')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Email me a code' }))
-    await userEvent.type(await within(dialog).findByRole('textbox'), '123456')
+    await userEvent.type(
+      await within(dialog).findByRole('textbox', { name: 'Digit 1 of 6' }),
+      '123456',
+    )
     await userEvent.click(within(dialog).getByRole('button', { name: 'Delete my account' }))
-    expect(await within(dialog).findByText(/You lead Lamplight/)).toBeVisible()
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/You lead Lamplight/)
+    expect(screen.getByRole('dialog')).toBeVisible() // stays open, nothing lost
   })
 })
 
