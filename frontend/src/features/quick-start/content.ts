@@ -43,7 +43,7 @@ export const quickStart: QuickStartContent = {
     {
       id: 'creator',
       name: 'Creator (runs Claude Code)',
-      what: 'Your AI pair-builder. You chat with it in plain words, and it writes, runs and explains code on your laptop.',
+      what: 'Runs Claude, your AI pair-builder, on your laptop. You chat with Claude in plain words, and it writes, runs and explains code.',
       why: 'So your team can turn its idea into a working app tonight, even if nobody has coded before.',
       doNow:
         'Install Creator: copy one line into your terminal, the text window where you type commands.',

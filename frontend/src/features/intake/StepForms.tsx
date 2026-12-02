@@ -250,7 +250,7 @@ export function DeviceStep({ teamId, intake, onNext, onBack }: StepProps) {
         legend="Which laptop will you bring?"
         description={
           builder
-            ? 'Creator, your AI pair-builder, runs on your own laptop. Tell us which one you’ll bring, so we can help before the event if it won’t work.'
+            ? 'Creator runs Claude, your AI pair-builder, on your own laptop. Tell us which one you’ll bring, so we can help before the event if it won’t work.'
             : 'You’re joining as a participant, so you don’t need a laptop that runs Creator. If you’ll bring one, tell us which. You can skip this step.'
         }
         optional={!builder}

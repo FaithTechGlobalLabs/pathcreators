@@ -231,8 +231,8 @@ async def resolve_github_username(
     if not is_valid_login(login):
         raise GitHubUsernameError(
             "github_username_invalid",
-            "That isn't a GitHub username. Usernames have only letters, numbers and hyphens, "
-            f"like maya-builds. {PROFILE_HINT}",
+            "That isn't a GitHub username. Usernames have only letters, numbers and hyphens: "
+            f"it's the name in your profile address, github.com/your-name. {PROFILE_HINT}",
         )
     if not await _within_check_limit(limiter, user_key):
         log.info("github.username_check_limited")

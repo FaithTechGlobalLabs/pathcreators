@@ -185,7 +185,7 @@ export function GitHubStep({ teamId, intake, onNext, onBack }: StepProps) {
               {!builder && <span className="font-normal text-muted-foreground"> (optional)</span>}
             </>
           }
-          description="For example maya-builds. You can find yours at github.com/settings/profile."
+          description="The name in your GitHub profile address, github.com/your-name. You can find yours at github.com/settings/profile."
           error={error}
         >
           <Input
