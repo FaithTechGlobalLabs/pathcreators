@@ -11,6 +11,7 @@ import { routes as teamPageRoutes } from '../team-page/routes'
 import type { Team } from '../teams/api'
 import { DANIEL, LEADER, MAYA, makeTeam, memberView } from '../teams/testing'
 import type { MyIntake } from './api'
+import { CHECK_DELAY_MS } from './GitHubStep'
 import { routes } from './routes'
 import {
   applyPatch,
@@ -77,37 +78,45 @@ function intakeApi(start: MyIntake) {
 
 const WIZARD = '/teams/team-1/intake'
 
+/** The step on screen: its heading, and the stepper's current step. */
+async function onStep(title: string, label: string) {
+  expect(await screen.findByRole('heading', { level: 2, name: title })).toBeVisible()
+  const steps = screen.getByRole('list', { name: 'Intake steps' })
+  expect(within(steps).getByText(label, { exact: false }).closest('li')).toHaveAttribute(
+    'aria-current',
+    'step',
+  )
+}
+
 describe('intake wizard', () => {
   it('a builder fills every step, saving as they go, and sees the device flag', async () => {
     const user = userEvent.setup()
     const api = intakeApi(makeIntake())
     const { mock, container } = renderAt(WIZARD, api.handlers)
 
-    // Step 1: experience. Continuing without an answer says what to do.
-    expect(await screen.findByText('Step 1 of 6: Your experience')).toBeVisible()
+    // Step 1: about you (experience and roles). Continuing without answers says what to do.
+    await onStep('About you', 'About you')
+    expect(screen.getByText('About 4 min left')).toBeVisible()
     expect((await axePage(container)).violations).toEqual([])
-    await user.click(screen.getByRole('button', { name: 'Save and continue' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Pick the one that fits you best')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    const alerts = await screen.findAllByRole('alert')
+    expect(alerts[0]).toHaveTextContent('Pick the one that fits you best')
+    expect(alerts[1]).toHaveTextContent('Pick at least one')
     expect(callTo(mock, '/api/intake/teams/team-1/me').count).toBe(1) // only the GET
     await user.click(screen.getByRole('radio', { name: /I’ve built a little/ }))
-    await user.click(screen.getByRole('button', { name: 'Save and continue' }))
-
-    // Step 2: roles. The heading takes focus for screen readers.
-    const rolesHeading = await screen.findByRole('heading', { name: 'What you’d like to do' })
-    expect(rolesHeading).toHaveFocus()
-    expect(callTo(mock, '/api/intake/teams/team-1/me', 1).body).toEqual({
-      skill_level: 'some_experience',
-    })
     await user.click(screen.getByRole('checkbox', { name: 'Design' }))
     await user.click(screen.getByRole('checkbox', { name: 'Content' }))
     expect((await axePage(container)).violations).toEqual([])
-    await user.click(screen.getByRole('button', { name: 'Save and continue' }))
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
 
-    // Step 3: laptop. A Chromebook is flagged before it's even saved.
-    expect(await screen.findByText('Step 3 of 6: Your laptop')).toBeVisible()
-    expect(callTo(mock, '/api/intake/teams/team-1/me', 2).body).toEqual({
+    // Step 2: laptop. The heading takes focus for screen readers; both answers went in one save.
+    await onStep('Your laptop', 'Laptop')
+    expect(screen.getByRole('heading', { level: 2, name: 'Your laptop' })).toHaveFocus()
+    expect(callTo(mock, '/api/intake/teams/team-1/me', 1).body).toEqual({
+      skill_level: 'some_experience',
       roles: ['design', 'content'],
     })
+    // A Chromebook is flagged before it's even saved.
     // The list of laptops loads after the step's heading.
     await user.click(await screen.findByRole('radio', { name: /Mac with macOS 13/ }))
     expect(screen.getByTestId('docker-note')).toHaveTextContent('install Docker')
@@ -122,22 +131,22 @@ describe('intake wizard', () => {
     expect(flag).toHaveTextContent('Creator won’t run on this device.')
     expect(flag).toHaveTextContent('ask your event manager about a loan laptop')
     expect((await axePage(container)).violations).toEqual([])
-    await user.click(screen.getByRole('button', { name: 'Save and continue' }))
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
 
-    // Step 4: GitHub username, with why we need it and where to get a free account.
-    expect(await screen.findByText('Step 4 of 6: Your GitHub username')).toBeVisible()
-    expect(callTo(mock, '/api/intake/teams/team-1/me', 3).body).toEqual({ device_os: 'chromebook' })
+    // Step 3: GitHub username, with why we need it and where to get a free account.
+    await onStep('Your GitHub username', 'GitHub')
+    expect(callTo(mock, '/api/intake/teams/team-1/me', 2).body).toEqual({ device_os: 'chromebook' })
     expect(screen.getByRole('link', { name: /Create a free GitHub account/ })).toHaveAttribute(
       'href',
       'https://github.com/signup',
     )
     expect((await axePage(container)).violations).toEqual([])
     await user.type(screen.getByRole('textbox', { name: /Your GitHub username/ }), 'daniel-dev')
-    await user.click(screen.getByRole('button', { name: 'Save and continue' }))
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
 
-    // Step 5: needs, with the privacy note.
-    expect(await screen.findByText('Step 5 of 6: Anything we should know')).toBeVisible()
-    expect(callTo(mock, '/api/intake/teams/team-1/me', 4).body).toEqual({
+    // Step 4: needs, with the privacy note.
+    await onStep('Anything we should know', 'Anything else')
+    expect(callTo(mock, '/api/intake/teams/team-1/me', 3).body).toEqual({
       github_username: 'daniel-dev',
     })
     expect(
@@ -147,16 +156,29 @@ describe('intake wizard', () => {
       screen.getByRole('textbox', { name: /anything we should know/ }),
       'Step-free access, please',
     )
-    await user.click(screen.getByRole('button', { name: 'Save and continue' }))
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
 
     // Review: complete, with the flag still showing.
-    expect(await screen.findByText('Your intake is complete. Thank you.')).toBeVisible()
-    expect(callTo(mock, '/api/intake/teams/team-1/me', 5).body).toEqual({
+    expect(await screen.findByText(/Your intake is complete. Thank you./)).toBeVisible()
+    expect(callTo(mock, '/api/intake/teams/team-1/me', 4).body).toEqual({
       needs: 'Step-free access, please',
     })
     expect(screen.getByText('daniel-dev')).toBeVisible()
     expect(screen.getByTestId('device-flag')).toBeVisible()
     expect(screen.getByText('Design, Content')).toBeVisible()
+    // Every answer step is done; the review is where we are.
+    const steps = screen.getByRole('list', { name: 'Intake steps' })
+    expect(
+      within(steps)
+        .getAllByRole('listitem')
+        .map((li) => li.dataset.state),
+    ).toEqual(['complete', 'complete', 'complete', 'complete', 'current'])
+    expect((await axePage(container)).violations).toEqual([])
+
+    // Finish: a done screen with what happens next.
+    await user.click(screen.getByRole('button', { name: 'Finish' }))
+    expect(await screen.findByRole('heading', { name: 'You’re all set' })).toHaveFocus()
+    expect(screen.getByTestId('intake-done')).toHaveTextContent('Bring your laptop and charger')
     expect((await axePage(container)).violations).toEqual([])
   })
 
@@ -165,7 +187,12 @@ describe('intake wizard', () => {
       makeIntake({ answers: { skill_level: 'never_built', roles: ['design'] } }),
     )
     renderAt(WIZARD, api.handlers)
-    expect(await screen.findByText('Step 3 of 6: Your laptop')).toBeVisible()
+    await onStep('Your laptop', 'Laptop')
+    // The first step is done; nothing looks finished that isn't.
+    const states = within(screen.getByRole('list', { name: 'Intake steps' }))
+      .getAllByRole('listitem')
+      .map((li) => li.dataset.state)
+    expect(states).toEqual(['complete', 'current', 'upcoming', 'upcoming', 'upcoming'])
   })
 
   it('going back keeps what was saved, and an unchanged step is not saved again', async () => {
@@ -176,8 +203,8 @@ describe('intake wizard', () => {
     const { mock } = renderAt(WIZARD, api.handlers)
     await user.click(await screen.findByRole('button', { name: 'Back' }))
     expect(await screen.findByRole('checkbox', { name: 'Design' })).toBeChecked()
-    await user.click(screen.getByRole('button', { name: 'Save and continue' }))
-    await screen.findByText('Step 3 of 6: Your laptop')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    await onStep('Your laptop', 'Laptop')
     expect(callTo(mock, '/api/intake/teams/team-1/me').count).toBe(1) // only the GET
   })
 
@@ -191,7 +218,7 @@ describe('intake wizard', () => {
     )
     const { mock } = renderAt(`${WIZARD}?step=device`, api.handlers)
     await user.click(await screen.findByRole('button', { name: 'Skip this step' }))
-    expect(await screen.findByText('Step 4 of 6: Your GitHub username')).toBeVisible()
+    await onStep('Your GitHub username', 'GitHub')
     expect(callTo(mock, '/api/intake/teams/team-1/me').count).toBe(1)
 
     await user.click(screen.getByRole('button', { name: 'Back' }))
@@ -207,7 +234,7 @@ describe('intake wizard', () => {
       makeIntake({ answers: { skill_level: 'experienced', roles: ['content'] } }),
     )
     renderAt(WIZARD, api.handlers)
-    await user.click(await screen.findByRole('button', { name: 'Save and continue' }))
+    await user.click(await screen.findByRole('button', { name: 'Continue' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Pick the laptop you’ll bring')
   })
 
@@ -226,14 +253,16 @@ describe('intake wizard', () => {
       }),
     })
     await user.click(await screen.findByRole('radio', { name: /I build apps or websites often/ }))
-    await user.click(screen.getByRole('button', { name: 'Save and continue' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Design' }))
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('We couldn’t save this step.')
     expect(alert).toHaveTextContent('has started')
     expect(screen.getByRole('radio', { name: /I build apps or websites often/ })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Design' })).toBeChecked()
   })
 
-  it('the leader adds the project summary as the last step before the review', async () => {
+  it('the leader adds the project summary in the last step before the review', async () => {
     const user = userEvent.setup()
     const api = intakeApi(
       makeIntake({
@@ -256,14 +285,17 @@ describe('intake wizard', () => {
         return { body: project }
       },
     })
-    expect(await screen.findByText('Step 6 of 7: Your team’s project')).toBeVisible()
+    // `?step=project` is an old link: it still opens the step with the summary.
+    await onStep('Your team’s project', 'Project')
     await user.type(
       await screen.findByRole('textbox', { name: /What does your team plan to build/ }),
       '  A prayer-request app  ',
     )
-    await user.click(screen.getByRole('button', { name: 'Save and continue' }))
-    expect(await screen.findByText('Your intake is complete. Thank you.')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(await screen.findByText(/Your intake is complete. Thank you./)).toBeVisible()
     expect(callTo(mock, '/api/intake/teams/team-1/project').body).toBeUndefined()
+    // Only the summary changed, so the intake itself wasn't saved again.
+    expect(mock.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false)
     const put = mock.mock.calls.find(([, init]) => init?.method === 'PUT')
     expect(JSON.parse(put?.[1]?.body as string)).toEqual({ summary: 'A prayer-request app' })
     expect(screen.getByText('A prayer-request app')).toBeVisible()
@@ -282,8 +314,8 @@ describe('intake wizard', () => {
     expect(
       await screen.findByText('Build Night Beirut has started, so your answers can’t change.'),
     ).toBeVisible()
-    expect(screen.queryByRole('button', { name: /^Change/ })).not.toBeInTheDocument()
-    expect(screen.queryByText(/Step \d of/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Edit/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Intake steps' })).not.toBeInTheDocument()
   })
 
   it('on a team that is no longer taking part, shows the answers read-only and says why', async () => {
@@ -302,7 +334,7 @@ describe('intake wizard', () => {
       ),
     ).toBeVisible()
     expect(screen.getByText('Quiet room')).toBeVisible()
-    expect(screen.queryByRole('button', { name: /^Change/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Edit/ })).not.toBeInTheDocument()
   })
 
   it('asks again for a laptop that has left the list', async () => {
@@ -319,13 +351,39 @@ describe('intake wizard', () => {
     })
     const api = intakeApi({ ...start, status: 'in_progress', missing: ['device_os'] })
     const { mock } = renderAt(WIZARD, api.handlers)
-    expect(await screen.findByText('Step 3 of 6: Your laptop')).toBeVisible()
+    await onStep('Your laptop', 'Laptop')
     expect(await screen.findByText('Our list of laptops changed since you answered.')).toBeVisible()
     for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked()
     // A participant may skip, which clears the old answer.
     await user.click(screen.getByRole('button', { name: 'Skip this step' }))
-    await screen.findByText('Step 4 of 6: Your GitHub username')
+    await onStep('Your GitHub username', 'GitHub')
     expect(callTo(mock, '/api/intake/teams/team-1/me', 1).body).toEqual({ device_os: null })
+  })
+
+  it('the review never looks finished while answers are missing, and leads to the first one', async () => {
+    const user = userEvent.setup()
+    const api = intakeApi(
+      makeIntake({ answers: { skill_level: 'never_built', roles: ['design'] } }),
+    )
+    const { container } = renderAt(`${WIZARD}?step=review`, api.handlers)
+    expect(await screen.findByText(/Not quite ready: 2 answers still need attention/)).toBeVisible()
+    const states = within(screen.getByRole('list', { name: 'Intake steps' }))
+      .getAllByRole('listitem')
+      .map((li) => li.dataset.state)
+    expect(states).toEqual(['complete', 'attention', 'attention', 'complete', 'current'])
+    // "Answer" in warning tone where something is missing, "Edit" elsewhere; no Finish yet.
+    expect(screen.getByRole('button', { name: 'Answer: Your laptop' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Edit: About you' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Finish' })).toBeNull()
+    expect((await axePage(container)).violations).toEqual([])
+    await user.click(screen.getByRole('button', { name: 'Answer what’s missing' }))
+    await onStep('Your laptop', 'Laptop')
+  })
+
+  it('the finish screen only opens once everything is in', async () => {
+    renderAt(`${WIZARD}?step=done`, intakeApi(makeIntake()).handlers)
+    await onStep('About you', 'About you')
+    expect(screen.queryByTestId('intake-done')).toBeNull()
   })
 
   it('someone not on the team is told how to get in', async () => {
@@ -397,13 +455,13 @@ describe('GitHub step', () => {
     const user = userEvent.setup()
     const { handlers } = githubApi(makeIntake({ answers: before }))
     const { mock, container } = renderAt(WIZARD, handlers)
-    expect(await screen.findByText('Step 4 of 6: Your GitHub username')).toBeVisible()
+    await onStep('Your GitHub username', 'GitHub')
     expect(screen.getByRole('heading', { name: 'Why we need this' })).toBeVisible()
     expect(screen.getByText(/we use your username to invite you/)).toBeVisible()
     const link = screen.getByRole('link', { name: /Create a free GitHub account/ })
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAccessibleName(/opens in a new tab/)
-    await user.click(screen.getByRole('button', { name: 'Save and continue' }))
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
     const field = screen.getByRole('textbox', { name: /Your GitHub username/ })
     expect(field).toHaveAttribute('aria-invalid', 'true')
     expect(field).toHaveAccessibleDescription(/create a free one first/)
@@ -417,18 +475,50 @@ describe('GitHub step', () => {
     const { container } = renderAt(STEP, handlers)
     const field = await screen.findByRole('textbox', { name: /Your GitHub username/ })
     await user.type(field, 'daniel-does-not-exist')
-    await user.click(screen.getByRole('button', { name: 'Save and continue' }))
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
     expect(await screen.findByText(/That GitHub username doesn’t exist/)).toBeVisible()
     expect(field).toHaveAttribute('aria-invalid', 'true')
     expect(field).toHaveValue('daniel-does-not-exist') // kept, so it can be fixed
-    expect(screen.getByText('Step 4 of 6: Your GitHub username')).toBeVisible()
+    expect(screen.getByRole('heading', { level: 2, name: 'Your GitHub username' })).toBeVisible()
     expect(screen.queryByText('We couldn’t save this step.')).not.toBeInTheDocument()
     expect((await axePage(container)).violations).toEqual([])
 
     await user.clear(field)
     await user.type(field, 'daniel-dev')
-    await user.click(screen.getByRole('button', { name: 'Save and continue' }))
-    expect(await screen.findByText('Step 5 of 6: Anything we should know')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    await onStep('Anything we should know', 'Anything else')
+  })
+
+  it('checks a name with GitHub once typing pauses, before Continue', async () => {
+    const user = userEvent.setup()
+    const { handlers } = githubApi(makeIntake({ answers: before }))
+    const { mock } = renderAt(STEP, handlers)
+    const field = await screen.findByRole('textbox', { name: /Your GitHub username/ })
+    // Not a GitHub name: no request at all.
+    await user.type(field, '-bad-')
+    await new Promise((resolve) => setTimeout(resolve, CHECK_DELAY_MS + 200))
+    expect(callTo(mock, '/api/intake/teams/team-1/me').count).toBe(1) // only the GET
+
+    await user.clear(field)
+    await user.type(field, 'daniel-does-not-exist')
+    expect(
+      await screen.findByText(/That GitHub username doesn’t exist/, {}, { timeout: 3000 }),
+    ).toBeVisible()
+    expect(field).toHaveAttribute('aria-invalid', 'true')
+    // Continue doesn't ask GitHub again about the same name.
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(callTo(mock, '/api/intake/teams/team-1/me').count).toBe(2)
+
+    await user.clear(field)
+    await user.type(field, '@daniel-dev')
+    expect(await screen.findByText(/GitHub found/, {}, { timeout: 3000 })).toBeVisible()
+    expect(callTo(mock, '/api/intake/teams/team-1/me', 2).body).toEqual({
+      github_username: 'daniel-dev',
+    })
+    // Already saved by the check: Continue just moves on.
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    await onStep('Anything we should know', 'Anything else')
+    expect(callTo(mock, '/api/intake/teams/team-1/me').count).toBe(3)
   })
 
   it('shows the account GitHub found, with its picture, when coming back to the step', async () => {
@@ -452,15 +542,15 @@ describe('GitHub step', () => {
       await screen.findByRole('textbox', { name: /Your GitHub username/ }),
       'daniel-dev',
     )
-    await user.click(screen.getByRole('button', { name: 'Save and continue' }))
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
     expect(
       await screen.findByText('We couldn’t check your username with GitHub yet.'),
     ).toBeVisible()
     expect(screen.getByText(/GitHub is busy right now/)).toBeVisible()
     expect((await axePage(container)).violations).toEqual([])
     // Not blocked: continuing moves on without saving again.
-    await user.click(screen.getByRole('button', { name: 'Save and continue' }))
-    expect(await screen.findByText('Step 5 of 6: Anything we should know')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    await onStep('Anything we should know', 'Anything else')
     expect(callTo(mock, '/api/intake/teams/team-1/me').count).toBe(2) // GET + one PATCH
 
     // Later, back on the step, "Check again" asks GitHub once more.
@@ -505,7 +595,7 @@ describe('GitHub step', () => {
         body: makeIntake({ answers: { ...before, github: unchecked } }),
       }),
     })
-    expect(await screen.findByText('Your intake is complete. Thank you.')).toBeVisible()
+    expect(await screen.findByText(/Your intake is complete. Thank you./)).toBeVisible()
     expect(screen.getByText('Worth another look: your GitHub username.')).toBeVisible()
     expect(screen.getByText('Daniel-Dev (not checked with GitHub yet)')).toBeVisible()
   })
@@ -519,7 +609,7 @@ describe('GitHub step', () => {
     ).toBeVisible()
     expect(screen.getByRole('textbox', { name: /Your GitHub username/ })).not.toBeRequired()
     await user.click(screen.getByRole('button', { name: 'Skip this step' }))
-    expect(await screen.findByText(/Anything we should know/, { selector: 'p' })).toBeVisible()
+    await onStep('Anything we should know', 'Anything else')
     expect(callTo(mock, '/api/intake/teams/team-1/me').count).toBe(1)
   })
 })

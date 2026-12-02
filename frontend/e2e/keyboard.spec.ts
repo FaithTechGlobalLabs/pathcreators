@@ -137,38 +137,28 @@ test.describe('keyboard only', () => {
   })
 
   for (const role of ['leader', 'builder'] as const) {
-    test(`the whole intake, every step, by keyboard (${role})`, async ({ page }) => {
+    test(`the whole intake, every step, by keyboard (${role})`, async ({ page }, testInfo) => {
       const leader = role === 'leader'
-      const steps = leader ? 7 : 6
       await preparePage(page, 'dark', { mockApi: false })
       const state = await mockKeyFlows(page, { role })
       await gotoReady(page, `/teams/${TEAM}/intake`, 'dark')
       await keyPageReady(page, 'Your intake for Lamplight')
       const step = (name: string) => page.getByRole('heading', { level: 2, name })
-      const save = page.getByRole('button', { name: 'Save and continue' })
+      const save = page.getByRole('button', { name: 'Continue' })
+      const steps = page.getByRole('list', { name: 'Intake steps' })
 
-      // 1. Experience: one radio group. Tab in, arrows choose, Enter saves.
-      await expect(step('Your experience')).toBeVisible()
-      await expect(
-        page.getByRole('progressbar', { name: `Step 1 of ${String(steps)}: Your experience` }),
-      ).toBeVisible()
-      // Saving with nothing chosen: the group's error is announced.
+      // 1. About you: a radio group and checkboxes. Tab in, arrows choose, Space ticks.
+      await expect(step('About you')).toBeVisible()
+      await expect(steps.locator('[aria-current="step"]')).toContainText('About you')
+      // Continuing with nothing chosen: each question's error is announced, and focus goes
+      // to the first one.
       await tabTo(page, save)
       await page.keyboard.press('Enter')
-      await expect(page.getByRole('alert')).toContainText('Pick the one that fits you best')
-      // The group is one Tab stop: Shift+Tab from the button lands on its last option, and the
-      // arrow keys move and choose inside it.
-      await page.keyboard.press('Shift+Tab')
-      await expect(
-        page.getByRole('radio', { name: /I build apps or websites often/ }),
-      ).toBeFocused()
-      await page.keyboard.press('ArrowUp')
+      await expect(page.getByRole('alert').first()).toContainText('Pick the one that fits you best')
+      await expect(page.getByRole('radio', { name: /I’ve never built/ })).toBeFocused()
+      // The radio group is one Tab stop; the arrow keys move and choose inside it.
+      await page.keyboard.press('ArrowDown')
       await expect(page.getByRole('radio', { name: /I’ve built a little/ })).toBeChecked()
-      await tabTo(page, save)
-      await page.keyboard.press('Enter')
-
-      // 2. Roles: checkboxes, Space toggles each.
-      await expect(step('What you’d like to do')).toBeFocused()
       const firstRole = page.getByRole('checkbox').first()
       await tabTo(page, firstRole)
       await page.keyboard.press('Space')
@@ -178,7 +168,7 @@ test.describe('keyboard only', () => {
       await tabTo(page, save)
       await page.keyboard.press('Enter')
 
-      // 3. Laptop: a radio group again.
+      // 2. Laptop: one radio group in a compact list.
       await expect(step('Your laptop')).toBeFocused()
       await tabTo(page, page.getByRole('radio').first())
       await page.keyboard.press('Space')
@@ -186,7 +176,7 @@ test.describe('keyboard only', () => {
       await tabTo(page, save)
       await page.keyboard.press('Enter')
 
-      // 4. GitHub: a name GitHub doesn't know is explained next to the field, and announced.
+      // 3. GitHub: a name GitHub doesn't know is explained next to the field, and announced.
       await expect(step('Your GitHub username')).toBeFocused()
       const username = page.getByRole('textbox', { name: /Your GitHub username/ })
       await tabTo(page, username)
@@ -199,8 +189,13 @@ test.describe('keyboard only', () => {
       await typeHere(page, 'maya-builds')
       await page.keyboard.press('Enter')
 
-      // 5. Needs: a text box. A failed save is announced and keeps focus on the form.
-      await expect(step('Anything we should know')).toBeFocused()
+      // 4. The last questions (with the project summary for the leader). A failed save is
+      // announced and keeps focus on the button.
+      await expect(step(leader ? 'Your team’s project' : 'Anything we should know')).toBeFocused()
+      if (leader) {
+        await tabTo(page, page.getByRole('textbox', { name: 'What does your team plan to build?' }))
+        await page.keyboard.type('An app where our youth group shares prayer requests.')
+      }
       await tabTo(page, page.getByRole('textbox', { name: /anything we should know/i }))
       await page.keyboard.type('Step-free access, please')
       state.failNextSave = true
@@ -210,39 +205,48 @@ test.describe('keyboard only', () => {
       await expect(save).toBeFocused()
       await page.keyboard.press('Enter')
 
-      // 6. The team's project (the leader only).
-      if (leader) {
-        await expect(step('Your team’s project')).toBeFocused()
-        await tabTo(page, page.getByRole('textbox', { name: 'What does your team plan to build?' }))
-        await page.keyboard.type('An app where our youth group shares prayer requests.')
-        await tabTo(page, save)
-        await page.keyboard.press('Enter')
-      }
-
-      // 7. Review: every answer, each with its own "Change" button.
+      // 5. Review: every answer, one "Edit" per step, then Finish.
       await expect(step('Check your answers')).toBeFocused()
       await expect(
         page.getByRole('status').filter({ hasText: 'Your intake is complete' }),
       ).toBeVisible()
       await expect(page.getByText('maya-builds', { exact: true })).toBeVisible()
-      const change = page.getByRole('button', { name: 'Change: Your laptop' })
-      await tabTo(page, change)
+      const edit = page.getByRole('button', { name: 'Edit: Your laptop' })
+      await tabTo(page, edit)
       await page.keyboard.press('Enter')
       await expect(step('Your laptop')).toBeFocused()
+      await tabTo(page, save)
+      await page.keyboard.press('Enter')
+      await expect(step('Your GitHub username')).toBeFocused()
+      if (testInfo.project.name === 'desktop') {
+        // The stepper (above the step, so Shift+Tab) takes you straight back to the review.
+        await tabTo(page, steps.getByRole('button', { name: /Review/ }), { backwards: true })
+        await page.keyboard.press('Enter')
+      } else {
+        // Phones have a compact stepper without buttons: Continue to the review.
+        await tabTo(page, save)
+        await page.keyboard.press('Enter')
+        await expect(step(leader ? 'Your team’s project' : 'Anything we should know')).toBeFocused()
+        await tabTo(page, save)
+        await page.keyboard.press('Enter')
+      }
+      await expect(step('Check your answers')).toBeFocused()
+      await tabTo(page, page.getByRole('button', { name: 'Finish' }))
+      await page.keyboard.press('Enter')
+      await expect(step('You’re all set')).toBeFocused()
       // Shift+Tab never gets stuck: back to the skip link at the top.
       await tabTo(page, page.getByRole('link', { name: 'Skip to main content' }), {
         backwards: true,
       })
 
       expect(state.saved).toEqual([
-        { skill_level: 'some_experience' },
-        { roles: expect.any(Array) as unknown },
+        { skill_level: 'some_experience', roles: expect.any(Array) as unknown },
         { device_os: 'macos-13-plus' },
         { github_username: UNKNOWN_GITHUB },
         { github_username: 'maya-builds' },
-        { needs: 'Step-free access, please' },
-        { needs: 'Step-free access, please' },
         ...(leader ? [{ summary: 'An app where our youth group shares prayer requests.' }] : []),
+        { needs: 'Step-free access, please' },
+        { needs: 'Step-free access, please' },
       ])
     })
   }
@@ -308,7 +312,7 @@ test.describe('keyboard only', () => {
     await gotoReady(page, `/teams/${TEAM}/intake?step=needs`, 'light')
     await keyPageReady(page, 'Your intake for Lamplight')
     const back = page.getByRole('button', { name: 'Back' })
-    const save = page.getByRole('button', { name: 'Save and continue' })
+    const save = page.getByRole('button', { name: 'Continue' })
     await expectReadingOrder([back, save])
     await back.focus()
     await page.keyboard.press('Tab')

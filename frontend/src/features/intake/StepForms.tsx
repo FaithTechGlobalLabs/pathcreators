@@ -1,10 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { LockIcon } from 'lucide-react'
+import { ArrowLeftIcon, ArrowRightIcon, LockIcon } from 'lucide-react'
 import { useState, type ReactNode, type SyntheticEvent } from 'react'
 
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
 import { Button } from '../../components/ui/button'
 import { FormField } from '../../components/ui/form-field'
+import { Skeleton } from '../../components/ui/skeleton'
+import { StickyActionBar } from '../../components/ui/sticky-action-bar'
 import { Textarea } from '../../components/ui/textarea'
 import {
   errorMessage,
@@ -17,7 +19,7 @@ import {
   type MyIntake,
   type SkillLevel,
 } from './api'
-import { CheckboxChoices, RadioChoices } from './ChoiceList'
+import { CheckboxChoices, CompactRadioList, RadioChoices } from './ChoiceList'
 import { linkClass } from '../teams/format'
 import { DeviceFlag } from './DeviceFlag'
 import { ROLES, SKILL_LEVELS } from './labels'
@@ -53,13 +55,14 @@ function useStepSave(onNext: () => void) {
   return { pending, problem, run }
 }
 
-/** The form around a step: its fields, a problem if saving failed, and Back / continue. */
+/** The form around a step: its fields, a problem if saving failed, and Back / Continue. */
 export function StepFrame({
   onSubmit,
   onBack,
   pending,
   problem,
-  submitLabel = 'Save and continue',
+  submitLabel = 'Continue',
+  message = 'Saved when you continue',
   children,
 }: {
   onSubmit: () => void
@@ -67,6 +70,8 @@ export function StepFrame({
   pending: boolean
   problem: string | null
   submitLabel?: string
+  /** A short note on the left of the bar (wide screens). */
+  message?: ReactNode
   children: ReactNode
 }) {
   const submit = (e: SyntheticEvent<HTMLFormElement>) => {
@@ -74,7 +79,7 @@ export function StepFrame({
     onSubmit()
   }
   return (
-    <form className="grid gap-6" noValidate onSubmit={submit}>
+    <form className="grid gap-8" noValidate onSubmit={submit}>
       {children}
       {problem && (
         <Alert variant="destructive" role="alert">
@@ -84,19 +89,27 @@ export function StepFrame({
           </AlertDescription>
         </Alert>
       )}
-      {/* Back, then continue: stacked in the same order on phones as Tab takes them. While
-          saving, the buttons are busy rather than disabled, so focus stays on the one pressed
-          (and comes back to it with the reason if the save fails). */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      {/* A bar that stays in reach on phones (audit E-10). Back, then Continue: in the order Tab
+          takes them (F-05). While saving, the buttons are busy rather than disabled, so focus
+          stays on the one pressed and comes back to it with the reason if the save fails (F-06). */}
+      <StickyActionBar width="narrow" message={message} className="mt-0">
         {onBack && (
-          <Button type="button" variant="outline" onClick={onBack} busy={pending}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onBack}
+            busy={pending}
+            className="max-sm:h-11"
+          >
+            <ArrowLeftIcon aria-hidden="true" />
             Back
           </Button>
         )}
-        <Button type="submit" busy={pending}>
+        <Button type="submit" busy={pending} className="max-sm:h-11">
           {pending ? 'Saving…' : submitLabel}
+          {!pending && <ArrowRightIcon aria-hidden="true" />}
         </Button>
-      </div>
+      </StickyActionBar>
     </form>
   )
 }
@@ -105,11 +118,15 @@ function sameList(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((v) => b.includes(v))
 }
 
-export function SkillStep({ teamId, intake, onNext, onBack }: StepProps) {
+/** Experience and roles, one step (audit E-08), saved together. */
+export function AboutStep({ teamId, intake, onNext, onBack }: StepProps) {
   const client = useQueryClient()
-  const saved = intake.answers.skill_level ?? null
-  const [value, setValue] = useState<SkillLevel | null>(saved)
-  const [error, setError] = useState<string | undefined>()
+  const savedSkill = intake.answers.skill_level ?? null
+  const savedRoles = intake.answers.roles
+  const [skill, setSkill] = useState<SkillLevel | null>(savedSkill)
+  const [roles, setRoles] = useState<IntakeRole[]>(savedRoles)
+  const [skillError, setSkillError] = useState<string | undefined>()
+  const [rolesError, setRolesError] = useState<string | undefined>()
   const { pending, problem, run } = useStepSave(onNext)
   return (
     <StepFrame
@@ -117,66 +134,62 @@ export function SkillStep({ teamId, intake, onNext, onBack }: StepProps) {
       problem={problem}
       onBack={onBack}
       onSubmit={() => {
-        if (!value) {
-          setError('Pick the one that fits you best. There’s no wrong answer.')
+        const noSkill = !skill
+        const noRoles = roles.length === 0
+        setSkillError(
+          noSkill ? 'Pick the one that fits you best. There’s no wrong answer.' : undefined,
+        )
+        setRolesError(
+          noRoles ? 'Pick at least one. You can try something new on the night.' : undefined,
+        )
+        if (noSkill || noRoles) {
+          // Put focus on the first question that needs an answer.
+          const first = document.querySelector<HTMLInputElement>(
+            noSkill ? 'input[name="skill_level"]' : '[data-roles] button[role="checkbox"]',
+          )
+          first?.focus()
           return
         }
-        setError(undefined)
-        void run(value === saved ? null : () => saveIntake(client, teamId, { skill_level: value }))
+        const patch: IntakePatch = {}
+        if (skill !== savedSkill) patch.skill_level = skill
+        if (!sameList(roles, savedRoles)) patch.roles = roles
+        void run(Object.keys(patch).length === 0 ? null : () => saveIntake(client, teamId, patch))
       }}
     >
       <RadioChoices
         name="skill_level"
         legend="How much have you built before?"
         description="This helps your team share the work, and helps Creator explain things at the right level."
-        required
         choices={SKILL_LEVELS}
-        value={value}
-        error={error}
+        value={skill}
+        error={skillError}
         onChange={(v) => {
-          setValue(v)
-          setError(undefined)
+          setSkill(v)
+          setSkillError(undefined)
         }}
       />
+      <div data-roles>
+        <CheckboxChoices
+          legend="What would you like to work on?"
+          description="Pick as many as you like. It helps your team leader share out the work."
+          choices={ROLES}
+          value={roles}
+          error={rolesError}
+          onChange={(v) => {
+            setRoles(v)
+            setRolesError(undefined)
+          }}
+        />
+      </div>
     </StepFrame>
   )
 }
 
-export function RolesStep({ teamId, intake, onNext, onBack }: StepProps) {
-  const client = useQueryClient()
-  const saved = intake.answers.roles
-  const [value, setValue] = useState<IntakeRole[]>(saved)
-  const [error, setError] = useState<string | undefined>()
-  const { pending, problem, run } = useStepSave(onNext)
-  return (
-    <StepFrame
-      pending={pending}
-      problem={problem}
-      onBack={onBack}
-      onSubmit={() => {
-        if (value.length === 0) {
-          setError('Pick at least one. You can try something new on the night.')
-          return
-        }
-        setError(undefined)
-        void run(sameList(value, saved) ? null : () => saveIntake(client, teamId, { roles: value }))
-      }}
-    >
-      <CheckboxChoices
-        legend="What would you like to work on?"
-        description="Pick as many as you like. It helps your team leader share out the work."
-        required
-        choices={ROLES}
-        value={value}
-        error={error}
-        onChange={(v) => {
-          setValue(v)
-          setError(undefined)
-        }}
-      />
-    </StepFrame>
-  )
-}
+const SUPPORT_GROUPS = {
+  supported: 'Works with Creator',
+  unknown: 'Might not work',
+  unsupported: 'Won’t run Creator',
+} as const
 
 export function DeviceStep({ teamId, intake, onNext, onBack }: StepProps) {
   const client = useQueryClient()
@@ -193,9 +206,14 @@ export function DeviceStep({ teamId, intake, onNext, onBack }: StepProps) {
 
   if (devices.isPending) {
     return (
-      <p role="status" className="text-muted-foreground">
-        Loading the list of laptops…
-      </p>
+      <div className="grid gap-2" aria-busy="true">
+        <p role="status" className="sr-only">
+          Loading the list of laptops…
+        </p>
+        <Skeleton className="h-5 w-56" />
+        <Skeleton className="h-44 rounded-lg" />
+        <Skeleton className="h-24 rounded-lg" />
+      </div>
     )
   }
   if (devices.isError) {
@@ -217,7 +235,7 @@ export function DeviceStep({ teamId, intake, onNext, onBack }: StepProps) {
       pending={pending}
       problem={problem}
       onBack={onBack}
-      submitLabel={!builder && !value ? 'Skip this step' : 'Save and continue'}
+      submitLabel={!builder && !value ? 'Skip this step' : 'Continue'}
       onSubmit={() => {
         if (builder && !value) {
           setError('Pick the laptop you’ll bring, or “I’m not sure”.')
@@ -227,7 +245,7 @@ export function DeviceStep({ teamId, intake, onNext, onBack }: StepProps) {
         void run(value === saved ? null : () => saveIntake(client, teamId, { device_os: value }))
       }}
     >
-      <RadioChoices
+      <CompactRadioList
         name="device_os"
         legend="Which laptop will you bring?"
         description={
@@ -235,8 +253,15 @@ export function DeviceStep({ teamId, intake, onNext, onBack }: StepProps) {
             ? 'Creator, your AI pair-builder, runs on your own laptop. Tell us which one you’ll bring, so we can help before the event if it won’t work.'
             : 'You’re joining as a participant, so you don’t need a laptop that runs Creator. If you’ll bring one, tell us which. You can skip this step.'
         }
-        required={builder}
-        choices={options.map((o) => ({ value: o.id, label: o.label, hint: o.hint }))}
+        optional={!builder}
+        choices={[...options]
+          .sort((a, b) => SUPPORT_ORDER[a.support] - SUPPORT_ORDER[b.support])
+          .map((o) => ({
+            value: o.id,
+            label: o.label,
+            hint: o.hint,
+            group: SUPPORT_GROUPS[o.support],
+          }))}
         value={value}
         error={error}
         onChange={(v) => {
@@ -254,9 +279,12 @@ export function DeviceStep({ teamId, intake, onNext, onBack }: StepProps) {
       )}
       {value && <DeviceFlag device={chosen} isBuilder={builder} />}
       {builder && value && chosen?.support !== 'unsupported' && (
-        <Alert variant="info" data-testid="docker-note">
-          <AlertTitle>Before the event: install Docker</AlertTitle>
-          <AlertDescription>
+        <div
+          data-testid="docker-note"
+          className="grid gap-1 rounded-lg border bg-subtle px-4 py-3 text-sm"
+        >
+          <p className="font-medium">Before the event: install Docker</p>
+          <div className="text-muted-foreground">
             <p>
               Install Docker Desktop (Mac or Windows) or Docker Engine (Linux) on this laptop. It
               runs your team&rsquo;s app on your laptop, so you can try each change before it goes
@@ -271,70 +299,33 @@ export function DeviceStep({ teamId, intake, onNext, onBack }: StepProps) {
               </a>
               .
             </p>
-          </AlertDescription>
-        </Alert>
+          </div>
+        </div>
       )}
     </StepFrame>
   )
 }
 
-export function NeedsStep({ teamId, intake, onNext, onBack }: StepProps) {
-  const client = useQueryClient()
-  const saved = intake.answers.needs ?? ''
-  const [value, setValue] = useState(saved)
-  const [error, setError] = useState<string | undefined>()
-  const { pending, problem, run } = useStepSave(onNext)
-  return (
-    <StepFrame
-      pending={pending}
-      problem={problem}
-      onBack={onBack}
-      onSubmit={() => {
-        const clean = value.trim()
-        if (clean.length > NEEDS_MAX) {
-          setError(
-            `Use ${String(NEEDS_MAX)} characters or fewer. You have ${String(clean.length)}.`,
-          )
-          return
-        }
-        setError(undefined)
-        const patch: IntakePatch = { needs: clean || null }
-        void run(clean === saved.trim() ? null : () => saveIntake(client, teamId, patch))
-      }}
-    >
-      <FormField
-        label="Is there anything we should know to support you?"
-        description="For example access needs, food needs, or help you’d like on the night. You can leave this empty."
-        error={error}
-      >
-        <Textarea
-          rows={5}
-          value={value}
-          maxLength={NEEDS_MAX * 2}
-          onChange={(e) => {
-            setValue(e.target.value)
-          }}
-        />
-      </FormField>
-      <p className="flex items-start gap-2 text-sm text-muted-foreground">
-        <LockIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-        Only you, your team leader and the event managers can see this answer.
-      </p>
-    </StepFrame>
-  )
-}
+const SUPPORT_ORDER = { supported: 0, unknown: 1, unsupported: 2 } as const
 
-export function ProjectStep({ teamId, onNext, onBack }: StepProps) {
-  const client = useQueryClient()
-  const project = useProject(teamId)
-  if (project.isPending) {
+/**
+ * The last questions: anything we should know (optional), and for the leader the team's project
+ * summary (INT-03). Each is saved only if it changed.
+ */
+export function NeedsStep({ teamId, intake, onNext, onBack }: StepProps) {
+  const project = useProject(teamId, intake.is_leader)
+  if (intake.is_leader && project.isPending) {
     return (
-      <p role="status" className="text-muted-foreground">
-        Loading your project summary…
-      </p>
+      <div className="grid gap-3" aria-busy="true">
+        <p role="status" className="sr-only">
+          Loading your project summary…
+        </p>
+        <Skeleton className="h-5 w-64" />
+        <Skeleton className="h-36 rounded-lg" />
+      </div>
     )
   }
-  if (project.isError) {
+  if (intake.is_leader && project.isError) {
     return (
       <Alert variant="destructive" role="alert">
         <AlertTitle>{errorMessage(project.error)}</AlertTitle>
@@ -342,29 +333,29 @@ export function ProjectStep({ teamId, onNext, onBack }: StepProps) {
     )
   }
   return (
-    <ProjectForm
-      key={project.data.updated_at ?? 'new'}
-      saved={project.data.summary ?? ''}
-      onSave={(summary) => saveProject(client, teamId, summary)}
+    <NeedsForm
+      teamId={teamId}
+      intake={intake}
+      savedSummary={intake.is_leader ? (project.data?.summary ?? '') : null}
       onNext={onNext}
       onBack={onBack}
     />
   )
 }
 
-function ProjectForm({
-  saved,
-  onSave,
+function NeedsForm({
+  teamId,
+  intake,
+  savedSummary,
   onNext,
   onBack,
-}: {
-  saved: string
-  onSave: (summary: string) => Promise<unknown>
-  onNext: () => void
-  onBack?: () => void
-}) {
-  const [value, setValue] = useState(saved)
-  const [error, setError] = useState<string | undefined>()
+}: StepProps & { savedSummary: string | null }) {
+  const client = useQueryClient()
+  const savedNeeds = intake.answers.needs ?? ''
+  const [needs, setNeeds] = useState(savedNeeds)
+  const [summary, setSummary] = useState(savedSummary ?? '')
+  const [needsError, setNeedsError] = useState<string | undefined>()
+  const [summaryError, setSummaryError] = useState<string | undefined>()
   const { pending, problem, run } = useStepSave(onNext)
   return (
     <StepFrame
@@ -372,30 +363,75 @@ function ProjectForm({
       problem={problem}
       onBack={onBack}
       onSubmit={() => {
-        const clean = value.trim()
-        if (clean.length > SUMMARY_MAX) {
-          setError(`Use ${String(SUMMARY_MAX)} characters or fewer. A few sentences is plenty.`)
+        const cleanNeeds = needs.trim()
+        const cleanSummary = summary.trim()
+        const tooLongSummary = savedSummary !== null && cleanSummary.length > SUMMARY_MAX
+        const tooLongNeeds = cleanNeeds.length > NEEDS_MAX
+        setSummaryError(
+          tooLongSummary
+            ? `Use ${String(SUMMARY_MAX)} characters or fewer. A few sentences is plenty.`
+            : undefined,
+        )
+        setNeedsError(
+          tooLongNeeds
+            ? `Use ${String(NEEDS_MAX)} characters or fewer. You have ${String(cleanNeeds.length)}.`
+            : undefined,
+        )
+        if (tooLongSummary || tooLongNeeds) return
+        const summaryChanged = savedSummary !== null && cleanSummary !== savedSummary.trim()
+        const needsChanged = cleanNeeds !== savedNeeds.trim()
+        if (!summaryChanged && !needsChanged) {
+          void run(null)
           return
         }
-        setError(undefined)
-        void run(clean === saved.trim() ? null : () => onSave(clean))
+        void run(async () => {
+          if (summaryChanged) await saveProject(client, teamId, cleanSummary)
+          if (needsChanged) await saveIntake(client, teamId, { needs: cleanNeeds || null })
+        })
       }}
     >
-      <FormField
-        label="What does your team plan to build?"
-        description="A few sentences: who it’s for, and what it will help them do. It’s fine if the idea changes. Your team and the event managers will see it."
-        error={error}
-      >
-        <Textarea
-          rows={6}
-          value={value}
-          maxLength={SUMMARY_MAX * 2}
-          placeholder="For example: an app where our church’s youth group can share prayer requests and mark them as prayed for."
-          onChange={(e) => {
-            setValue(e.target.value)
-          }}
-        />
-      </FormField>
+      {savedSummary !== null && (
+        <FormField
+          label="What does your team plan to build?"
+          description="A few sentences: who it’s for, and what it will help them do. It’s fine if the idea changes. Your team and the event managers will see it."
+          error={summaryError}
+        >
+          <Textarea
+            rows={5}
+            value={summary}
+            maxLength={SUMMARY_MAX * 2}
+            placeholder="For example: an app where our church’s youth group can share prayer requests and mark them as prayed for."
+            onChange={(e) => {
+              setSummary(e.target.value)
+            }}
+          />
+        </FormField>
+      )}
+      <div className="grid gap-2">
+        <FormField
+          label={
+            <>
+              Is there anything we should know to support you?{' '}
+              <span className="font-normal text-muted-foreground">(optional)</span>
+            </>
+          }
+          description="For example access needs, food needs, or help you’d like on the night."
+          error={needsError}
+        >
+          <Textarea
+            rows={4}
+            value={needs}
+            maxLength={NEEDS_MAX * 2}
+            onChange={(e) => {
+              setNeeds(e.target.value)
+            }}
+          />
+        </FormField>
+        <p className="flex items-start gap-2 text-sm text-muted-foreground">
+          <LockIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          Only you, your team leader and the event managers can see this answer.
+        </p>
+      </div>
     </StepFrame>
   )
 }

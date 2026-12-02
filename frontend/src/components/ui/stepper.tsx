@@ -1,4 +1,4 @@
-import { CheckIcon, TriangleAlertIcon } from 'lucide-react'
+import { CheckIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { cn } from '../cn'
@@ -22,8 +22,48 @@ const spoken: Record<StepState, string> = {
 }
 
 /**
+ * A step's marker. The state never rests on colour alone: done is a check on a neutral tile,
+ * flagged is "!" on the warning tint, the current step is the ink-filled number, and a step to
+ * do is an outlined number.
+ */
+function Marker({
+  state,
+  index,
+  small = false,
+}: {
+  state: StepState
+  index: number
+  small?: boolean
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      data-slot="stepper-marker"
+      data-state={state}
+      className={cn(
+        'flex shrink-0 items-center justify-center rounded-full border font-semibold tabular-nums',
+        small ? 'size-5 text-[0.625rem] [&_svg]:size-3' : 'size-6 text-xs [&_svg]:size-3.5',
+        state === 'complete' && 'border-border-strong bg-subtle text-foreground',
+        state === 'current' && 'border-foreground bg-foreground text-background',
+        state === 'upcoming' && 'border-border-strong text-muted-foreground',
+        state === 'attention' &&
+          'border-warning-border bg-warning-subtle text-warning-subtle-foreground',
+      )}
+    >
+      {state === 'complete' ? (
+        <CheckIcon strokeWidth={3} />
+      ) : state === 'attention' ? (
+        <span className="text-[1.15em] leading-none font-bold">!</span>
+      ) : (
+        index + 1
+      )}
+    </span>
+  )
+}
+
+/**
  * Where you are in a multi-step task (the intake). Desktop: every step in a row with its state.
- * Phones: "Step 2 of 5 · Label" and a segmented bar. An ordered list named by `label`; the
+ * Phones: "Step 2 of 5 · Label" and a row of small markers. An ordered list named by `label`; the
  * current step has `aria-current="step"` and each step says its state in words. With
  * `onStepClick`, finished and flagged steps are buttons (from `sm` up), so people can go back
  * and fix them.
@@ -53,7 +93,7 @@ export function Stepper({
   const wide = useMediaQuery('(min-width: 40rem)')
   return (
     <div data-slot="stepper" className={cn('w-full', className)}>
-      {/* Phones: compact summary + segmented bar. */}
+      {/* Phones: "Step 2 of 5 · Label" and a row of small markers (check, "!" or number). */}
       <div className="grid gap-2 sm:hidden" aria-hidden="true">
         <p className="text-sm">
           <span className="text-muted-foreground">
@@ -63,18 +103,22 @@ export function Stepper({
             <span className="font-medium text-foreground"> · {currentStep.label}</span>
           )}
         </p>
-        <div className="flex gap-1">
+        <div className="flex items-center" data-slot="stepper-compact">
           {states.map((state, i) => (
             <span
               key={steps[i]?.id ?? i}
-              className={cn(
-                'h-1 flex-1 rounded-full',
-                state === 'complete' && 'bg-primary',
-                state === 'current' && 'bg-foreground',
-                state === 'upcoming' && 'bg-secondary',
-                state === 'attention' && 'bg-warning',
+              className="flex min-w-0 flex-1 items-center last:flex-none"
+            >
+              <Marker state={state} index={i} small />
+              {i < steps.length - 1 && (
+                <span
+                  className={cn(
+                    'mx-1 h-0.5 flex-1 rounded-full',
+                    state === 'complete' ? 'bg-foreground/60' : 'bg-border-strong',
+                  )}
+                />
               )}
-            />
+            </span>
           ))}
         </div>
       </div>
@@ -85,25 +129,7 @@ export function Stepper({
           const clickable = onStepClick && wide && i !== current && state !== 'upcoming'
           const body = (
             <>
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold tabular-nums [&_svg]:size-3.5',
-                  state === 'complete' && 'border-transparent bg-primary text-primary-foreground',
-                  state === 'current' && 'border-foreground bg-foreground text-background',
-                  state === 'upcoming' && 'border-border-strong text-muted-foreground',
-                  state === 'attention' &&
-                    'border-warning-border bg-warning-subtle text-warning-subtle-foreground',
-                )}
-              >
-                {state === 'complete' ? (
-                  <CheckIcon />
-                ) : state === 'attention' ? (
-                  <TriangleAlertIcon />
-                ) : (
-                  i + 1
-                )}
-              </span>
+              <Marker state={state} index={i} />
               <span
                 className={cn(
                   'text-sm whitespace-nowrap',
@@ -143,7 +169,7 @@ export function Stepper({
                   aria-hidden="true"
                   className={cn(
                     'hidden h-px min-w-4 flex-1 sm:block',
-                    state === 'complete' ? 'bg-primary' : 'bg-border-strong',
+                    state === 'complete' ? 'bg-foreground/60' : 'bg-border-strong',
                   )}
                 />
               )}

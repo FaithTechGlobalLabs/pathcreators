@@ -103,7 +103,7 @@ test('create an event with an oversized team limit, see the warning, find the au
   await page.reload()
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Events' }).click()
   await expect(page.getByRole('heading', { name: 'Events', exact: true })).toBeVisible()
-  await page.getByRole('link', { name: 'Create an event' }).first().click()
+  await page.getByRole('link', { name: 'New event' }).first().click()
 
   // Fill in the event: a build night 30 days from now, with far too many teams.
   const name = `Build Night Beirut ${Date.now().toString()}`
@@ -119,7 +119,9 @@ test('create an event with an oversized team limit, see the warning, find the au
   await page.getByRole('button', { name: 'Create event' }).click()
 
   // Saved, and the capacity warning shows right away (it never blocks the save).
-  await expect(page.getByText('Event created.')).toBeVisible()
+  await expect(page.getByText('Event created')).toBeVisible()
+  await expect(page.getByTestId('capacity-note')).toBeVisible()
+  await page.getByRole('tab', { name: 'Budget' }).click()
   const warning = page.getByTestId('capacity-warning')
   await expect(warning).toContainText('may need more than our AI and design accounts')
   // Both kinds of check go over: builders at once (concurrency) and AI tokens per hour.

@@ -17,6 +17,7 @@ import {
 import { FormField } from '../../components/ui/form-field'
 import { Input } from '../../components/ui/input'
 import { Textarea } from '../../components/ui/textarea'
+import { toast } from '../../components/ui/toast'
 import {
   closeWindow,
   errorMessage,
@@ -39,20 +40,22 @@ const HOUR = 60 * 60 * 1000
  */
 export function WindowControls({ event }: { event: EventItem }) {
   const client = useQueryClient()
-  const [announcement, setAnnouncement] = useState('')
   if (event.status === 'upcoming') return null
 
   const saved = (updated: EventItem, words: string) => {
     client.setQueryData(eventQueryKey(updated.id), updated)
     void client.invalidateQueries({ queryKey: EVENTS_QUERY_KEY, exact: true })
-    setAnnouncement(words)
+    toast.success(words)
   }
   const tz = event.timezone
   const closes = formatDateTime(event.window_closes_at, tz)
 
   return (
-    <section aria-labelledby="ai-access-heading" className="space-y-3">
-      <h2 id="ai-access-heading" className="text-lg font-semibold">
+    <section
+      aria-labelledby="ai-access-heading"
+      className="grid gap-3 rounded-lg border bg-card p-card-dense"
+    >
+      <h2 id="ai-access-heading" className="type-h3">
         AI access
       </h2>
       <p data-testid="window-state">
@@ -81,9 +84,6 @@ export function WindowControls({ event }: { event: EventItem }) {
           }}
         />
       </div>
-      <p role="status" aria-live="polite" className="text-sm font-medium">
-        {announcement}
-      </p>
     </section>
   )
 }
@@ -193,7 +193,7 @@ function CloseNowDialog({
                 Cancel
               </Button>
             </DialogClose>
-            <Button type="submit" variant="destructive" disabled={pending}>
+            <Button type="submit" variant="destructive" busy={pending}>
               {pending ? 'Closing…' : 'Close AI access'}
             </Button>
           </DialogFooter>
@@ -316,7 +316,7 @@ function ExtendDialog({ event, onSaved }: { event: EventItem; onSaved: (e: Event
                 Cancel
               </Button>
             </DialogClose>
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" busy={pending}>
               {pending ? 'Saving…' : reopening ? 'Reopen AI access' : 'Save new closing time'}
             </Button>
           </DialogFooter>

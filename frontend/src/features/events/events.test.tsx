@@ -14,6 +14,7 @@ import { toEventChanges, type EventFormValues } from './form'
 import { isoToWallTime, wallTimeToIso, wallTimeToInstant } from './timezone'
 import { nav } from './nav'
 import { routes } from './routes'
+import { TestToaster } from './testing'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -132,6 +133,7 @@ function renderAt(path: string, session: SessionState, api: Record<string, () =>
       <main>
         <RouterProvider router={router} />
       </main>
+      <TestToaster />
     </QueryClientProvider>,
   )
   return { mock, router, ...view }
@@ -185,32 +187,32 @@ describe('events list', () => {
         ],
       }),
     })
-    const table = await screen.findByRole('table')
-    const [, first, second] = within(table).getAllByRole('row')
+    const list = await screen.findByRole('list', { name: 'Your events' })
+    const [first, second] = within(list).getAllByRole('listitem')
     if (!first || !second) throw new Error('expected two event rows')
     expect(within(first).getByRole('link', { name: 'Build Night Beirut' })).toHaveAttribute(
       'href',
       '/events/ev-1',
     )
-    expect(within(first).getByText('Capacity fits')).toBeVisible()
+    // Capacity is only mentioned when it is a problem.
+    expect(within(first).queryByText(/capacity/i)).toBeNull()
     expect(within(second).getByText('Over capacity')).toBeVisible()
-    expect(screen.getByRole('link', { name: 'Create an event' })).toHaveAttribute(
-      'href',
-      '/events/new',
-    )
+    // Grouped: both are upcoming, and that group is shown.
+    expect(screen.getByRole('radio', { name: /Upcoming/ })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('link', { name: 'New event' })).toHaveAttribute('href', '/events/new')
     expect(await axePage(container)).toHaveNoViolations()
   })
 
   it('an empty list says what to do next', async () => {
     renderAt('/events', manager, { 'GET /api/events': () => ({ body: [] }) })
     expect(await screen.findByRole('heading', { name: 'No events yet' })).toBeVisible()
-    expect(screen.getByRole('link', { name: 'Create an event' })).toBeVisible()
+    expect(screen.getAllByRole('link', { name: 'New event' })[0]).toBeVisible()
   })
 
   it('a manager of one event cannot create events', async () => {
     renderAt('/events', scopedManager, { 'GET /api/events': () => ({ body: [] }) })
     expect(await screen.findByText(/Ask a FaithTech admin to add you to one/)).toBeVisible()
-    expect(screen.queryByRole('link', { name: 'Create an event' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'New event' })).toBeNull()
   })
 
   it('participants cannot open the events pages', async () => {
@@ -222,7 +224,7 @@ describe('events list', () => {
 describe('create an event', () => {
   it('checks dates and the AI access window next to each field', async () => {
     const { container, mock } = renderAt('/events/new', manager)
-    await screen.findByRole('heading', { name: 'Create an event' })
+    await screen.findByLabelText(/^Event name/)
     setValue('Event name', 'Build Night Beirut')
     setValue('Starts', '2030-03-10T18:00')
     setValue('Building starts', '2030-03-10T17:00')
@@ -252,12 +254,12 @@ describe('create an event', () => {
   it('creates the event in its own time zone, then shows the capacity warning', async () => {
     const created = makeEvent({ max_teams: 200, capacity: overCapacity })
     const { mock, router } = renderAt('/events/new', manager, {
-      'GET /api/events/defaults': () => ({ body: { timezone: 'UTC' } }),
+      'GET /api/events/defaults': () => ({ body: { timezone: 'Europe/London' } }),
       'POST /api/events': () => ({ status: 201, body: created }),
       'GET /api/events/ev-1': () => ({ body: created }),
     })
-    await screen.findByRole('heading', { name: 'Create an event' })
-    expect(screen.getByLabelText(/^Time zone/)).toHaveValue('UTC')
+    await screen.findByLabelText(/^Event name/)
+    expect(screen.getByLabelText(/^Time zone/)).toHaveValue('Europe/London')
     await userEvent.selectOptions(screen.getByLabelText(/^Time zone/), 'Asia/Beirut')
     expect(screen.getByTestId('time-zone-note')).toHaveTextContent(
       "Times are in the event's time zone (Asia/Beirut).",
@@ -269,9 +271,11 @@ describe('create an event', () => {
     await userEvent.type(teams, '200')
     await userEvent.click(screen.getByRole('button', { name: 'Create event' }))
 
-    expect(await screen.findByText('Event created.')).toBeVisible()
+    expect(await screen.findByText('Event created')).toBeVisible()
     expect(router.state.location.pathname).toBe('/events/ev-1')
-    const warning = screen.getByTestId('capacity-warning')
+    expect(screen.getByTestId('capacity-note')).toHaveTextContent(/may need more than/)
+    await userEvent.click(screen.getByRole('tab', { name: 'Budget' }))
+    const warning = await screen.findByTestId('capacity-warning')
     expect(warning).toHaveTextContent(
       'Builders using AI at the same time: 1,200 needed, 100 available (1,200%).',
     )
@@ -302,7 +306,7 @@ describe('create an event', () => {
 
   it('shows what the API said when it refuses', async () => {
     renderAt('/events/new', manager, { 'POST /api/events': () => problem(403, 'forbidden') })
-    await screen.findByRole('heading', { name: 'Create an event' })
+    await screen.findByLabelText(/^Event name/)
     setValue('Event name', 'Build Night Beirut')
     fillTimes()
     await userEvent.click(screen.getByRole('button', { name: 'Create event' }))
@@ -325,7 +329,7 @@ describe('create an event', () => {
         },
       }),
     })
-    await screen.findByRole('heading', { name: 'Create an event' })
+    await screen.findByLabelText(/^Event name/)
     setValue('Event name', 'Build Night Beirut')
     fillTimes()
     await userEvent.click(screen.getByRole('button', { name: 'Create event' }))
@@ -353,9 +357,13 @@ describe('one event', () => {
       'GET /api/events/ev-1': () => ({ body: makeEvent() }),
     })
     expect(await screen.findByRole('heading', { name: 'Build Night Beirut' })).toBeVisible()
-    expect(screen.getByTestId('capacity-ok')).toBeVisible()
-    expect(screen.getByText('Up to 10 teams of up to 6 people')).toBeVisible()
-    expect(screen.getByText('$50')).toBeVisible()
+    // Teams first; the stat strip has the numbers.
+    expect(screen.getByRole('tab', { name: /Teams/ })).toHaveAttribute('aria-selected', 'true')
+    expect(within(screen.getByTestId('event-stats')).getByText('$50')).toBeVisible()
+    await userEvent.click(screen.getByRole('tab', { name: 'Schedule' }))
+    expect(await screen.findByText('Up to 10 teams of up to 6 people')).toBeVisible()
+    await userEvent.click(screen.getByRole('tab', { name: 'Budget' }))
+    expect(await screen.findByTestId('capacity-ok')).toBeVisible()
     expect(screen.getByRole('link', { name: 'Edit event' })).toHaveAttribute(
       'href',
       '/events/ev-1/edit',
@@ -364,23 +372,25 @@ describe('one event', () => {
   })
 
   it('once AI access opens, the page says what is locked', async () => {
-    renderAt('/events/ev-1', manager, {
+    renderAt('/events/ev-1?tab=schedule', manager, {
       'GET /api/events/ev-1': () => ({
         body: makeEvent({ status: 'open', locked_fields: LOCKED }),
       }),
     })
-    expect(await screen.findByText("Some of this event's setup is locked")).toBeVisible()
-    expect(screen.getByText('AI access open')).toBeVisible()
+    expect(await screen.findByText("Some of this event's setup is locked.")).toBeVisible()
+    expect(screen.getByText(/AI access open until/)).toBeVisible()
     expect(screen.getByRole('link', { name: 'Edit event' })).toBeVisible()
     expect(screen.getByTestId('time-zone-note')).toHaveTextContent('Asia/Beirut')
   })
 
   it('shows times in the event time zone', async () => {
-    renderAt('/events/ev-1', manager, {
+    renderAt('/events/ev-1?tab=schedule', manager, {
       'GET /api/events/ev-1': () => ({ body: makeEvent() }),
     })
     // 16:00 UTC is 18:00 in Beirut.
+    // The schedule lists both the start and AI access opening at that time.
     expect(await screen.findAllByText('Sun, 10 Mar 2030, 18:00')).toHaveLength(2)
+    expect(screen.getByText(/Sun 10 Mar, 18:00 – Mon 11 Mar, 00:00 · Beirut time/)).toBeVisible()
   })
 
   it('edit sends only what changed', async () => {
@@ -395,7 +405,7 @@ describe('one event', () => {
     await userEvent.clear(teams)
     await userEvent.type(teams, '12')
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
-    expect(await screen.findByText('Changes saved.')).toBeVisible()
+    expect(await screen.findByText('Changes saved')).toBeVisible()
     expect(patchBody(mock)).toEqual({ max_teams: 12 })
   })
 
@@ -415,7 +425,7 @@ describe('one event', () => {
     await userEvent.clear(cap)
     await userEvent.type(cap, '80')
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
-    expect(await screen.findByText('Changes saved.')).toBeVisible()
+    expect(await screen.findByText('Changes saved')).toBeVisible()
     expect(patchBody(mock)).toEqual({ spend_cap_usd: 80 })
   })
 })

@@ -55,14 +55,28 @@ export function DecisionDialog({
   team,
   decision,
   onDecided,
+  open: controlledOpen,
+  onOpenChange,
+  fullWidth = false,
 }: {
   team: EventTeam
   decision: Decision
   onDecided: (team: EventTeam) => void
+  /** Controlled: opened from elsewhere (a row's menu). Then there is no trigger button. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  /** The trigger fills its cell (phone cards). */
+  fullWidth?: boolean
 }) {
   const client = useQueryClient()
   const copy = COPY[decision]
-  const [open, setOpen] = useState(false)
+  const [ownOpen, setOwnOpen] = useState(false)
+  const controlled = controlledOpen !== undefined
+  const open = controlled ? controlledOpen : ownOpen
+  const setOpen = (next: boolean) => {
+    if (!controlled) setOwnOpen(next)
+    onOpenChange?.(next)
+  }
   const [reason, setReason] = useState('')
   const [pending, setPending] = useState(false)
   const [fieldError, setFieldError] = useState<string | undefined>()
@@ -113,16 +127,23 @@ export function DecisionDialog({
         if (!next) reset()
       }}
     >
-      <DialogTrigger asChild>
-        <Button
-          size="sm"
-          variant={decision === 'reject' ? 'outline' : 'default'}
-          aria-label={`${copy.trigger} ${team.name}`}
-        >
-          {decision === 'approve' ? <CheckIcon aria-hidden="true" /> : <XIcon aria-hidden="true" />}
-          {copy.trigger}
-        </Button>
-      </DialogTrigger>
+      {!controlled && (
+        <DialogTrigger asChild>
+          <Button
+            size="sm"
+            variant={decision === 'reject' ? 'outline' : 'default'}
+            aria-label={`${copy.trigger} ${team.name}`}
+            className={fullWidth ? 'h-11 flex-1 sm:h-9 sm:flex-none' : undefined}
+          >
+            {decision === 'approve' ? (
+              <CheckIcon aria-hidden="true" />
+            ) : (
+              <XIcon aria-hidden="true" />
+            )}
+            {copy.trigger}
+          </Button>
+        </DialogTrigger>
+      )}
       <DialogContent>
         <form
           noValidate
@@ -164,7 +185,7 @@ export function DecisionDialog({
             <Button
               type="submit"
               variant={decision === 'reject' ? 'destructive' : 'default'}
-              disabled={pending}
+              busy={pending}
             >
               {pending ? copy.pending : copy.confirm}
             </Button>

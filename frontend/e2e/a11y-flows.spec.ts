@@ -114,19 +114,14 @@ for (const theme of THEMES) {
       const state = await mockKeyFlows(page, { role: 'leader' })
       await gotoReady(page, `/teams/${TEAM}/intake`, theme)
       await keyPageReady(page, 'Your intake for Lamplight')
-      const save = page.getByRole('button', { name: 'Save and continue' })
+      const save = page.getByRole('button', { name: 'Continue' })
       const step = (name: string) => page.getByRole('heading', { level: 2, name })
 
+      // About you: both questions unanswered, then a failed save.
       await save.click()
-      await expect(page.getByRole('alert')).toBeVisible()
-      await noViolations(page, 'experience missing')
+      await expect(page.getByRole('alert').first()).toBeVisible()
+      await noViolations(page, 'about you missing')
       await page.getByRole('radio', { name: /I’ve built a little/ }).check()
-      await save.click()
-
-      await expect(step('What you’d like to do')).toBeFocused()
-      await save.click()
-      await expect(page.getByRole('alert')).toBeVisible()
-      await noViolations(page, 'roles missing')
       await page.getByRole('checkbox').first().check()
       state.failNextSave = true
       await save.click()
@@ -154,21 +149,25 @@ for (const theme of THEMES) {
       await page.getByRole('textbox', { name: /Your GitHub username/ }).fill('maya-builds')
       await save.click()
 
-      await expect(step('Anything we should know')).toBeFocused()
-      await page.getByRole('textbox').fill('x'.repeat(1001))
+      // The leader's last step: the project summary and anything we should know.
+      await expect(step('Your team’s project')).toBeFocused()
+      await page
+        .getByRole('textbox', { name: 'What does your team plan to build?' })
+        .fill('An app for our youth group.')
+      const needs = page.getByRole('textbox', { name: /anything we should know/i })
+      await needs.fill('x'.repeat(1001))
       await save.click()
       await expect(page.getByRole('alert')).toContainText('1000 characters or fewer')
       await noViolations(page, 'needs too long')
-      await page.getByRole('textbox').fill('Step-free access, please')
-      await save.click()
-
-      await expect(step('Your team’s project')).toBeFocused()
-      await page.getByRole('textbox').fill('An app for our youth group.')
+      await needs.fill('Step-free access, please')
       await save.click()
 
       await expect(step('Check your answers')).toBeFocused()
-      await expect(page.getByText('Your intake is complete. Thank you.')).toBeVisible()
+      await expect(page.getByText(/Your intake is complete. Thank you./)).toBeVisible()
       await noViolations(page, 'review')
+      await page.getByRole('button', { name: 'Finish' }).click()
+      await expect(step('You’re all set')).toBeFocused()
+      await noViolations(page, 'done')
     })
 
     test('team page: a confirmation dialog open', async ({ page }) => {

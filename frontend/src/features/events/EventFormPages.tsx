@@ -2,8 +2,13 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 
-import { useCurrentUser } from '../../app/auth/session'
-import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
+import { ApiError, useCurrentUser } from '../../app/auth/session'
+import { NotFoundState } from '../../app/NotFound'
+import { Breadcrumbs } from '../../components/ui/breadcrumbs'
+import { Button } from '../../components/ui/button'
+import { ErrorState } from '../../components/ui/error-state'
+import { PageHeader } from '../../components/ui/page-header'
+import { Skeleton } from '../../components/ui/skeleton'
 import {
   createEvent,
   errorMessage,
@@ -26,7 +31,8 @@ import {
   type EventFormField,
   type EventFormValues,
 } from './form'
-import { canCreateEvents, isAdmin, linkClass } from './helpers'
+import { canCreateEvents, isAdmin } from './helpers'
+import { preferredTimeZone } from './timezone'
 
 function useSaved() {
   const client = useQueryClient()
@@ -54,35 +60,51 @@ function useSave() {
   return { problem, run }
 }
 
+function FormSkeleton() {
+  return (
+    <div className="grid gap-section" aria-busy="true">
+      <p role="status" className="sr-only">
+        Getting the form ready…
+      </p>
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="grid gap-4 md:grid-cols-[18rem_1fr]">
+          <div className="grid content-start gap-2">
+            <Skeleton className="h-5 w-32" />
+            <Skeleton className="h-4 w-48" />
+          </div>
+          <Skeleton className="h-40 rounded-lg" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
 /** /events/new */
 export function NewEventPage() {
   const client = useQueryClient()
+  const navigate = useNavigate()
   const user = useCurrentUser()
   const defaults = useEventDefaults()
   const onSaved = useSaved()
   const { problem, run } = useSave()
+  const crumbs = (
+    <Breadcrumbs items={[{ label: 'Events', to: '/events' }, { label: 'New event' }]} />
+  )
 
   if (!canCreateEvents(user)) {
     return (
-      <section className="space-y-2">
-        <h1 className="text-2xl">Create an event</h1>
-        <p>
-          Only FaithTech admins and event managers for every event can create events. Ask a
-          FaithTech admin if you need one.
-        </p>
-        <p>
-          <Link to="/events" className={linkClass}>
-            Back to events
-          </Link>
-        </p>
-      </section>
-    )
-  }
-  if (defaults.isPending) {
-    return (
-      <p role="status" className="text-muted-foreground">
-        Getting the form ready…
-      </p>
+      <div className="mx-auto w-full max-w-content">
+        {crumbs}
+        <ErrorState
+          title="Create an event"
+          reason="Only FaithTech admins and event managers for every event can create events. Ask a FaithTech admin if you need one."
+          primaryAction={
+            <Button asChild variant="outline">
+              <Link to="/events">Back to events</Link>
+            </Button>
+          }
+        />
+      </div>
     )
   }
 
@@ -92,26 +114,26 @@ export function NewEventPage() {
     })
 
   return (
-    <section className="max-w-3xl space-y-6">
-      <h1 className="text-2xl">Create an event</h1>
-      <p className="text-muted-foreground">
-        Set the dates, when AI access opens and closes, and how many teams can join. You can change
-        all of it until AI access opens.
-      </p>
-      <EventForm
-        defaultValues={newEventDefaults(defaults.data?.timezone ?? 'UTC')}
-        miroFrameAllowed={isAdmin(user) && defaults.data?.miro_frame_mode_allowed === true}
-        submitLabel="Create event"
-        pendingLabel="Creating…"
-        onSubmit={submit}
-        serverError={problem}
-        secondaryAction={
-          <Link to="/events" className={linkClass}>
-            Cancel
-          </Link>
-        }
+    <div className="mx-auto w-full max-w-content">
+      <PageHeader
+        breadcrumbs={crumbs}
+        title="Create an event"
+        description="Set the dates, when AI access opens and closes, and how many teams can join. You can change all of it until AI access opens."
       />
-    </section>
+      {defaults.isPending ? (
+        <FormSkeleton />
+      ) : (
+        <EventForm
+          defaultValues={newEventDefaults(preferredTimeZone(defaults.data?.timezone ?? 'UTC'))}
+          miroFrameAllowed={isAdmin(user) && defaults.data?.miro_frame_mode_allowed === true}
+          submitLabel="Create event"
+          pendingLabel="Creating…"
+          onSubmit={submit}
+          serverError={problem}
+          onCancel={() => void navigate('/events')}
+        />
+      )}
+    </div>
   )
 }
 
@@ -120,25 +142,57 @@ export function EditEventPage() {
   const { eventId = '' } = useParams()
   const event = useEvent(eventId)
   const client = useQueryClient()
+  const navigate = useNavigate()
   const user = useCurrentUser()
   const onSaved = useSaved()
   const { problem, run } = useSave()
 
+  const crumbs = (name: string) => (
+    <Breadcrumbs
+      items={[
+        { label: 'Events', to: '/events' },
+        { label: name, to: `/events/${eventId}` },
+        { label: 'Edit' },
+      ]}
+    />
+  )
+
   if (event.isPending) {
     return (
-      <p role="status" className="text-muted-foreground">
-        Loading the event…
-      </p>
+      <div className="mx-auto w-full max-w-content">
+        <div className="grid gap-3 border-b pb-6">
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-8 w-1/2" />
+        </div>
+        <div className="pt-6">
+          <FormSkeleton />
+        </div>
+      </div>
     )
   }
   if (event.isError) {
+    if (event.error instanceof ApiError && event.error.status === 404) {
+      return (
+        <NotFoundState
+          title="We can't find that event"
+          reason="It may have been removed, or you may not manage it."
+          backTo="/events"
+          backLabel="Go to events"
+        />
+      )
+    }
     return (
-      <Alert variant="destructive" role="alert">
-        <AlertTitle>We couldn't load this event.</AlertTitle>
-        <AlertDescription>
-          <p>{errorMessage(event.error)}</p>
-        </AlertDescription>
-      </Alert>
+      <div className="mx-auto w-full max-w-content">
+        <ErrorState
+          title="We couldn't load this event"
+          reason={errorMessage(event.error)}
+          primaryAction={
+            <Button asChild variant="outline">
+              <Link to="/events">Back to events</Link>
+            </Button>
+          }
+        />
+      </div>
     )
   }
   const current = event.data
@@ -152,21 +206,24 @@ export function EditEventPage() {
     })
 
   return (
-    <section className="max-w-3xl space-y-6">
-      <h1 className="text-2xl">Edit {current.name}</h1>
-      {locked.length > 0 && (
-        <Alert variant="info">
-          <AlertTitle>Some of this event's setup is locked</AlertTitle>
-          <AlertDescription>
-            <p>
-              AI access has opened, so its times, time zone and default budgets can't change any
-              more. You can still change the name, the team limits and the spend cap.
-            </p>
-          </AlertDescription>
-        </Alert>
-      )}
+    <div className="mx-auto w-full max-w-content">
+      <PageHeader
+        breadcrumbs={crumbs(current.name)}
+        title={`Edit ${current.name}`}
+        description={
+          locked.length > 0
+            ? "AI access has opened, so its times, time zone and default budgets can't change any more. You can still change the name, the team limits and the spend cap."
+            : 'You can change all of it until AI access opens.'
+        }
+        actions={
+          <Button asChild variant="ghost">
+            <Link to={`/events/${current.id}`}>Cancel</Link>
+          </Button>
+        }
+      />
       <EventForm
         key={current.updated_at}
+        mode="edit"
         defaultValues={formValuesOf(current)}
         savedOpening={Date.parse(current.window_opens_at)}
         lockedFields={locked}
@@ -175,12 +232,8 @@ export function EditEventPage() {
         pendingLabel="Saving…"
         onSubmit={submit}
         serverError={problem}
-        secondaryAction={
-          <Link to={`/events/${current.id}`} className={linkClass}>
-            Cancel
-          </Link>
-        }
+        onCancel={() => void navigate(`/events/${current.id}`)}
       />
-    </section>
+    </div>
   )
 }

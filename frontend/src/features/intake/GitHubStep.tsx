@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { CircleCheckIcon, ExternalLinkIcon } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { ApiError } from '../../app/auth/session'
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
@@ -9,6 +9,7 @@ import { FormField } from '../../components/ui/form-field'
 import { Input } from '../../components/ui/input'
 import { linkClass } from '../teams/format'
 import { errorMessage, saveIntake, type GitHubAccount } from './api'
+import { cleanUsername } from './github'
 import { StepFrame, type StepProps } from './StepForms'
 
 export const GITHUB_SIGNUP_URL = 'https://github.com/signup'
@@ -22,15 +23,25 @@ const FIELD_CODES = new Set([
 ])
 
 function sameName(a: string, b: string | undefined): boolean {
-  const clean = (s: string) => s.trim().replace(/^@/, '').toLowerCase()
+  const clean = (s: string) => cleanUsername(s).toLowerCase()
   return b !== undefined && clean(a) === clean(b)
 }
 
+/** How long typing has to pause before we check a name with GitHub (audit E-11). */
+export const CHECK_DELAY_MS = 800
+
+/** What GitHub accepts: letters, digits and single hyphens, up to 39, no hyphen at either end. */
+const WELL_FORMED = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/
+
+type SaveResult = 'saved' | 'notice' | 'field' | 'problem'
+
 /**
  * The GitHub username step (INT-02). Builders need one, so they can be invited to the team's
- * repository; participants may skip it. GitHub checks the name when it is saved: a name that
- * doesn't exist stays on this step with the reason next to the field. If GitHub can't answer,
- * the name is saved unchecked and we say so honestly, with a way to check again later.
+ * repository; participants may skip it. Once a well-formed name has sat unchanged for a moment,
+ * it is checked with GitHub (by saving it: the API checks before it keeps it), so "Is this you?"
+ * or "doesn't exist" shows while you are still on the field (audit E-11). Continue saves too,
+ * without asking twice. If GitHub can't answer, the name is saved unchecked and we say so
+ * honestly, with a way to check again later.
  */
 export function GitHubStep({ teamId, intake, onNext, onBack }: StepProps) {
   const client = useQueryClient()
@@ -41,39 +52,76 @@ export function GitHubStep({ teamId, intake, onNext, onBack }: StepProps) {
   const [notice, setNotice] = useState<string | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+  const [checking, setChecking] = useState(false)
+  /** The background check in flight, so Continue can wait for it instead of asking again. */
+  const inFlight = useRef<{ name: string; result: Promise<SaveResult> } | null>(null)
+  /** The last name GitHub refused, so Continue doesn't ask again about the same one. */
+  const refused = useRef<{ name: string; message: string } | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   /**
    * Save `username` (null clears it). `confirmId` is the account the member just recognised
-   * ("Is this you?"). Returns true if the member can move on.
+   * ("Is this you?"). `quiet` is the background check: the buttons stay as they are.
    */
-  const save = async (username: string | null, confirmId?: number): Promise<boolean> => {
+  const save = async (
+    username: string | null,
+    { confirmId, quiet = false }: { confirmId?: number; quiet?: boolean } = {},
+  ): Promise<SaveResult> => {
     setProblem(null)
     setNotice(null)
-    setPending(true)
+    if (quiet) setChecking(true)
+    else setPending(true)
     try {
       const result = await saveIntake(client, teamId, {
         github_username: username,
         ...(confirmId === undefined ? {} : { github_confirm_user_id: confirmId }),
       })
-      setPending(false)
       if (result.github_notice) {
         setNotice(result.github_notice.message)
-        return false
+        return 'notice'
       }
-      return true
+      return 'saved'
     } catch (caught) {
-      setPending(false)
       if (caught instanceof ApiError && FIELD_CODES.has(caught.code)) {
         setError(caught.message)
-      } else {
-        setProblem(errorMessage(caught))
+        if (username) refused.current = { name: username, message: caught.message }
+        return 'field'
       }
-      return false
+      setProblem(errorMessage(caught))
+      return 'problem'
+    } finally {
+      if (quiet) setChecking(false)
+      else setPending(false)
     }
   }
 
+  // Check a well-formed, changed name once typing pauses.
+  useEffect(() => {
+    if (timer.current) clearTimeout(timer.current)
+    const name = cleanUsername(value)
+    if (!name || !WELL_FORMED.test(name) || sameName(name, saved?.username)) return
+    if (refused.current && sameName(name, refused.current.name)) return
+    timer.current = setTimeout(() => {
+      timer.current = null
+      const result = save(name, { quiet: true })
+      inFlight.current = { name, result }
+      void result.finally(() => {
+        if (inFlight.current?.result === result) inFlight.current = null
+      })
+    }, CHECK_DELAY_MS)
+    return () => {
+      if (timer.current) clearTimeout(timer.current)
+    }
+    // `save` and `saved` change with every answer; the name typed is what matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value])
+
   const submit = async () => {
-    const typed = value.trim()
+    if (timer.current) {
+      clearTimeout(timer.current)
+      timer.current = null
+    }
+    const typed = cleanUsername(value)
     if (!typed) {
       if (builder) {
         setError(
@@ -82,7 +130,17 @@ export function GitHubStep({ teamId, intake, onNext, onBack }: StepProps) {
         return
       }
       setError(undefined)
-      if (!saved || (await save(null))) onNext()
+      if (!saved || (await save(null)) === 'saved') onNext()
+      return
+    }
+    // A check of this very name is under way: its answer is Continue's answer.
+    const running = inFlight.current
+    if (running && sameName(typed, running.name)) {
+      if ((await running.result) === 'saved') onNext()
+      return
+    }
+    if (refused.current && sameName(typed, refused.current.name)) {
+      setError(refused.current.message)
       return
     }
     setError(undefined)
@@ -92,21 +150,21 @@ export function GitHubStep({ teamId, intake, onNext, onBack }: StepProps) {
       onNext()
       return
     }
-    if (await save(typed)) onNext()
+    if ((await save(typed)) === 'saved') onNext()
   }
 
-  const showSaved = saved !== null && sameName(value, saved.username) && !error
+  const showSaved = saved !== null && sameName(cleanUsername(value), saved.username) && !error
 
   return (
     <StepFrame
       pending={pending}
       problem={problem}
       onBack={onBack}
-      submitLabel={!builder && !value.trim() ? 'Skip this step' : 'Save and continue'}
+      submitLabel={!builder && !value.trim() ? 'Skip this step' : 'Continue'}
       onSubmit={() => void submit()}
     >
-      <div className="grid gap-2">
-        <h3 className="font-semibold">Why we need this</h3>
+      <div className="grid gap-2 text-sm">
+        <h3 className="type-h4">Why we need this</h3>
         <p>
           Your team saves its code in one shared place on GitHub, called a repository. When your
           team creates it, we use your username to invite you, so you can save your work there with
@@ -119,25 +177,51 @@ export function GitHubStep({ teamId, intake, onNext, onBack }: StepProps) {
           </p>
         )}
       </div>
-      <FormField
-        label="Your GitHub username"
-        description="For example maya-builds. You can find yours at github.com/settings/profile."
-        required={builder}
-        error={error}
-      >
-        <Input
-          value={value}
-          autoComplete="username"
-          autoCapitalize="none"
-          spellCheck={false}
-          maxLength={200}
-          onChange={(e) => {
-            setValue(e.target.value)
-            setError(undefined)
-            setNotice(null)
-          }}
-        />
-      </FormField>
+      <div className="grid gap-3">
+        <FormField
+          label={
+            <>
+              Your GitHub username
+              {!builder && <span className="font-normal text-muted-foreground"> (optional)</span>}
+            </>
+          }
+          description="For example maya-builds. You can find yours at github.com/settings/profile."
+          error={error}
+        >
+          <Input
+            value={value}
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            maxLength={200}
+            aria-required={builder || undefined}
+            onChange={(e) => {
+              setValue(e.target.value)
+              setError(undefined)
+              setNotice(null)
+            }}
+          />
+        </FormField>
+        <p role="status" className="text-sm text-muted-foreground empty:hidden">
+          {checking ? 'Checking with GitHub…' : ''}
+        </p>
+        {notice && (
+          <Alert variant="warning" role="status">
+            <AlertTitle>We couldn’t check your username with GitHub yet.</AlertTitle>
+            <AlertDescription>
+              <p>{notice}</p>
+            </AlertDescription>
+          </Alert>
+        )}
+        {showSaved && !notice && !checking && (
+          <SavedAccount
+            account={saved}
+            pending={pending}
+            onCheckAgain={() => void save(saved.username)}
+            onConfirm={(id) => void save(saved.username, { confirmId: id })}
+          />
+        )}
+      </div>
       <p className="text-sm">
         No GitHub account yet?{' '}
         <a href={GITHUB_SIGNUP_URL} target="_blank" rel="noreferrer" className={linkClass}>
@@ -147,22 +231,6 @@ export function GitHubStep({ teamId, intake, onNext, onBack }: StepProps) {
         </a>
         , then come back and add your username here.
       </p>
-      {notice && (
-        <Alert variant="warning" role="status">
-          <AlertTitle>We couldn’t check your username with GitHub yet.</AlertTitle>
-          <AlertDescription>
-            <p>{notice}</p>
-          </AlertDescription>
-        </Alert>
-      )}
-      {showSaved && !notice && (
-        <SavedAccount
-          account={saved}
-          pending={pending}
-          onCheckAgain={() => void save(saved.username)}
-          onConfirm={(id) => void save(saved.username, id)}
-        />
-      )}
     </StepFrame>
   )
 }

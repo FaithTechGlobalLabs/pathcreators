@@ -152,6 +152,25 @@ describe('<Stepper>', () => {
     expect(items[3]).toHaveTextContent('Review, to do')
   })
 
+  it('tells done, flagged, current and to-do steps apart without colour', () => {
+    const { container } = render(<Stepper steps={steps} current={2} />)
+    // Both the phone row and the wide list draw each step's marker.
+    for (const markers of [
+      container.querySelectorAll('[data-slot="stepper-compact"] [data-slot="stepper-marker"]'),
+      container.querySelectorAll('ol [data-slot="stepper-marker"]'),
+    ]) {
+      const [done, flagged, now, todo] = [...markers]
+      expect(done?.querySelector('svg')).not.toBeNull() // a check
+      expect(done).toHaveClass('bg-subtle')
+      expect(done).not.toHaveClass('bg-primary')
+      expect(flagged).toHaveTextContent('!')
+      expect(flagged).toHaveClass('bg-warning-subtle')
+      expect(now).toHaveTextContent('3')
+      expect(todo).toHaveTextContent('4')
+      for (const marker of markers) expect(marker).toHaveAttribute('aria-hidden', 'true')
+    }
+  })
+
   it('lets finished and flagged steps be revisited, not upcoming ones', async () => {
     const user = userEvent.setup()
     const onStepClick = vi.fn()

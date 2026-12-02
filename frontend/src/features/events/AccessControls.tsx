@@ -1,7 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { ChevronDownIcon, PauseIcon, PlayIcon } from 'lucide-react'
-import { useId, useState, type SyntheticEvent } from 'react'
+import { PauseIcon, PlayIcon } from 'lucide-react'
+import { useState, type SyntheticEvent } from 'react'
 
+import { Avatar } from '../../components/ui/avatar'
 import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
 import {
@@ -51,6 +52,8 @@ export function AccessDialog({
   suspended,
   isTeam,
   onChanged,
+  open: controlledOpen,
+  onOpenChange,
 }: {
   target: AccessTarget
   /** The team's or the person's name. */
@@ -58,9 +61,18 @@ export function AccessDialog({
   suspended: boolean
   isTeam: boolean
   onChanged: (words: string) => void
+  /** Controlled: opened from elsewhere (a row's menu). Then there is no trigger button. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
 }) {
   const client = useQueryClient()
-  const [open, setOpen] = useState(false)
+  const [ownOpen, setOwnOpen] = useState(false)
+  const controlled = controlledOpen !== undefined
+  const open = controlled ? controlledOpen : ownOpen
+  const setOpen = (next: boolean) => {
+    if (!controlled) setOwnOpen(next)
+    onOpenChange?.(next)
+  }
   const [reason, setReason] = useState('')
   const [pending, setPending] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -105,12 +117,14 @@ export function AccessDialog({
         }
       }}
     >
-      <DialogTrigger asChild>
-        <Button size="sm" variant="outline" aria-label={`${action} for ${name}`}>
-          {suspended ? <PlayIcon aria-hidden="true" /> : <PauseIcon aria-hidden="true" />}
-          {action}
-        </Button>
-      </DialogTrigger>
+      {!controlled && (
+        <DialogTrigger asChild>
+          <Button size="sm" variant="outline" aria-label={`${action} for ${name}`}>
+            {suspended ? <PlayIcon aria-hidden="true" /> : <PauseIcon aria-hidden="true" />}
+            {action}
+          </Button>
+        </DialogTrigger>
+      )}
       <DialogContent>
         <form
           noValidate
@@ -158,11 +172,7 @@ export function AccessDialog({
                 Cancel
               </Button>
             </DialogClose>
-            <Button
-              type="submit"
-              variant={suspended ? 'default' : 'destructive'}
-              disabled={pending}
-            >
+            <Button type="submit" variant={suspended ? 'default' : 'destructive'} busy={pending}>
               {pending ? 'Saving…' : suspended ? 'Restore AI access' : 'Suspend AI access'}
             </Button>
           </DialogFooter>
@@ -196,10 +206,8 @@ function memberRole(member: MemberAccess): string {
   return member.is_builder ? `${role}, builder` : `${role}, web only`
 }
 
-/**
- * A team's members, shown on demand under its row, with Suspend / Restore for each builder.
- */
-export function TeamMembers({
+/** A team's members with Suspend / Restore for each builder (in the team's detail panel). */
+export function MemberAccessList({
   eventId,
   team,
   timeZone,
@@ -210,49 +218,34 @@ export function TeamMembers({
   timeZone: string
   onChanged: (words: string) => void
 }) {
-  const [open, setOpen] = useState(false)
-  const listId = useId()
   return (
-    <div className="space-y-2">
-      <Button
-        size="sm"
-        variant="ghost"
-        aria-expanded={open}
-        aria-controls={listId}
-        onClick={() => {
-          setOpen(!open)
-        }}
-      >
-        <ChevronDownIcon aria-hidden="true" className={open ? 'rotate-180' : undefined} />
-        {open ? 'Hide members' : `Members of ${team.name}`}
-      </Button>
-      {open && (
-        <ul id={listId} className="space-y-2" aria-label={`Members of ${team.name}`}>
-          {team.members.map((m) => (
-            <li
-              key={m.user_id}
-              data-testid={`member-${m.user_id}`}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-2"
-            >
-              <span className="flex flex-col gap-1">
-                <span className="font-medium">{m.display_name}</span>
-                <span className="text-xs text-muted-foreground">{memberRole(m)}</span>
-                <PausedNote suspension={m.suspension} timeZone={timeZone} />
-              </span>
-              {(m.is_builder || m.suspension) && (
-                <AccessDialog
-                  target={{ eventId, teamId: team.team_id, userId: m.user_id }}
-                  name={m.display_name}
-                  suspended={m.suspension !== null}
-                  isTeam={false}
-                  onChanged={onChanged}
-                />
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <ul className="grid divide-y rounded-lg border" aria-label={`Members of ${team.name}`}>
+      {team.members.map((m) => (
+        <li
+          key={m.user_id}
+          data-testid={`member-${m.user_id}`}
+          className="flex flex-wrap items-center justify-between gap-3 p-3"
+        >
+          <span className="flex min-w-0 items-start gap-3">
+            <Avatar name={m.display_name} size="sm" />
+            <span className="flex min-w-0 flex-col gap-1">
+              <span className="font-medium">{m.display_name}</span>
+              <span className="text-xs text-muted-foreground">{memberRole(m)}</span>
+              <PausedNote suspension={m.suspension} timeZone={timeZone} />
+            </span>
+          </span>
+          {(m.is_builder || m.suspension) && (
+            <AccessDialog
+              target={{ eventId, teamId: team.team_id, userId: m.user_id }}
+              name={m.display_name}
+              suspended={m.suspension !== null}
+              isTeam={false}
+              onChanged={onChanged}
+            />
+          )}
+        </li>
+      ))}
+    </ul>
   )
 }
 

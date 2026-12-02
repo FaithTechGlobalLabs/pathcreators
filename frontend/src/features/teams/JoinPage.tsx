@@ -6,9 +6,13 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { signInPath } from '../../app/auth/paths'
 import { ApiError, useSession } from '../../app/auth/session'
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
+import { Avatar, AvatarGroup } from '../../components/ui/avatar'
 import { Button } from '../../components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card'
 import { EmptyState } from '../../components/ui/empty-state'
+import { ErrorState } from '../../components/ui/error-state'
+import { FocusedLayout } from '../../components/ui/focused-layout'
+import { Skeleton } from '../../components/ui/skeleton'
+import { DateBlock } from '../events/DateBlock'
 import {
   acceptInvite,
   errorMessage,
@@ -18,13 +22,15 @@ import {
   type InvitePreview,
   type TeamPageState,
 } from './api'
-import { formatWhen, linkClass } from './format'
+import { formatWhen } from './format'
 import {
   clearPendingInvite,
   FINAL_INVITE_ERRORS,
   readPendingInvite,
   savePendingInvite,
 } from './pendingInvite'
+import { TeamStatusBadge } from './TeamStatusBadge'
+import { inviteAvatars, inviteTeamStatus } from './upcoming'
 
 function tokenFromHash(hash: string): string | null {
   const token = new URLSearchParams(hash.replace(/^#/, '')).get('token')
@@ -75,20 +81,19 @@ export function JoinPage() {
 
   if (token === null) {
     return (
-      <section className="space-y-6">
-        <h1 className="text-2xl">Join a team</h1>
+      <FocusedLayout title="Join a team">
         <EmptyState
           headingLevel={2}
           icon={<MailQuestionIcon />}
           title="Open the link from your invite"
           description="To join a team, open the invite email your team leader sent, or the join link they shared with you."
           action={
-            <Link to="/teams" className={linkClass}>
-              Go to your teams
-            </Link>
+            <Button asChild variant="outline">
+              <Link to="/teams">Go to your teams</Link>
+            </Button>
           }
         />
-      </section>
+      </FocusedLayout>
     )
   }
 
@@ -116,31 +121,44 @@ export function JoinPage() {
     }
   }
 
-  return (
-    <section className="max-w-2xl space-y-6">
-      {preview.isPending && (
-        <>
-          <h1 className="text-2xl">Join a team</h1>
-          <p role="status" className="text-muted-foreground">
-            Opening your invite…
-          </p>
-        </>
-      )}
-      {preview.isError && (
-        <>
-          <h1 className="text-2xl">This invite doesn't work</h1>
-          <Alert variant="destructive" role="alert">
-            <AlertTitle>{errorMessage(preview.error)}</AlertTitle>
-          </Alert>
-          <div className="flex flex-wrap gap-4">
+  if (preview.isError) {
+    return (
+      <FocusedLayout>
+        <ErrorState
+          title="This invite doesn't work"
+          reason={errorMessage(preview.error)}
+          primaryAction={
+            <Button asChild>
+              <Link to="/teams">Go to your teams</Link>
+            </Button>
+          }
+          secondaryAction={
             <Button variant="outline" onClick={dismiss}>
               Forget this invite
             </Button>
-            <Link to="/teams" className={linkClass}>
-              Go to your teams
-            </Link>
-          </div>
-        </>
+          }
+          className="py-0 sm:py-0"
+        />
+        <p className="text-sm text-muted-foreground">
+          Ask your team leader for a new link, or to invite the email address you sign in with.
+        </p>
+      </FocusedLayout>
+    )
+  }
+
+  return (
+    <FocusedLayout>
+      {preview.isPending && (
+        <div className="grid gap-4 rounded-xl border p-card" aria-busy="true">
+          <h1 className="sr-only">Join a team</h1>
+          <p role="status" className="sr-only">
+            Opening your invite…
+          </p>
+          <Skeleton className="size-12 rounded-full" />
+          <Skeleton className="h-8 w-2/3" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-11 w-full" />
+        </div>
       )}
       {preview.data && (
         <InviteCard
@@ -154,10 +172,11 @@ export function JoinPage() {
           onDismiss={dismiss}
         />
       )}
-    </section>
+    </FocusedLayout>
   )
 }
 
+/** The invite, Slack-style: the team, its event and its people, then one clear action. */
 function InviteCard({
   invite,
   signedIn,
@@ -178,39 +197,63 @@ function InviteCard({
   onDismiss: () => void
 }) {
   const { event } = invite
+  const status = inviteTeamStatus(invite)
+  const faces = inviteAvatars(invite)
+  // TODO(api): `member_avatars` arrives with ux/backend-apis; until then, the leader alone.
+  const people =
+    faces.length > 0
+      ? faces.map((f) => ({ name: f.initials }))
+      : invite.leader_name
+        ? [{ name: invite.leader_name }]
+        : []
   return (
-    <>
-      <h1 className="text-2xl">Join {invite.team_name}</h1>
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-xl">{event.name}</CardTitle>
-          <CardDescription>
-            Starts {formatWhen(event.starts_at, event.timezone)} ({event.timezone})
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <p>
+    <section
+      aria-labelledby="invite-title"
+      className="grid gap-6 rounded-xl border border-border-strong bg-surface-raised p-card shadow-e1"
+    >
+      <div className="grid justify-items-start gap-3">
+        <Avatar name={invite.team_name} size="lg" className="rounded-lg" />
+        <div className="grid gap-1">
+          <p className="text-sm text-muted-foreground">
             {invite.leader_name
               ? `${invite.leader_name} leads this team for ${event.name}.`
               : `This team is building at ${event.name}.`}
           </p>
-          <p>
+          <h1 id="invite-title" className="type-h1">
+            Join {invite.team_name}
+          </h1>
+        </div>
+      </div>
+
+      <div className="grid gap-3 rounded-lg border bg-card p-4">
+        <div className="flex items-center gap-3">
+          <DateBlock iso={event.starts_at} timeZone={event.timezone} size="sm" />
+          <div className="grid min-w-0 gap-0.5">
+            <h2 className="font-medium">{event.name}</h2>
+            <p className="text-sm text-muted-foreground">
+              Starts {formatWhen(event.starts_at, event.timezone)} ({event.timezone})
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 border-t pt-3">
+          {people.length > 0 && <AvatarGroup people={people} size="sm" max={6} />}
+          <p className="text-sm">
             {invite.members} of {event.max_team_size} places taken.
           </p>
-          {invite.sent_to && (
-            <p className="text-sm text-muted-foreground">
-              This invite was sent to {invite.sent_to}. Sign in with that address to accept it.
-            </p>
-          )}
-        </CardContent>
-      </Card>
+          {status && status !== 'approved' && <TeamStatusBadge status={status} />}
+        </div>
+      </div>
+
+      {invite.sent_to && (
+        <p className="text-sm text-muted-foreground">
+          This invite was sent to {invite.sent_to}. Sign in with that address to accept it.
+        </p>
+      )}
       {invite.full && (
-        <Alert variant="warning">
-          <AlertTitle>This team is full right now.</AlertTitle>
-          <AlertDescription>
-            <p>Ask the team leader to make room, then open this page again.</p>
-          </AlertDescription>
-        </Alert>
+        <p className="rounded-lg border border-warning-border bg-warning-subtle px-4 py-3 text-sm text-warning-subtle-foreground">
+          <span className="font-medium">This team is full right now.</span> Ask the team leader to
+          make room, then open this page again.
+        </p>
       )}
       {problem && (
         <Alert variant="destructive" role="alert">
@@ -220,27 +263,38 @@ function InviteCard({
           </AlertDescription>
         </Alert>
       )}
-      <div className="flex flex-wrap items-center gap-4">
+      <div className="grid gap-2">
         {checking ? (
-          <p role="status" className="text-muted-foreground">
-            Checking that you're signed in…
-          </p>
+          <>
+            <p role="status" className="sr-only">
+              Checking that you're signed in…
+            </p>
+            <Skeleton className="h-11 w-full" />
+          </>
         ) : signedIn ? (
-          <Button onClick={onJoin} busy={pending} disabled={invite.full}>
+          <Button
+            size="lg"
+            className="w-full"
+            onClick={onJoin}
+            busy={pending}
+            disabled={invite.full}
+          >
             {pending ? 'Joining…' : 'Join team'}
           </Button>
         ) : (
           <>
-            <Button onClick={onSignIn}>Sign in to join</Button>
-            <p className="text-sm text-muted-foreground">
+            <Button size="lg" className="w-full" onClick={onSignIn}>
+              Sign in to join
+            </Button>
+            <p className="text-center text-sm text-muted-foreground">
               We'll bring you back here after you sign in.
             </p>
           </>
         )}
-        <Button variant="ghost" onClick={onDismiss}>
+        <Button variant="ghost" className="w-full" onClick={onDismiss}>
           Not now
         </Button>
       </div>
-    </>
+    </section>
   )
 }

@@ -86,3 +86,31 @@ export function timeZoneOptions(extra?: string): string[] {
   if (extra && isTimeZone(extra)) zones.add(extra)
   return [...zones]
 }
+
+/** The browser's own time zone, if it has a usable one. */
+export function browserTimeZone(): string | null {
+  try {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+    return zone && isTimeZone(zone) ? zone : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The zone a new event starts with: the platform's default, unless that is plain UTC (nobody
+ * runs a build night in UTC); then the zone of the person setting it up (audit E-15).
+ */
+export function preferredTimeZone(platform: string, browser = browserTimeZone()): string {
+  return platform === 'UTC' && browser ? browser : platform
+}
+
+/** `value` (a `datetime-local` string) moved by `minutes`, as wall-clock time. */
+export function addMinutes(value: string, minutes: number): string {
+  const match = WALL_TIME.exec(value)
+  if (!match) return ''
+  const [, y, mo, d, h, mi] = match.map(Number) as [number, number, number, number, number, number]
+  const at = new Date(Date.UTC(y, mo - 1, d, h, mi + minutes))
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${String(at.getUTCFullYear())}-${pad(at.getUTCMonth() + 1)}-${pad(at.getUTCDate())}T${pad(at.getUTCHours())}:${pad(at.getUTCMinutes())}`
+}

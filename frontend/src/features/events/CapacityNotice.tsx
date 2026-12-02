@@ -104,7 +104,7 @@ export function CapacityTable({ capacity }: { capacity: Capacity }) {
         return (
           <li
             key={`${check.service}-${check.measure}`}
-            className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 p-3"
+            className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 p-3 text-sm"
           >
             <span className="font-medium">{check.label}</span>
             <span className="flex flex-wrap items-center gap-3 text-sm">

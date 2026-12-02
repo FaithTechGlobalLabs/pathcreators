@@ -14,6 +14,7 @@ import { panel } from '../console/panels/spend'
 import type { EventItem } from './api'
 import { nav } from './nav'
 import { routes } from './routes'
+import { TestToaster } from './testing'
 import { budget, days, hours, money, type EventSpend, type TeamSpend } from './spend'
 
 afterEach(() => {
@@ -168,6 +169,7 @@ function renderAt(path: string, api: Record<string, () => Reply> = {}) {
       <main>
         <RouterProvider router={router} />
       </main>
+      <TestToaster />
     </QueryClientProvider>,
   )
   return { mock, ...view }
@@ -195,7 +197,7 @@ describe('event setup (COST-01)', () => {
         },
       }),
     })
-    await screen.findByRole('heading', { name: 'Create an event' })
+    await screen.findByLabelText(/^Event name/)
     setValue('Event name', 'Weekend Build Beirut')
     setValue('Starts', '2030-03-09T10:00')
     setValue('Building starts', '2030-03-09T11:00')
@@ -211,14 +213,14 @@ describe('event setup (COST-01)', () => {
   })
 
   it('the event page shows the fixed costs and the AI budget they leave', async () => {
-    const { container } = renderAt(`/events/${EVENT_ID}`, {
+    const { container } = renderAt(`/events/${EVENT_ID}?tab=budget`, {
       [`GET /api/events/${EVENT_ID}`]: () => ({ body: makeEvent() }),
       [`GET /api/events/${EVENT_ID}/teams`]: () => ({
         body: { event_id: EVENT_ID, approved: 0, pending: 0, max_teams: 10, teams: [] },
       }),
     })
     const heading = await screen.findByRole('heading', { name: 'Spend per team' })
-    const section = heading.closest('div')?.parentElement
+    const section = heading.closest('section')
     if (!section) throw new Error('no spend section')
     expect(within(section).getByText('Estimate')).toBeVisible()
     expect(
@@ -236,7 +238,7 @@ describe('event setup (COST-01)', () => {
   })
 
   it('warns when a price rise means the cap no longer covers the fixed costs', async () => {
-    renderAt(`/events/${EVENT_ID}`, {
+    renderAt(`/events/${EVENT_ID}?tab=budget`, {
       [`GET /api/events/${EVENT_ID}`]: () => ({
         body: makeEvent({
           spend: {

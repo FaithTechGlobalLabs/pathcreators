@@ -13,10 +13,26 @@ import { budget, days, hours, money } from './spend'
 export function SpendSummary({ event }: { event: EventItem }) {
   const { spend } = event
   const fixed = spend.fixed_per_team
+  const cap = event.spend_cap_usd
+  const rows: { label: string; value: number; hint: string }[] = [
+    { label: 'Hosting', value: fixed.hosting_usd, hint: `about ${days(spend.hosting_hours)}` },
+    { label: 'Database', value: fixed.database_usd, hint: `about ${days(spend.database_hours)}` },
+    {
+      label: 'Builds (CI)',
+      value: fixed.ci_usd,
+      hint: `${hours(spend.window_hours)} of AI access`,
+    },
+  ]
+  if (fixed.design_usd > 0)
+    rows.push({ label: 'Design searches', value: fixed.design_usd, hint: 'for the event' })
+  // The share of the cap each part takes, for the bar (fixed costs first, AI budget last).
+  const share = (value: number) => `${String(Math.max(0, Math.min(100, (value / cap) * 100)))}%`
   return (
-    <div className="space-y-3">
+    <section aria-labelledby="spend-heading" className="grid gap-3">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-lg font-semibold">Spend per team</h2>
+        <h2 id="spend-heading" className="type-h3">
+          Spend per team
+        </h2>
         {spend.estimate && <Badge variant="outline">Estimate</Badge>}
       </div>
       {!spend.within_cap && (
@@ -31,32 +47,46 @@ export function SpendSummary({ event }: { event: EventItem }) {
           </AlertDescription>
         </Alert>
       )}
-      <p className="text-sm text-muted-foreground">
+      <p className="max-w-prose text-sm text-muted-foreground">
         Each team's spend cap pays for its hosting (about {days(spend.hosting_hours)}, from set-up
         until its app is removed), its database (about {days(spend.database_hours)}) and its builds
         while AI access is open ({hours(spend.window_hours)}). What is left is the team's AI budget.
       </p>
-      <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2">
-        <dt className="text-muted-foreground">Hosting</dt>
-        <dd>{money(fixed.hosting_usd)}</dd>
-        <dt className="text-muted-foreground">Database</dt>
-        <dd>{money(fixed.database_usd)}</dd>
-        <dt className="text-muted-foreground">Builds (CI)</dt>
-        <dd>{money(fixed.ci_usd)}</dd>
-        {fixed.design_usd > 0 && (
-          <>
-            <dt className="text-muted-foreground">Design searches</dt>
-            <dd>{money(fixed.design_usd)}</dd>
-          </>
-        )}
-        <dt className="text-muted-foreground">Fixed costs</dt>
-        <dd className="font-medium">{money(fixed.total_usd)}</dd>
-        <dt className="text-muted-foreground">AI budget</dt>
-        <dd className="font-medium" data-testid="ai-budget">
-          {budget(spend.ai_budget_per_team_usd)} of the $
-          {event.spend_cap_usd.toLocaleString('en-US')} cap
-        </dd>
-      </dl>
+      <div className="grid gap-4 rounded-lg border bg-card p-card-dense">
+        <div aria-hidden="true" className="flex h-2 w-full overflow-hidden rounded-full bg-muted">
+          <span
+            className="h-full bg-muted-foreground/60"
+            style={{ width: share(fixed.total_usd) }}
+          />
+          <span
+            className="h-full bg-success"
+            style={{ width: share(Math.max(0, spend.ai_budget_per_team_usd)) }}
+          />
+        </div>
+        <dl className="grid gap-2 text-sm">
+          {rows.map((row) => (
+            <div key={row.label} className="flex items-baseline justify-between gap-4">
+              <dt className="text-muted-foreground">
+                {row.label} <span className="text-xs">({row.hint})</span>
+              </dt>
+              <dd className="tabular-nums">{money(row.value)}</dd>
+            </div>
+          ))}
+          <div className="flex items-baseline justify-between gap-4 border-t pt-2">
+            <dt className="text-muted-foreground">Fixed costs</dt>
+            <dd className="font-medium tabular-nums">{money(fixed.total_usd)}</dd>
+          </div>
+          <div className="flex items-baseline justify-between gap-4">
+            <dt className="flex items-center gap-2 text-muted-foreground">
+              <span aria-hidden="true" className="size-2 rounded-full bg-success" />
+              AI budget
+            </dt>
+            <dd className="font-medium tabular-nums" data-testid="ai-budget">
+              {budget(spend.ai_budget_per_team_usd)} of the ${cap.toLocaleString('en-US')} cap
+            </dd>
+          </div>
+        </dl>
+      </div>
       {spend.prices_frozen && (
         <p className="text-sm text-muted-foreground" data-testid="prices-frozen">
           AI access has opened, so this event keeps the prices it opened with.
@@ -68,6 +98,6 @@ export function SpendSummary({ event }: { event: EventItem }) {
           FaithTech admin confirms them.
         </p>
       )}
-    </div>
+    </section>
   )
 }

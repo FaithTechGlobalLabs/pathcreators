@@ -12,6 +12,7 @@ import { axePage } from '../../test/axe'
 import type { EventAccess, EventItem, EventTeam, MemberAccess, TeamAccess } from './api'
 import { nav } from './nav'
 import { routes } from './routes'
+import { TestToaster } from './testing'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -145,11 +146,15 @@ function teamsBody() {
   }
 }
 
-function renderAt(session: SessionState, api: Record<string, () => Reply>) {
+function renderAt(
+  session: SessionState,
+  api: Record<string, () => Reply>,
+  path = '/events/ev-1?tab=schedule',
+) {
   const mock = stubApi(session, api)
   const router = createMemoryRouter(
     [...applyRouteGuards(routes, [nav]), { index: true, element: <h1>Home page</h1> }],
-    { initialEntries: ['/events/ev-1'] },
+    { initialEntries: [path] },
   )
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const view = render(
@@ -157,6 +162,7 @@ function renderAt(session: SessionState, api: Record<string, () => Reply>) {
       <main>
         <RouterProvider router={router} />
       </main>
+      <TestToaster />
     </QueryClientProvider>,
   )
   return { mock, ...view }
@@ -208,7 +214,7 @@ describe('AI access window (EVT-03)', () => {
     expect(screen.getByTestId('window-state')).toHaveTextContent(
       'You closed AI access early, Sun, 10 Mar 2030, 21:00.',
     )
-    expect(screen.getByText(/\(closed early\)/)).toBeVisible()
+    expect(screen.getByText('AI access closed early')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Close AI access now' })).toBeNull()
   })
 
@@ -292,17 +298,24 @@ describe('AI access window (EVT-03)', () => {
 describe('suspend and restore (GW-08)', () => {
   it('suspends a whole team with a reason, then shows who paused it and offers restore', async () => {
     let state = access()
-    const { mock, container } = renderAt(manager, {
-      'GET /api/events/ev-1': () => ({ body: makeEvent() }),
-      'GET /api/teams/events/ev-1': () => ({ body: teamsBody() }),
-      'GET /api/events/ev-1/access': () => ({ body: state }),
-      'POST /api/events/ev-1/teams/team-1/suspend': () => {
-        state = access({ suspension: PAUSED })
-        return { body: { changed: true, access: state } }
+    const { mock, container } = renderAt(
+      manager,
+      {
+        'GET /api/events/ev-1': () => ({ body: makeEvent() }),
+        'GET /api/teams/events/ev-1': () => ({ body: teamsBody() }),
+        'GET /api/events/ev-1/access': () => ({ body: state }),
+        'POST /api/events/ev-1/teams/team-1/suspend': () => {
+          state = access({ suspension: PAUSED })
+          return { body: { changed: true, access: state } }
+        },
       },
-    })
-    const row = within(await screen.findByTestId('team-row-team-1'))
-    await userEvent.click(await row.findByRole('button', { name: 'Suspend AI for Lamplight' }))
+      '/events/ev-1',
+    )
+    const marker = await screen.findByTestId('team-row-team-1')
+    const row = within(marker.closest('tr') ?? marker)
+    // Suspending a whole team is in its "…" menu.
+    await userEvent.click(await row.findByRole('button', { name: 'More for Lamplight' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Suspend AI access' }))
     const dialog = await screen.findByRole('dialog', { name: 'Suspend AI access for Lamplight?' })
     expect(dialog).toHaveTextContent('every builder on Lamplight')
     expect(dialog).toHaveTextContent(
@@ -322,33 +335,39 @@ describe('suspend and restore (GW-08)', () => {
     expect(
       row.getByText('Paused by Sam Manager, Sun, 10 Mar 2030, 20:15. Reason: Shared their token'),
     ).toBeVisible()
-    expect(row.getByRole('button', { name: 'Restore AI for Lamplight' })).toBeVisible()
+    await userEvent.click(row.getByRole('button', { name: 'More for Lamplight' }))
+    expect(await screen.findByRole('menuitem', { name: 'Restore AI access' })).toBeVisible()
+    await userEvent.keyboard('{Escape}')
     expect(await axePage(container)).toHaveNoViolations()
   })
 
   it("lists a team's members on demand and suspends or restores one builder", async () => {
     let state = access()
-    const { mock, container } = renderAt(manager, {
-      'GET /api/events/ev-1': () => ({ body: makeEvent() }),
-      'GET /api/teams/events/ev-1': () => ({ body: teamsBody() }),
-      'GET /api/events/ev-1/access': () => ({ body: state }),
-      'POST /api/events/ev-1/teams/team-1/members/u-maya/suspend': () => {
-        state = access({
-          members: [
-            member({ user_id: 'u-lina', display_name: 'Lina Haddad', role: 'leader' }),
-            member({ suspension: { ...PAUSED, reason: null } }),
-          ],
-        })
-        return { body: { changed: true, access: state } }
+    const { mock, container } = renderAt(
+      manager,
+      {
+        'GET /api/events/ev-1': () => ({ body: makeEvent() }),
+        'GET /api/teams/events/ev-1': () => ({ body: teamsBody() }),
+        'GET /api/events/ev-1/access': () => ({ body: state }),
+        'POST /api/events/ev-1/teams/team-1/members/u-maya/suspend': () => {
+          state = access({
+            members: [
+              member({ user_id: 'u-lina', display_name: 'Lina Haddad', role: 'leader' }),
+              member({ suspension: { ...PAUSED, reason: null } }),
+            ],
+          })
+          return { body: { changed: true, access: state } }
+        },
+        'POST /api/events/ev-1/teams/team-1/members/u-maya/restore': () => {
+          state = access()
+          return { body: { changed: true, access: state } }
+        },
       },
-      'POST /api/events/ev-1/teams/team-1/members/u-maya/restore': () => {
-        state = access()
-        return { body: { changed: true, access: state } }
-      },
-    })
-    const toggle = await screen.findByRole('button', { name: 'Members of Lamplight' })
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    await userEvent.click(toggle)
+      '/events/ev-1',
+    )
+    // Opening the team shows its members in a side panel.
+    await userEvent.click(await screen.findByRole('button', { name: 'Lamplight' }))
+    expect(await screen.findByRole('dialog', { name: 'Lamplight' })).toBeVisible()
     const maya = within(await screen.findByTestId('member-u-maya'))
     expect(maya.getByText('Member, builder')).toBeVisible()
     expect(
@@ -375,18 +394,23 @@ describe('suspend and restore (GW-08)', () => {
   })
 
   it('keeps the dialog open with plain words when the API refuses', async () => {
-    renderAt(manager, {
-      'GET /api/events/ev-1': () => ({ body: makeEvent() }),
-      'GET /api/teams/events/ev-1': () => ({ body: teamsBody() }),
-      'GET /api/events/ev-1/access': () => ({ body: access() }),
-      'POST /api/events/ev-1/teams/team-1/suspend': () => ({
-        status: 404,
-        body: {
-          detail: { code: 'team_not_found', message: "We can't find that team in this event." },
-        },
-      }),
-    })
-    await userEvent.click(await screen.findByRole('button', { name: 'Suspend AI for Lamplight' }))
+    renderAt(
+      manager,
+      {
+        'GET /api/events/ev-1': () => ({ body: makeEvent() }),
+        'GET /api/teams/events/ev-1': () => ({ body: teamsBody() }),
+        'GET /api/events/ev-1/access': () => ({ body: access() }),
+        'POST /api/events/ev-1/teams/team-1/suspend': () => ({
+          status: 404,
+          body: {
+            detail: { code: 'team_not_found', message: "We can't find that team in this event." },
+          },
+        }),
+      },
+      '/events/ev-1',
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'More for Lamplight' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Suspend AI access' }))
     const dialog = await screen.findByRole('dialog')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Suspend AI access' }))
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
@@ -398,15 +422,19 @@ describe('suspend and restore (GW-08)', () => {
     let state = access({}, [
       { user_id: 'u-omar', display_name: 'Omar', team_id: 'team-1', suspension: PAUSED },
     ])
-    const { mock, container } = renderAt(manager, {
-      'GET /api/events/ev-1': () => ({ body: makeEvent() }),
-      'GET /api/teams/events/ev-1': () => ({ body: teamsBody() }),
-      'GET /api/events/ev-1/access': () => ({ body: state }),
-      'POST /api/events/ev-1/teams/team-1/members/u-omar/restore': () => {
-        state = access()
-        return { body: { changed: true, access: state } }
+    const { mock, container } = renderAt(
+      manager,
+      {
+        'GET /api/events/ev-1': () => ({ body: makeEvent() }),
+        'GET /api/teams/events/ev-1': () => ({ body: teamsBody() }),
+        'GET /api/events/ev-1/access': () => ({ body: state }),
+        'POST /api/events/ev-1/teams/team-1/members/u-omar/restore': () => {
+          state = access()
+          return { body: { changed: true, access: state } }
+        },
       },
-    })
+      '/events/ev-1',
+    )
     const omar = within(await screen.findByTestId('off-team-u-omar'))
     expect(screen.getByRole('heading', { name: 'Paused, not on a team now' })).toBeVisible()
     expect(omar.getByText('AI paused')).toBeVisible()

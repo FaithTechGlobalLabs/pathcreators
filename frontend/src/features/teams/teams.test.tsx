@@ -232,20 +232,24 @@ describe('your teams', () => {
         ],
       }),
     })
-    const mine = await screen.findByRole('list', { name: "Teams you're on" })
-    expect(within(mine).getByRole('link', { name: 'Lamplight' })).toHaveAttribute(
+    // The soonest team is the "next step", with one primary button.
+    const next = await screen.findByTestId('next-step')
+    expect(within(next).getByRole('link', { name: 'Lamplight' })).toHaveAttribute(
       'href',
       '/teams/team-1',
     )
-    expect(within(mine).getByText('Waiting for approval')).toBeVisible()
+    expect(within(next).getByText('Waiting for approval', { selector: 'span' })).toBeVisible()
+    expect(within(next).getByRole('link', { name: /Open your team page/ })).toHaveAttribute(
+      'href',
+      '/teams/team-1',
+    )
     const events = await screen.findByRole('list', { name: 'Events open for registration' })
     expect(
       within(events).getByRole('link', { name: 'Register a team for Build Night Amman' }),
     ).toHaveAttribute('href', '/teams/register/ev-2')
-    expect(
-      within(events).getByRole('link', { name: "You're on a team here: open your team page" }),
-    ).toHaveAttribute('href', '/teams/team-1')
-    expect(within(events).getByText('This event has as many teams as it can take.')).toBeVisible()
+    // The event you already have a team for isn't offered again; a full one says so.
+    expect(within(events).queryByText('Build Night Beirut')).toBeNull()
+    expect(within(events).getByText('Full')).toBeVisible()
     expect((await axePage(container)).violations).toEqual([])
   })
 
@@ -255,7 +259,8 @@ describe('your teams', () => {
       'GET /api/teams/open-events': () => ({ body: [] }),
     })
     expect(await screen.findByText("You're not on a team yet")).toBeVisible()
-    expect(await screen.findByText(/No events are open for registration/)).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Open an invite' })).toHaveAttribute('href', '/join')
+    expect(await screen.findByText('No events to register for right now')).toBeVisible()
   })
 })
 
@@ -271,9 +276,9 @@ describe('register a team', () => {
       'POST /api/teams': () => ({ status: 201, body: makeTeam() }),
       'GET /api/teams/team-1': () => ({ body: makeTeam() }),
     })
-    expect(
-      await screen.findByRole('heading', { name: 'Register a team for Build Night Beirut' }),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Register a team' })).toBeInTheDocument()
+    expect(screen.getAllByText('Build Night Beirut')[0]).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'What happens next' })).toBeVisible()
     expect((await axePage(container)).violations).toEqual([])
 
     await user.click(screen.getByRole('button', { name: 'Register team' }))

@@ -174,13 +174,12 @@ async function mockIntake(page: Page) {
 }
 
 const STEPS = [
-  ['skill', 'Your experience'],
-  ['roles', 'What you’d like to do'],
+  ['about', 'About you'],
   ['device', 'Your laptop'],
   ['github', 'Your GitHub username'],
-  ['needs', 'Anything we should know'],
-  ['project', 'Your team’s project'],
+  ['needs', 'Your team’s project'],
   ['review', 'Check your answers'],
+  ['done', 'You’re all set'],
 ] as const
 
 for (const theme of THEMES) {
@@ -252,14 +251,14 @@ for (const theme of THEMES) {
       await gotoReady(page, '/teams/team-1/intake?step=github', theme)
       const field = page.getByRole('textbox', { name: /Your GitHub username/ })
       await field.fill('lina-does-not-exist')
-      await page.getByRole('button', { name: 'Save and continue' }).click()
+      await page.getByRole('button', { name: 'Continue' }).click()
       await expect(page.getByText(/That GitHub username doesn’t exist/)).toBeVisible()
       await expect(field).toHaveAttribute('aria-invalid', 'true')
       expect((await scan(page)).violations).toEqual([])
 
       busy = true
       await field.fill('Lina-Haddad')
-      await page.getByRole('button', { name: 'Save and continue' }).click()
+      await page.getByRole('button', { name: 'Continue' }).click()
       await expect(page.getByText('We couldn’t check your username with GitHub yet.')).toBeVisible()
       expect((await scan(page)).violations).toEqual([])
     })
@@ -293,14 +292,35 @@ test('the wizard works with the keyboard alone', async ({ page }, testInfo) => {
       await route.fulfill({ json: myIntake })
     }
   })
-  await gotoReady(page, '/teams/team-1/intake?step=skill', 'light')
+  await gotoReady(page, '/teams/team-1/intake?step=about', 'light')
   const chosen = page.getByRole('radio', { name: /I’ve built a little/ })
   await expect(chosen).toBeChecked()
   await chosen.focus()
   await page.keyboard.press('ArrowDown')
   await expect(page.getByRole('radio', { name: /I build apps or websites often/ })).toBeChecked()
-  await page.getByRole('button', { name: 'Save and continue' }).focus()
+  await page.getByRole('button', { name: 'Continue' }).focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('heading', { name: 'What you’d like to do' })).toBeFocused()
+  await expect(page.getByRole('heading', { name: 'Your laptop' })).toBeFocused()
   expect(saved).toEqual({ skill_level: 'experienced' })
+})
+
+test('phone: Back and Continue stay in reach at the bottom of the screen', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'the sticky bar matters on phones')
+  await preparePage(page, 'dark', { session: leaderSession })
+  await mockIntake(page)
+  await gotoReady(page, '/teams/team-1/intake?step=device', 'dark')
+  await expect(page.getByRole('heading', { name: 'Your laptop', level: 2 })).toBeVisible()
+  const back = page.getByRole('button', { name: 'Back' })
+  const next = page.getByRole('button', { name: 'Continue' })
+  await expect(back).toBeInViewport({ ratio: 1 })
+  await expect(next).toBeInViewport({ ratio: 1 })
+  // Back then Continue, left to right, as Tab takes them.
+  const [b, n] = [await back.boundingBox(), await next.boundingBox()]
+  expect((b?.x ?? 0) < (n?.x ?? 0)).toBe(true)
+  expect(n?.height).toBeGreaterThanOrEqual(44)
+  // Still there after scrolling to the end of the list.
+  await page.mouse.wheel(0, 2000)
+  await expect(next).toBeInViewport({ ratio: 1 })
 })

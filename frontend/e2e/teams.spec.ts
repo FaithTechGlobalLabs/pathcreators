@@ -109,6 +109,40 @@ async function mockTeams(page: Page) {
   await page.route('**/api/teams/team-1', (route) => route.fulfill({ json: team }))
   await page.route('**/api/teams/team-1/invites', (route) => route.fulfill({ json: invites }))
   await page.route('**/api/teams/invites/preview', (route) => route.fulfill({ json: preview }))
+  await page.route('**/api/intake/teams/team-1/me', (route) => route.fulfill({ json: intake }))
+}
+
+/** Lina's own intake on Lamplight: nothing answered yet. */
+const intake = {
+  team_id: 'team-1',
+  team_name: 'Lamplight',
+  event_name: event.name,
+  event_starts_at: event.starts_at,
+  event_timezone: event.timezone,
+  is_builder: true,
+  is_leader: true,
+  viewer: 'member',
+  editable: true,
+  closed_because: null,
+  status: 'not_started',
+  missing: ['skill_level', 'roles', 'device_os', 'github_username'],
+  attention: [],
+  answers: {
+    skill_level: null,
+    roles: [],
+    device: null,
+    github: null,
+    needs: null,
+    needs_hidden: false,
+    updated_at: null,
+  },
+}
+
+async function noSidewaysScroll(page: Page) {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  )
+  expect(overflow).toBeLessThanOrEqual(0)
 }
 
 for (const theme of THEMES) {
@@ -117,10 +151,59 @@ for (const theme of THEMES) {
       await preparePage(page, theme, { session: participant })
       await mockTeams(page)
       await gotoReady(page, '/teams', theme)
-      await expect(page.getByRole('link', { name: 'Lamplight' })).toBeVisible()
+      // The next step first: Lina's intake, as the page's one primary button.
+      const next = page.getByTestId('next-step')
+      await expect(next.getByRole('heading', { name: 'Fill in your intake' })).toBeVisible()
+      await expect(next.getByRole('link', { name: /Start your intake/ })).toHaveAttribute(
+        'href',
+        '/teams/team-1/intake',
+      )
+      await expect(next.getByRole('img', { name: /3 members/ })).toBeVisible()
       await expect(
         page.getByRole('link', { name: 'Register a team for Build Night Amman' }),
       ).toBeVisible()
+      expect((await scan(page)).violations).toEqual([])
+      await noSidewaysScroll(page)
+    })
+
+    test('your teams, not on a team yet: no axe violations', async ({ page }) => {
+      await preparePage(page, theme, { session: participant })
+      await mockTeams(page)
+      await page.route('**/api/teams/mine', (route) => route.fulfill({ json: [] }))
+      await gotoReady(page, '/teams', theme)
+      await expect(page.getByRole('heading', { name: "You're not on a team yet" })).toBeVisible()
+      await expect(page.getByRole('link', { name: 'Open an invite' })).toBeVisible()
+      expect((await scan(page)).violations).toEqual([])
+    })
+
+    test('registering a team: no axe violations', async ({ page }) => {
+      await preparePage(page, theme, { session: participant })
+      await mockTeams(page)
+      await gotoReady(page, '/teams/register/ev-2', theme)
+      await expect(page.getByRole('heading', { name: 'Register a team', level: 1 })).toBeVisible()
+      await page.getByRole('button', { name: 'Register team' }).click()
+      await expect(page.getByText('Add a name for your team, like “Lamplight”.')).toBeVisible()
+      expect((await scan(page)).violations).toEqual([])
+      await noSidewaysScroll(page)
+    })
+
+    test('an invite that no longer works: no axe violations', async ({ page }) => {
+      await preparePage(page, theme, { session: participant })
+      await mockTeams(page)
+      await page.route('**/api/teams/invites/preview', (route) =>
+        route.fulfill({
+          status: 410,
+          json: {
+            detail: {
+              code: 'invite_invalid',
+              message: 'This invite has expired. Ask your team leader for a new one.',
+            },
+          },
+        }),
+      )
+      await gotoReady(page, '/join#token=tok_ABCDEFGHIJKLMNOPQRSTUVWX', theme)
+      await expect(page.getByRole('heading', { name: "This invite doesn't work" })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Forget this invite' })).toBeVisible()
       expect((await scan(page)).violations).toEqual([])
     })
 
@@ -168,7 +251,9 @@ for (const theme of THEMES) {
       await mockTeams(page)
       await gotoReady(page, '/join#token=tok_ABCDEFGHIJKLMNOPQRSTUVWX', theme)
       await expect(page.getByRole('button', { name: 'Join team' })).toBeVisible()
+      await expect(page.getByText('3 of 6 places taken.')).toBeVisible()
       expect((await scan(page)).violations).toEqual([])
+      await noSidewaysScroll(page)
     })
   })
 }

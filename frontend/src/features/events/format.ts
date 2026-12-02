@@ -34,3 +34,38 @@ export function formatRange(fromIso: string, toIso: string, timeZone: string): s
 export function formatNumber(value: number): string {
   return value.toLocaleString('en-US')
 }
+
+function shortDateTime(timeZone: string) {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+/** `Sat 19 Dec, 10:00`: no year, for lists and headers (in `timeZone`). */
+export function formatShort(iso: string, timeZone: string): string {
+  return shortDateTime(timeZone)
+    .format(new Date(iso))
+    .replace(/^(\w+),/, '$1')
+}
+
+/** `Sat 19 Dec, 10:00 – 19:00`, or `Sat 19 Dec, 10:00 – Sun 20 Dec, 19:00` across days. */
+export function formatShortRange(fromIso: string, toIso: string, timeZone: string): string {
+  const sameDay = dayKey(new Date(fromIso), timeZone) === dayKey(new Date(toIso), timeZone)
+  const end = sameDay
+    ? new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit' }).format(
+        new Date(toIso),
+      )
+    : formatShort(toIso, timeZone)
+  return `${formatShort(fromIso, timeZone)} – ${end}`
+}
+
+/** `Asia/Amman` → `Amman time`; `UTC` stays `UTC`. */
+export function zoneLabel(timeZone: string): string {
+  const city = timeZone.split('/').pop()?.replace(/_/g, ' ')
+  return city && city !== timeZone ? `${city} time` : timeZone
+}

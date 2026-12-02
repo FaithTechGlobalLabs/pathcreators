@@ -1,0 +1,62 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
+import { describe, expect, it } from 'vitest'
+
+import { AmountInput } from './AmountInput'
+import { formatShortRange, zoneLabel } from './format'
+import { eventPhase, relativeTime } from './phase'
+import { addMinutes, preferredTimeZone } from './timezone'
+
+describe('event helpers for the redesign', () => {
+  it('sorts an event into live, upcoming or past', () => {
+    const event = { starts_at: '2030-03-10T16:00:00Z', ends_at: '2030-03-10T22:00:00Z' }
+    expect(eventPhase(event, Date.parse('2030-03-09T00:00:00Z'))).toBe('upcoming')
+    expect(eventPhase(event, Date.parse('2030-03-10T17:00:00Z'))).toBe('live')
+    expect(eventPhase(event, Date.parse('2030-03-11T00:00:00Z'))).toBe('past')
+    // AI access open early for set-up counts as live.
+    expect(eventPhase({ ...event, status: 'open' }, Date.parse('2030-03-09T00:00:00Z'))).toBe(
+      'live',
+    )
+  })
+
+  it('says times in short, plain words', () => {
+    expect(formatShortRange('2030-03-10T16:00:00Z', '2030-03-10T20:00:00Z', 'Asia/Beirut')).toBe(
+      'Sun 10 Mar, 18:00 – 22:00',
+    )
+    expect(zoneLabel('America/New_York')).toBe('New York time')
+    expect(zoneLabel('UTC')).toBe('UTC')
+    const now = Date.parse('2030-03-01T00:00:00Z')
+    expect(relativeTime('2030-03-18T00:00:00Z', now)).toBe('in 17 days')
+    expect(relativeTime('2030-03-01T03:00:00Z', now)).toBe('in 3 hours')
+  })
+
+  it('starts a new event in the browser’s zone when the platform only says UTC', () => {
+    expect(preferredTimeZone('UTC', 'Asia/Amman')).toBe('Asia/Amman')
+    expect(preferredTimeZone('Asia/Beirut', 'Asia/Amman')).toBe('Asia/Beirut')
+    expect(preferredTimeZone('UTC', null)).toBe('UTC')
+    expect(addMinutes('2030-03-10T23:45', 30)).toBe('2030-03-11T00:15')
+  })
+
+  it('shows amounts with grouped digits and a unit, and reads only the digits', () => {
+    function Field() {
+      const [value, setValue] = useState(2_000_000)
+      return (
+        <>
+          <label htmlFor="tokens">AI tokens</label>
+          <AmountInput id="tokens" value={value} onValueChange={setValue} suffix="tokens" />
+          <output>{Number.isNaN(value) ? 'empty' : String(value)}</output>
+        </>
+      )
+    }
+    render(<Field />)
+    const input = screen.getByLabelText('AI tokens')
+    expect(input).toHaveValue('2,000,000')
+    expect(screen.getByText('tokens')).toHaveAttribute('aria-hidden', 'true')
+    fireEvent.focus(input)
+    expect(input).toHaveValue('2000000')
+    fireEvent.change(input, { target: { value: '3,500x' } })
+    expect(screen.getByRole('status')).toHaveTextContent('3500')
+    fireEvent.change(input, { target: { value: '' } })
+    expect(screen.getByRole('status')).toHaveTextContent('empty')
+  })
+})

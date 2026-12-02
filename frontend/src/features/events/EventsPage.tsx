@@ -1,26 +1,27 @@
-import { CalendarPlusIcon } from 'lucide-react'
+import { CalendarIcon, CalendarPlusIcon, ChevronRightIcon, TriangleAlertIcon } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { useCurrentUser } from '../../app/auth/session'
-import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
+import { cn } from '../../components/cn'
 import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
 import { EmptyState } from '../../components/ui/empty-state'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '../../components/ui/table'
-import { cn } from '../../components/cn'
-import { errorMessage, useEvents, type Capacity, type EventItem } from './api'
-import { EventStatusBadge } from './EventStatusBadge'
-import { formatDateTime, formatNumber, formatRange } from './format'
-import { canCreateEvents, linkClass } from './helpers'
+import { ErrorState } from '../../components/ui/error-state'
+import { PageHeader } from '../../components/ui/page-header'
+import { SegmentedControl } from '../../components/ui/segmented-control'
+import { Skeleton } from '../../components/ui/skeleton'
+import { focusRing } from '../../components/ui/styles'
+import { useTabParam } from '../../components/ui/use-tab-param'
+import { errorMessage, useEvents, type EventItem } from './api'
+import { DateBlock } from './DateBlock'
+import { EventPhaseBadge } from './EventPhaseBadge'
+import { formatNumber, formatShortRange, zoneLabel } from './format'
+import { canCreateEvents } from './helpers'
+import { eventCounts, eventPhase, useNow, type EventPhase } from './phase'
 
-/** /events: the events you manage. */
+const PHASES = ['live', 'upcoming', 'past'] as const
+
+/** /events: the events you manage, split into live, upcoming and past. */
 export function EventsPage() {
   const user = useCurrentUser()
   const events = useEvents()
@@ -29,35 +30,31 @@ export function EventsPage() {
     <Button asChild>
       <Link to="/events/new">
         <CalendarPlusIcon aria-hidden="true" />
-        Create an event
+        New event
       </Link>
     </Button>
   )
 
   return (
-    <section className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl">Events</h1>
-        {events.data && events.data.length > 0 && createButton}
-      </div>
-
-      {events.isPending && (
-        <p role="status" className="text-muted-foreground">
-          Loading events…
-        </p>
-      )}
+    <div className="mx-auto w-full max-w-content">
+      <PageHeader
+        title="Events"
+        description="The events you manage: approve teams, watch AI access and keep an eye on what they cost."
+        actions={createButton}
+      />
+      {events.isPending && <EventsSkeleton />}
       {events.isError && (
-        <Alert variant="destructive" role="alert">
-          <AlertTitle>We couldn't load your events.</AlertTitle>
-          <AlertDescription>
-            <p>{errorMessage(events.error)}</p>
-            <div>
-              <Button variant="outline" size="sm" onClick={() => void events.refetch()}>
-                Try again
-              </Button>
-            </div>
-          </AlertDescription>
-        </Alert>
+        <ErrorState
+          headingLevel={2}
+          title="We couldn't load your events"
+          reason={errorMessage(events.error)}
+          primaryAction={
+            <Button variant="outline" onClick={() => void events.refetch()}>
+              Try again
+            </Button>
+          }
+          className="py-8 sm:py-12"
+        />
       )}
       {events.data?.length === 0 && (
         <EmptyState
@@ -73,75 +70,149 @@ export function EventsPage() {
         />
       )}
       {events.data && events.data.length > 0 && (
-        <>
-          {/* Phones get a list; a six-column table would only scroll sideways. */}
-          <ul className="grid gap-3 md:hidden" aria-label="Your events">
-            {events.data.map((event) => (
-              <li key={event.id} className="grid gap-2 rounded-lg border bg-card p-4">
-                <Link to={`/events/${event.id}`} className={cn(linkClass, 'w-fit font-medium')}>
-                  {event.name}
-                </Link>
-                <p className="text-sm text-muted-foreground">
-                  Starts {formatDateTime(event.starts_at, event.timezone)} ({event.timezone}) ·{' '}
-                  {teamsLabel(event)}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <EventStatusBadge status={event.status} />
-                  <CapacityBadge capacity={event.capacity} />
-                </div>
-              </li>
-            ))}
-          </ul>
-          <div className="hidden md:block">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Event</TableHead>
-                  <TableHead>Starts (event time)</TableHead>
-                  <TableHead>AI access</TableHead>
-                  <TableHead>Teams</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Capacity</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {events.data.map((event) => (
-                  <TableRow key={event.id}>
-                    <TableCell>
-                      <Link to={`/events/${event.id}`} className={linkClass}>
-                        {event.name}
-                      </Link>
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      {formatDateTime(event.starts_at, event.timezone)}
-                    </TableCell>
-                    <TableCell>
-                      {formatRange(event.window_opens_at, event.window_closes_at, event.timezone)}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">{teamsLabel(event)}</TableCell>
-                    <TableCell>
-                      <EventStatusBadge status={event.status} />
-                    </TableCell>
-                    <TableCell>
-                      <CapacityBadge capacity={event.capacity} />
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </>
+        <EventGroups events={events.data} canCreate={canCreate} />
       )}
-    </section>
+    </div>
   )
 }
 
-function teamsLabel(event: EventItem): string {
-  return `${formatNumber(event.max_teams)} teams of ${formatNumber(event.max_team_size)}`
+function EventGroups({ events, canCreate }: { events: EventItem[]; canCreate: boolean }) {
+  const now = useNow()
+  const grouped: Record<EventPhase, EventItem[]> = { live: [], upcoming: [], past: [] }
+  for (const event of events) grouped[eventPhase(event, now)].push(event)
+  // Soonest first; past events most recent first.
+  grouped.past.reverse()
+  const fallback: EventPhase =
+    grouped.live.length > 0 ? 'live' : grouped.upcoming.length > 0 ? 'upcoming' : 'past'
+  const [show, setShow] = useTabParam<EventPhase>(fallback, PHASES, 'show')
+  const shown = grouped[show]
+
+  return (
+    <div className="grid gap-4">
+      <SegmentedControl
+        label="Show events"
+        value={show}
+        onValueChange={setShow}
+        options={[
+          { value: 'live', label: 'Live', count: grouped.live.length },
+          { value: 'upcoming', label: 'Upcoming', count: grouped.upcoming.length },
+          { value: 'past', label: 'Past', count: grouped.past.length },
+        ]}
+      />
+      {shown.length === 0 ? (
+        <EmptyState
+          headingLevel={2}
+          icon={<CalendarIcon />}
+          title={
+            show === 'live'
+              ? 'Nothing is on right now'
+              : show === 'upcoming'
+                ? 'No upcoming events'
+                : 'No past events yet'
+          }
+          description={
+            show === 'past'
+              ? 'Events show here once they end, with what their teams built and spent.'
+              : canCreate
+                ? 'Create the next one when you have a date.'
+                : 'Events you manage show here once a FaithTech admin adds you to them.'
+          }
+          action={
+            canCreate && show !== 'past' ? (
+              <Button asChild variant="outline">
+                <Link to="/events/new">New event</Link>
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : (
+        <ul
+          aria-label="Your events"
+          className="grid divide-y overflow-hidden rounded-lg border bg-card"
+        >
+          {shown.map((event) => (
+            <EventRow key={event.id} event={event} phase={show} />
+          ))}
+        </ul>
+      )}
+    </div>
+  )
 }
 
-function CapacityBadge({ capacity }: { capacity: Capacity }) {
-  if (capacity.status === 'warning') return <Badge variant="warning">Over capacity</Badge>
-  if (capacity.status === 'unknown') return <Badge variant="outline">Capacity not checked</Badge>
-  return <Badge variant="success">Capacity fits</Badge>
+/** One event: the whole row opens it (the name is the link; it covers the row). */
+function EventRow({ event, phase }: { event: EventItem; phase: EventPhase }) {
+  const counts = eventCounts(event)
+  const waiting = counts?.teams.pending ?? 0
+  return (
+    <li className="group relative flex items-center gap-4 p-4 transition-colors hover:bg-hover">
+      <DateBlock iso={event.starts_at} timeZone={event.timezone} muted={phase === 'past'} />
+      <div className="grid min-w-0 flex-1 gap-1">
+        <Link
+          to={`/events/${event.id}`}
+          className={cn(
+            'w-fit min-w-0 rounded-sm font-medium text-foreground after:absolute after:inset-0 after:content-[""]',
+            focusRing,
+          )}
+        >
+          {event.name}
+        </Link>
+        <p className="text-sm text-muted-foreground">
+          {formatShortRange(event.starts_at, event.ends_at, event.timezone)} ·{' '}
+          {zoneLabel(event.timezone)}
+        </p>
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <EventPhaseBadge phase={phase} />
+          {waiting > 0 && (
+            <Badge variant="warning">{formatNumber(waiting)} waiting for approval</Badge>
+          )}
+          {event.capacity.status === 'warning' && (
+            <Badge variant="warning">
+              <TriangleAlertIcon aria-hidden="true" />
+              Over capacity
+            </Badge>
+          )}
+        </div>
+      </div>
+      <div className="hidden shrink-0 text-right text-sm sm:block">
+        {/* TODO(api): `counts` arrives with ux/backend-apis; until then, the limit. */}
+        {counts ? (
+          <p>
+            <span className="font-medium tabular-nums">{formatNumber(counts.teams.approved)}</span>{' '}
+            <span className="text-muted-foreground">of {formatNumber(event.max_teams)} teams</span>
+          </p>
+        ) : (
+          <p className="text-muted-foreground">
+            Up to {formatNumber(event.max_teams)} teams of {formatNumber(event.max_team_size)}
+          </p>
+        )}
+      </div>
+      <ChevronRightIcon
+        aria-hidden="true"
+        className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+      />
+    </li>
+  )
+}
+
+function EventsSkeleton() {
+  return (
+    <div className="grid gap-4" aria-busy="true">
+      <p role="status" className="sr-only">
+        Loading events…
+      </p>
+      <Skeleton className="h-9 w-64" />
+      <div className="grid divide-y rounded-lg border">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="flex items-center gap-4 p-4">
+            <Skeleton className="size-14 rounded-lg" />
+            <div className="grid flex-1 gap-2">
+              <Skeleton className="h-4 w-1/2" />
+              <Skeleton className="h-3 w-1/3" />
+              <Skeleton className="h-5 w-24 rounded-full" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
 }

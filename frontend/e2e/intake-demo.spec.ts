@@ -183,15 +183,13 @@ test('a builder fills the intake on a phone over two sessions; the leader sees i
     }),
   ).toBeVisible()
   await first.getByRole('link', { name: 'Start your intake' }).click()
-  await expect(first.getByText('Step 1 of 6: Your experience')).toBeVisible()
+  await expect(first.getByRole('heading', { level: 2, name: 'About you' })).toBeVisible()
   await first.getByRole('radio', { name: /I’ve built a little/ }).check()
-  await first.getByRole('button', { name: 'Save and continue' }).click()
-  await expect(first.getByText('Step 2 of 6: What you’d like to do')).toBeVisible()
   await first.getByRole('checkbox', { name: 'Back end' }).click()
   await first.getByRole('checkbox', { name: 'Design' }).click()
   expect((await scan(first)).violations).toEqual([])
-  await first.getByRole('button', { name: 'Save and continue' }).click()
-  await expect(first.getByText('Step 3 of 6: Your laptop')).toBeVisible()
+  await first.getByRole('button', { name: 'Continue' }).click()
+  await expect(first.getByRole('heading', { level: 2, name: 'Your laptop' })).toBeVisible()
   await firstContext.close() // he puts his phone away
 
   // Session 2, a fresh sign-in: the wizard picks up at the laptop step.
@@ -200,29 +198,33 @@ test('a builder fills the intake on a phone over two sessions; the leader sees i
   await second.goto(`/teams/${teamId}`)
   await expect(second.getByTestId('my-intake')).toContainText('Started')
   await second.getByRole('link', { name: 'Finish your intake' }).click()
-  await expect(second.getByText('Step 3 of 6: Your laptop')).toBeVisible()
+  await expect(second.getByRole('heading', { level: 2, name: 'Your laptop' })).toBeVisible()
   // He picks a Chromebook and is told, before saving, that Creator won't run on it.
   await second.getByRole('radio', { name: /Chromebook/ }).check()
   const flag = second.getByTestId('device-flag')
   await expect(flag).toContainText('Creator won’t run on this device.')
   await expect(flag).toContainText('loan laptop')
   expect((await scan(second)).violations).toEqual([])
-  await second.getByRole('button', { name: 'Save and continue' }).click()
+  await second.getByRole('button', { name: 'Continue' }).click()
   // E05.S2: his GitHub username. The local stack's fake GitHub knows `octocat` (see
   // PATHCREATORS_GITHUB_FAKE_USERS); a name it doesn't know is refused.
-  await expect(second.getByText('Step 4 of 6: Your GitHub username')).toBeVisible()
+  await expect(
+    second.getByRole('heading', { level: 2, name: 'Your GitHub username' }),
+  ).toBeVisible()
   const github = second.getByRole('textbox', { name: /Your GitHub username/ })
   await github.fill('no-such-builder-zz')
-  await second.getByRole('button', { name: 'Save and continue' }).click()
+  await second.getByRole('button', { name: 'Continue' }).click()
   await expect(second.getByText(/That GitHub username doesn’t exist/)).toBeVisible()
   await github.fill('octocat')
-  await second.getByRole('button', { name: 'Save and continue' }).click()
-  await expect(second.getByText('Step 5 of 6: Anything we should know')).toBeVisible()
+  await second.getByRole('button', { name: 'Continue' }).click()
+  await expect(
+    second.getByRole('heading', { level: 2, name: 'Anything we should know' }),
+  ).toBeVisible()
   await second
     .getByRole('textbox', { name: /anything we should know/ })
     .fill('I may need to borrow a laptop.')
-  await second.getByRole('button', { name: 'Save and continue' }).click()
-  await expect(second.getByText('Your intake is complete. Thank you.')).toBeVisible()
+  await second.getByRole('button', { name: 'Continue' }).click()
+  await expect(second.getByText(/Your intake is complete. Thank you./)).toBeVisible()
   await expect(second.getByTestId('device-flag')).toBeVisible()
   // Nothing scrolls sideways on the phone.
   expect(
@@ -231,7 +233,9 @@ test('a builder fills the intake on a phone over two sessions; the leader sees i
     ),
   ).toBeLessThanOrEqual(0)
   expect((await scan(second)).violations).toEqual([])
-  await second.getByRole('button', { name: 'Go to your team page' }).click()
+  await second.getByRole('button', { name: 'Finish' }).click()
+  await expect(second.getByRole('heading', { level: 2, name: 'You’re all set' })).toBeVisible()
+  await second.getByRole('link', { name: 'Go to your team page' }).click()
   // A teammate doesn't see the team's answers.
   await expect(second.getByTestId('my-intake')).toContainText('Done')
   await expect(second.getByTestId('team-intake-status')).toHaveCount(0)
@@ -241,9 +245,10 @@ test('a builder fills the intake on a phone over two sessions; the leader sees i
   await lina.getByRole('link', { name: 'Add a project summary' }).click()
   await expect(lina.getByRole('heading', { name: 'Your team’s project', level: 2 })).toBeVisible()
   await lina.getByRole('textbox', { name: /What does your team plan to build/ }).fill(summary)
-  await lina.getByRole('button', { name: 'Save and continue' }).click()
+  await lina.getByRole('button', { name: 'Continue' }).click()
   await expect(lina.getByRole('heading', { name: 'Check your answers', level: 2 })).toBeVisible()
-  await lina.getByRole('button', { name: 'Go to your team page' }).click()
+  // Her own answers are still missing, so the review leads there; the summary is saved.
+  await lina.goto(`/teams/${teamId}`)
 
   // ...and sees it on the team page with everyone's intake status, Daniel's laptop flagged.
   await expect(lina.getByTestId('project-summary')).toContainText(summary)

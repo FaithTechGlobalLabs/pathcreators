@@ -12,6 +12,7 @@ import { axePage } from '../../test/axe'
 import type { EventItem, EventTeam, EventTeams } from './api'
 import { nav } from './nav'
 import { routes } from './routes'
+import { TestToaster } from './testing'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -146,13 +147,17 @@ function renderAt(path: string, session: SessionState, api: Record<string, () =>
       <main>
         <RouterProvider router={router} />
       </main>
+      <TestToaster />
     </QueryClientProvider>,
   )
   return { mock, router, ...view }
 }
 
+/** The team's row (a table row on wide screens, a card on phones). */
 async function row(teamId: string) {
-  return within(await screen.findByTestId(`team-row-${teamId}`))
+  const marker = await screen.findByTestId(`team-row-${teamId}`)
+  const container = marker.closest('tr') ?? marker
+  return within(container)
 }
 
 describe('API contract', () => {
@@ -172,19 +177,29 @@ describe("the event's teams", () => {
       }),
     })
     const pending = await row('team-1')
-    expect(screen.getByTestId('approval-count')).toHaveTextContent('1 of 10 approved · 1 waiting')
+    expect(within(screen.getByTestId('event-stats')).getByText('of 10 places')).toBeVisible()
     expect(screen.getByText(/You approve each team/)).toBeVisible()
-    expect(pending.getByText('Waiting for approval')).toBeVisible()
-    expect(pending.getByText('3 people, 1 builder')).toBeVisible()
+    // Waiting teams come first, under their own heading.
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+    expect(headings.slice(0, 3)).toEqual([
+      'Waiting for approval1',
+      'Approved1',
+      'Not approved or withdrawn2',
+    ])
+    expect(pending.getByRole('rowheader')).toHaveTextContent('Lamplight')
+    expect(pending.getByText(/3 people/)).toHaveTextContent('3 people · 1 builder')
     expect(pending.getByRole('button', { name: 'Approve Lamplight' })).toBeVisible()
     expect(pending.getByRole('button', { name: 'Reject Lamplight' })).toBeVisible()
 
     const approved = await row('team-2')
     expect(approved.getByText('Approved')).toBeVisible()
-    expect(approved.getByText('1 person, 0 builders')).toBeVisible()
+    expect(approved.getByText(/1 person/)).toHaveTextContent('1 person · 0 builders')
     expect(approved.getByText(/Approved by Sam Manager, Thu, 3 Jan 2030, 12:00/)).toBeVisible()
     expect(approved.queryByRole('button', { name: /^Approve/ })).toBeNull()
-    expect(approved.getByRole('button', { name: 'Reject Beacon' })).toBeVisible()
+    // Rejecting an approved team is in its "…" menu, out of the way.
+    await userEvent.click(approved.getByRole('button', { name: 'More for Beacon' }))
+    expect(await screen.findByRole('menuitem', { name: 'Reject team' })).toBeVisible()
+    await userEvent.keyboard('{Escape}')
 
     const rejected = await row('team-3')
     expect(rejected.getByText('Not approved')).toBeVisible()
@@ -194,7 +209,7 @@ describe("the event's teams", () => {
 
     const withdrawn = await row('team-4')
     expect(withdrawn.getByText('Withdrawn')).toBeVisible()
-    expect(withdrawn.queryAllByRole('button')).toHaveLength(0)
+    expect(withdrawn.queryByRole('button', { name: /Approve|Reject|More/ })).toBeNull()
 
     expect(await axePage(container)).toHaveNoViolations()
   })
@@ -246,7 +261,7 @@ describe("the event's teams", () => {
     })
     await userEvent.click(await screen.findByRole('button', { name: 'Approve Lamplight' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Approve team' }))
-    await screen.findByText(/Lamplight is approved/)
+    expect((await screen.findAllByText(/Lamplight is approved/))[0]).toBeVisible()
     expect(callTo(mock, '/api/teams/team-1/approve').body).toEqual({ reason: null })
   })
 
@@ -310,7 +325,7 @@ describe("the event's teams", () => {
     expect(
       await screen.findByText("This event has ended, so teams can't be approved or rejected."),
     ).toBeVisible()
-    expect((await row('team-1')).queryAllByRole('button')).toHaveLength(0)
+    expect((await row('team-1')).queryByRole('button', { name: /Approve|Reject/ })).toBeNull()
   })
 
   it('an event without teams says where they will appear', async () => {
@@ -320,7 +335,8 @@ describe("the event's teams", () => {
     })
     expect(await screen.findByRole('heading', { name: 'No teams yet' })).toBeVisible()
     expect(screen.getByText(/approved automatically as they register, up to 10/)).toBeVisible()
-    expect(screen.getByText('Automatic, up to the most teams')).toBeVisible()
+    await userEvent.click(screen.getByRole('tab', { name: 'Schedule' }))
+    expect(await screen.findByText('Automatic, up to the most teams')).toBeVisible()
   })
 
   it('an auto-approved team says so', async () => {
@@ -344,7 +360,7 @@ describe('auto-approve setting', () => {
       'GET /api/events/ev-1': () => ({ body: makeEvent({ auto_approve_teams: true }) }),
       'GET /api/teams/events/ev-1': () => ({ body: makeTeams([]) }),
     })
-    await screen.findByRole('heading', { name: 'Create an event' })
+    await screen.findByLabelText(/^Event name/)
     const toggle = screen.getByRole('checkbox', { name: 'Approve teams automatically' })
     expect(toggle).not.toBeChecked()
     expect(toggle).toHaveAccessibleDescription(/up to the most teams above/)
@@ -362,7 +378,7 @@ describe('auto-approve setting', () => {
     }
     await userEvent.click(toggle)
     await userEvent.click(screen.getByRole('button', { name: 'Create event' }))
-    expect(await screen.findByText('Event created.')).toBeVisible()
+    expect(await screen.findByText('Event created')).toBeVisible()
     expect(callTo(mock, '/api/events').body).toMatchObject({ auto_approve_teams: true })
   })
 
@@ -377,7 +393,7 @@ describe('auto-approve setting', () => {
       await screen.findByRole('checkbox', { name: 'Approve teams automatically' }),
     )
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
-    expect(await screen.findByText('Changes saved.')).toBeVisible()
+    expect(await screen.findByText('Changes saved')).toBeVisible()
     const patch = mock.mock.calls.find(([, init]) => init?.method === 'PATCH')?.[1]
     expect(JSON.parse(typeof patch?.body === 'string' ? patch.body : '')).toEqual({
       auto_approve_teams: true,
@@ -397,17 +413,16 @@ describe('Miro mode setting (E08.S1)', () => {
     })
     const select = await screen.findByRole('combobox', { name: 'Miro boards' })
     expect(select).toHaveValue('board_per_team')
-    expect(select).toHaveAccessibleDescription(/without a Miro account/)
+    expect(select).toHaveAccessibleDescription(/only if FaithTech's Miro plan/)
     expect(screen.queryByText(/Every team can see and edit every other team's frame/)).toBeNull()
     await userEvent.selectOptions(select, 'frame_per_team')
     expect(screen.getByText("Every team can see and edit every other team's frame.")).toBeVisible()
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
-    expect(await screen.findByText('Changes saved.')).toBeVisible()
+    expect(await screen.findByText('Changes saved')).toBeVisible()
     const patch = mock.mock.calls.find(([, init]) => init?.method === 'PATCH')?.[1]
     expect(JSON.parse(typeof patch?.body === 'string' ? patch.body : '')).toEqual({
       miro_mode: 'frame_per_team',
     })
-    expect(await screen.findByText(/One shared board, a frame for each team/)).toBeVisible()
   })
 
   it('an event manager, or a server that only allows boards, gets no choice', async () => {

@@ -47,9 +47,12 @@ async function expectNameOnceInMain(page: Page, name: string) {
   expect(await page.getByRole('banner').ariaSnapshot()).not.toContain(name)
 }
 
-/** Every control a keyboard or screen-reader user can reach. */
+/**
+ * Every control a keyboard or screen-reader user can reach. Radix's hidden form mirror of a
+ * checkbox (`aria-hidden`, `tabindex=-1`) is neither, so it doesn't count.
+ */
 const CONTROLS =
-  'a[href], button, input:not([type=hidden]), select, textarea, summary, [tabindex]:not([tabindex="-1"]), [role=button], [role=checkbox], [role=radio], [role=link], [role=tab], [role=switch]'
+  'a[href], button, input:not([type=hidden]):not([aria-hidden=true][tabindex="-1"]), select, textarea, summary, [tabindex]:not([tabindex="-1"]), [role=button], [role=checkbox], [role=radio], [role=link], [role=tab], [role=switch]'
 
 for (const { name, path, role, signedIn, heading } of KEY_PAGES) {
   test(`${name}: names, landmarks, headings and title`, async ({ page }) => {
@@ -134,14 +137,16 @@ test('join: the invite, a refusal and the welcome are all spoken', async ({ page
   await gotoReady(page, `/join#token=${INVITE_TOKEN}`, 'light')
   await expect(page.getByRole('main')).toMatchAriaSnapshot(`
     - main:
-      - heading "Join Lamplight" [level=1]
-      - heading "Build Night Beirut" [level=2]
-      - paragraph: /Starts/
-      - paragraph: Lina Haddad leads this team for Build Night Beirut.
-      - paragraph: 1 of 6 places taken.
-      - paragraph: /This invite was sent to/
-      - button "Join team"
-      - button "Not now"
+      - region "Join Lamplight":
+        - paragraph: Lina Haddad leads this team for Build Night Beirut.
+        - heading "Join Lamplight" [level=1]
+        - heading "Build Night Beirut" [level=2]
+        - paragraph: /Starts/
+        - img "Lina Haddad"
+        - paragraph: 1 of 6 places taken.
+        - paragraph: /This invite was sent to/
+        - button "Join team"
+        - button "Not now"
   `)
   state.joinFull = true
   await page.getByRole('button', { name: 'Join team' }).click()
@@ -170,19 +175,29 @@ test('intake: each step is a named group, and progress and problems are spoken',
   await keyPageReady(page, 'Your intake for Lamplight')
   await expect(page.getByRole('main')).toMatchAriaSnapshot(`
     - main:
-      - paragraph:
-        - link "Back to your team page"
+      - link "Back to your team page"
       - heading "Your intake for Lamplight" [level=1]
-      - paragraph: /Build Night Beirut starts/
-      - paragraph: "Step 1 of 6: Your experience"
-      - 'progressbar "Step 1 of 6: Your experience"'
-      - heading "Your experience" [level=2]
-      - group "How much have you built before? (required)":
+      - paragraph: About 4 min left
+      - list "Intake steps":
+        - listitem: /About you\\s*, current step/
+        - listitem: /Laptop\\s*, to do/
+        - listitem: /GitHub\\s*, to do/
+        - listitem: /Anything else\\s*, to do/
+        - listitem: /Review\\s*, to do/
+      - heading "About you" [level=2]
+      - group "How much have you built before?":
         - paragraph: /This helps your team share the work/
         - radio /I’ve never built an app or website/
         - radio /I’ve built a little/
         - radio /I build apps or websites often/
-      - button "Save and continue"
+      - group "What would you like to work on?":
+        - paragraph: /Pick as many as you like/
+        - checkbox "Design"
+        - checkbox "Front end"
+        - checkbox "Back end"
+        - checkbox "Content"
+        - checkbox "Something else"
+      - button "Continue"
   `)
   // The group says what it is for, and its options describe themselves.
   await expect(
@@ -190,31 +205,32 @@ test('intake: each step is a named group, and progress and problems are spoken',
   ).toHaveAccessibleDescription(/Maybe a website/)
 
   // A choice missing: an alert inside the group.
-  await page.getByRole('button', { name: 'Save and continue' }).click()
+  await page.getByRole('button', { name: 'Continue' }).click()
   await expect(
     page.getByRole('group', { name: /How much have you built/ }).getByRole('alert'),
   ).toHaveText(/Pick the one that fits you best/)
 
-  // A step saved: focus and the reading position move to the next step's heading.
-  await page.getByRole('radio', { name: /I’ve built a little/ }).check()
-  await page.getByRole('button', { name: 'Save and continue' }).click()
-  await expect(page.getByRole('heading', { level: 2, name: 'What you’d like to do' })).toBeFocused()
-  await expect(
-    page.getByRole('progressbar', { name: 'Step 2 of 6: What you’d like to do' }),
-  ).toBeVisible()
-
   // A save that fails: an alert, and the answers stay.
+  await page.getByRole('radio', { name: /I’ve built a little/ }).check()
   await page.getByRole('checkbox').first().check()
   state.failNextSave = true
-  await page.getByRole('button', { name: 'Save and continue' }).click()
+  await page.getByRole('button', { name: 'Continue' }).click()
   await expect(page.getByRole('alert')).toContainText('We couldn’t save this step.')
   await expect(page.getByRole('checkbox').first()).toBeChecked()
+
+  // A step saved: focus and the reading position move to the next step's heading, and the
+  // stepper says where you are.
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await expect(page.getByRole('heading', { level: 2, name: 'Your laptop' })).toBeFocused()
+  await expect(
+    page.getByRole('list', { name: 'Intake steps' }).locator('[aria-current="step"]'),
+  ).toHaveText(/Laptop\s*, current step/)
 
   // GitHub: an unknown name is an alert tied to the field; a known one is a status.
   await page.goto(`/teams/${TEAM}/intake?step=github`)
   const username = page.getByRole('textbox', { name: /Your GitHub username/ })
   await username.fill(UNKNOWN_GITHUB)
-  await page.getByRole('button', { name: 'Save and continue' }).click()
+  await page.getByRole('button', { name: 'Continue' }).click()
   await expect(page.getByRole('alert')).toHaveText(/That GitHub username doesn’t exist/)
   await expect(username).toHaveAccessibleDescription(/That GitHub username doesn’t exist/)
   await expect(username).toHaveAttribute('aria-invalid', 'true')
