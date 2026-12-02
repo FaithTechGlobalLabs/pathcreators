@@ -266,12 +266,25 @@ for (const theme of THEMES) {
     test('team page intake section, opened: no axe violations', async ({ page }) => {
       await preparePage(page, theme, { session: leaderSession })
       await mockIntake(page)
-      await gotoReady(page, '/teams/team-1', theme)
-      const status = page.getByRole('list', { name: 'Intake status' })
-      await expect(status.getByRole('listitem')).toHaveCount(3)
+      // The intake lives in the Team tab. Everyone's status is a column of the "Your team"
+      // members table (a table on desktop, cards on phones; audit E-12), with each member's
+      // answers in a side sheet from their row's menu.
+      await gotoReady(page, '/teams/team-1?tab=team', theme)
       await expect(page.getByText(project.summary)).toBeVisible()
-      await status.getByText('Lina Haddad').click()
-      await expect(status.getByText('Step-free access, please')).toBeVisible()
+      const members = page.getByRole('region', { name: 'Your team', exact: true })
+      await expect(members.getByText('1 of 3 intakes done · 1 laptop needs a plan')).toBeVisible()
+      const rows = members.getByRole('row').or(members.getByRole('listitem'))
+      for (const [name, status] of [
+        ['Lina Haddad', 'Done'],
+        ['Maya Cohen', 'Started'],
+        ['Daniel Saad', 'Not started'],
+      ] as const) {
+        await expect(rows.filter({ hasText: name })).toContainText(status)
+      }
+      await members.getByRole('button', { name: 'Actions for Lina Haddad' }).click()
+      await page.getByRole('menuitem', { name: 'See intake answers' }).click()
+      const answersSheet = page.getByRole('dialog', { name: 'Lina Haddad' })
+      await expect(answersSheet.getByText('Step-free access, please')).toBeVisible()
       expect((await scan(page)).violations).toEqual([])
     })
   })

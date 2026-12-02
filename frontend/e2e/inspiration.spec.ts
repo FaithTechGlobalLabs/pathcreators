@@ -4,7 +4,7 @@ import { eventManagerSession, gotoReady, preparePage, scan, THEMES } from './fix
 
 /**
  * E10.S3 on the production build, with the API answered by the test (like team-page.spec.ts):
- * a participant searches "donation flow" in "Design inspiration" on the team page, sees Mobbin
+ * a participant searches "donation flow" in "Design inspiration" (the team page's Ideas tab), sees Mobbin
  * results (images from Mobbin's own host, credited), searches until the team's design quota is
  * used up and reaches the quota message. Every state is scanned with axe in both themes, at
  * desktop and phone size, with no horizontal scrolling. The same demo against a real stack and
@@ -156,7 +156,7 @@ for (const theme of THEMES) {
     const quota = { used: 1, limit: 3 }
     const searched: string[] = []
     await mockInspiration(page, quota, searched)
-    await gotoReady(page, '/teams/team-1', theme)
+    await gotoReady(page, '/teams/team-1?tab=ideas', theme)
 
     const box = await section(page)
     await expect(box.getByText('2 of 3 design searches left for your team.')).toBeVisible()
@@ -211,7 +211,7 @@ test('a search that hits the quota shows the message at once', async ({ page }) 
   await mockTeam(page)
   const quota = { used: 2, limit: 3 }
   await mockInspiration(page, quota)
-  await gotoReady(page, '/teams/team-1', 'dark')
+  await gotoReady(page, '/teams/team-1?tab=ideas', 'dark')
   const box = await section(page)
   quota.used = 3 // a teammate used the last search from Claude Code meanwhile
   await box.getByLabel('What are you designing?').fill('checkout')
@@ -247,7 +247,7 @@ for (const theme of THEMES) {
       await page.route('**/api/inspiration/teams/team-1', (route) =>
         route.fulfill({ json: status({ used: 0, limit: 0 }, s.state, s.message) }),
       )
-      await gotoReady(page, '/teams/team-1', theme)
+      await gotoReady(page, '/teams/team-1?tab=ideas', theme)
       const box = await section(page)
       await expect(box.getByText(s.message)).toBeVisible()
       await expect(box.getByLabel('What are you designing?')).toHaveCount(0)
@@ -273,7 +273,7 @@ for (const theme of THEMES) {
         },
       }),
     )
-    await gotoReady(page, '/teams/team-1', theme)
+    await gotoReady(page, '/teams/team-1?tab=ideas', theme)
     const box = await section(page)
     await box.getByLabel('What are you designing?').fill('checkout')
     await box.getByRole('button', { name: 'Search' }).click()
@@ -300,7 +300,7 @@ test('loading and empty results', async ({ page }) => {
       json: { ...results('zzz qq', 'screen', { used: 1, limit: 5 }), results: [] },
     })
   })
-  await gotoReady(page, '/teams/team-1', 'light')
+  await gotoReady(page, '/teams/team-1?tab=ideas', 'light')
   const box = await section(page)
   await box.getByLabel('What are you designing?').fill('zzz qq')
   await box.getByRole('button', { name: 'Search' }).click()
