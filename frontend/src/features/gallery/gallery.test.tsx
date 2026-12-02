@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createMemoryRouter, RouterProvider } from 'react-router'
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { buildRoutes } from '../../app/router'
@@ -21,7 +21,39 @@ const sections = [
   'Alerts',
   'Empty states',
   'Dialogs',
+  // X-10 foundations
+  'App shell',
+  'Page header',
+  'Tabs',
+  'Segmented control',
+  'Menus and tooltips',
+  'Sheets',
+  'Avatars',
+  'Skeletons',
+  'Toasts',
+  'Status',
+  'Stats',
+  'Meters',
+  'Stepper',
+  'Copy and code',
+  'Password and code inputs',
+  'Timeline',
+  'Error summary',
+  'Data table',
+  'Action bars',
+  'Settings',
+  'Focused layout',
+  'Error page',
 ]
+
+/** The gallery's demos use links and the address (breadcrumbs, the shell preview). */
+function renderGallery() {
+  return render(
+    <MemoryRouter initialEntries={['/gallery']}>
+      <GalleryPage />
+    </MemoryRouter>,
+  )
+}
 
 beforeEach(() => {
   stubFetch(healthyResponse)
@@ -32,7 +64,7 @@ afterEach(() => {
 
 describe('component gallery', () => {
   it('shows every component section in the dark and the light theme', () => {
-    render(<GalleryPage />)
+    renderGallery()
     for (const [name, theme] of [
       ['Dark theme (default)', 'dark'],
       ['Light theme', 'light'],
@@ -46,7 +78,7 @@ describe('component gallery', () => {
   })
 
   it('the demo form explains an empty team name and accepts a filled one', async () => {
-    render(<GalleryPage />)
+    renderGallery()
     const dark = within(screen.getByRole('region', { name: 'Dark theme (default)' }))
     await userEvent.click(dark.getByRole('button', { name: 'Save team' }))
     const name = dark.getByRole('textbox', { name: /Team name/ })
@@ -81,7 +113,7 @@ describe('component gallery', () => {
   })
 
   it('has no axe violations on its own', async () => {
-    const { container } = render(<GalleryPage />)
+    const { container } = renderGallery()
     expect(await axe(container)).toHaveNoViolations()
   })
 

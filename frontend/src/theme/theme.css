@@ -74,9 +74,151 @@
   --breakpoint-lg: 1024px;
   --breakpoint-2xl: 1400px;
 
+  /* space: semantic spacing (gap-field, p-card, space-y-section ...) */
+  --spacing-inline: 0.5rem;
+  --spacing-stack: 0.75rem;
+  --spacing-field: 1rem;
+  --spacing-card-dense: 1.25rem;
+  --spacing-card: 1.5rem;
+  --spacing-section: 2.5rem;
+
+  /* typography.scale: text-<role> sets size, leading, tracking and weight */
+  --text-display: 2.5rem;
+  --text-display--line-height: 2.75rem;
+  --text-display--letter-spacing: -0.02em;
+  --text-display--font-weight: 500;
+  --text-h1: 1.875rem;
+  --text-h1--line-height: 2.25rem;
+  --text-h1--letter-spacing: -0.015em;
+  --text-h1--font-weight: 500;
+  --text-h1-compact: 1.5rem;
+  --text-h1-compact--line-height: 1.875rem;
+  --text-h1-compact--letter-spacing: -0.01em;
+  --text-h1-compact--font-weight: 500;
+  --text-h2: 1.25rem;
+  --text-h2--line-height: 1.75rem;
+  --text-h2--letter-spacing: 0em;
+  --text-h2--font-weight: 500;
+  --text-h3: 1rem;
+  --text-h3--line-height: 1.5rem;
+  --text-h3--letter-spacing: 0em;
+  --text-h3--font-weight: 600;
+  --text-h4: 0.875rem;
+  --text-h4--line-height: 1.25rem;
+  --text-h4--letter-spacing: 0em;
+  --text-h4--font-weight: 600;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.5rem;
+  --text-body--letter-spacing: 0em;
+  --text-body--font-weight: 400;
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.25rem;
+  --text-small--letter-spacing: 0em;
+  --text-small--font-weight: 400;
+  --text-label: 0.875rem;
+  --text-label--line-height: 1.25rem;
+  --text-label--letter-spacing: 0em;
+  --text-label--font-weight: 500;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+  --text-caption--letter-spacing: 0em;
+  --text-caption--font-weight: 500;
+  --text-mono: 0.8125rem;
+  --text-mono--line-height: 1.25rem;
+  --text-mono--letter-spacing: 0em;
+  --text-mono--font-weight: 400;
+
   /* layout and motion */
   --container-page: 1400px;
+  --container-content: 64rem;
+  --container-narrow: 36rem;
   --default-transition-duration: 150ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Elevation e0-e3 (shadow-e1 ...): themed, the colour is --shadow-color. */
+@theme inline {
+  --shadow-e0: none;
+  --shadow-e1: 0px 1px 2px 0px hsl(var(--shadow-color)), 0px 4px 12px -2px hsl(var(--shadow-color));
+  --shadow-e2: 0px 2px 4px 0px hsl(var(--shadow-color)), 0px 12px 32px -8px hsl(var(--shadow-color));
+  --shadow-e3: 0px 4px 8px 0px hsl(var(--shadow-color)), 0px 24px 56px -12px hsl(var(--shadow-color));
+}
+
+/* type-<role>: the whole type style, including the family (type-h1, type-body ...). */
+@utility type-display {
+  font-family: 'Noi Grotesk', 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', sans-serif;
+  font-size: var(--text-display);
+  line-height: var(--text-display--line-height);
+  letter-spacing: var(--text-display--letter-spacing);
+  font-weight: var(--text-display--font-weight);
+}
+@utility type-h1 {
+  font-family: 'Noi Grotesk', 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', sans-serif;
+  font-size: var(--text-h1);
+  line-height: var(--text-h1--line-height);
+  letter-spacing: var(--text-h1--letter-spacing);
+  font-weight: var(--text-h1--font-weight);
+  @media (width < 640px) {
+    font-size: var(--text-h1-compact);
+    line-height: var(--text-h1-compact--line-height);
+    letter-spacing: var(--text-h1-compact--letter-spacing);
+  }
+}
+@utility type-h2 {
+  font-family: 'Noi Grotesk', 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', sans-serif;
+  font-size: var(--text-h2);
+  line-height: var(--text-h2--line-height);
+  letter-spacing: var(--text-h2--letter-spacing);
+  font-weight: var(--text-h2--font-weight);
+}
+@utility type-h3 {
+  font-family: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  font-size: var(--text-h3);
+  line-height: var(--text-h3--line-height);
+  letter-spacing: var(--text-h3--letter-spacing);
+  font-weight: var(--text-h3--font-weight);
+}
+@utility type-h4 {
+  font-family: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  font-size: var(--text-h4);
+  line-height: var(--text-h4--line-height);
+  letter-spacing: var(--text-h4--letter-spacing);
+  font-weight: var(--text-h4--font-weight);
+}
+@utility type-body {
+  font-family: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  letter-spacing: var(--text-body--letter-spacing);
+  font-weight: var(--text-body--font-weight);
+}
+@utility type-small {
+  font-family: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  font-size: var(--text-small);
+  line-height: var(--text-small--line-height);
+  letter-spacing: var(--text-small--letter-spacing);
+  font-weight: var(--text-small--font-weight);
+}
+@utility type-label {
+  font-family: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  font-size: var(--text-label);
+  line-height: var(--text-label--line-height);
+  letter-spacing: var(--text-label--letter-spacing);
+  font-weight: var(--text-label--font-weight);
+}
+@utility type-caption {
+  font-family: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  letter-spacing: var(--text-caption--letter-spacing);
+  font-weight: var(--text-caption--font-weight);
+}
+@utility type-mono {
+  font-family: ui-monospace, 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'Liberation Mono', 'Courier New', monospace;
+  font-size: var(--text-mono);
+  line-height: var(--text-mono--line-height);
+  letter-spacing: var(--text-mono--letter-spacing);
+  font-weight: var(--text-mono--font-weight);
 }
 
 /* Colours: hsl(var(--name)) from tokens.css, so .dark and .light can switch them. */
@@ -122,6 +264,25 @@
   --color-chart-3: hsl(var(--chart-3));
   --color-chart-4: hsl(var(--chart-4));
   --color-chart-5: hsl(var(--chart-5));
+  --color-surface: hsl(var(--surface));
+  --color-surface-raised: hsl(var(--surface-raised));
+  --color-hover: hsl(var(--hover));
+  --color-subtle: hsl(var(--subtle));
+  --color-border-strong: hsl(var(--border-strong));
+  --color-scrim: hsl(var(--scrim));
+  --color-shadow-color: hsl(var(--shadow-color));
+  --color-success-subtle: hsl(var(--success-subtle));
+  --color-success-subtle-foreground: hsl(var(--success-subtle-foreground));
+  --color-success-border: hsl(var(--success-border));
+  --color-warning-subtle: hsl(var(--warning-subtle));
+  --color-warning-subtle-foreground: hsl(var(--warning-subtle-foreground));
+  --color-warning-border: hsl(var(--warning-border));
+  --color-info-subtle: hsl(var(--info-subtle));
+  --color-info-subtle-foreground: hsl(var(--info-subtle-foreground));
+  --color-info-border: hsl(var(--info-border));
+  --color-destructive-subtle: hsl(var(--destructive-subtle));
+  --color-destructive-subtle-foreground: hsl(var(--destructive-subtle-foreground));
+  --color-destructive-border: hsl(var(--destructive-border));
 }
 
 /* Layout and focus values used by the shell and components. */
@@ -132,4 +293,6 @@
   --focus-ring-width: 2px;
   --focus-ring-offset: 2px;
   --hover-lift: -0.25rem;
+  --control-height-touch: 2.75rem;
+  --duration-base: 200ms;
 }

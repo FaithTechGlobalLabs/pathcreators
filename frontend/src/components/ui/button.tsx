@@ -1,3 +1,4 @@
+import { LoaderCircleIcon } from 'lucide-react'
 import { Slot } from 'radix-ui'
 import type { ComponentProps, MouseEvent } from 'react'
 
@@ -38,13 +39,19 @@ export function Button({
       }
     : { onClick }
   if (asChild) return <Slot.Root data-slot="button" className={classes} {...props} {...busyProps} />
+  const { children, ...rest } = props
   return (
     <button
       data-slot="button"
+      data-busy={busy || undefined}
       type={type ?? 'button'}
       className={classes}
-      {...props}
+      {...rest}
       {...busyProps}
-    />
+    >
+      {/* A spinner while busy; the label (e.g. "Saving…") still names the button. */}
+      {busy && <LoaderCircleIcon aria-hidden="true" className="animate-spin" />}
+      {children}
+    </button>
   )
 }

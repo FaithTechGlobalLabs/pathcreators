@@ -20,19 +20,41 @@ describe('<Button>', () => {
     expect(screen.getByRole('button')).toHaveClass('bg-accent', 'text-accent-foreground')
   })
 
-  it('pairs every yellow hover with dark text (brand guide Δ)', () => {
+  it('quiet variants hover to the neutral fill, never to yellow (audit S-02)', () => {
     render(
       <>
         <Button variant="outline">Outline</Button>
         <Button variant="ghost">Ghost</Button>
+        <Button variant="secondary">Secondary</Button>
       </>,
     )
-    for (const name of ['Outline', 'Ghost']) {
-      expect(screen.getByRole('button', { name })).toHaveClass(
-        'hover:bg-accent',
-        'hover:text-accent-foreground',
-      )
+    for (const name of ['Outline', 'Ghost', 'Secondary']) {
+      const button = screen.getByRole('button', { name })
+      expect(button.className).not.toMatch(/hover:bg-accent/)
     }
+    expect(screen.getByRole('button', { name: 'Outline' })).toHaveClass('hover:bg-hover')
+    expect(screen.getByRole('button', { name: 'Ghost' })).toHaveClass('hover:bg-hover')
+  })
+
+  it('primary is an alias of the default yellow button', () => {
+    render(<Button variant="primary">Go</Button>)
+    expect(screen.getByRole('button')).toHaveClass('bg-accent', 'text-accent-foreground')
+  })
+
+  it('disabled is a muted fill, not a half-transparent yellow (audit S-03)', () => {
+    render(<Button disabled>Approve</Button>)
+    const button = screen.getByRole('button')
+    expect(button).toHaveClass('disabled:bg-muted', 'disabled:text-muted-foreground')
+    expect(button.className).not.toMatch(/(^| )disabled:opacity/)
+  })
+
+  it('shows a spinner while busy, without changing the name', () => {
+    const { rerender } = render(<Button>Save</Button>)
+    expect(screen.getByRole('button').querySelector('svg')).toBeNull()
+    rerender(<Button busy>Saving…</Button>)
+    const button = screen.getByRole('button', { name: 'Saving…' })
+    expect(button).toHaveAttribute('data-busy', 'true')
+    expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
   })
 
   it('link variant uses the AA-safe link colour and every variant has the focus ring', () => {

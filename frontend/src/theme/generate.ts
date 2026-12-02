@@ -96,6 +96,40 @@ function shadow(tokens: JsonObject, value: Json, what: string): string {
   return ['offsetX', 'offsetY', 'blur', 'spread', 'color'].map(part).join(' ')
 }
 
+/** A typography token (`typography.scale.*`) as CSS values; the family is a font stack. */
+function typographyStyle(tokens: JsonObject, value: Json, what: string) {
+  const resolved = resolve(tokens, value)
+  if (!isObject(resolved)) throw new Error(`tokens.json: ${what} must be a typography object`)
+  const part = (key: string) => str(tokens, resolved[key] ?? null, `${what}.${key}`)
+  return {
+    fontFamily: fontStack(tokens, resolved.fontFamily ?? null, `${what}.fontFamily`),
+    fontSize: part('fontSize'),
+    lineHeight: part('lineHeight'),
+    letterSpacing: part('letterSpacing'),
+    fontWeight: part('fontWeight'),
+  }
+}
+
+/**
+ * An elevation token: a list of shadow layers whose colour is the theme's `shadow-color`
+ * (`{color.shadow-color}`), so the shadow follows .dark/.light, ThemeScope included.
+ */
+function themedShadow(tokens: JsonObject, value: Json, what: string): string {
+  const resolved = resolve(tokens, value)
+  if (resolved === 'none') return 'none'
+  if (!Array.isArray(resolved)) throw new Error(`tokens.json: ${what} must be a list of shadows`)
+  return resolved
+    .map((layer, i) => {
+      if (!isObject(layer)) throw new Error(`tokens.json: ${what}[${i}] must be a shadow object`)
+      const color = layer.color
+      const match = typeof color === 'string' ? /^\{color\.([a-z-]+)\}$/.exec(color) : null
+      if (!match) throw new Error(`tokens.json: ${what}[${i}].color must be {color.<name>}`)
+      const part = (key: string) => str(tokens, layer[key] ?? null, `${what}[${i}].${key}`)
+      return `${['offsetX', 'offsetY', 'blur', 'spread'].map(part).join(' ')} hsl(var(--${match[1]}))`
+    })
+    .join(', ')
+}
+
 /** Tailwind's own names for the font weights in tokens.json. */
 const WEIGHT_NAMES: Record<string, string> = { regular: 'normal' }
 
@@ -142,6 +176,7 @@ function buildThemeCss(tokens: JsonObject, colorNames: string[]): string {
   const motion = Object.fromEntries(entries(child(tokens, 'motion', 'motion')))
   const spacing = Object.fromEntries(entries(child(tokens, 'spacing', 'spacing')))
   const lineHeights = Object.fromEntries(entries(lineHeight))
+  const breakpoints = Object.fromEntries(entries(child(tokens, 'breakpoint', 'breakpoint')))
 
   const get = (group: Record<string, Json>, key: string, what: string) => {
     const value = group[key]
@@ -228,10 +263,61 @@ function buildThemeCss(tokens: JsonObject, colorNames: string[]): string {
     decl(`breakpoint-${name}`, str(tokens, value, `breakpoint.${name}`))
   }
 
+  section('space: semantic spacing (gap-field, p-card, space-y-section ...)')
+  for (const [name, value] of entries(child(tokens, 'space', 'space'))) {
+    decl(`spacing-${name}`, str(tokens, value, `space.${name}`))
+  }
+
+  section('typography.scale: text-<role> sets size, leading, tracking and weight')
+  const scale = entries(child(typography, 'scale', 'typography.scale'))
+  for (const [name, value] of scale) {
+    const style = typographyStyle(tokens, value, `scale.${name}`)
+    decl(`text-${name}`, style.fontSize)
+    decl(`text-${name}--line-height`, style.lineHeight)
+    decl(`text-${name}--letter-spacing`, style.letterSpacing)
+    decl(`text-${name}--font-weight`, style.fontWeight)
+  }
+
   section('layout and motion')
   decl('container-page', get(layout, 'container-max', 'layout'))
+  decl('container-content', get(layout, 'container-content', 'layout'))
+  decl('container-narrow', get(layout, 'container-narrow', 'layout'))
   decl('default-transition-duration', get(motion, 'duration-fast', 'motion'))
+  decl('ease-standard', get(motion, 'ease-standard', 'motion'))
   lines.push('}')
+
+  lines.push('')
+  lines.push('/* Elevation e0-e3 (shadow-e1 ...): themed, the colour is --shadow-color. */')
+  lines.push('@theme inline {')
+  for (const [name, value] of entries(child(tokens, 'elevation', 'elevation'))) {
+    decl(`shadow-${name}`, themedShadow(tokens, value, `elevation.${name}`))
+  }
+  lines.push('}')
+
+  lines.push('')
+  lines.push(
+    '/* type-<role>: the whole type style, including the family (type-h1, type-body ...). */',
+  )
+  const names = new Set(scale.map(([name]) => name))
+  for (const [name, value] of scale) {
+    if (name.endsWith('-compact')) continue
+    const style = typographyStyle(tokens, value, `scale.${name}`)
+    lines.push(`@utility type-${name} {`)
+    lines.push(`  font-family: ${style.fontFamily};`)
+    lines.push(`  font-size: var(--text-${name});`)
+    lines.push(`  line-height: var(--text-${name}--line-height);`)
+    lines.push(`  letter-spacing: var(--text-${name}--letter-spacing);`)
+    lines.push(`  font-weight: var(--text-${name}--font-weight);`)
+    if (names.has(`${name}-compact`)) {
+      const compact = `${name}-compact`
+      lines.push(`  @media (width < ${get(breakpoints, 'sm', 'breakpoint')}) {`)
+      lines.push(`    font-size: var(--text-${compact});`)
+      lines.push(`    line-height: var(--text-${compact}--line-height);`)
+      lines.push(`    letter-spacing: var(--text-${compact}--letter-spacing);`)
+      lines.push('  }')
+    }
+    lines.push('}')
+  }
 
   lines.push('')
   lines.push(
@@ -254,6 +340,8 @@ function buildThemeCss(tokens: JsonObject, colorNames: string[]): string {
   decl('focus-ring-width', get(focus, 'ringWidth', 'focus'))
   decl('focus-ring-offset', get(focus, 'ringOffset', 'focus'))
   decl('hover-lift', get(motion, 'hover-lift', 'motion'))
+  decl('control-height-touch', get(layout, 'control-height-touch', 'layout'))
+  decl('duration-base', get(motion, 'duration-base', 'motion'))
   lines.push('}')
   return lines.join('\n') + '\n'
 }

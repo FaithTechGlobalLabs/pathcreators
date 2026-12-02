@@ -216,9 +216,42 @@ Plus `--radius` (from `radius.base`) and `--font-display`, `--font-body`, `--fon
 | Tailwind colours | `<name>: "hsl(var(--<name>))"` for every token, e.g. `accent: { DEFAULT: "hsl(var(--accent))", foreground: "hsl(var(--accent-foreground))" }`, `link: "hsl(var(--link))"`, `sidebar: { DEFAULT: "hsl(var(--sidebar-background))", … }`, `chart: { 1: "hsl(var(--chart-1))", … }`. With Tailwind v4 the same goes in `@theme inline { --color-accent: hsl(var(--accent)); … }`. |
 | Opacity modifiers | `bg-accent/90` etc. work on opaque tokens. **Never** put a modifier on a token that already has alpha (`border`, `sidebar-border`, `grid-dot`): `hsl(0 0% 100% / 0.15 / 0.5)` is invalid CSS. |
 
-**Tokens beyond stock shadcn/ui:** `link` (text links and eyebrows, A1), `success`/`warning`/`info` with `-foreground` (§4.3), `chart-1…5`, `grid-dot`. The sidebar set is `sidebar-background`, `sidebar-foreground`, `sidebar-primary`, `sidebar-primary-foreground`, `sidebar-accent`, `sidebar-accent-foreground`, `sidebar-border`, `sidebar-ring` (shadcn's Tailwind-v3 names; v4 calls the first one `--sidebar`).
+**Tokens beyond stock shadcn/ui:** `link` (text links and eyebrows, A1), `success`/`warning`/`info` with `-foreground` (§4.3), `chart-1…5`, `grid-dot`, and the X-10 foundation roles (§4.6): `surface`, `surface-raised`, `hover`, `subtle`, `border-strong`, `scrim`, `shadow-color`, and `<status>-subtle`, `<status>-subtle-foreground`, `<status>-border`. The sidebar set is `sidebar-background`, `sidebar-foreground`, `sidebar-primary`, `sidebar-primary-foreground`, `sidebar-accent`, `sidebar-accent-foreground`, `sidebar-border`, `sidebar-ring` (shadcn's Tailwind-v3 names; v4 calls the first one `--sidebar`).
 
 **Chart colours** (proposed, low): dark uses FaithTech yellow, blue-100, green-200, orange-200 and a neutral grey; light uses darkened versions (`#8A6100`, `#16708F`, `#1F7A1F`, `#C75000`, `#575757`). All are at least 3:1 on background and card. Always label series or add patterns; never rely on colour alone.
+
+### 4.6 Foundation roles (X-10 UI/UX modernisation)
+
+PathCreators adds neutral roles so quiet controls never borrow the brand colour, and a subtle
+variant of each status colour for tinted alerts and badges. Rules:
+
+- **Yellow (`accent`) is the one colour moment**: the primary call to action, plus the dark focus
+  ring and dark highlights (`primary`, `link`). No hover turns yellow: ghost, outline and secondary
+  buttons, menu items and table rows hover to the neutral `hover` fill.
+- **Light theme parity:** Pathfinder's light orange (`#EB6600`) and our earlier brown link
+  (`#A84300`) are gone. Light `primary` and `link` are ink (`#141414`); links are underlined. The
+  light focus ring stays `#C75000`, because a yellow ring fails 3:1 on light (A10).
+- **Elevation** is a surface plus a border, and a shadow only from e1 up (§7).
+- **Status:** `<status>` + `<status>-foreground` is the solid fill (badges that must shout); the
+  default for alerts and status pills is `<status>-subtle` with `<status>-subtle-foreground` text
+  and icon and a `<status>-border`. Status names: `success`, `warning`, `info`, `destructive`
+  (components also accept `danger`).
+
+<!-- generated:foundation-roles:start (tools/build_tokens.py; do not edit by hand) -->
+| Role | Dark | Light | Use |
+| --- | --- | --- | --- |
+| `surface` | `#0A0A0A`; foreground 19.80:1, muted 7.85:1 | `#FFFFFF`; foreground 18.42:1, muted 7.23:1 | e0 panel one step above the canvas (tables, page sections). |
+| `surface-raised` | `#171717`; foreground 17.93:1, muted 7.11:1 | `#FFFFFF`; foreground 18.42:1, muted 7.23:1 | e1-e3 surfaces: menus, popovers, toasts, dialogs, sheets. |
+| `hover` | `#FFFFFF14`; foreground 18.42:1, muted 7.30:1 | `#0000000D`; foreground 15.74:1, muted 6.17:1 | Neutral hover/pressed fill for quiet controls (ghost, outline, secondary, menu items, table rows). Never yellow. |
+| `subtle` | `#FFFFFF0A`; foreground 19.80:1, muted 7.85:1 | `#00000008`; foreground 16.46:1, muted 6.45:1 | Quiet neutral fill: table header, code block, segmented track. |
+| `border-strong` | `#FFFFFF2E` | `#00000029` | Border of raised surfaces (e1-e3) and outline buttons. Decorative; form fields use `input`. |
+| `scrim` | `#000000B8` | `#00000073` | Modal backdrop behind dialogs and sheets: dark in BOTH themes. |
+| `shadow-color` | `#000000A3` | `#0000001F` | Colour of the e1-e3 elevation shadows. |
+| `success-subtle` | bg `#32A43224` · text `#5FCB5F` 8.98:1 · border `#32A43266` | bg `#1F7A1F14` · text `#1A661A` 6.12:1 · border `#1F7A1F4D` | Tinted alert, subtle badge, status dot. |
+| `warning-subtle` | bg `#FFB30021` · text `#FFC54D` 11.24:1 · border `#FFB30061` | bg `#FFB30026` · text `#7A4A00` 6.56:1 · border `#D18F0080` | Tinted alert, subtle badge, status dot. |
+| `info-subtle` | bg `#8ADFFF1F` · text `#8ADFFF` 11.73:1 · border `#8ADFFF59` | bg `#16708F14` · text `#125C75` 6.42:1 · border `#16708F4D` | Tinted alert, subtle badge, status dot. |
+| `destructive-subtle` | bg `#EF434324` · text `#FF8080` 7.79:1 · border `#EF434366` | bg `#B81E1E12` · text `#9E1A1A` 6.82:1 · border `#B81E1E4D` | Tinted alert, subtle badge, status dot. |
+<!-- generated:foundation-roles:end -->
 
 ---
 
@@ -233,6 +266,32 @@ Plus `--radius` (from `radius.base`) and `--font-display`, `--font-body`, `--fon
 | **Accent face (faithtech.com only): Avril** (400/600). Used for single swapped glyphs inside headlines, such as the stylised letters in "community", "Jesus" and "FaithTech". Not used in Pathfinder. | `FT-CSS`; `faithtech-home-desktop.jpg` · medium |
 | **Mono:** Tailwind's default `ui-monospace, SFMono-Regular, Menlo, …` stack. No brand mono. | `PF-CSS` · high |
 | The stacked logo's "FAITHTECH" wordmark is a wide monospaced or techno face, part of the logo artwork. Don't typeset it yourself. | `assets/pathfinder__faithtech-logo-CumjOuzn.png` · medium |
+
+**PathCreators type scale** (X-10; `typography.scale` in `tokens.json`). Use `type-<role>`
+(family, size, leading, tracking, weight) or `text-<role>` (all but the family). `PageHeader` owns
+the h1. Headings use the display face except h3/h4, which are Inter semibold so card titles read
+as UI, not as headlines.
+
+<!-- generated:type-scale:start (tools/build_tokens.py; do not edit by hand) -->
+| Role | Size / line height | Tracking | Face, weight | Utility |
+| --- | --- | --- | --- | --- |
+| display | 40/44 | -0.02em | display 500 | `type-display` |
+| h1 | 30/36 | -0.015em | display 500 | `type-h1` |
+| h1-compact | 24/30 | -0.01em | display 500 | (`type-h1` below `sm`) |
+| h2 | 20/28 | 0em | display 500 | `type-h2` |
+| h3 | 16/24 | 0em | body 600 | `type-h3` |
+| h4 | 14/20 | 0em | body 600 | `type-h4` |
+| body | 15/24 | 0em | body 400 | `type-body` |
+| small | 14/20 | 0em | body 400 | `type-small` |
+| label | 14/20 | 0em | body 500 | `type-label` |
+| caption | 12/16 | 0em | body 500 | `type-caption` |
+| mono | 13/20 | 0em | mono 400 | `type-mono` |
+<!-- generated:type-scale:end -->
+
+**Spacing roles** (`space` in `tokens.json`, Tailwind `gap-field`, `p-card`, `space-y-section`):
+inline 8 · stack 12 · field 16 · card-dense 20 · card 24 (also PageHeader to content) · section 40.
+Containers: `max-w-narrow` (36rem, focused task flows), `max-w-content` (64rem, forms and
+settings), `max-w-page` (1400px, tables and dashboards).
 
 **Type scale used by Pathfinder** (Tailwind defaults; `PF-CSS` high; measured sizes `PF-auth` medium):
 
@@ -278,7 +337,17 @@ faithtech.com's own scale is larger and tighter: h1 80px/1.0 at −0.03em; displ
 | **Square accents:** the progress bar and the stat grid are `rounded-none`, a deliberate "technical" note against the 8px cards. | `PF-JS` · high |
 | **Flat, not floaty.** Feature cards are `shadow-none`. Separation comes from 1px borders (`border-foreground/30` on the hero, `--border` elsewhere) and from solid colour blocks. Only shadcn defaults (`shadow-sm` on cards, `shadow-md`/`shadow-lg` on menus, dialogs and toasts) add elevation. | `PF-JS`, `PF-CSS` · high |
 | **Technical grid backdrop:** `.technical-grid::before`, a fixed full-page layer with 2px `--grid-dot` dots every 48px. faithtech.com uses a similar dotted grid on its dark Create section. | `PF-CSS`; `faithtech-home-desktop.jpg` · high / medium |
+| **PathCreators elevation (X-10):** e0 = `bg-card` or `bg-surface` + 1px `border`, no shadow (cards, tables); e1 = `bg-surface-raised` + `border-strong` + `shadow-e1` (menus, popovers, toasts); e2 = the same with `shadow-e2` over the `scrim` (dialogs, sheets); e3 = `shadow-e3` (anything above a dialog). Cards dropped `shadow-sm`. Radii: 6px inputs, 8px buttons, cards, dialogs and menus; badges `rounded-full`; progress stays square. | X-10 · low |
 | faithtech.com radii: 0.1875 / 0.25 / 0.375 / 0.5rem and fully round. Border width 0.094rem (1.5px). | `FT-CSS` · high |
+
+<!-- generated:elevation:start (tools/build_tokens.py; do not edit by hand) -->
+| Level | Shadow | Use |
+| --- | --- | --- |
+| `shadow-e0` | none | Flat: a 1px `border` on `card`/`surface`, no shadow (cards, tables). |
+| `shadow-e1` | 0px 1px 2px 0px, 0px 4px 12px -2px | Menus, popovers, toasts: `surface-raised` + `border-strong` + this shadow. The colour is the theme's `shadow-color`. |
+| `shadow-e2` | 0px 2px 4px 0px, 0px 12px 32px -8px | Dialogs and sheets, over the `scrim`. |
+| `shadow-e3` | 0px 4px 8px 0px, 0px 24px 56px -12px | Command palette and anything above a dialog. |
+<!-- generated:elevation:end -->
 
 ---
 
@@ -312,10 +381,11 @@ These recipes start from Pathfinder's class strings in `PF-JS` (high) and apply 
 | Component | Recipe | Notes |
 | --- | --- | --- |
 | **Button** (base) | `inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4` | |
-| Button variants | `default: bg-accent text-accent-foreground hover:bg-accent/90` · `destructive: bg-destructive text-destructive-foreground hover:bg-destructive/90` · `outline: border border-input bg-background hover:bg-accent hover:text-accent-foreground` **Δ** · `secondary: bg-secondary text-secondary-foreground hover:bg-secondary/80` · `ghost: hover:bg-accent hover:text-accent-foreground` **Δ** · `link: text-link underline-offset-4 hover:underline` **Δ** | Default = **accent** (see §4.1). **Δ** outline/ghost: always set `hover:text-accent-foreground` with `hover:bg-accent` (white text on yellow would be 1.38:1). **Δ** link: `text-link`, not `text-primary` (A2). |
+| Button variants | `default: bg-accent text-accent-foreground hover:bg-accent/90` · `destructive: bg-destructive text-destructive-foreground hover:bg-destructive/90` · `outline: border border-border-strong bg-transparent hover:bg-hover` **Δ** · `secondary: bg-secondary text-secondary-foreground hover:bg-hover` **Δ** · `ghost: hover:bg-hover` **Δ** · `link: text-link underline underline-offset-4` **Δ** | Default = **accent** (see §4.1). **Δ (X-10)** quiet buttons hover to the neutral `hover` fill, never yellow. **Δ** disabled = `bg-muted text-muted-foreground`, no 50% opacity on yellow. **Δ** link: `text-link`, not `text-primary` (A2), always underlined. |
 | Button sizes | `default: h-10 px-4 py-2` · `sm: h-9 rounded-md px-3` · `lg: h-11 rounded-md px-8` · `icon: h-10 w-10` | Auth uses `h-11` |
 | **Input** | `flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2` | 16px text on mobile avoids iOS zoom |
-| **Card** | `rounded-lg border bg-card text-card-foreground shadow-sm`; header `p-6 space-y-1.5`; content `p-6 pt-0` | |
+| **Card** | `rounded-lg border bg-card text-card-foreground` (e0, **Δ** no shadow); header `p-6 space-y-1.5`; content `p-6 pt-0` | `elevation="raised"` = e1 |
+| **Alert** **Δ** | `rounded-lg border px-4 py-3`; status variants `border-<status>-border bg-<status>-subtle`, icon in `text-<status>-subtle-foreground`, title in `foreground` | Tinted, not solid slabs (X-10) |
 | Feature card | `bg-accent text-accent-foreground shadow-none` with a `border-accent-foreground/20` divider | "Program Progress" card |
 | **Badge** | `inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold`; default `border-transparent bg-primary text-primary-foreground hover:bg-primary/80`; status badges `bg-success text-success-foreground`, `bg-warning text-warning-foreground`, `bg-info text-info-foreground` | Never `text-warning` (A11) |
 | **Select trigger** | `h-9 rounded-lg border bg-background px-3 gap-1.5` + Lucide `globe` and `chevron-down` | Language picker |
@@ -324,7 +394,7 @@ These recipes start from Pathfinder's class strings in `PF-JS` (high) and apply 
 | **Eyebrow** | `text-xs font-bold capitalize text-link` **Δ** | Pathfinder: `text-primary` (A2) |
 | **Text link** | `text-link underline-offset-4 hover:underline rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2` **Δ** | Pathfinder's "Forgot password?" has no focus ring (A7) |
 | **Focus** | 2px ring in `--ring` with a 2px offset in `--background`. Measured in Pathfinder: `0 0 0 2px #000, 0 0 0 4px #FFF538` (dark); `0 0 0 2px #FAFAFA, 0 0 0 4px #EB6600` (light). **Δ** PathCreators light `ring` is `#C75000` so it also reaches 3:1 on muted and secondary surfaces (A10) | `component-focus-ring-*.png` (medium) |
-| **Toasts** | Radix toast, plus Sonner (`group.toaster`) | |
+| **Toasts** | Sonner, themed: `bg-surface-raised border-border-strong shadow-e1`, `aria-live="polite"` (`components/ui/toaster.tsx`) | |
 
 **Motion:** Radix `animate-in`/`animate-out` at **150ms** (fade and zoom-95); a hover lift utility (`hover:-translate-y-1`) is present; `transition-colors` on buttons (`PF-CSS`; high). Calm, quick and functional. No decorative animation was seen.
 
@@ -356,8 +426,8 @@ NFR-10 requires WCAG 2.1 AA for PathCreators. Most of Pathfinder's palette passe
 <!-- generated:accessibility-table:start (tools/build_tokens.py; do not edit by hand) -->
 | # | Finding in Pathfinder (or in our proposal) | Ratio | WCAG | PathCreators token |
 | --- | --- | --- | --- | --- |
-| A1 | Light theme link text `#C75000` at 12–14px on `#FAFAFA` | 4.40:1 | 1.4.3 needs 4.5:1 | `color.light.link` = **`#A84300`** (5.80:1; 5.17:1 on muted; 4.94:1 on secondary). Links, the `link` button variant and eyebrows use `text-link`. |
-| A2 | Light `--primary` `#EB6600` used as text (Pathfinder's link button, eyebrows) | 3.13:1 | 1.4.3 | `primary` is for fills and decoration only (black text on it: 6.43:1). Text uses `link` (A1); the ring uses `ring` (A10). |
+| A1 | Light theme link text `#C75000` at 12–14px on `#FAFAFA` | 4.40:1 | 1.4.3 needs 4.5:1 | `color.light.link` = **`#141414`**, ink with an underline (17.65:1; 15.74:1 on muted; 15.04:1 on secondary). First adjusted to `#A84300`; X-10 replaced the brown with ink for brand parity. Links, the `link` button variant and eyebrows use `text-link`. |
+| A2 | Light `--primary` `#EB6600` used as text (Pathfinder's link button, eyebrows) | 3.13:1 | 1.4.3 | Light `primary` is now ink **`#141414`** (X-10 brand parity), with white text 18.42:1; orange is no longer used. Text uses `link` (A1); the ring uses `ring` (A10). |
 | A3 | Dark form-field border, white @ 15% on black | 1.39:1 | 1.4.11 needs 3:1 | `color.dark.input` = **`#7A7A7A`** (4.89:1; 4.29:1 on card; 3.62:1 on muted). Decorative `border` unchanged. |
 | A4 | Light form-field border, black @ 28% on `#FAFAFA` | 1.99:1 | 1.4.11 | `color.light.input` = **`#808080`** (3.78:1; 3.37:1 on muted; 3.22:1 on secondary) |
 | A5 | Dark destructive button: white on `#EF4343` | 3.78:1 | 1.4.3 | `color.dark.destructive-foreground` = **`#000000`** (5.55:1; 4.63:1 on hover `destructive/90`) |
@@ -368,7 +438,7 @@ NFR-10 requires WCAG 2.1 AA for PathCreators. Most of Pathfinder's palette passe
 | A10 | Light focus ring `#EB6600` on muted / secondary surfaces | 2.79:1 / 2.66:1 | 1.4.11 | `color.light.ring` = **`#C75000`** (Pathfinder's own `--primary-text`): 4.40:1 / 3.92:1 / 3.75:1 on background / muted / secondary |
 | A11 | Proposed light `warning` `#FFB300` used as text or as a bare icon | 1.72:1 | 1.4.3 / 1.4.11 | **Forbidden as text in both themes** (and as a bare icon on light). Warnings use a `bg-warning text-warning-foreground` fill (10.83:1 light, 11.70:1 dark), or an icon next to `foreground` text. |
 
-`python3 docs/brand/tools/build_tokens.py --check` runs all 112 theme contrast pairs (56 per theme: text 4.5:1, UI 3:1, hover states with their opacity modifier). They all pass with the adjusted tokens. It also lists the forbidden uses above with their (failing) ratios, and fails if `tokens.json`, `tokens.css` or this table are out of date.
+`python3 docs/brand/tools/build_tokens.py --check` runs all 232 theme contrast pairs (116 per theme: text 4.5:1, UI 3:1, hover states with their opacity modifier). They all pass with the adjusted tokens. It also lists the forbidden uses above with their (failing) ratios, and fails if `tokens.json`, `tokens.css` or this table are out of date.
 <!-- generated:accessibility-table:end -->
 
 ---

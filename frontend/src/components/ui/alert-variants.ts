@@ -1,19 +1,27 @@
 import { cva, type VariantProps } from 'class-variance-authority'
 
 /**
- * Alerts are solid colour blocks, like Pathfinder's panels. Each status uses its fill with the
- * matching `-foreground` text, the pairs build_tokens.py checks for AA. `warning` is fill-only.
+ * Alerts are tinted, not solid slabs (X-10, audit S-10): a subtle status fill, a 1px status
+ * border, the icon in the status colour and the text in `foreground`, so a routine "link expired"
+ * doesn't read like a crash. `danger` is an alias of `destructive`. The subtle pairs are in
+ * build_tokens.py --check.
  */
 export const alertVariants = cva(
-  'relative grid w-full grid-cols-[0_1fr] items-start gap-y-1 rounded-lg border px-4 py-3 text-sm has-[>svg]:grid-cols-[1.25rem_1fr] has-[>svg]:gap-x-3 [&>svg]:size-5 [&>svg]:translate-y-px [&>svg]:text-current',
+  [
+    'relative grid w-full grid-cols-[0_1fr] items-start gap-y-0.5 rounded-lg border px-4 py-3 text-sm text-foreground',
+    'has-[>svg]:grid-cols-[1rem_1fr] has-[>svg]:gap-x-3 [&>svg]:size-4 [&>svg]:translate-y-0.5',
+  ],
   {
     variants: {
       variant: {
-        default: 'bg-card text-card-foreground',
-        info: 'border-transparent bg-info text-info-foreground',
-        success: 'border-transparent bg-success text-success-foreground',
-        warning: 'border-transparent bg-warning text-warning-foreground',
-        destructive: 'border-transparent bg-destructive text-destructive-foreground',
+        default: 'bg-card [&>svg]:text-muted-foreground',
+        info: 'border-info-border bg-info-subtle [&>svg]:text-info-subtle-foreground',
+        success: 'border-success-border bg-success-subtle [&>svg]:text-success-subtle-foreground',
+        warning: 'border-warning-border bg-warning-subtle [&>svg]:text-warning-subtle-foreground',
+        destructive:
+          'border-destructive-border bg-destructive-subtle [&>svg]:text-destructive-subtle-foreground',
+        danger:
+          'border-destructive-border bg-destructive-subtle [&>svg]:text-destructive-subtle-foreground',
       },
     },
     defaultVariants: { variant: 'default' },

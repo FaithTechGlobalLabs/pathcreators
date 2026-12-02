@@ -7,6 +7,7 @@ import { cn } from '../components/cn'
 import { Alert, AlertDescription, AlertTitle } from '../components/ui/alert'
 import { Button } from '../components/ui/button'
 import { focusRing } from '../components/ui/styles'
+import { Toaster } from '../components/ui/toaster'
 import { ThemeProvider } from '../theme/ThemeProvider'
 import { visibleTo } from './auth/roles'
 import { createQueryClient, useCurrentUser } from './auth/session'
@@ -181,6 +182,8 @@ function Shell({ items: allItems }: { items: NavItem[] }) {
         <AccountSwitchNotice />
         <Outlet />
       </main>
+      {/* The one toast region (polite live region), for non-blocking confirmations. */}
+      <Toaster />
     </div>
   )
 }

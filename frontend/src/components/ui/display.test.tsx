@@ -50,18 +50,52 @@ describe('<Card>', () => {
 })
 
 describe('<Badge>', () => {
-  it('status badges are fills; warning is never a text colour (A11)', () => {
+  it('status badges are subtle by default; warning is never plain text-warning (A11)', () => {
     render(
       <>
         <Badge variant="success">Ready</Badge>
         <Badge variant="warning">Needs attention</Badge>
         <Badge variant="info">Setting up</Badge>
+        <Badge variant="danger">Blocked</Badge>
       </>,
     )
-    expect(screen.getByText('Ready')).toHaveClass('bg-success', 'text-success-foreground')
-    expect(screen.getByText('Needs attention')).toHaveClass('bg-warning', 'text-warning-foreground')
+    expect(screen.getByText('Ready')).toHaveClass(
+      'bg-success-subtle',
+      'text-success-subtle-foreground',
+      'border-success-border',
+      'rounded-full',
+    )
+    expect(screen.getByText('Needs attention')).toHaveClass('bg-warning-subtle')
     expect(screen.getByText('Needs attention')).not.toHaveClass('text-warning')
-    expect(screen.getByText('Setting up')).toHaveClass('bg-info')
+    expect(screen.getByText('Setting up')).toHaveClass('bg-info-subtle')
+    expect(screen.getByText('Blocked')).toHaveClass('bg-destructive-subtle')
+  })
+
+  it('solid appearance is the fill with its foreground; tags are square', () => {
+    render(
+      <>
+        <Badge variant="warning" appearance="solid">
+          Late
+        </Badge>
+        <Badge variant="outline" shape="tag">
+          v2
+        </Badge>
+      </>,
+    )
+    expect(screen.getByText('Late')).toHaveClass('bg-warning', 'text-warning-foreground')
+    expect(screen.getByText('v2')).toHaveClass('rounded-sm')
+  })
+
+  it('can lead with a decorative status dot', () => {
+    render(
+      <Badge variant="success" dot>
+        Live
+      </Badge>,
+    )
+    const badge = screen.getByText('Live')
+    const dot = badge.querySelector('[data-slot=badge-dot]')
+    expect(dot).toHaveAttribute('aria-hidden', 'true')
+    expect(badge).toHaveTextContent(/^Live$/)
   })
 })
 
@@ -118,7 +152,7 @@ describe('<Table>', () => {
 })
 
 describe('<Alert>', () => {
-  it('is a polite status by default and can be an alert', () => {
+  it('is a polite status by default and can be an alert; tinted, not a solid slab', () => {
     render(
       <>
         <Alert variant="success">
@@ -130,13 +164,55 @@ describe('<Alert>', () => {
         </Alert>
       </>,
     )
-    expect(screen.getByRole('status')).toHaveClass('bg-success', 'text-success-foreground')
-    expect(screen.getByRole('alert')).toHaveClass('bg-destructive', 'text-destructive-foreground')
+    expect(screen.getByRole('status')).toHaveClass(
+      'bg-success-subtle',
+      'border-success-border',
+      'text-foreground',
+    )
+    expect(screen.getByRole('status')).not.toHaveClass('bg-success')
+    expect(screen.getByRole('alert')).toHaveClass('bg-destructive-subtle')
   })
 
-  it('warning is a fill with its own foreground', () => {
-    render(<Alert variant="warning">30 minutes left</Alert>)
-    expect(screen.getByRole('status')).toHaveClass('bg-warning', 'text-warning-foreground')
+  it('shows the variant icon, a title and an action when asked', () => {
+    render(
+      <Alert variant="warning" icon title="30 minutes left" action={<Button>Push now</Button>}>
+        <AlertDescription>Commit and push your work.</AlertDescription>
+      </Alert>,
+    )
+    const alert = screen.getByRole('status')
+    expect(alert).toHaveClass('bg-warning-subtle', '[&>svg]:text-warning-subtle-foreground')
+    expect(alert.querySelector(':scope > svg')).toHaveAttribute('aria-hidden', 'true')
+    expect(within(alert).getByText('30 minutes left')).toHaveClass('font-semibold')
+    expect(within(alert).getByRole('button', { name: 'Push now' })).toBeInTheDocument()
+  })
+
+  it('danger is an alias of destructive', () => {
+    render(<Alert variant="danger">Broken</Alert>)
+    expect(screen.getByRole('status')).toHaveClass('bg-destructive-subtle')
+  })
+})
+
+describe('<Card> elevation', () => {
+  it('is flat (e0) by default and raised (e1) on request', () => {
+    render(
+      <>
+        <Card>Flat</Card>
+        <Card elevation="raised">Raised</Card>
+      </>,
+    )
+    expect(screen.getByText('Flat')).not.toHaveClass('shadow-sm')
+    expect(screen.getByText('Flat')).toHaveAttribute('data-elevation', 'flat')
+    expect(screen.getByText('Raised')).toHaveClass('bg-surface-raised', 'shadow-e1')
+  })
+})
+
+describe('<Progress> tone', () => {
+  it('colours the bar by tone and has a small size', () => {
+    const { container } = render(
+      <Progress value={100} tone="success" size="sm" aria-label="Done" />,
+    )
+    expect(screen.getByRole('progressbar', { name: 'Done' })).toHaveClass('h-1.5')
+    expect(container.querySelector('[data-slot=progress-indicator]')).toHaveClass('bg-success')
   })
 })
 

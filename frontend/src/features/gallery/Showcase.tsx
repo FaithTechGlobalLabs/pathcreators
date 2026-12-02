@@ -35,6 +35,7 @@ import { EmptyState } from '../../components/ui/empty-state'
 import { FormField } from '../../components/ui/form-field'
 import { Input } from '../../components/ui/input'
 import { Progress } from '../../components/ui/progress'
+import { Select } from '../../components/ui/select'
 import {
   Table,
   TableBody,
@@ -48,8 +49,8 @@ import { Textarea } from '../../components/ui/textarea'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="space-y-3">
-      <h3 className="text-lg">{title}</h3>
+    <section className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4">
+      <h3 className="type-h3 text-foreground">{title}</h3>
       {children}
     </section>
   )
@@ -120,7 +121,7 @@ function GalleryForm() {
 export function Showcase() {
   const [items, setItems] = useState(readiness)
   return (
-    <div className="space-y-10">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-section lg:grid-cols-[repeat(2,minmax(0,1fr))]">
       <Section title="Buttons">
         <div className="flex flex-wrap gap-3">
           <Button>Create repository</Button>
@@ -136,14 +137,28 @@ export function Showcase() {
           <Button size="icon" aria-label="Add teammate">
             <PlusIcon aria-hidden="true" />
           </Button>
+          <Button busy>Saving…</Button>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
           <Button disabled>Disabled</Button>
+          <Button variant="outline" disabled>
+            Disabled outline
+          </Button>
+          <Button variant="ghost" disabled>
+            Disabled ghost
+          </Button>
         </div>
       </Section>
 
       <Section title="Inputs">
         <div className="grid gap-3">
           <Input aria-label="Email address" type="email" placeholder="you@example.com" />
+          <Select aria-label="Event" defaultValue="beirut">
+            <option value="beirut">Beirut Build Night</option>
+            <option value="amman">Amman Hack</option>
+          </Select>
           <Input aria-label="Disabled field" disabled value="Not editable" readOnly />
+          <Input aria-label="Field with an error" aria-invalid defaultValue="not-an-email" />
           <Textarea aria-label="Notes" placeholder="Anything your team should know" />
         </div>
       </Section>
@@ -182,10 +197,30 @@ export function Showcase() {
           <Badge>Current</Badge>
           <Badge variant="secondary">Draft</Badge>
           <Badge variant="outline">Optional</Badge>
-          <Badge variant="success">Ready</Badge>
-          <Badge variant="warning">Needs attention</Badge>
-          <Badge variant="info">Setting up</Badge>
-          <Badge variant="destructive">Blocked</Badge>
+          <Badge variant="neutral">Archived</Badge>
+          <Badge variant="success" dot>
+            Ready
+          </Badge>
+          <Badge variant="warning" dot>
+            Needs attention
+          </Badge>
+          <Badge variant="info" dot>
+            Setting up
+          </Badge>
+          <Badge variant="destructive" dot>
+            Blocked
+          </Badge>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Badge variant="success" appearance="solid">
+            Solid success
+          </Badge>
+          <Badge variant="warning" appearance="solid">
+            Solid warning
+          </Badge>
+          <Badge variant="outline" shape="tag">
+            v0.1.0
+          </Badge>
         </div>
       </Section>
 
@@ -232,9 +267,7 @@ export function Showcase() {
 
       <Section title="Alerts">
         <div className="grid gap-3">
-          <Alert>
-            <InfoIcon aria-hidden="true" />
-            <AlertTitle>Tonight’s plan</AlertTitle>
+          <Alert icon title="Tonight’s plan">
             <AlertDescription>Doors open at 6 pm. Building starts at 6:30.</AlertDescription>
           </Alert>
           <Alert variant="info">
@@ -247,15 +280,22 @@ export function Showcase() {
             <AlertTitle>Repository created</AlertTitle>
             <AlertDescription>Everyone on your team has been invited.</AlertDescription>
           </Alert>
-          <Alert variant="warning">
-            <TriangleAlertIcon aria-hidden="true" />
-            <AlertTitle>30 minutes left tonight</AlertTitle>
+          <Alert
+            variant="warning"
+            icon={<TriangleAlertIcon aria-hidden="true" />}
+            title="30 minutes left tonight"
+            action={
+              <Button size="sm" variant="outline">
+                How to push
+              </Button>
+            }
+          >
             <AlertDescription>Commit and push your work so it’s saved.</AlertDescription>
           </Alert>
           <Alert variant="destructive">
             <CircleXIcon aria-hidden="true" />
-            <AlertTitle>We couldn’t reach PathCreators</AlertTitle>
-            <AlertDescription>Check your internet connection, then try again.</AlertDescription>
+            <AlertTitle>This sign-in link has expired</AlertTitle>
+            <AlertDescription>Links work for 15 minutes. Ask for a new one below.</AlertDescription>
           </Alert>
         </div>
       </Section>
@@ -305,6 +345,11 @@ function GalleryProgress() {
         <span className="text-muted-foreground">3 of 4 steps</span>
       </div>
       <Progress value={75} aria-label="Team setup" />
+      <div className="mt-2 flex justify-between text-sm">
+        <span>Intake answers</span>
+        <span className="text-muted-foreground">Complete</span>
+      </div>
+      <Progress value={100} tone="success" size="sm" aria-label="Intake answers" />
     </div>
   )
 }

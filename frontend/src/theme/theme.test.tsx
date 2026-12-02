@@ -48,6 +48,46 @@ describe('theme generated from docs/brand/tokens.json', () => {
     )
   })
 
+  it('has the foundation roles in both themes (neutral, subtle status, scrim)', () => {
+    for (const block of [/:root,\s*\.dark\s*\{([^}]*)\}/, /\.light\s*\{([^}]*)\}/]) {
+      const body = block.exec(tokensCss)?.[1] ?? ''
+      for (const name of [
+        'surface',
+        'surface-raised',
+        'hover',
+        'subtle',
+        'border-strong',
+        'scrim',
+      ]) {
+        expect(body).toContain(`--${name}:`)
+      }
+      for (const status of ['success', 'warning', 'info', 'destructive']) {
+        for (const role of ['subtle', 'subtle-foreground', 'border']) {
+          expect(body).toContain(`--${status}-${role}:`)
+        }
+      }
+    }
+  })
+
+  it('keeps light highlights and links on brand: ink, never orange or brown', () => {
+    const light = /\.light\s*\{([^}]*)\}/.exec(tokensCss)?.[1] ?? ''
+    expect(light).toMatch(/--primary: [^;]+; \/\* #141414 \*\//)
+    expect(light).toMatch(/--link: [^;]+; \/\* #141414 \*\//)
+    expect(light).not.toMatch(/#EB6600|#A84300/)
+    // The yellow CTA is the same in both themes.
+    expect(light).toMatch(/--accent: [^;]+; \/\* #FFD900 \*\//)
+  })
+
+  it('generates themed elevation and the type scale', () => {
+    expect(themeCss).toMatch(/--shadow-e1: [^;]*hsl\(var\(--shadow-color\)\)/)
+    for (const role of ['display', 'h1', 'h2', 'h3', 'h4', 'body', 'small', 'caption', 'mono']) {
+      expect(themeCss).toContain(`--text-${role}:`)
+      expect(themeCss).toContain(`@utility type-${role} {`)
+    }
+    expect(themeCss).toContain('--spacing-section:')
+    expect(themeCss).toContain('--container-narrow:')
+  })
+
   it('draws the favicon in the accent colours from the tokens', () => {
     expect(favicon).toContain('fill="#FFD900"')
     expect(favicon).toContain('<title>PathCreators</title>')

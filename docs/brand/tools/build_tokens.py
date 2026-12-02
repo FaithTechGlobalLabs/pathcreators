@@ -228,6 +228,54 @@ DARK_CHART = ["#FFD900", "#8ADFFF", "#32A432", "#F05228", "#A3A3A3"]
 LIGHT_CHART = ["#8A6100", "#16708F", "#1F7A1F", "#C75000", "#575757"]
 CHART_NAMES = ["yellow", "blue", "green", "orange", "neutral grey"]
 
+# UI/UX foundations (X-10 WP-0): light-theme brand parity. Pathfinder's light theme paints its
+# highlights, links and active nav orange (#EB6600 / #C75000 / #A84300); next to the yellow CTA
+# that reads as a second brand. PathCreators keeps one colour moment: the yellow CTA. Light
+# highlights and links use the ink colour; the focus ring stays #C75000 (A10, needs 3:1).
+LIGHT_INK = "#141414"
+LIGHT_BORDER = "#0000001A"  # 10% black: a hairline, as in Linear/Vercel (decorative, no AA need)
+
+# Neutral roles (both themes). Alpha values work on any surface (page, card, dialog).
+NEUTRALS = {
+    #  name             dark          light        note
+    "surface": ("#0A0A0A", "#FFFFFF", "e0 panel one step above the canvas (tables, page sections)."),
+    "surface-raised": ("#171717", "#FFFFFF", "e1-e3 surfaces: menus, popovers, toasts, dialogs, sheets."),
+    "hover": ("#FFFFFF14", "#0000000D", "Neutral hover/pressed fill for quiet controls (ghost, outline, "
+                                        "secondary, menu items, table rows). Never yellow."),
+    "subtle": ("#FFFFFF0A", "#00000008", "Quiet neutral fill: table header, code block, segmented track."),
+    "border-strong": ("#FFFFFF2E", "#00000029", "Border of raised surfaces (e1-e3) and outline buttons. "
+                                                "Decorative; form fields use `input`."),
+    "scrim": ("#000000B8", "#00000073", "Modal backdrop behind dialogs and sheets: dark in BOTH themes."),
+    "shadow-color": ("#000000A3", "#0000001F", "Colour of the e1-e3 elevation shadows."),
+}
+
+# Semantic status roles: solid (= the existing token + -foreground), subtle background, subtle
+# foreground (text and icon on the subtle background) and border. (dark, light)
+STATUS = {
+    "success": {"subtle": ("#32A43224", "#1F7A1F14"), "subtle-foreground": ("#5FCB5F", "#1A661A"),
+                "border": ("#32A43266", "#1F7A1F4D")},
+    "warning": {"subtle": ("#FFB30021", "#FFB30026"), "subtle-foreground": ("#FFC54D", "#7A4A00"),
+                "border": ("#FFB30061", "#D18F0080")},
+    "info": {"subtle": ("#8ADFFF1F", "#16708F14"), "subtle-foreground": ("#8ADFFF", "#125C75"),
+             "border": ("#8ADFFF59", "#16708F4D")},
+    "destructive": {"subtle": ("#EF434324", "#B81E1E12"), "subtle-foreground": ("#FF8080", "#9E1A1A"),
+                    "border": ("#EF434366", "#B81E1E4D")},
+}
+
+
+def add_foundation_roles(theme: dict, i: int, proposed) -> None:
+    """Neutral and status roles from X-10 WP-0 (i = 0 dark, 1 light). Same order in both themes."""
+    for name, values in NEUTRALS.items():
+        theme[name] = proposed(values[i], values[2])
+    for status, roles in STATUS.items():
+        theme[f"{status}-subtle"] = proposed(
+            roles["subtle"][i], f"subtle {status} background (tinted alerts, badges); text on it is "
+                                f"`{status}-subtle-foreground`.")
+        theme[f"{status}-subtle-foreground"] = proposed(
+            roles["subtle-foreground"][i], f"{status} text and icon on `{status}-subtle`, the page or a card.")
+        theme[f"{status}-border"] = proposed(
+            roles["border"][i], f"1px border of a subtle {status} surface (decorative).")
+
 
 def build() -> dict:
     src = {
@@ -306,6 +354,7 @@ def build() -> dict:
         dark[f"chart-{i}"] = proposed(v, f"chart series {i} ({nm}, FaithTech palette); >= 3:1 on background "
                                          f"and card (WCAG 1.4.11). Label series too; never colour alone.",
                                       FT_CSS if i < 5 else OURS)
+    add_foundation_roles(dark, 0, proposed)
 
     # ---------------- light ----------------
     light = {k: same(L, k) for k in keys}
@@ -351,6 +400,23 @@ def build() -> dict:
     for i, (v, nm) in enumerate(zip(LIGHT_CHART, CHART_NAMES), 1):
         light[f"chart-{i}"] = proposed(v, f"chart series {i} ({nm}, darkened for light); >= 3:1 on background "
                                           f"and card (WCAG 1.4.11). Label series too; never colour alone.")
+    add_foundation_roles(light, 1, proposed)
+
+    # Brand parity (X-10 WP-0): one colour moment in light, the yellow CTA. No orange/brown.
+    light["primary"] = adj(
+        LIGHT_INK, "--primary #EB6600",
+        f"orange highlights next to the yellow CTA read as a second brand. Ink fills (badges, checkbox, "
+        f"progress, active nav underline) with white text ({cr('#FFFFFF', LIGHT_INK)}); "
+        f"{cr(LIGHT_INK, '#FAFAFA')} on background, so it is also safe as text.")
+    light["primary-foreground"] = adj("#FFFFFF", "#000000", "text on the ink `primary` fill.")
+    light["link"] = adj(
+        LIGHT_INK, "--primary-text #C75000 (A1 used #A84300)",
+        f"links are ink text with an underline (as Vercel and Stripe docs do): {cr(LIGHT_INK, '#FAFAFA')} on "
+        f"background, {cr(LIGHT_INK, PL['muted'])} on muted. The underline, not a colour, marks them (1.4.1).")
+    light["border"] = adj(
+        LIGHT_BORDER, "--border #0000003D (black 24%)",
+        f"a hairline: 24% black painted {over('#0000003D', '#FAFAFA')}, heavy next to modern UI. "
+        f"{LIGHT_BORDER} paints {over(LIGHT_BORDER, '#FAFAFA')}. Decorative only; form fields keep `input` (A4).")
 
     font = {
         "display": tok(["Noi Grotesk", "Plus Jakarta Sans Variable", "Plus Jakarta Sans", "sans-serif"],
@@ -426,6 +492,57 @@ def build() -> dict:
                           "PathCreators uses `text-link` (light primary fails AA as text, A2)."),
     }
 
+    # The PathCreators type scale (X-10 WP-0; audit 01 §3). Each role is a complete style; the
+    # frontend gets `text-<role>` (size, leading, tracking, weight) and `type-<role>` (+ family).
+    def role(family, sz, lh, wt, desc, ls="0em"):
+        return tok({"fontFamily": "{typography.fontFamily." + family + "}", "fontSize": sz,
+                    "fontWeight": "{typography.fontWeight." + wt + "}", "lineHeight": lh, "letterSpacing": ls},
+                   "typography", desc, OURS, "low")
+
+    scale = {
+        "display": role("display", "2.5rem", "2.75rem", "medium", "Auth brand panel, empty hero (40/44).",
+                        "-0.02em"),
+        "h1": role("display", "1.875rem", "2.25rem", "medium", "Page title, owned by PageHeader (30/36).",
+                   "-0.015em"),
+        "h1-compact": role("display", "1.5rem", "1.875rem", "medium", "Page title below the sm breakpoint "
+                                                                       "(24/30); `type-h1` switches to it.",
+                           "-0.01em"),
+        "h2": role("display", "1.25rem", "1.75rem", "medium", "Section heading (20/28)."),
+        "h3": role("body", "1rem", "1.5rem", "semibold", "Card, panel and dialog title (16/24 Inter 600)."),
+        "h4": role("body", "0.875rem", "1.25rem", "semibold", "Group label inside a card (14/20 Inter 600)."),
+        "body": role("body", "0.9375rem", "1.5rem", "regular", "App body text (15/24). Inputs stay 16px on "
+                                                               "phones so iOS does not zoom."),
+        "small": role("body", "0.875rem", "1.25rem", "regular", "Secondary text, table cells (14/20)."),
+        "label": role("body", "0.875rem", "1.25rem", "medium", "Labels, buttons, nav (14/20 Inter 500)."),
+        "caption": role("body", "0.75rem", "1rem", "medium", "Captions, badges, meta (12/16 Inter 500)."),
+        "mono": role("mono", "0.8125rem", "1.25rem", "regular", "Codes, commands, IDs (13/20)."),
+    }
+
+    space = {k: tok(v, "dimension", d, OURS, "low") for k, v, d in (
+        ("inline", "0.5rem", "Icon to label, chips in a row (8px)."),
+        ("stack", "0.75rem", "Items in a list or a card body (12px)."),
+        ("field", "1rem", "Between form fields (16px)."),
+        ("card-dense", "1.25rem", "Card padding, dense (20px)."),
+        ("card", "1.5rem", "Card padding (24px); PageHeader to content (24px)."),
+        ("section", "2.5rem", "Between page sections (40px)."),
+    )}
+
+    def shadow_layers(*layers):
+        return [{"color": "{color.shadow-color}", "offsetX": "0px", "offsetY": y, "blur": b, "spread": s}
+                for y, b, s in layers]
+
+    elevation = {
+        "e0": tok("none", "shadow", "Flat: a 1px `border` on `card`/`surface`, no shadow (cards, tables).",
+                  OURS, "low"),
+        "e1": tok(shadow_layers(("1px", "2px", "0px"), ("4px", "12px", "-2px")), "shadow",
+                  "Menus, popovers, toasts: `surface-raised` + `border-strong` + this shadow. The colour is "
+                  "the theme's `shadow-color`.", OURS, "low"),
+        "e2": tok(shadow_layers(("2px", "4px", "0px"), ("12px", "32px", "-8px")), "shadow",
+                  "Dialogs and sheets, over the `scrim`.", OURS, "low"),
+        "e3": tok(shadow_layers(("4px", "8px", "0px"), ("24px", "56px", "-12px")), "shadow",
+                  "Command palette and anything above a dialog.", OURS, "low"),
+    }
+
     rem = lambda n: f"{n * 0.25:g}rem"  # noqa: E731
     spacing = {str(n).replace(".", "_"): tok(rem(n), "dimension", f"Tailwind spacing {n} ({n * 4:g}px).",
                                               PF_CSS, "high")
@@ -460,9 +577,17 @@ def build() -> dict:
         "grid-dot-size": tok("48px", "dimension", "`.technical-grid` dot pitch (2px dots).", PF_CSS, "high"),
         "control-height": tok("2.5rem", "dimension", "Button/input h-10 (Pathfinder auth uses h-11 = 44px).",
                               PF_JS, "high"),
+        "control-height-touch": tok("2.75rem", "dimension", "Inputs, selects and lg buttons on phones (44px "
+                                    "touch target).", OURS, "low"),
+        "container-content": tok("64rem", "dimension", "Readable column for forms and settings (`max-w-content`).",
+                                 OURS, "low"),
+        "container-narrow": tok("36rem", "dimension", "Focused task flows: sign-in, intake, device "
+                                "(`max-w-narrow`).", OURS, "low"),
     }
     motion = {
         "duration-fast": tok("150ms", "duration", "Radix enter/exit animations (`animate-in`).", PF_CSS, "high"),
+        "duration-base": tok("200ms", "duration", "Sheets and toasts sliding in.", OURS, "low"),
+        "ease-standard": tok("cubic-bezier(0.2, 0, 0, 1)", "cubicBezier", "Enter/exit easing.", OURS, "low"),
         "hover-lift": tok("-0.25rem", "dimension", "Cards lift on hover (`hover:-translate-y-1`).", PF_CSS, "high"),
     }
 
@@ -481,10 +606,12 @@ def build() -> dict:
         "source": src,
         "color": {"dark": dark, "light": light},
         "typography": {"fontFamily": font, "fontWeight": weight, "fontSize": size, "lineHeight": leading,
-                       "letterSpacing": tracking, "style": styles},
+                       "letterSpacing": tracking, "style": styles, "scale": scale},
         "spacing": spacing,
+        "space": space,
         "radius": radius,
         "shadow": shadow,
+        "elevation": elevation,
         "focus": focus,
         "breakpoint": breakpoint,
         "layout": layout,
@@ -582,10 +709,28 @@ PAIRS = [
     ("input", "background", 3.0), ("input", "card", 3.0), ("input", "muted", 3.0), ("input", "secondary", 3.0),
     ("ring", "background", 3.0), ("ring", "card", 3.0), ("ring", "muted", 3.0), ("ring", "secondary", 3.0),
     *[(f"chart-{i}", bg, 3.0) for i in range(1, 6) for bg in ("background", "card")],
+    # X-10 WP-0 neutral roles: text on every surface and on the neutral hover/subtle fills
+    *[(fg, bg, 4.5) for fg in ("foreground", "muted-foreground")
+      for bg in ("surface", "surface-raised", "hover", "subtle")],
+    ("foreground", "hover", 4.5, "card"), ("foreground", "hover", 4.5, "surface-raised"),
+    ("muted-foreground", "hover", 4.5, "surface-raised"),
+    ("popover-foreground", "surface-raised", 4.5), ("link", "surface", 4.5), ("link", "surface-raised", 4.5),
+    ("destructive", "surface-raised", 4.5),
+    ("input", "surface", 3.0), ("input", "surface-raised", 3.0),
+    ("ring", "surface", 3.0), ("ring", "surface-raised", 3.0), ("ring", "hover", 3.0),
+    # X-10 WP-0 status roles: subtle text/icon on its subtle fill, over the page, a card and a dialog
+    *[(f"{s}-subtle-foreground", f"{s}-subtle", 4.5, page)
+      for s in ("success", "warning", "info", "destructive") for page in ("background", "card", "surface-raised")],
+    *[(f"{s}-subtle-foreground", bg, 4.5) for s in ("success", "warning", "info", "destructive")
+      for bg in ("background", "card")],
+    # Progress bar tones against their track (1.4.11)
+    *[(tone, "secondary", 3.0) for tone in ("primary", "success", "info", "destructive")],
+    # alert title and description text on the subtle fills
+    *[(fg, f"{s}-subtle", 4.5, page) for fg in ("foreground", "muted-foreground")
+      for s in ("success", "warning", "info", "destructive") for page in ("background", "card")],
 ]
 # Measured and reported, but expected to fail: the guide forbids these uses.
 FORBIDDEN = [
-    ("light", "primary", "background", 4.5, "light `primary` as text (use `link`)"),
     ("light", "warning", "background", 4.5, "`warning` as text (use a warning fill + warning-foreground)"),
     ("light", "warning", "background", 3.0, "`warning` as a standalone icon on light"),
     ("dark", "warning", "background", 4.5, "`warning` as text (allowed by contrast in dark, forbidden for consistency)"),
@@ -598,22 +743,26 @@ def colour(tokens: dict, theme: str, spec: str) -> str:
     return with_alpha(hex_, int(alpha) / 100) if alpha else hex_
 
 
-def measure(tokens: dict, theme: str, fg: str, bg: str) -> tuple[str, str, float]:
+def measure(tokens: dict, theme: str, fg: str, bg: str, page: str = "background") -> tuple[str, str, float]:
+    """`bg` may be translucent: it is painted over `page` (a theme surface, the page by default)."""
     a, b = colour(tokens, theme, fg), colour(tokens, theme, bg)
-    page = resolve(tokens, tokens["color"][theme]["background"]["$value"])
-    return a, b, contrast(a, b, page)
+    under = colour(tokens, theme, page)
+    if rgba(under)[3] < 1:
+        under = over(under, colour(tokens, theme, "background"))
+    return a, b, contrast(a, b, under)
 
 
 def check(tokens: dict, verbose: bool = True) -> list[str]:
     failures = []
     for theme in ("dark", "light"):
-        for fg, bg, minimum in PAIRS:
-            a, b, r = measure(tokens, theme, fg, bg)
+        for fg, bg, minimum, *page in PAIRS:
+            a, b, r = measure(tokens, theme, fg, bg, *page)
             ok = r >= minimum
+            where = bg + (f" over {page[0]}" if page else "")
             if verbose:
-                print(f"{'PASS' if ok else 'FAIL'}  {theme:5} {fg:26} {a:9} on {bg:22} {b:9}  {r:5.2f}:1 (>= {minimum})")
+                print(f"{'PASS' if ok else 'FAIL'}  {theme:5} {fg:26} {a:9} on {where:22} {b:9}  {r:5.2f}:1 (>= {minimum})")
             if not ok:
-                failures.append(f"{theme}:{fg}/{bg}")
+                failures.append(f"{theme}:{fg}/{where}")
     for theme, fg, bg, minimum, why in FORBIDDEN:
         a, b, r = measure(tokens, theme, fg, bg)
         if verbose:
@@ -633,13 +782,15 @@ def guide_blocks(tokens: dict) -> dict[str, str]:
     rows = [
         ("A1", f"Light theme link text `#C75000` at 12–14px on `#FAFAFA`", cr("#C75000", "#FAFAFA"),
          "1.4.3 needs 4.5:1",
-         f"`color.light.link` = **`{LIGHT_LINK}`** ({on('light', 'link', 'background')}; "
+         f"`color.light.link` = **`{t('light', 'link')}`**, ink with an underline ({on('light', 'link', 'background')}; "
          f"{on('light', 'link', 'muted')} on muted; {on('light', 'link', 'secondary')} on secondary). "
+         f"First adjusted to `{LIGHT_LINK}`; X-10 replaced the brown with ink for brand parity. "
          "Links, the `link` button variant and eyebrows use `text-link`."),
         ("A2", "Light `--primary` `#EB6600` used as text (Pathfinder's link button, eyebrows)",
          cr("#EB6600", "#FAFAFA"), "1.4.3",
-         "`primary` is for fills and decoration only (black text on it: "
-         f"{on('light', 'primary-foreground', 'primary')}). Text uses `link` (A1); the ring uses `ring` (A10)."),
+         f"Light `primary` is now ink **`{t('light', 'primary')}`** (X-10 brand parity), with white text "
+         f"{on('light', 'primary-foreground', 'primary')}; orange is no longer used. Text uses `link` (A1); "
+         "the ring uses `ring` (A10)."),
         ("A3", "Dark form-field border, white @ 15% on black",
          cr("#FFFFFF26", "#000000", "#000000"), "1.4.11 needs 3:1",
          f"`color.dark.input` = **`{DARK_INPUT}`** ({on('dark', 'input', 'background')}; "
@@ -709,8 +860,44 @@ def guide_blocks(tokens: dict) -> dict[str, str]:
              + "). On black they read better, but use them as marks there too, not as body text. Black text on any "
              f"arc or tile colour passes: {min(on_black_text):.1f}:1 to {max(on_black_text):.1f}:1.")
 
+    # X-10 WP-0: neutral roles and subtle status roles, with what each is measured against.
+    roles = ["| Role | Dark | Light | Use |", "| --- | --- | --- | --- |"]
+    for name, (_, _, note) in NEUTRALS.items():
+        def show(theme, name=name):
+            value = t(theme, name)
+            if name in ("scrim", "shadow-color", "border-strong"):
+                return f"`{value}`"
+            return (f"`{value}`; foreground {on(theme, 'foreground', name)}, "
+                    f"muted {on(theme, 'muted-foreground', name)}")
+        roles.append(f"| `{name}` | {show('dark')} | {show('light')} | {note} |")
+    for st in STATUS:
+        def show_status(theme, st=st):
+            return (f"bg `{t(theme, st + '-subtle')}` · text `{t(theme, st + '-subtle-foreground')}` "
+                    f"{on(theme, st + '-subtle-foreground', st + '-subtle')} · border `{t(theme, st + '-border')}`")
+        roles.append(f"| `{st}-subtle` | {show_status('dark')} | {show_status('light')} | "
+                     f"Tinted alert, subtle badge, status dot. |")
+
+    scale_rows = ["| Role | Size / line height | Tracking | Face, weight | Utility |",
+                  "| --- | --- | --- | --- | --- |"]
+    px = lambda v: f"{float(v.removesuffix('rem')) * 16:g}"  # noqa: E731
+    for name, token in tokens["typography"]["scale"].items():
+        v = token["$value"]
+        face = v["fontFamily"].strip("{}").rsplit(".", 1)[1]
+        weight = resolve(tokens, v["fontWeight"])
+        util = f"`type-{name}`" if not name.endswith("-compact") else "(`type-h1` below `sm`)"
+        scale_rows.append(f"| {name} | {px(v['fontSize'])}/{px(v['lineHeight'])} | {v['letterSpacing']} | "
+                          f"{face} {weight} | {util} |")
+
+    elevation_rows = ["| Level | Shadow | Use |", "| --- | --- | --- |"]
+    for name, token in tokens["elevation"].items():
+        v = token["$value"]
+        shadow_css = "none" if v == "none" else ", ".join(
+            f"{x['offsetX']} {x['offsetY']} {x['blur']} {x['spread']}" for x in v)
+        elevation_rows.append(f"| `shadow-{name}` | {shadow_css} | {token['$description']} |")
+
     return {"accessibility-table": "\n".join(table), "status-colours": "\n".join(status),
-            "phase-contrast": phase}
+            "phase-contrast": phase, "foundation-roles": "\n".join(roles),
+            "type-scale": "\n".join(scale_rows), "elevation": "\n".join(elevation_rows)}
 
 
 def apply_blocks(text: str, blocks: dict[str, str]) -> str:

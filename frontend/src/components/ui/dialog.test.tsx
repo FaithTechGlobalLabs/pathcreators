@@ -69,7 +69,7 @@ describe('<Dialog>', () => {
       </ThemeScope>,
     )
     await userEvent.click(screen.getByRole('button', { name: 'Leave team' }))
-    expect(screen.getByRole('dialog')).toHaveClass('light', 'bg-popover')
+    expect(screen.getByRole('dialog')).toHaveClass('light', 'bg-surface-raised')
   })
 
   it('has no axe violations when open', async () => {

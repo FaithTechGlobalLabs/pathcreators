@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 
+import { Alert } from './alert'
 import { Button } from './button'
 import {
   Dialog,
@@ -11,6 +12,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from './dialog'
+import { FormField } from './form-field'
+import { Input } from './input'
 
 /** The API's own message when it has one (it is written for people), else a plain fallback. */
 function defaultErrorMessage(error: unknown): string {
@@ -27,6 +30,16 @@ interface ConfirmProps {
   description: ReactNode
   /** Optional details under the description (a summary list, a form field...). */
   children?: ReactNode
+  /**
+   * What else this changes or breaks, shown as a tinted warning box (red when `destructive`):
+   * "3 teammates lose access to the repository."
+   */
+  impact?: ReactNode
+  /**
+   * Type-to-confirm for changes that can't be undone: the confirm button stays disabled until
+   * this exact text (a team or event name) is typed.
+   */
+  confirmText?: string
   confirmLabel: string
   pendingLabel: string
   destructive?: boolean
@@ -74,6 +87,8 @@ function ConfirmContent({
   title,
   description,
   children,
+  impact,
+  confirmText,
   confirmLabel,
   pendingLabel,
   destructive = false,
@@ -84,6 +99,8 @@ function ConfirmContent({
 }: Omit<ConfirmProps, 'onClose'> & { onDone: () => void }) {
   const [pending, setPending] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  const [typed, setTyped] = useState('')
+  const typedOk = confirmText === undefined || typed.trim() === confirmText
 
   const confirm = async () => {
     setPending(true)
@@ -104,7 +121,30 @@ function ConfirmContent({
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
+      {impact && (
+        <Alert variant={destructive ? 'destructive' : 'warning'} icon>
+          <div className="col-start-2">{impact}</div>
+        </Alert>
+      )}
       {children}
+      {confirmText !== undefined && (
+        <FormField
+          label={
+            <>
+              Type <span className="font-mono font-semibold">{confirmText}</span> to confirm
+            </>
+          }
+        >
+          <Input
+            value={typed}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(event) => {
+              setTyped(event.target.value)
+            }}
+          />
+        </FormField>
+      )}
       {problem && (
         <p role="alert" className="text-sm font-medium text-destructive">
           {problem}
@@ -117,7 +157,7 @@ function ConfirmContent({
         <Button
           variant={destructive ? 'destructive' : 'default'}
           busy={pending}
-          disabled={!canConfirm}
+          disabled={!canConfirm || !typedOk}
           onClick={() => void confirm()}
         >
           {pending ? pendingLabel : confirmLabel}
