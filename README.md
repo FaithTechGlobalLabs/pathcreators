@@ -45,7 +45,7 @@ Secrets live only in `./.secrets/` (git-ignored). See implementation-plan §6.
 
 PathCreators is a gift to the FaithTech community, shared freely for anyone who builds technology to serve people and the Church.
 
-It began at a FaithTech hackathon. Kristaps Kujres, John Issac and Mark Agaibi brainstormed the idea and wrote the brief that shaped everything here. FaithTech's Pathfinder platform, and its call to build redemptive technology, gave it its purpose and its look. Volunteers built it, with AI agents (Claude) writing, reviewing and testing the code, and people from the FaithTech community tested it and made it better.
+It began at a FaithTech hackathon, where a small team (Kristaps Kujres, John Issac, Mark Agaibi and Bisharah Estephan) brainstormed the idea and wrote the brief that shaped everything here. FaithTech's Pathfinder platform, and its call to build redemptive technology, gave it its purpose and its look. Bisharah volunteered to build it, with AI agents (Claude) writing, reviewing and testing the code, and people from the FaithTech community tested it and made it better.
 
 If it helps you, use it, improve it and pass it on. Every contribution is welcome.
 
