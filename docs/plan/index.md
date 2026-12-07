@@ -189,7 +189,7 @@ _Nothing in progress._
 
 Work done on top of the 55 planned stories: hardening that came out of the reviews, the move to real infrastructure, and the public build story. Kept here by hand (outside the generated progress block), updated as each item merges.
 
-`████████████████████` **12 of 12 done**
+`████████████████████` **13 of 13 done**
 
 | # | Work | Why | Status | Where |
 | --- | --- | --- | --- | --- |
@@ -205,6 +205,7 @@ Work done on top of the 55 planned stories: hardening that came out of the revie
 | X-10 | UI/UX modernisation: screenshot audit of every screen, prioritised recommendations, then implementation (design foundations first, then each area) | Owner: the UI/UX isn't standard or modern | ✅ Done, on staging | `ac2a7b5`…`0bf3787` |
 | X-11 | User guide per role, with screenshots: tutorials, how-to guides, reference and explanation pages (Diátaxis + minimalism + Google/Microsoft style) | Owner: a full guide before deploying the redesign | ✅ Done | `7a9a892` (`just guide`) |
 | X-12 | Guide inside the app at `/guide` (role-aware Help guide link, full-size screenshot viewer with captions and next/previous), home shows only live and upcoming events, redesign + guide deployed to staging (21/21 smoke checks) | Owner: couldn't find the guide; images too small in the viewer | ✅ Done, on staging | `fc05ad4` |
+| X-13 | Published: PolyForm Noncommercial licence, a designed README (theme-aware screenshots, features by role, build stats), one author identity across the history, public repos on GitHub (estephanbe/pathcreators and FaithTechGlobalLabs/pathcreators) | Owner: share it with FaithTech and the community, no reselling | ✅ Done | `72ba553` |
 
 ## Milestones
 
