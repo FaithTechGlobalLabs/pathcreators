@@ -38,3 +38,7 @@ Open <http://127.0.0.1:58173>: it shows **API: healthy · DB: connected**. `just
 | `docs/` | Requirements, plan, ADRs, brand, ops |
 
 Secrets live only in `./.secrets/` (git-ignored). See implementation-plan §6.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
