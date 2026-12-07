@@ -146,7 +146,7 @@ verified, because production can't be built.
 
 ## 6. Quality evidence
 
-**Tests.** A fresh clone of `main` (`85ea439`, E15.S2 merged) on this Mac, `just init-secrets && just test`,
+**Tests.** A fresh clone of `main` (`4ed5c74`, E15.S2 merged) on this Mac, `just init-secrets && just test`,
 2026-11-30: **green** (exit 0).
 
 | Suite (`just test` step) | Result |
@@ -158,7 +158,7 @@ verified, because production can't be built.
 | Frontend browser, Playwright with axe (`frontend::e2e`) | 301 passed, 45 skipped |
 | Creator, Go with the race detector (`cli::test`) | 15 packages ok (267 top-level tests) |
 
-An earlier run on `6fb0935`, with another story's CI running on the same machine, had 2
+An earlier run on `b6ba939`, with another story's CI running on the same machine, had 2
 backend failures out of 2,415, both timing or cleanup flakes that pass alone (section 8).
 
 **Plan and secrets checks (2026-11-30):** `dag.py check`: 55 stories, 163 tasks, no cycles,

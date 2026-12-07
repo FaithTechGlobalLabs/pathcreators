@@ -307,7 +307,7 @@ def test_assert_public_accepts_numbers_and_short_labels() -> None:
     bs.assert_public(
         {
             "generated_at": "2026-11-30T10:00:00Z",
-            "commit": "6fb0935",
+            "commit": "b6ba939",
             "code": {"languages": [{"name": "TypeScript", "product": 1, "test": 2}]},
             "effort": {"calendar_speedup": None},
         }

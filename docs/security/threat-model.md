@@ -1,6 +1,6 @@
 # PathCreators threat model and security review
 
-**Story:** E14.S1.T1 · **Delivers:** NFR-01 … NFR-04 · **Reviewed at:** commit `fa88801` (main, 2026-11-29); E10.S2's team-context tools added at `73aa714` (2026-11-30) · **Isolation suite:** `just isolation` ([§7](#7-isolation-suite-nfr-02))
+**Story:** E14.S1.T1 · **Delivers:** NFR-01 … NFR-04 · **Reviewed at:** commit `b61752b` (main, 2026-11-29); E10.S2's team-context tools added at `b861b97` (2026-11-30) · **Isolation suite:** `just isolation` ([§7](#7-isolation-suite-nfr-02))
 
 This page covers the gateways, the installer and Creator, the GitHub App, the cluster and the databases. For each one it gives:
 
@@ -263,7 +263,7 @@ These items in [`go-live.md`](../ops/go-live.md) are part of the threat model. U
 
 ## 9. Recommended plan changes
 
-- F-01, F-02, F-04, F-05 and F-08 are fixed by security batch 1 (on main, `0681f8d`), F-15 in part (`/design/status` sightings and auto-suspend are open), and F-10 in part (single-token revocations). F-06, F-07 and F-09 are fixed on `chore/security-batch-2`, and F-03 partly (its residual: a workflow planted before leaving). Closing F-03 fully needs the OIDC-to-short-lived-token exchange (no stored deploy secret) in a hardening story, or a review gate on workflow changes, which needs GitHub Team and changes the team flow. The rest (F-10 to F-14, F-16 to F-19) are not scheduled yet: put them into E14.S6 or a hardening story before the pilot.
+- F-01, F-02, F-04, F-05 and F-08 are fixed by security batch 1 (on main, `eab6808`), F-15 in part (`/design/status` sightings and auto-suspend are open), and F-10 in part (single-token revocations). F-06, F-07 and F-09 are fixed on `chore/security-batch-2`, and F-03 partly (its residual: a workflow planted before leaving). Closing F-03 fully needs the OIDC-to-short-lived-token exchange (no stored deploy secret) in a hardening story, or a review gate on workflow changes, which needs GitHub Team and changes the team flow. The rest (F-10 to F-14, F-16 to F-19) are not scheduled yet: put them into E14.S6 or a hardening story before the pilot.
 - E10.S2's tools take the team from the token, and the isolation suite now proves it.
 - CI: `.github/workflows/isolation.yml` runs `just ci-isolation` against the stand-in once `PC_ISOLATION_RUNNER` names a self-hosted runner that can reach it (`docs/engineering/ci-cd.md`). Registering that runner needs the GitHub repository (G-1, G-4).
 - E14.S6 (the [pre-pilot review](./pre-pilot-review.md)) gave F-11, F-17 and F-18 their before-pilot part. F-10, F-12, F-14 stay after the pilot; F-13 and F-16 are accepted for it.

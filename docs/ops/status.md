@@ -29,63 +29,63 @@ The orchestrator's own decisions are listed in [FINAL.md §5](FINAL.md#5-decisio
 
 | Story | Title | Commit on `main` |
 | --- | --- | --- |
-| E01.S1 | A developer runs PathCreators locally with one command | `1e8ff81` |
-| E01.S2 | Every merged change is checked and live on staging | `f8a39ca` |
-| E02.S1 | We know builders can use Claude through our gateway | `40a8f1b` |
-| E02.S2 | We know Mobbin can be shared from one organisation account | `d8f5307` |
-| E02.S3 | We know a team can get a repo and a live app | `d26504f` |
-| E02.S4 | We know how users sign in, brainstorm, and trust the installer | `bd10c8b` |
-| E02.S5 | M0 go/no-go | `bc1f09d` |
-| E03.S1 | We know Pathfinder's brand | `aba31c5` |
-| E03.S2 | A participant sees a branded, accessible PathCreators shell | `d7c4f05` |
-| E04.S1 | I sign in with my PathCreators account | `56786e2` |
-| E04.S2 | An event manager sets up an event | `f8cbd18` |
-| E04.S3 | A leader forms a team and invites members | `ef90b34` |
-| E05.S1 | Members complete their intake and the leader adds the project summary | `e65fa4b` |
-| E05.S2 | Members give a verified GitHub username in the intake | `b6292c5` |
-| E05.S3 | The event manager knows who is coming; Procrastinate worker hosts outbox and orchestrator | `1cb0446` |
-| E05.S4 | Event managers approve teams; domain-event outbox | `c68433b` |
-| E06.S1 | A builder signs in from the terminal | `b7ff9c6` |
-| E06.S2 | Claude Code works through PathCreators (AI gateway core, then builder tokens) | `846b5ec`, `1574c5c` |
-| E06.S3 | Each team uses its fair share | `a8fbb41` |
-| E06.S4 | Access follows the event window | `e74a5cc` |
-| E06.S5 | My setup is safe, repeatable and reversible | `fca2e62` |
-| E06.S6 | Builders work in Creator, the branded terminal | `ada45bd` |
-| E06.S7 | Each request goes to the best available provider | `6f7e55c` |
-| E07.S1 | An approved team gets its environment automatically | `1aaf237` |
-| E07.S2 | The leader creates the repository and everyone is invited | `d3ab474` |
-| E07.S3 | I get the team repo on my laptop | `8f71e3f` |
-| E07.S4 | A push puts our app live | `9d9a42c` |
-| E07.S5 | Our app uses its own database | `2e12029` |
-| E07.S6 | Repo access follows team membership | `278a290` |
-| E08.S1 | Each team has its own board | `24922f6` |
-| E09.S1 | A new builder is guided by the FaithTech skill | `d667cdf` |
-| E09.S2 | The skill is proven and approved | `6ebc738` |
-| E10.S1 | Builders get design references inside Claude Code | `33005f0` |
-| E10.S2 | Claude knows my team's environment | `73aa714` |
-| E10.S3 | Participants browse design inspiration on the team page | `824b423` |
-| E10.S4 | Inspiration and going live are one step each in Creator | `30f181d` |
-| E11.S1 | My team page tells me what to do next | `165a3ae` |
-| E11.S2 | I can get help when I'm stuck | `165d9a9` |
-| E11.S3 | Everyone can use it | `3a97b8d` |
-| E12.S1 | I see every team's readiness and usage | `77739df` |
-| E12.S2 | Event managers act on a team from the console | `4be3c6d` |
-| E12.S3 | Problems reach me before teams notice | `e372d85` |
-| E12.S4 | Admins manage providers, models, prices and credentials | `5bd16d5` |
-| E13.S1 | Access ends when the event ends | `3a16fb1` |
-| E13.S2 | Nothing is kept longer than promised after an event | `dccac1d` |
-| E13.S3 | No team exceeds its budget | `5506760` |
-| E14.S1 | Teams can't reach each other | `54e8b02` |
-| E14.S2 | The gateway stays fast under event load | `d5e5b4c` |
-| E14.S3 | We see problems before teams do | `89acb7a` |
-| E14.S4 | Creator is trusted on every supported OS | `710c46c` |
-| E14.S5 | Personal data is handled responsibly | `0f76f53` |
-| E14.S6 | Pre-pilot adversarial review | `1762206` |
-| E15.S1 | Event staff can run an event from the runbook | `0745a91` |
-| E15.S2 | The simulated pilot | `68501f8` |
+| E01.S1 | A developer runs PathCreators locally with one command | `e6fcee6` |
+| E01.S2 | Every merged change is checked and live on staging | `835cad6` |
+| E02.S1 | We know builders can use Claude through our gateway | `d274079` |
+| E02.S2 | We know Mobbin can be shared from one organisation account | `cd2ff5d` |
+| E02.S3 | We know a team can get a repo and a live app | `9ab8c0c` |
+| E02.S4 | We know how users sign in, brainstorm, and trust the installer | `35e19ae` |
+| E02.S5 | M0 go/no-go | `3a2c67d` |
+| E03.S1 | We know Pathfinder's brand | `d91e0ab` |
+| E03.S2 | A participant sees a branded, accessible PathCreators shell | `4c942a7` |
+| E04.S1 | I sign in with my PathCreators account | `267b409` |
+| E04.S2 | An event manager sets up an event | `d8d12c4` |
+| E04.S3 | A leader forms a team and invites members | `1f20c00` |
+| E05.S1 | Members complete their intake and the leader adds the project summary | `52e601a` |
+| E05.S2 | Members give a verified GitHub username in the intake | `3ad60e2` |
+| E05.S3 | The event manager knows who is coming; Procrastinate worker hosts outbox and orchestrator | `fa41401` |
+| E05.S4 | Event managers approve teams; domain-event outbox | `dec515b` |
+| E06.S1 | A builder signs in from the terminal | `dc87211` |
+| E06.S2 | Claude Code works through PathCreators (AI gateway core, then builder tokens) | `5e1da5c`, `a716775` |
+| E06.S3 | Each team uses its fair share | `e486e77` |
+| E06.S4 | Access follows the event window | `a33e4d0` |
+| E06.S5 | My setup is safe, repeatable and reversible | `b215c0b` |
+| E06.S6 | Builders work in Creator, the branded terminal | `043c57c` |
+| E06.S7 | Each request goes to the best available provider | `923947c` |
+| E07.S1 | An approved team gets its environment automatically | `48d935f` |
+| E07.S2 | The leader creates the repository and everyone is invited | `6d2edbf` |
+| E07.S3 | I get the team repo on my laptop | `d673733` |
+| E07.S4 | A push puts our app live | `80e402d` |
+| E07.S5 | Our app uses its own database | `e442bbd` |
+| E07.S6 | Repo access follows team membership | `00b5581` |
+| E08.S1 | Each team has its own board | `31745d0` |
+| E09.S1 | A new builder is guided by the FaithTech skill | `013a45d` |
+| E09.S2 | The skill is proven and approved | `47c686f` |
+| E10.S1 | Builders get design references inside Claude Code | `cc0b71b` |
+| E10.S2 | Claude knows my team's environment | `b861b97` |
+| E10.S3 | Participants browse design inspiration on the team page | `e16107a` |
+| E10.S4 | Inspiration and going live are one step each in Creator | `a5a08a0` |
+| E11.S1 | My team page tells me what to do next | `f082b9a` |
+| E11.S2 | I can get help when I'm stuck | `29a4670` |
+| E11.S3 | Everyone can use it | `ada8137` |
+| E12.S1 | I see every team's readiness and usage | `842e6f0` |
+| E12.S2 | Event managers act on a team from the console | `52c918c` |
+| E12.S3 | Problems reach me before teams notice | `f9721e6` |
+| E12.S4 | Admins manage providers, models, prices and credentials | `3e9f833` |
+| E13.S1 | Access ends when the event ends | `be300c7` |
+| E13.S2 | Nothing is kept longer than promised after an event | `87f824b` |
+| E13.S3 | No team exceeds its budget | `9642fc0` |
+| E14.S1 | Teams can't reach each other | `1087540` |
+| E14.S2 | The gateway stays fast under event load | `788cc08` |
+| E14.S3 | We see problems before teams do | `28dd0e3` |
+| E14.S4 | Creator is trusted on every supported OS | `05eb4b4` |
+| E14.S5 | Personal data is handled responsibly | `4ba2a8d` |
+| E14.S6 | Pre-pilot adversarial review | `32f3368` |
+| E15.S1 | Event staff can run an event from the runbook | `b4ba93f` |
+| E15.S2 | The simulated pilot | `b885610` |
 | E15.S3 | We launch (this launch package) | branch `story/E15.S3-launch`, merged by the orchestrator |
 
-**Also merged outside the stories:** security batch 1 (`0681f8d`) and batch 2 (`73b82f6`), and real DigitalOcean staging (`5bf861e`).
+**Also merged outside the stories:** security batch 1 (`eab6808`) and batch 2 (`d0fd469`), and real DigitalOcean staging (`6f50272`).
 
 ## History
 

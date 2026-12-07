@@ -112,7 +112,7 @@ SHA-256)**, chosen over minisign so every platform verifies with its own crypto
 | # | Item | Status | Evidence | Go-live |
 | --- | --- | --- | --- | --- |
 | L-6.1 | Threat model and isolation suite (E14.S1) | READY | [threat-model.md](../security/threat-model.md); `just isolation` | — |
-| L-6.2 | Pre-pilot adversarial review: every fix-before-pilot finding fixed with a failing-first test or accepted with a reason | READY | [pre-pilot-review.md, Final dispositions](../security/pre-pilot-review.md#final-dispositions); security batches 1 and 2 (`0681f8d`, `73b82f6`) | — |
+| L-6.2 | Pre-pilot adversarial review: every fix-before-pilot finding fixed with a failing-first test or accepted with a reason | READY | [pre-pilot-review.md, Final dispositions](../security/pre-pilot-review.md#final-dispositions); security batches 1 and 2 (`eab6808`, `d0fd469`) | — |
 | L-6.3 | Isolation suite on DigitalOcean staging and in CI (R-54) | BLOCKED-ON-OWNER (CI needs a self-hosted runner after G-1/G-4). The staging smoke already checks team pods against the platform DB and cache | | G-37, G-43 (7) |
 | L-6.4 | Platform DB and cache boundary before production: a separate VPC or cluster for team workloads (staging relies on NetworkPolicy, a public-IP deny list and a drift guard) | BLOCKED-ON-OWNER (new production resources) | [threat-model §8](../security/threat-model.md#8-go-live-items-that-carry-security-weight) | G-44 (2) |
 | L-6.5 | Kubernetes API allowlist (`control_plane_allowed_cidrs`) | BLOCKED-ON-OWNER (needs fixed-IP deploys) | | G-4, G-44 (3) |

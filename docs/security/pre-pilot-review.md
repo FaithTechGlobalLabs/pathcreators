@@ -1,6 +1,6 @@
 # Pre-pilot adversarial review
 
-**Story:** E14.S6.T1 · **Delivers:** M3 · **Reviewed at:** `main` `a4afcfa` (rebased onto `287988c`, which fixes F-19), `chore/security-batch-1` `85860c2`, `chore/security-batch-2` `fe6423f` (in progress) · **Date:** 2026-11-30
+**Story:** E14.S6.T1 · **Delivers:** M3 · **Reviewed at:** `main` `b6ba780` (rebased onto `cf1f525`, which fixes F-19), `chore/security-batch-1` `85860c2`, `chore/security-batch-2` `fe6423f` (in progress) · **Date:** 2026-11-30
 
 This review checks PathCreators for security, performance, standards and test coverage before the pilot. It builds on the [threat model](./threat-model.md) (E14.S1, findings F-01 … F-19) and doesn't repeat those findings. New findings are numbered **R-01 … R-60**.
 
@@ -28,16 +28,16 @@ Proven by running code:
 
 ## Final dispositions
 
-Phase 2, 2026-11-30. Every fix-before-pilot item in [§2](#2-fix-before-pilot-list) and [§7](#7-dispositions-for-earlier-findings-and-residual-risks) is either fixed, with a test that fails without the fix, or explicitly accepted for the pilot with its reason and the go-live or follow-up item that closes it. Commits on this branch are named by their subject on `story/E14.S6-adversarial-review` (hashes change when it is squash-merged). "Batch-1" and "batch-2" are `chore/security-batch-1` and `chore/security-batch-2`, reviewed separately and squash-merged to `main` before this branch as `0681f8d` and `73b82f6`.
+Phase 2, 2026-11-30. Every fix-before-pilot item in [§2](#2-fix-before-pilot-list) and [§7](#7-dispositions-for-earlier-findings-and-residual-risks) is either fixed, with a test that fails without the fix, or explicitly accepted for the pilot with its reason and the go-live or follow-up item that closes it. Commits on this branch are named by their subject on `story/E14.S6-adversarial-review` (hashes change when it is squash-merged). "Batch-1" and "batch-2" are `chore/security-batch-1` and `chore/security-batch-2`, reviewed separately and squash-merged to `main` before this branch as `eab6808` and `d0fd469`.
 
 | ID | Final | Where fixed, or why accepted | Proof |
 | --- | --- | --- | --- |
-| R-01 | **Fixed** (batch-1) | `0681f8d` on `main` (batch-1, squashed): a release build accepts only its built-in gateway | `cli/cmd/server_trust_test.go` |
-| R-02 | **Fixed** (batch-1) | `0681f8d`: the lock takes back pre-lock grants to `PUBLIC` | `tests/db/test_teams_database.py` |
-| R-03 | **Fixed** (batch-1) | `0681f8d`: one server check for every source, no `--yes` escape | `cli/cmd/server_trust_test.go`, `cli/release/install_test.go` |
-| R-04 | **Fixed** (batch-1); large objects accepted | `0681f8d`. Large objects need no privilege; bounded by the 15 s/60 s checks, `temp_file_limit` and the disk alert | `tests/db/test_teams_database.py`, `tests/db/test_database_size_metrics.py` |
-| R-08 | **Fixed** (batch-2); residuals accepted | `73b82f6` on `main` (batch-2, squashed): explicit deploy-secret mode by plan. The residuals in R-08 are recorded in the threat model | batch-2's `tests/db/test_team_repo_hardening.py` |
-| R-09 | **Fixed** (batch-2; was fix-after) | `73b82f6`: adopt only repos carrying our nonce | batch-2's `tests/db/test_team_repo_hardening.py` |
+| R-01 | **Fixed** (batch-1) | `eab6808` on `main` (batch-1, squashed): a release build accepts only its built-in gateway | `cli/cmd/server_trust_test.go` |
+| R-02 | **Fixed** (batch-1) | `eab6808`: the lock takes back pre-lock grants to `PUBLIC` | `tests/db/test_teams_database.py` |
+| R-03 | **Fixed** (batch-1) | `eab6808`: one server check for every source, no `--yes` escape | `cli/cmd/server_trust_test.go`, `cli/release/install_test.go` |
+| R-04 | **Fixed** (batch-1); large objects accepted | `eab6808`. Large objects need no privilege; bounded by the 15 s/60 s checks, `temp_file_limit` and the disk alert | `tests/db/test_teams_database.py`, `tests/db/test_database_size_metrics.py` |
+| R-08 | **Fixed** (batch-2); residuals accepted | `d0fd469` on `main` (batch-2, squashed): explicit deploy-secret mode by plan. The residuals in R-08 are recorded in the threat model | batch-2's `tests/db/test_team_repo_hardening.py` |
+| R-09 | **Fixed** (batch-2; was fix-after) | `d0fd469`: adopt only repos carrying our nonce | batch-2's `tests/db/test_team_repo_hardening.py` |
 | R-13 | **Fixed** (the cap); registration code after | `fix(security): R-13 only approved teams fill an event; registering needs a confirmed email`. The protection that matters is that only **approved** teams count toward `max_teams`, together with **auto-approve off** (runbook gate below). The confirmed-email check adds little: every email sign-in is already verified, so plus-addresses still get through | `tests/db/test_team_approval.py`, `tests/db/test_teams_api.py::test_registering_needs_a_confirmed_email` |
 | R-14 | **Fixed** | `fix(security): R-14 let a whole venue behind one NAT sign in` (web: 1,000 starts and 3,000 verifies per IP per hour) and `fix(security): R-14 let a whole venue sign Creator in from one address too` (device flow: 1,000 `creator login` starts and 3,000 approval-page hits per IP per hour; each login makes two). The per-address and per-person limits still stop flooding and guessing | `tests/db/test_venue_sign_in.py` (`test_a_whole_venue_behind_one_address_can_sign_in`, `test_a_whole_venue_signs_creator_in_from_one_address`: 200 logins from one address) |
 | R-15 | **Fixed** (API and operator command); console button after | `fix(security): R-15 managers remove members during the event; …` adds `POST /api/teams/{id}/members/{uid}/manager-removal` and refuses device approval for suspended builders. Nothing in the web app calls it yet (the console is held by E11.S3), so `feat(security): R-15 an operator command removes a member as an event manager` adds `python -m pathcreators.domain.teams remove-member` (runbook gate below). **Accepted limitation:** a team **leader** can't be removed once the event starts; the only option is rejecting or withdrawing the team | `tests/db/test_manager_removal.py` (`test_a_manager_removes_a_member_after_the_event_starts`, `test_a_manager_removes_a_member_from_the_terminal`) |
@@ -62,7 +62,7 @@ Phase 2, 2026-11-30. Every fix-before-pilot item in [§2](#2-fix-before-pilot-li
 | F-18 | **Fixed** (pin and refuse); key rollover after | `fix(security): F-18 refuse unversioned Creator targets; production pins the release`. A release build refuses an update target that isn't a release number, even with `--allow-downgrade`; the API won't start in production without `PATHCREATORS_CREATOR_RELEASE_VERSION`, or in staging or production with a non-semver one. The single signing key is accepted for the pilot | `cli/internal/update/update_test.go::TestReleaseBuildRefusesAVersionThatIsntAReleaseNumber`, `cli/internal/release/semver_test.go::TestValidNamesOnlyReleaseNumbers`, `tests/unit/test_device_units.py::test_production_pins_a_creator_release_number` |
 | F-10, F-12, F-14 | Accepted for pilot; fix after | As proposed in §7 | — |
 | F-13, F-16 | Accepted | As proposed in §7 (kickoff briefing for F-13) | — |
-| F-19 | **Fixed** on `main` (`287988c`) | — | `design_gateway/test_request_isolation.py` |
+| F-19 | **Fixed** on `main` (`cf1f525`) | — | `design_gateway/test_request_isolation.py` |
 | Residual 1 | **Fixed** (batch-1) | R-03 | as R-03 |
 | Residual 2 | Large objects accepted; R-02 and R-04 fixed (batch-1) | see R-04 | as R-04 |
 
@@ -652,7 +652,7 @@ Checked:
 
 | Measure | Result |
 | --- | --- |
-| Tests | 2,263 passed, 31 skipped, 2 strict xfails (F-02, F-19), at `a4afcfa` |
+| Tests | 2,263 passed, 31 skipped, 2 strict xfails (F-02, F-19), at `b6ba780` |
 | Skipped | the k8s and isolation-cluster parts (no kubeconfig given) |
 | Line coverage | **94.1 %** (28,143 of 29,896 statements); 89 % with the default tracer |
 
@@ -764,7 +764,7 @@ Proposed dispositions, as reviewed. The final ones are in [Final dispositions](#
 | **F-16** (close-copy token in the URL path) | accept | Single-use, 10 min, bound to the user, and used after the event. Scrub the path from the app's access log after. |
 | **F-17** (Windows uninstall incomplete) | fix-before-pilot (text), after (cleanup) | Point the installers' "Undo" text at `creator uninstall` (`cli/release/install.sh:17`, `cli/release/install.ps1:17-18`). The PATH and folder cleanup can wait. |
 | **F-18** (one signing key, non-semver downgrade) | fix-before-pilot (pin and refuse), after (rollover) | Pin `PATHCREATORS_CREATOR_RELEASE_VERSION` (G-26, configuration). In release builds, refuse non-semver targets (`cli/internal/release/semver.go`, a few lines). Accept the single key for the pilot. |
-| **F-19** (lifespan-state auth leak, latent) | done | Fixed on `main` by `287988c` (per-request MCP access), which landed during this review; its strict xfail is gone. |
+| **F-19** (lifespan-state auth leak, latent) | done | Fixed on `main` by `cf1f525` (per-request MCP access), which landed during this review; its strict xfail is gone. |
 | **Residual 1:** `creator config server` saves silently | **fix-before-pilot** | See R-03. The chain hands an attacker the gateway and the repo Claude Code opens. |
 | **Residual 2:** a read-only-locked team can still create large objects | accept the large objects; fix R-02 and R-04's configuration before | Large objects need no privilege (proven). They are bounded by the 120 % stop only once checks run every 60 s, `temp_file_limit` is set and the disk alert exists (R-04). R-02 is the bigger hole. |
 
