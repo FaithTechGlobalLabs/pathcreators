@@ -1,17 +1,17 @@
 {
-  "generated_at": "2026-11-30T13:41:30Z",
-  "commit": "787ce3b",
+  "generated_at": "2026-12-07T08:58:07Z",
+  "commit": "5aefea6",
   "code": {
     "languages": [
       {
         "name": "Python",
-        "product": 59665,
-        "test": 61155
+        "product": 61512,
+        "test": 62536
       },
       {
         "name": "TypeScript",
-        "product": 23825,
-        "test": 18299
+        "product": 38073,
+        "test": 24422
       },
       {
         "name": "Go",
@@ -30,7 +30,7 @@
       },
       {
         "name": "Shell",
-        "product": 3101,
+        "product": 3099,
         "test": 581
       },
       {
@@ -45,12 +45,12 @@
       },
       {
         "name": "HTML",
-        "product": 277,
+        "product": 295,
         "test": 0
       },
       {
         "name": "Just",
-        "product": 237,
+        "product": 239,
         "test": 0
       },
       {
@@ -60,7 +60,7 @@
       },
       {
         "name": "Dockerfile",
-        "product": 66,
+        "product": 73,
         "test": 2
       },
       {
@@ -69,9 +69,9 @@
         "test": 0
       }
     ],
-    "product_lines": 106158,
-    "test_lines": 92113,
-    "total_lines": 198271
+    "product_lines": 122278,
+    "test_lines": 99617,
+    "total_lines": 221895
   },
   "tests": {
     "suites": [
@@ -79,19 +79,19 @@
         "id": "backend",
         "name": "Backend",
         "tool": "pytest",
-        "count": 2559
+        "count": 2609
       },
       {
         "id": "frontend",
         "name": "Web app",
         "tool": "Vitest",
-        "count": 745
+        "count": 1061
       },
       {
         "id": "browser",
         "name": "Browser, desktop and phone",
         "tool": "Playwright",
-        "count": 394
+        "count": 514
       },
       {
         "id": "cli",
@@ -100,8 +100,8 @@
         "count": 267
       }
     ],
-    "total": 3965,
-    "test_files": 465
+    "total": 4451,
+    "test_files": 497
   },
   "effort": {
     "estimate_days": 224.5,
@@ -109,13 +109,13 @@
     "planned_weeks": 16.1,
     "planned_calendar_days": 112,
     "first_commit_at": "2026-11-28T15:38:38Z",
-    "last_commit_at": "2026-11-30T13:40:36Z",
-    "elapsed_hours": 46.0,
-    "elapsed_days": 1.9,
-    "calendar_speedup": 55
+    "last_commit_at": "2026-12-07T08:51:30Z",
+    "elapsed_hours": 209.2,
+    "elapsed_days": 8.7,
+    "calendar_speedup": 10
   },
   "delivery": {
-    "commits": 204,
+    "commits": 239,
     "stories_delivered": 55,
     "stories_total": 55,
     "epics_delivered": 15,
