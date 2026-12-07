@@ -39,6 +39,18 @@ Open <http://127.0.0.1:58173>: it shows **API: healthy · DB: connected**. `just
 
 Secrets live only in `./.secrets/` (git-ignored). See implementation-plan §6.
 
+## Thanks
+
+> "Freely you have received; freely give." (Matthew 10:8)
+
+PathCreators is a gift to the FaithTech community, shared freely for anyone who builds technology to serve people and the Church.
+
+It began at a FaithTech hackathon. Kristaps Kujres, John Issac and Mark Agaibi brainstormed the idea and wrote the brief that shaped everything here. FaithTech's Pathfinder platform, and its call to build redemptive technology, gave it its purpose and its look. Volunteers built it, with AI agents (Claude) writing, reviewing and testing the code, and people from the FaithTech community tested it and made it better.
+
+If it helps you, use it, improve it and pass it on. Every contribution is welcome.
+
+*Soli Deo gloria.*
+
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Free for noncommercial use under the [PolyForm Noncommercial License 1.0.0](LICENSE.md): personal use, nonprofits, charities, churches, schools and research are all welcome. Selling it, or using it for commercial purposes, isn't permitted.

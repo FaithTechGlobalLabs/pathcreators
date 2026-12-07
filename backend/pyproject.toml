@@ -3,7 +3,7 @@ name = "pathcreators"
 version = "0.1.0"
 description = "PathCreators API, worker and gateway"
 readme = "README.md"
-license = "MIT"
+license = "PolyForm-Noncommercial-1.0.0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "alembic>=1.20.1",
