@@ -30,7 +30,7 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/faithtech/pathcreators/cli/internal/config"
+	"github.com/estephanbe/pathcreators/cli/internal/config"
 	"github.com/zalando/go-keyring"
 )
 

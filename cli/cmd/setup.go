@@ -9,8 +9,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/faithtech/pathcreators/cli/internal/setup/framework"
-	setupsteps "github.com/faithtech/pathcreators/cli/internal/setup/steps"
+	"github.com/estephanbe/pathcreators/cli/internal/setup/framework"
+	setupsteps "github.com/estephanbe/pathcreators/cli/internal/setup/steps"
 	"github.com/spf13/cobra"
 )
 

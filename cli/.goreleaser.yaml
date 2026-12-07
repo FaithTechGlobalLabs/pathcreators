@@ -36,11 +36,11 @@ builds:
       - -trimpath
     ldflags:
       - -s -w
-      - -X github.com/faithtech/pathcreators/cli/internal/version.Version={{ .Version }}
-      - -X github.com/faithtech/pathcreators/cli/internal/version.Commit={{ .ShortCommit }}
-      - -X github.com/faithtech/pathcreators/cli/internal/version.Date={{ .Date }}
-      - -X github.com/faithtech/pathcreators/cli/internal/config.DefaultServer={{ .Env.CREATOR_DEFAULT_SERVER }}
-      - -X github.com/faithtech/pathcreators/cli/internal/release.SigningKey={{ .Env.CREATOR_SIGNING_PUBLIC_KEY }}
+      - -X github.com/estephanbe/pathcreators/cli/internal/version.Version={{ .Version }}
+      - -X github.com/estephanbe/pathcreators/cli/internal/version.Commit={{ .ShortCommit }}
+      - -X github.com/estephanbe/pathcreators/cli/internal/version.Date={{ .Date }}
+      - -X github.com/estephanbe/pathcreators/cli/internal/config.DefaultServer={{ .Env.CREATOR_DEFAULT_SERVER }}
+      - -X github.com/estephanbe/pathcreators/cli/internal/release.SigningKey={{ .Env.CREATOR_SIGNING_PUBLIC_KEY }}
     mod_timestamp: "{{ .CommitTimestamp }}"
 
 archives:

@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/faithtech/pathcreators/cli/internal/deploys"
-	"github.com/faithtech/pathcreators/cli/internal/keychain"
+	"github.com/estephanbe/pathcreators/cli/internal/deploys"
+	"github.com/estephanbe/pathcreators/cli/internal/keychain"
 	"github.com/spf13/cobra"
 )
 

@@ -10,7 +10,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/faithtech/pathcreators/cli/internal/registry"
+	"github.com/estephanbe/pathcreators/cli/internal/registry"
 )
 
 // Status is the outcome of a check. Higher values are worse.

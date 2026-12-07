@@ -6,7 +6,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/faithtech/pathcreators/cli/internal/version"
+	"github.com/estephanbe/pathcreators/cli/internal/version"
 )
 
 func setVersion(t *testing.T, v, c, d string) {

@@ -17,7 +17,7 @@ import (
 	"io/fs"
 	"os"
 
-	"github.com/faithtech/pathcreators/cli/internal/setup/framework"
+	"github.com/estephanbe/pathcreators/cli/internal/setup/framework"
 )
 
 // ClaudeSettingsReport describes Claude Code's user settings as they are now.

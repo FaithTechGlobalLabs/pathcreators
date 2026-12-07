@@ -6,8 +6,8 @@ import (
 	"io"
 	"strings"
 
-	"github.com/faithtech/pathcreators/cli/internal/doctor/framework"
-	"github.com/faithtech/pathcreators/cli/internal/version"
+	"github.com/estephanbe/pathcreators/cli/internal/doctor/framework"
+	"github.com/estephanbe/pathcreators/cli/internal/version"
 	"github.com/spf13/cobra"
 )
 

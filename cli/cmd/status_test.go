@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/faithtech/pathcreators/cli/internal/signin"
+	"github.com/estephanbe/pathcreators/cli/internal/signin"
 )
 
 // usageServer answers GET /api/ai-usage/me for one token, like PathCreators does.

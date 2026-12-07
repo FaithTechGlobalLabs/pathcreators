@@ -16,11 +16,11 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/faithtech/pathcreators/cli/internal/keychain"
-	"github.com/faithtech/pathcreators/cli/internal/launch"
-	"github.com/faithtech/pathcreators/cli/internal/release"
-	setupsteps "github.com/faithtech/pathcreators/cli/internal/setup/steps"
-	"github.com/faithtech/pathcreators/cli/internal/version"
+	"github.com/estephanbe/pathcreators/cli/internal/keychain"
+	"github.com/estephanbe/pathcreators/cli/internal/launch"
+	"github.com/estephanbe/pathcreators/cli/internal/release"
+	setupsteps "github.com/estephanbe/pathcreators/cli/internal/setup/steps"
+	"github.com/estephanbe/pathcreators/cli/internal/version"
 	"github.com/spf13/cobra"
 )
 

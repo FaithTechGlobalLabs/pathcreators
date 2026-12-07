@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/faithtech/pathcreators/cli/internal/config"
-	"github.com/faithtech/pathcreators/cli/internal/setup/framework"
+	"github.com/estephanbe/pathcreators/cli/internal/config"
+	"github.com/estephanbe/pathcreators/cli/internal/setup/framework"
 )
 
 const testGateway = "https://gateway.pathcreators.example.org"

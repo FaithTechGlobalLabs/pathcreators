@@ -2,7 +2,7 @@
 //
 // The variables are set at build time with -ldflags, for example:
 //
-//	go build -ldflags "-X github.com/faithtech/pathcreators/cli/internal/version.Version=1.2.3"
+//	go build -ldflags "-X github.com/estephanbe/pathcreators/cli/internal/version.Version=1.2.3"
 package version
 
 import (

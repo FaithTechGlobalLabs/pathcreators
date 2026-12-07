@@ -15,7 +15,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/faithtech/pathcreators/cli/internal/doctor/framework"
+	"github.com/estephanbe/pathcreators/cli/internal/doctor/framework"
 )
 
 var updateGolden = flag.Bool("update", false, "rewrite testdata/help_request.golden.json")

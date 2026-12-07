@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/faithtech/pathcreators/cli/internal/keychain"
-	"github.com/faithtech/pathcreators/cli/internal/setup/steps"
+	"github.com/estephanbe/pathcreators/cli/internal/keychain"
+	"github.com/estephanbe/pathcreators/cli/internal/setup/steps"
 	"github.com/spf13/cobra"
 )
 

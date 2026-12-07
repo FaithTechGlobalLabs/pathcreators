@@ -279,7 +279,7 @@ the event's pinned version. Claude Code updates itself through Anthropic's chann
 never touches it.
 
 **Trusted key.** It is the key built into the binary (`-X
-github.com/faithtech/pathcreators/cli/internal/release.SigningKey=<base64 DER>`), set by every
+github.com/estephanbe/pathcreators/cli/internal/release.SigningKey=<base64 DER>`), set by every
 build path: `cli/.goreleaser.yaml` and `cli/release/build-local.sh` (from the signing key) and
 `cli/justfile` (`CREATOR_SIGNING_PUBLIC_KEY`, `CREATOR_SIGNING_PUBLIC_KEY_FILE`, or the local
 development key in `.run/creator-release-key/`). Without one, `creator update`, the plugin setup

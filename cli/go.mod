@@ -1,4 +1,4 @@
-module github.com/faithtech/pathcreators/cli
+module github.com/estephanbe/pathcreators/cli
 
 go 1.27
 

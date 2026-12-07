@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/faithtech/pathcreators/cli/internal/config"
-	"github.com/faithtech/pathcreators/cli/internal/setup/framework"
+	"github.com/estephanbe/pathcreators/cli/internal/config"
+	"github.com/estephanbe/pathcreators/cli/internal/setup/framework"
 )
 
 // fakeClaudeMCP plays "claude mcp add-json / remove --scope user" on the machine's

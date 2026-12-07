@@ -175,7 +175,7 @@ cmd_build() {
       rm -rf dist && mkdir -p dist
       version="$(git describe --tags --always --dirty 2>/dev/null || echo 0.0.0-dev)"
       refuse_dev_version "$version" "$snapshot"
-      local pkg=github.com/faithtech/pathcreators/cli/internal target os arch ext
+      local pkg=github.com/estephanbe/pathcreators/cli/internal target os arch ext
       for target in $targets; do
         os=${target%/*} arch=${target#*/} ext=""
         [ "$os" = windows ] && ext=.exe

@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/faithtech/pathcreators/cli/internal/config"
-	"github.com/faithtech/pathcreators/cli/internal/setup/framework"
+	"github.com/estephanbe/pathcreators/cli/internal/config"
+	"github.com/estephanbe/pathcreators/cli/internal/setup/framework"
 )
 
 // teamRepoStep gets the team's GitHub repository onto this computer (INS-06):

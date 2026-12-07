@@ -27,7 +27,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/faithtech/pathcreators/cli/internal/version"
+	"github.com/estephanbe/pathcreators/cli/internal/version"
 )
 
 // DefaultServer is the PathCreators address built into this binary. Release

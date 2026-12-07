@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/faithtech/pathcreators/cli/internal/launch"
-	"github.com/faithtech/pathcreators/cli/internal/setup/framework"
+	"github.com/estephanbe/pathcreators/cli/internal/launch"
+	"github.com/estephanbe/pathcreators/cli/internal/setup/framework"
 )
 
 // fakePlugin writes a plugin folder the way launch.InstallPlugin leaves it.

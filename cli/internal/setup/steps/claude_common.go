@@ -23,7 +23,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/faithtech/pathcreators/cli/internal/config"
+	"github.com/estephanbe/pathcreators/cli/internal/config"
 )
 
 // Options are the "creator setup" flags the steps care about. The setup command sets them

@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/faithtech/pathcreators/cli/internal/config"
-	"github.com/faithtech/pathcreators/cli/internal/setup/steps"
+	"github.com/estephanbe/pathcreators/cli/internal/config"
+	"github.com/estephanbe/pathcreators/cli/internal/setup/steps"
 )
 
 const testDesignGateway = "http://127.0.0.1:59999"

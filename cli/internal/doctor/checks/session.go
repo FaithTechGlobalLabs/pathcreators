@@ -9,11 +9,11 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/faithtech/pathcreators/cli/internal/config"
-	"github.com/faithtech/pathcreators/cli/internal/keychain"
-	"github.com/faithtech/pathcreators/cli/internal/setup/steps"
-	"github.com/faithtech/pathcreators/cli/internal/signin"
-	"github.com/faithtech/pathcreators/cli/internal/version"
+	"github.com/estephanbe/pathcreators/cli/internal/config"
+	"github.com/estephanbe/pathcreators/cli/internal/keychain"
+	"github.com/estephanbe/pathcreators/cli/internal/setup/steps"
+	"github.com/estephanbe/pathcreators/cli/internal/signin"
+	"github.com/estephanbe/pathcreators/cli/internal/version"
 )
 
 // networkTimeout bounds each call a check makes, so an unreachable service can't hold up

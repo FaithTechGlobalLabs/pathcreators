@@ -7,11 +7,11 @@ package main
 import (
 	"os"
 
-	"github.com/faithtech/pathcreators/cli/cmd"
+	"github.com/estephanbe/pathcreators/cli/cmd"
 
 	// These packages register their setup steps and doctor checks in init().
-	_ "github.com/faithtech/pathcreators/cli/internal/doctor/checks"
-	_ "github.com/faithtech/pathcreators/cli/internal/setup/steps"
+	_ "github.com/estephanbe/pathcreators/cli/internal/doctor/checks"
+	_ "github.com/estephanbe/pathcreators/cli/internal/setup/steps"
 )
 
 func main() {

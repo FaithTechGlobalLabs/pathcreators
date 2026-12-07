@@ -30,7 +30,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/faithtech/pathcreators/cli/internal/config"
+	"github.com/estephanbe/pathcreators/cli/internal/config"
 )
 
 const gatewayOverrideFile = "gateway.json"

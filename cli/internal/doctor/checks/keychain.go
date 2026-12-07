@@ -7,9 +7,9 @@ import (
 	"runtime"
 	"unicode"
 
-	"github.com/faithtech/pathcreators/cli/internal/config"
-	"github.com/faithtech/pathcreators/cli/internal/doctor/framework"
-	"github.com/faithtech/pathcreators/cli/internal/keychain"
+	"github.com/estephanbe/pathcreators/cli/internal/config"
+	"github.com/estephanbe/pathcreators/cli/internal/doctor/framework"
+	"github.com/estephanbe/pathcreators/cli/internal/keychain"
 )
 
 func init() {

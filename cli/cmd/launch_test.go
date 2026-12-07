@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/faithtech/pathcreators/cli/internal/launch"
+	"github.com/estephanbe/pathcreators/cli/internal/launch"
 )
 
 var helpRequests atomic.Int32

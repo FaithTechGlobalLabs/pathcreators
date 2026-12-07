@@ -12,7 +12,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/faithtech/pathcreators/cli/internal/registry"
+	"github.com/estephanbe/pathcreators/cli/internal/registry"
 )
 
 // Step is one reversible change made by "creator setup".

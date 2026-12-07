@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/faithtech/pathcreators/cli/internal/launch"
+	"github.com/estephanbe/pathcreators/cli/internal/launch"
 	"github.com/spf13/cobra"
 )
 

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/faithtech/pathcreators/cli/internal/doctor/framework"
-	"github.com/faithtech/pathcreators/cli/internal/launch"
-	"github.com/faithtech/pathcreators/cli/internal/setup/steps"
+	"github.com/estephanbe/pathcreators/cli/internal/doctor/framework"
+	"github.com/estephanbe/pathcreators/cli/internal/launch"
+	"github.com/estephanbe/pathcreators/cli/internal/setup/steps"
 )
 
 // skillPlugin is a plugin folder whose skills/faithtech/SKILL.md holds frontmatter (none if

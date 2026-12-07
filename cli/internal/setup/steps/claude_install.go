@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/faithtech/pathcreators/cli/internal/setup/framework"
+	"github.com/estephanbe/pathcreators/cli/internal/setup/framework"
 )
 
 // installClaude makes sure the official Claude Code is installed (INS-03). Creator runs

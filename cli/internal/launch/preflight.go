@@ -18,7 +18,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/faithtech/pathcreators/cli/internal/release"
+	"github.com/estephanbe/pathcreators/cli/internal/release"
 )
 
 // Outcome of one pre-flight check.

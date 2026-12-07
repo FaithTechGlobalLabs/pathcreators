@@ -1,7 +1,7 @@
 # Creator (the `creator` CLI). Used as a module from the root justfile
 # (`mod cli`), so every recipe runs with cli/ as the working directory.
 
-pkg := "github.com/faithtech/pathcreators/cli/internal/version"
+pkg := "github.com/estephanbe/pathcreators/cli/internal/version"
 version := `git describe --tags --always --dirty 2>/dev/null || echo 0.0.0-dev`
 commit := `git rev-parse --short HEAD 2>/dev/null || echo none`
 date := `date -u +%Y-%m-%dT%H:%M:%SZ`
@@ -10,7 +10,7 @@ date := `date -u +%Y-%m-%dT%H:%M:%SZ`
 # development key (.run/creator-release-key) when it exists. Without one, "creator update" and
 # the FaithTech plugin download refuse, except on a development build or a local server (E06.S6).
 signing_key := `if [ -n "${CREATOR_SIGNING_PUBLIC_KEY:-}" ]; then printf '%s' "$CREATOR_SIGNING_PUBLIC_KEY"; elif [ -n "${CREATOR_SIGNING_PUBLIC_KEY_FILE:-}" ]; then openssl pkey -pubin -in "$CREATOR_SIGNING_PUBLIC_KEY_FILE" -outform DER | openssl base64 -A; elif [ -f ../.run/creator-release-key/signing-key.pem ]; then openssl pkey -in ../.run/creator-release-key/signing-key.pem -pubout -outform DER 2>/dev/null | openssl base64 -A; fi`
-release_pkg := "github.com/faithtech/pathcreators/cli/internal/release"
+release_pkg := "github.com/estephanbe/pathcreators/cli/internal/release"
 ldflags := "-s -w -X " + pkg + ".Version=" + version + " -X " + pkg + ".Commit=" + commit + " -X " + pkg + ".Date=" + date + " -X " + release_pkg + ".SigningKey=" + signing_key
 targets := "darwin/amd64 darwin/arm64 linux/amd64 linux/arm64 windows/amd64 windows/arm64"
 

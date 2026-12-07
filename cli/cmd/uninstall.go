@@ -13,11 +13,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/faithtech/pathcreators/cli/internal/config"
-	"github.com/faithtech/pathcreators/cli/internal/keychain"
-	"github.com/faithtech/pathcreators/cli/internal/setup/framework"
-	setupsteps "github.com/faithtech/pathcreators/cli/internal/setup/steps"
-	"github.com/faithtech/pathcreators/cli/internal/signin"
+	"github.com/estephanbe/pathcreators/cli/internal/config"
+	"github.com/estephanbe/pathcreators/cli/internal/keychain"
+	"github.com/estephanbe/pathcreators/cli/internal/setup/framework"
+	setupsteps "github.com/estephanbe/pathcreators/cli/internal/setup/steps"
+	"github.com/estephanbe/pathcreators/cli/internal/signin"
 	"github.com/spf13/cobra"
 )
 

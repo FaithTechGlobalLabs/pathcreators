@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/faithtech/pathcreators/cli/internal/keychain"
-	"github.com/faithtech/pathcreators/cli/internal/setup/framework"
+	"github.com/estephanbe/pathcreators/cli/internal/keychain"
+	"github.com/estephanbe/pathcreators/cli/internal/setup/framework"
 	"github.com/zalando/go-keyring"
 )
 

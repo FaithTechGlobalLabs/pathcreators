@@ -3,8 +3,8 @@ package cmd
 import (
 	"fmt"
 
-	"github.com/faithtech/pathcreators/cli/internal/config"
-	"github.com/faithtech/pathcreators/cli/internal/setup/steps"
+	"github.com/estephanbe/pathcreators/cli/internal/config"
+	"github.com/estephanbe/pathcreators/cli/internal/setup/steps"
 	"github.com/spf13/cobra"
 )
 

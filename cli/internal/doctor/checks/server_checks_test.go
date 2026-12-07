@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/faithtech/pathcreators/cli/internal/doctor/framework"
-	"github.com/faithtech/pathcreators/cli/internal/keychain"
+	"github.com/estephanbe/pathcreators/cli/internal/doctor/framework"
+	"github.com/estephanbe/pathcreators/cli/internal/keychain"
 )
 
 // fakeGateway answers like the PathCreators gateway: the token is checked first, and an

@@ -364,7 +364,7 @@ def demo(
     )  # fmt: skip
     public_key = _public_key_b64(run / "key" / "signing-key.pem")
     creator = run / "bin" / "creator"
-    pkg = "github.com/faithtech/pathcreators/cli/internal"
+    pkg = "github.com/estephanbe/pathcreators/cli/internal"
     ldflags = f"-X {pkg}/version.Version=1.0.0 -X {pkg}/release.SigningKey={public_key}"
     subprocess.run(  # noqa: S603
         [GO or "go", "build", "-ldflags", ldflags, "-o", str(creator), "."],

@@ -11,7 +11,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/faithtech/pathcreators/cli/internal/setup/framework"
+	"github.com/estephanbe/pathcreators/cli/internal/setup/framework"
 )
 
 // claudeSettings points Claude Code at the PathCreators AI gateway (INS-03, GW-04) in its

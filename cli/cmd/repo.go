@@ -7,7 +7,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/faithtech/pathcreators/cli/internal/setup/steps"
+	"github.com/estephanbe/pathcreators/cli/internal/setup/steps"
 	"github.com/spf13/cobra"
 )
 

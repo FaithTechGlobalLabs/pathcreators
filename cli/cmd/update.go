@@ -6,10 +6,10 @@ import (
 	"io"
 	"time"
 
-	"github.com/faithtech/pathcreators/cli/internal/launch"
-	"github.com/faithtech/pathcreators/cli/internal/release"
-	"github.com/faithtech/pathcreators/cli/internal/update"
-	"github.com/faithtech/pathcreators/cli/internal/version"
+	"github.com/estephanbe/pathcreators/cli/internal/launch"
+	"github.com/estephanbe/pathcreators/cli/internal/release"
+	"github.com/estephanbe/pathcreators/cli/internal/update"
+	"github.com/estephanbe/pathcreators/cli/internal/version"
 	"github.com/spf13/cobra"
 )
 

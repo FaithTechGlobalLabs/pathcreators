@@ -12,7 +12,7 @@ import (
 	"os"
 	"os/signal"
 
-	"github.com/faithtech/pathcreators/cli/internal/version"
+	"github.com/estephanbe/pathcreators/cli/internal/version"
 	"github.com/spf13/cobra"
 )
 

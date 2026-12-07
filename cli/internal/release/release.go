@@ -37,12 +37,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/faithtech/pathcreators/cli/internal/version"
+	"github.com/estephanbe/pathcreators/cli/internal/version"
 )
 
 // SigningKey is the release public key built into this binary: base64 DER (as
 // PATHCREATORS_CREATOR_SIGNING_PUBLIC_KEY), or PEM. Release builds set it with
-// -ldflags "-X github.com/faithtech/pathcreators/cli/internal/release.SigningKey=<base64>".
+// -ldflags "-X github.com/estephanbe/pathcreators/cli/internal/release.SigningKey=<base64>".
 var SigningKey = ""
 
 // MinKeyBits is the smallest RSA key accepted (the server refuses smaller ones too).

@@ -31,7 +31,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/faithtech/pathcreators/cli/internal/release"
+	"github.com/estephanbe/pathcreators/cli/internal/release"
 )
 
 const maxBinary = 200 << 20

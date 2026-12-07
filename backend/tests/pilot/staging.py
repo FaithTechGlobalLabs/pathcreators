@@ -661,7 +661,7 @@ def main() -> int:
     (run.work / "bin" / "claude").symlink_to(Path(CLAUDE).resolve())
     # A staging build: the staging address built in, as a release for that server would have
     # it (Creator asks before using any other server, and has no --yes for that: R-03).
-    flag = f"-X github.com/faithtech/pathcreators/cli/internal/config.DefaultServer={run.base}"
+    flag = f"-X github.com/estephanbe/pathcreators/cli/internal/config.DefaultServer={run.base}"
     subprocess.run(
         ["go", "build", "-ldflags", flag, "-o", str(run.creator), "."],
         cwd=REPO / "cli",

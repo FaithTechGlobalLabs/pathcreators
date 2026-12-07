@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/faithtech/pathcreators/cli/internal/doctor/framework"
+	"github.com/estephanbe/pathcreators/cli/internal/doctor/framework"
 )
 
 func init() { framework.Register(anthropicEnvCheck{getenv: os.Getenv}) }

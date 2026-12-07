@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/faithtech/pathcreators/cli/internal/setup/steps"
+	"github.com/estephanbe/pathcreators/cli/internal/setup/steps"
 )
 
 func fakeRepoCalls(t *testing.T, report steps.RepoReport, resend func() (steps.TeamRepo, error)) {

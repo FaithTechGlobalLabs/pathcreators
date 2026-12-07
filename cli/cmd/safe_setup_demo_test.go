@@ -178,7 +178,7 @@ func newSandbox(t *testing.T, server string) *sandbox {
 // install builds creator into the sandbox, the way install.sh puts it in ~/.local/bin.
 func (s *sandbox) install() {
 	s.t.Helper()
-	build := exec.Command("go", "build", "-o", s.creator, "github.com/faithtech/pathcreators/cli")
+	build := exec.Command("go", "build", "-o", s.creator, "github.com/estephanbe/pathcreators/cli")
 	build.Env = append(os.Environ(), "CGO_ENABLED=0")
 	if out, err := build.CombinedOutput(); err != nil {
 		s.t.Fatalf("go build: %v\n%s", err, out)

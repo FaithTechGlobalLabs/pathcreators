@@ -30,7 +30,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/faithtech/pathcreators/cli/internal/release"
+	"github.com/estephanbe/pathcreators/cli/internal/release"
 )
 
 // Names Claude Code sees.

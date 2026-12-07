@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/faithtech/pathcreators/cli/internal/keychain"
-	"github.com/faithtech/pathcreators/cli/internal/setup/framework"
-	"github.com/faithtech/pathcreators/cli/internal/signin"
+	"github.com/estephanbe/pathcreators/cli/internal/keychain"
+	"github.com/estephanbe/pathcreators/cli/internal/setup/framework"
+	"github.com/estephanbe/pathcreators/cli/internal/signin"
 )
 
 // Every step shows what it will change before it runs (INS-07), keeps a record so undo and

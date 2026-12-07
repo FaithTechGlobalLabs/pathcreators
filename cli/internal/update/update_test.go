@@ -20,7 +20,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/faithtech/pathcreators/cli/internal/release"
+	"github.com/estephanbe/pathcreators/cli/internal/release"
 )
 
 var (

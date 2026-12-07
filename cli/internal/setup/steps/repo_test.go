@@ -15,7 +15,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/faithtech/pathcreators/cli/internal/setup/framework"
+	"github.com/estephanbe/pathcreators/cli/internal/setup/framework"
 )
 
 // --- a small GitHub: private repositories over smart HTTP, with collaborators ---------------

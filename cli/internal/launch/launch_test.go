@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/faithtech/pathcreators/cli/internal/release"
+	"github.com/estephanbe/pathcreators/cli/internal/release"
 )
 
 // --- the cache: at most one request a minute (CRT-03) ---------------------------------------

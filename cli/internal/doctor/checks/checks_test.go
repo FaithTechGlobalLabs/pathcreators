@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"testing"
 
-	"github.com/faithtech/pathcreators/cli/internal/doctor/framework"
+	"github.com/estephanbe/pathcreators/cli/internal/doctor/framework"
 )
 
 var idPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
